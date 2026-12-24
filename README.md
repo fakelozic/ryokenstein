@@ -1,7 +1,7 @@
 # Ryokenstein
 
-Ryokenstein is the desktop of RyOS, as Plasma, GNOME and Cinnamon are desktops of other systems. It is written in Zig,
-and has two sides: the machinery, and how it looks.
+Ryokenstein is a desktop for Linux, as Plasma, GNOME and Cinnamon are. [RyOS](https://github.com/fakelozic/ryos) is the
+system that comes with it. It is written in Zig, and has two sides: the machinery, and how it looks.
 
 | Side | What it is |
 | --- | --- |
@@ -26,4 +26,6 @@ scripts/ready.sh
 ```
 
 [`ryo-cage/README.md`](ryo-cage/README.md) shows how to run it unseen, in memory, or on a text screen.
-[`os`](../os/PROGRESS.md) installs all of RyOS on Arch Linux in a virtual machine.
+[RyOS](https://github.com/fakelozic/ryos/tree/main/os) installs it on Arch Linux in a virtual machine.
+
+The code is GPL-3.0.
