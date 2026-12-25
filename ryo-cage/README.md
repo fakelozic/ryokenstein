@@ -119,7 +119,8 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `x11_share.zig` | copy and paste between older apps and all others |
 | `share.zig` | copy and paste, and the panel's line to the clipboard |
 | `capture.zig` | pictures of the screen: freezing it, choosing, and handing the picture to the panel |
-| `cursor.zig` | the arrow, the hand and the other pictures of the mouse |
+| `cursor.zig` | Flick, our mouse pointer: the arrow, the hand and the other pictures |
+| `flick.zig` | writes them as a cursor theme, for apps that draw the pointer themselves |
 | `timing.zig` | how long each picture took and when it was seen |
 | `server.zig` | holds it all together; never waits, never asks for the time |
 

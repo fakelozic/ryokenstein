@@ -22,6 +22,8 @@ for f in "$glow"/share/icons/*.svg; do
   install -Dm644 "$f" "out/real/icons/hicolor/${size}x$size/apps/ryo-settings.svg"
 done
 install -Dm644 "$glow/share/ryo-settings.svg" out/real/icons/hicolor/scalable/apps/ryo-settings.svg
+# Flick, our pointer, for apps that draw it themselves.
+zig build flick -- out/real/icons
 # The photos among the wallpapers. They aren't in the repository: whether they may be given away is still open.
 rm -rf out/real/share
 mkdir -p out/real/share/ryo

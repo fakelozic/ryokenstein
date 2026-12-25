@@ -60,7 +60,7 @@ const Main = struct {
     admin: *Admin,
     agent: *Agent,
     /// What GTK was told last.
-    dressed: ?bool = null,
+    dressed: ?outside.Dress = null,
     scopes: *Scopes,
     messages: *Bus,
     tickets: *Tickets,
@@ -378,12 +378,12 @@ const Main = struct {
         if (outside.tell(m.app.env, &m.app.choices().text)) |pid| m.app.started(pid, "gsettings");
     }
 
-    /// Light or dark, which may come with the hour.
+    /// Light or dark, which may come with the hour, and the pointer.
     fn dressOthers(m: *Main) void {
-        const light = m.app.pal.light;
-        if (m.dressed == light) return;
-        m.dressed = light;
-        if (outside.dress(m.app.env, light)) |pid| m.app.started(pid, "gsettings");
+        const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer };
+        if (m.dressed) |was| if (std.meta.eql(was, as)) return;
+        m.dressed = as;
+        if (outside.dress(m.app.env, as)) |pid| m.app.started(pid, "gsettings");
     }
 
     /// A second went by, or a minute if nobody could see the seconds.

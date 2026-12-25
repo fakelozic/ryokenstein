@@ -1003,6 +1003,16 @@ test "an X11 window on a screen that isn't at 100 percent is still sharp" {
         const v = f.props.get(.{ .window = root, .name = atom.resource_manager }).?;
         var want: [40]u8 = undefined;
         try testing.expect(std.mem.find(u8, v.bytes, try std.fmt.bufPrint(&want, "Xft.dpi:\t{d}\n", .{scale * 96 / 120})) != null);
+        // And which pointer is ours.
+        try testing.expect(std.mem.endsWith(u8, v.bytes, "\nXcursor.theme:\tFlick\n"));
+        d.server.cursors.become(testing.allocator, scale, .black);
+        f.m.settle();
+        try f.run();
+        const now = f.props.get(.{ .window = root, .name = atom.resource_manager }).?;
+        try testing.expect(std.mem.endsWith(u8, now.bytes, "\nXcursor.theme:\tFlick-Black\n"));
+        const gtk = f.props.get(.{ .window = f.m.nobody, .name = f.m.a(._XSETTINGS_SETTINGS) }).?;
+        try testing.expect(std.mem.endsWith(u8, gtk.bytes, "\x13\x00Gtk/CursorThemeName\x00" ++ "\x00\x00\x00\x00" ++ "\x0b\x00\x00\x00Flick-Black\x00"));
+        try testing.expectEqual(5, std.mem.readInt(u32, gtk.bytes[8..12], .little));
     }
 }
 

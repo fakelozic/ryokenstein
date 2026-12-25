@@ -1161,6 +1161,8 @@ pub const Manager = struct {
     told: Root = .{},
     told_active: ?u32 = null,
     told_scale: u32 = 0,
+    /// The cursor theme they heard of.
+    told_cursor: []const u8 = "",
     settings_serial: u32 = 0,
     share: Share = .{},
 
@@ -1598,7 +1600,7 @@ pub const Manager = struct {
         m.restack() catch return m.outOfMemory();
         m.aimKeys();
         m.tellRoot();
-        if (m.told_scale != m.server.screen.scale) m.tellScale();
+        if (m.told_scale != m.server.screen.scale or m.told_cursor.ptr != m.server.cursors.body.theme().ptr) m.tellScale();
         m.share.settle(m);
         m.conn.flush();
     }
@@ -1670,26 +1672,28 @@ pub const Manager = struct {
         }
     }
 
-    /// Apps make themselves as large as the screen's scale asks for. They look in two places: what `xrdb`
+    /// Apps make themselves as large as the screen's scale asks for, and draw the pointer we draw. They look in two places: what `xrdb`
     /// keeps (Qt, Java, the cursors), and "XSETTINGS" (GTK, Chromium).
     fn tellScale(m: *Manager) void {
         const c = &m.conn;
         const per = m.server.screen.scale;
         m.told_scale = per;
+        m.told_cursor = m.server.cursors.body.theme();
         const dots: u32 = @divFloor(96 * per + 60, 120);
         const cursor: u32 = @divFloor(24 * per + 60, 120);
         var buf: [128]u8 = undefined;
-        const text = std.fmt.bufPrint(&buf, "Xft.dpi:\t{d}\nXcursor.size:\t{d}\n", .{ dots, cursor }) catch unreachable;
+        const text = std.fmt.bufPrint(&buf, "Xft.dpi:\t{d}\nXcursor.size:\t{d}\nXcursor.theme:\t{s}\n", .{ dots, cursor, m.told_cursor }) catch unreachable;
         c.setText(c.root, x11.atom.resource_manager, x11.atom.string, text);
         // GTK draws everything twice as large or not, and only its letters in between.
         const whole = @max(1, per / 120);
         m.settings_serial += 1;
         var out: Settings = .{};
-        out.head(m.settings_serial, 4);
+        out.head(m.settings_serial, 5);
         out.number("Gdk/WindowScalingFactor", whole);
         out.number("Gdk/UnscaledDPI", 96 * 1024 * per / 120 / whole);
         out.number("Xft/DPI", 96 * 1024 * per / 120);
         out.number("Gtk/CursorThemeSize", @divFloor(24 * per + 60, 120 * whole));
+        out.words("Gtk/CursorThemeName", m.told_cursor);
         c.setText(m.nobody, m.a(._XSETTINGS_SETTINGS), m.a(._XSETTINGS_SETTINGS), out.bytes[0..out.len]);
     }
 
@@ -1706,6 +1710,18 @@ pub const Manager = struct {
         }
 
         fn number(s: *Settings, name: []const u8, value: u32) void {
+            s.start(0, name, value);
+        }
+
+        fn words(s: *Settings, name: []const u8, value: []const u8) void {
+            s.start(1, name, @intCast(value.len));
+            @memcpy(s.bytes[s.len..][0..value.len], value);
+            s.len = std.mem.alignForward(usize, s.len + value.len, 4);
+        }
+
+        /// Up to its value: a number, or how long the words are that follow.
+        fn start(s: *Settings, kind: u8, name: []const u8, value: u32) void {
+            s.bytes[s.len] = kind;
             std.mem.writeInt(u16, s.bytes[s.len + 2 ..][0..2], @intCast(name.len), .little);
             @memcpy(s.bytes[s.len + 4 ..][0..name.len], name);
             s.len = std.mem.alignForward(usize, s.len + 4 + name.len, 4);

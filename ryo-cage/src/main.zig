@@ -583,6 +583,7 @@ test {
     _ = @import("seat.zig");
     _ = @import("input.zig");
     _ = @import("cursor.zig");
+    _ = @import("flick.zig");
     _ = @import("popup.zig");
     _ = @import("layer.zig");
     _ = @import("frost.zig");

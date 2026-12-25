@@ -89,10 +89,19 @@ const dress_gtk: [*:0]const u8 =
     \\i=org.gnome.desktop.interface
     \\gsettings set $i color-scheme "$1"
     \\case "$(gsettings get $i gtk-theme)" in "'Adwaita'"|"'Adwaita-dark'"|"''") gsettings set $i gtk-theme "$2";; esac
+    \\case "$(gsettings get $i cursor-theme)" in "'Adwaita'"|"'Flick"*|"''") gsettings set $i cursor-theme "$3";; esac
 ;
-/// Light or dark, for GTK's programs outside a Flatpak: when the session begins, and when it changes.
-pub fn dress(env: sys.Environ, light: bool) ?zui.os.spawn.pid_t {
-    return apps.run(env, if (light) &.{ "sh", "-c", dress_gtk, "sh", "prefer-light", "Adwaita" } else &.{ "sh", "-c", dress_gtk, "sh", "prefer-dark", "Adwaita-dark" }, "");
+/// Light or dark, and the colour of the pointer, for GTK's programs: when the session begins, and when it changes.
+pub const Dress = struct { light: bool, pointer: @FieldType(@import("prefs.zig").Prefs.Mouse, "pointer") };
+pub fn dress(env: sys.Environ, as: Dress) ?zui.os.spawn.pid_t {
+    // ryo-cage's `Body.theme` says the same names.
+    const pointer: [*:0]const u8 = switch (as.pointer) {
+        .white => "Flick",
+        .black => "Flick-Black",
+        .white_ember => "Flick-Ember",
+        .black_ember => "Flick-Ember-Black",
+    };
+    return apps.run(env, if (as.light) &.{ "sh", "-c", dress_gtk, "sh", "prefer-light", "Adwaita", pointer } else &.{ "sh", "-c", dress_gtk, "sh", "prefer-dark", "Adwaita-dark", pointer }, "");
 }
 
 const testing = std.testing;
@@ -121,15 +130,15 @@ test "a choice is written once, and taken back" {
     try testing.expect(linux.errno(linux.access(path.z(), linux.F_OK)) == .NOENT);
 }
 
-test "GTK hears of light and dark, and a theme of one's own stays" {
+test "GTK hears of light and dark and of our pointer, and a theme of one's own stays" {
     const dir = try files.testing_dir.make("ryo-dress");
     defer files.testing_dir.removeTree(dir.slice()) catch {};
     const tool = try sys.Path.join(&.{ dir.slice(), "gsettings" });
-    // It keeps the theme in a file, and writes down what is set.
+    // It keeps each theme in a file, and writes down what is set.
     try files.replace(tool.slice(),
         \\#!/bin/sh
         \\cd "${0%/*}" || exit 1
-        \\[ "$1" = get ] && { cat theme; exit; }
+        \\[ "$1" = get ] && { cat "$3"; exit; }
         \\echo "$3=$4" >> said
         \\
     );
@@ -137,14 +146,18 @@ test "GTK hears of light and dark, and a theme of one's own stays" {
     var line: [300]u8 = undefined;
     const block = [_:null]?[*:0]const u8{ (try std.fmt.bufPrintSentinel(&line, "PATH={s}:/usr/bin:/bin", .{dir.slice()}, 0)).ptr, "HOME=/" };
     const env: sys.Environ = .{ .block = &block };
-    const theme = try sys.Path.join(&.{ dir.slice(), "theme" });
-    for ([_][]const u8{ "'Adwaita'", "'Adwaita-dark'", "'Nordic'" }, [_]bool{ false, true, false }) |was, light| {
+    const theme = try sys.Path.join(&.{ dir.slice(), "gtk-theme" });
+    const pointer = try sys.Path.join(&.{ dir.slice(), "cursor-theme" });
+    for ([_][]const u8{ "'Adwaita'", "'Adwaita-dark'", "'Nordic'" }, [_][]const u8{ "'Adwaita'", "'Flick-Black'", "'Bibata'" }, [_]Dress{
+        .{ .light = false, .pointer = .white }, .{ .light = true, .pointer = .black_ember }, .{ .light = false, .pointer = .black },
+    }) |was, was_pointer, as| {
         try files.replace(theme.slice(), was);
-        try testing.expect((try zui.os.spawn.wait(dress(env, light).?)).success());
+        try files.replace(pointer.slice(), was_pointer);
+        try testing.expect((try zui.os.spawn.wait(dress(env, as).?)).success());
     }
     const said = try files.readAlloc(testing.allocator, (try sys.Path.join(&.{ dir.slice(), "said" })).z(), 4000, null);
     defer testing.allocator.free(said);
-    try testing.expectEqualStrings("color-scheme=prefer-dark\ngtk-theme=Adwaita-dark\ncolor-scheme=prefer-light\ngtk-theme=Adwaita\ncolor-scheme=prefer-dark\n", said);
+    try testing.expectEqualStrings("color-scheme=prefer-dark\ngtk-theme=Adwaita-dark\ncursor-theme=Flick\ncolor-scheme=prefer-light\ngtk-theme=Adwaita\ncursor-theme=Flick-Ember-Black\ncolor-scheme=prefer-dark\n", said);
 }
 
 test "the longest names fit" {

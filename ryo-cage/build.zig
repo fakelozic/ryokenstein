@@ -57,6 +57,13 @@ pub fn build(b: *std.Build) void {
     spin.root_module.addImport("zui", module.import_table.get("zui").?);
     b.step("spin", "Build the app that never rests").dependOn(&b.addInstallArtifact(spin, .{}).step);
 
+    // The mouse pointer as a cursor theme, for apps that draw it themselves.
+    const flick = b.createModule(.{ .root_source_file = b.path("src/flick.zig"), .target = target, .optimize = optimize });
+    const write_flick = b.addRunArtifact(b.addExecutable(.{ .name = "flick", .root_module = flick }));
+    write_flick.addPassthruArgs();
+    write_flick.has_side_effects = true;
+    b.step("flick", "Write the cursor theme: zig build flick -- FOLDER").dependOn(&write_flick.step);
+
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this") orelse &.{};
     const tests = b.addTest(.{ .root_module = module, .filters = filters });
     const run = b.addRunArtifact(tests);
