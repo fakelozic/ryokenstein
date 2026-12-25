@@ -51,6 +51,18 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
   settings.
 - A menu or a short list: rows 24 high with 2 between, words of 13, pictures of 16, and as wide as its longest words.
 
+## Title bars
+
+**The title bar works for the app.** Minimize, maximize and close share it with what the app needs most. A bar with only an
+icon, a title and those three buttons is wasted space.
+
+- What belongs in it, where the app has it: back and forward, where one is (breadcrumbs), search, tabs, making something new.
+- Files is the example: the sidebar reaches up into it, and it holds back, forward and up, the breadcrumbs, a new file and
+  search. Its window buttons are still to come. Settings has little to put there, so it has back and forward, and that is enough.
+- Only what is used often. An app with nothing useful for it keeps it plain: a button isn't invented to fill the space.
+- It is 36 high in every app and never changes with the window. The window buttons are at its right end, always in the same place.
+- Some of it always stays empty, however narrow the window is: there the window is grabbed and moved.
+
 ## Icons
 
 - **One icon is one drawing.** It is the same at 16 and at 256, in the dock, the menu, a title bar and Files. No simpler
