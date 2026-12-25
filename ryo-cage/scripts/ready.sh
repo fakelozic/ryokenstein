@@ -15,12 +15,7 @@ done
 rm -f out/real/parts/ryo-*
 cp parts/zig-out/bin/ryo-* out/real/parts/
 mv out/real/parts/ryo-ask out/real/parts/ryo-part out/real/parts/ryo-password out/real/parts/ryo-passwd out/real/parts/ryo-greet out/real/
-# The icon of Settings: a drawing of its own for each small size.
 rm -rf out/real/icons
-for f in "$glow"/share/icons/*.svg; do
-  size=$(basename "$f" .svg)
-  install -Dm644 "$f" "out/real/icons/hicolor/${size}x$size/apps/ryo-settings.svg"
-done
 install -Dm644 "$glow/share/ryo-settings.svg" out/real/icons/hicolor/scalable/apps/ryo-settings.svg
 # Flick, our pointer, for apps that draw it themselves.
 zig build flick -- out/real/icons

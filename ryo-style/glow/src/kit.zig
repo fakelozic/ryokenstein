@@ -195,14 +195,10 @@ pub fn icon(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y
 }
 /// The picture made for `made`, drawn as large as `size`: while it grows or shrinks, one picture does for all of it.
 pub fn iconAs(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y: f32, made: f32, size: f32, opacity: f32) void {
-    iconOf(ui, app, picture, name, x, y, made, size, opacity, null);
-}
-/// The same drawing at every size in this range.
-pub fn iconOf(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y: f32, made: f32, size: f32, opacity: f32, range: ?@import("pictures").icons.Range) void {
     if (size < 0.5) return;
     const scale = ui.info.scale.factor();
     const px: u32 = @intFromFloat(@round(made * scale));
-    if (app.icons) |icons| switch (icons.getOf(picture, px, range)) {
+    if (app.icons) |icons| switch (icons.get(picture, px)) {
         // It comes with one of the next pictures.
         .coming => return,
         .none => {},

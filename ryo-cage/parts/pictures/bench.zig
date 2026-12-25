@@ -66,6 +66,6 @@ pub fn main() !void {
     defer lookup.deinit();
     n = 20_000;
     began = sys.monoNs();
-    for (0..n) |_| std.mem.doNotOptimizeAway(lookup.find("made-1234", 48) orelse return error.NotFound);
+    for (0..n) |_| std.mem.doNotOptimizeAway(lookup.find("made-1234") orelse return error.NotFound);
     std.debug.print("an icon found in a theme of 2000: {d} ns\n", .{per(began, n)});
 }

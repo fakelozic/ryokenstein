@@ -10,8 +10,7 @@ const look = @import("look.zig");
 const hold = @import("hold.zig");
 const bar_mod = @import("bar.zig");
 const app_mod = @import("app.zig");
-const icons_mod = @import("pictures").icons;
-const Icons = icons_mod.Icons;
+const Icons = @import("pictures").icons.Icons;
 
 const App = app_mod.App;
 const Ui = zui.Ui;
@@ -307,7 +306,7 @@ pub fn view(ui: *Ui, app: *App) void {
     if (k == 0) d.rest(app.gpa);
     // Ready before somebody comes near.
     if (most > 0) if (app.icons) |icons| for (b.cells.items) |*c| if (app.apps.find(c.id)) |a| {
-        _ = icons.getOf(a.icon, large(ui, s), sizes(ui, app, s));
+        _ = icons.get(a.icon, large(ui, s));
     };
     b.drawn = true;
     d.drawn = true;
@@ -321,12 +320,6 @@ fn end(ui: *const Ui) f32 {
 /// Grown icons are made from one three times as large.
 fn large(ui: *Ui, s: *const Shape) u32 {
     return @min(512, @as(u32, @intFromFloat(@ceil(s.icon * ui.info.scale.factor()))) * 3);
-}
-
-/// An icon that can grow is one drawing at all its sizes.
-fn sizes(ui: *Ui, app: *const App, s: *const Shape) ?icons_mod.Range {
-    if (s.strongest(app) <= 0) return null;
-    return .{ .least = @intFromFloat(@round(s.icon * ui.info.scale.factor())), .most = large(ui, s) };
 }
 
 /// The ring opens all apps. It moves with them when one comes or goes.
@@ -415,15 +408,14 @@ fn grown(ui: *Ui, app: *App, key: u64, what: What, x: f32, foot: f32, size: f32,
     var source: ?Image = null;
     switch (what) {
         .app => |a| {
-            const range = sizes(ui, app, &d.shape);
-            if (size == rest or app.icons == null) return kit.iconOf(ui, app, a.icon, a.name, x, foot - size / 2, size, size, opacity, range);
-            for ([_]u32{ large(ui, &d.shape), @intFromFloat(@round(rest * per)) }) |px| switch (app.icons.?.getOf(a.icon, px, range)) {
+            if (size == rest or app.icons == null) return kit.icon(ui, app, a.icon, a.name, x, foot - size / 2, size, opacity);
+            for ([_]u32{ large(ui, &d.shape), @intFromFloat(@round(rest * per)) }) |px| switch (app.icons.?.get(a.icon, px)) {
                 .image => |image| {
                     source = image;
                     break;
                 },
                 .coming => {},
-                .none => return kit.iconOf(ui, app, a.icon, a.name, x, foot - size / 2, size, size, opacity, range),
+                .none => return kit.icon(ui, app, a.icon, a.name, x, foot - size / 2, size, opacity),
             };
             if (source == null) return;
         },

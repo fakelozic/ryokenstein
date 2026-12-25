@@ -267,7 +267,7 @@ const Maker = struct {
                 if (sys.versionAt(path.z()) == .file) return path;
             };
         }
-        return (m.own.find(ask.name, ask.px) orelse return null).path;
+        return (m.own.find(ask.name) orelse return null).path;
     }
 };
 

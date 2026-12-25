@@ -51,6 +51,14 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
   settings.
 - A menu or a short list: rows 24 high with 2 between, words of 13, pictures of 16, and as wide as its longest words.
 
+## Icons
+
+- **One icon is one drawing.** It is the same at 16 and at 256, in the dock, the menu, a title bar and Files. No simpler
+  drawing for small sizes: then the icon changes when it grows, and looks like another one in the next place.
+- So it has to work small. Look at it at 16, 22, 32, 48 and 128, on dark and on light.
+- Every app has a shape and a colour of its own. What makes them a family is how they are made: colour from light to deep, a
+  light upper edge, a darker lip below, a soft shadow.
+
 ## Words
 
 - Usual words, short sentences, and those of Linux: "log in", "root", "Open with sudo".
