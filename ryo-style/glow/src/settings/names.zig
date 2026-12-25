@@ -36,7 +36,7 @@ pub fn sign(p: Page) Sign {
     return switch (p) {
         .look => .look,
         .lock => .lockscreen,
-        .effects => .gear,
+        .effects => .sliders,
         .type => .words,
         .panel => .panel,
         .tray, .apps, .startup => .apps,
