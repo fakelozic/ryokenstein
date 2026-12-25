@@ -4,6 +4,7 @@
 //! `zig build test-NAME` and `zig build bench-NAME`; `zig build test` runs every test.
 
 const std = @import("std");
+const zui_build = @import("zui");
 
 const Part = struct {
     /// Its folder, its main file, and the module others import. The program is ryo-NAME.
@@ -17,6 +18,10 @@ const Part = struct {
     needs: []const []const u8 = &.{},
     /// Other parts' modules it uses.
     uses: []const []const u8 = &.{},
+    /// Files in C of its own.
+    c: []const []const u8 = &.{},
+    /// What it speaks with the window program beside zui's own set, from ../protocols. It is called `capture`.
+    protocols: []const []const u8 = &.{},
 };
 
 /// Whoever is used comes before.
@@ -37,6 +42,7 @@ const parts = [_]Part{
     .{ .name = "password", .needs = &.{"pam"}, .bench = false },
     .{ .name = "greet", .uses = &.{"password"}, .bench = false },
     .{ .name = "passwd", .uses = &.{"password"}, .bench = false },
+    .{ .name = "cast", .uses = &.{"line"}, .needs = &.{ "libpipewire-0.3", "gbm" }, .bench = false, .c = &.{"pipe.c"}, .protocols = &.{ "linux-dmabuf-v1", "ext-foreign-toplevel-list-v1", "ext-image-capture-source-v1", "ext-image-copy-capture-v1" } },
 };
 
 pub fn build(b: *std.Build) void {
@@ -45,17 +51,21 @@ pub fn build(b: *std.Build) void {
     const release = optimize != .debug;
     const strip = b.option(bool, "strip", "Leave out symbols (default: in release builds)") orelse release;
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this") orelse &.{};
-    const zui = b.dependency("zui", .{ .target = target, .optimize = optimize }).module("zui");
+    const zui_dep = b.dependency("zui", .{ .target = target, .optimize = optimize });
+    const zui = zui_dep.module("zui");
     const all = b.step("test", "Run every test");
 
     var modules: [parts.len]*std.Build.Module = undefined;
     for (parts, &modules) |part, *module| {
         const Make = struct {
-            fn from(o: *std.Build, file: []const u8, options: std.Build.Module.CreateOptions, z: *std.Build.Module, p: Part, made: []const *std.Build.Module) *std.Build.Module {
+            fn from(o: *std.Build, file: []const u8, with_c: bool, options: std.Build.Module.CreateOptions, z: *std.Build.Module, p: Part, capture: ?*std.Build.Module, made: []const *std.Build.Module) *std.Build.Module {
                 var with = options;
                 with.root_source_file = o.path(o.fmt("{s}/{s}", .{ p.name, file }));
                 const m = o.createModule(with);
                 m.addImport("zui", z);
+                if (capture) |x| m.addImport("capture", x);
+                // Only what is the part itself has it: a program gets it with that.
+                if (with_c) for (p.c) |name| m.addCSourceFile(.{ .file = o.path(o.fmt("{s}/{s}", .{ p.name, name })), .flags = &.{ "-std=c11", "-D_GNU_SOURCE", "-Wall" } });
                 for (p.needs) |name| m.linkSystemLibrary(name, .{});
                 for (p.uses) |name| for (parts[0..made.len], made) |other, its| if (std.mem.eql(u8, other.name, name)) m.addImport(name, its);
                 return m;
@@ -64,19 +74,24 @@ pub fn build(b: *std.Build) void {
         const made = modules[0 .. module - &modules[0]];
         const options: std.Build.Module.CreateOptions = .{ .target = target, .optimize = optimize, .strip = strip, .link_libc = true, .stack_protector = if (release) true else null };
         const main = b.fmt("{s}.zig", .{part.name});
+        const capture = if (part.protocols.len == 0) null else spoken: {
+            const files = b.allocator.alloc(std.Build.LazyPath, part.protocols.len) catch @panic("OOM");
+            for (part.protocols, files) |name, *file| file.* = b.path(b.fmt("../protocols/{s}.xml", .{name}));
+            break :spoken zui_build.protocols(b, zui_dep, files);
+        };
         // What others build in keeps its symbols if they keep theirs: Zig 0.17.1 crashes on a program with only some of them.
         var others = options;
         others.strip = null;
-        module.* = Make.from(b, main, others, zui, part, made);
+        module.* = Make.from(b, main, true, others, zui, part, capture, made);
         b.modules.put(b.allocator, part.name, module.*) catch @panic("OOM");
 
-        const tests = b.addTest(.{ .name = b.fmt("test-{s}", .{part.name}), .root_module = Make.from(b, main, .{ .target = target, .optimize = optimize, .link_libc = true }, zui, part, made), .filters = filters });
+        const tests = b.addTest(.{ .name = b.fmt("test-{s}", .{part.name}), .root_module = Make.from(b, main, true, .{ .target = target, .optimize = optimize, .link_libc = true }, zui, part, capture, made), .filters = filters });
         const run = b.addRunArtifact(tests);
         b.step(b.fmt("test-{s}", .{part.name}), b.fmt("Run the tests of {s}", .{part.name})).dependOn(&run.step);
         all.dependOn(&run.step);
 
         if (part.bench) {
-            const bench = b.addExecutable(.{ .name = b.fmt("bench-{s}", .{part.name}), .root_module = Make.from(b, "bench.zig", options, zui, part, made) });
+            const bench = b.addExecutable(.{ .name = b.fmt("bench-{s}", .{part.name}), .root_module = Make.from(b, "bench.zig", false, options, zui, part, capture, made) });
             bench.root_module.addImport(part.name, module.*);
             const measure = b.addRunArtifact(bench);
             measure.addPassthruArgs();
@@ -84,7 +99,7 @@ pub fn build(b: *std.Build) void {
         }
 
         if (!part.program) continue;
-        const exe = b.addExecutable(.{ .name = b.fmt("ryo-{s}", .{part.name}), .root_module = Make.from(b, "main.zig", options, zui, part, made) });
+        const exe = b.addExecutable(.{ .name = b.fmt("ryo-{s}", .{part.name}), .root_module = Make.from(b, "main.zig", false, options, zui, part, capture, made) });
         exe.root_module.addImport(part.name, module.*);
         exe.pie = true;
         b.installArtifact(exe);
@@ -92,7 +107,7 @@ pub fn build(b: *std.Build) void {
         // It compiles, too.
         run.step.dependOn(&exe.step);
         for (part.others) |word| {
-            const other = b.addExecutable(.{ .name = b.fmt("ryo-{s}.{s}", .{ part.name, word }), .root_module = Make.from(b, b.fmt("main_{s}.zig", .{word}), options, zui, part, made) });
+            const other = b.addExecutable(.{ .name = b.fmt("ryo-{s}.{s}", .{ part.name, word }), .root_module = Make.from(b, b.fmt("main_{s}.zig", .{word}), false, options, zui, part, capture, made) });
             other.root_module.addImport(part.name, module.*);
             other.pie = true;
             b.installArtifact(other);

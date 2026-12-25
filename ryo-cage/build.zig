@@ -58,6 +58,16 @@ pub fn build(b: *std.Build) void {
     spin.root_module.addImport("zui", module.import_table.get("zui").?);
     b.step("spin", "Build the app that never rests").dependOn(&b.addInstallArtifact(spin, .{}).step);
 
+    // Stands in for the panel, and lets ryo-cast film: for trying it, and for measuring (scripts/film.sh).
+    const film = b.addExecutable(.{ .name = "film", .root_module = b.createModule(.{
+        .root_source_file = b.path("scripts/film.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    }) });
+    for ([_][]const u8{ "zui", "more" }) |name| film.root_module.addImport(name, module.import_table.get(name).?);
+    b.step("film", "Build what stands in for the panel for a film").dependOn(&b.addInstallArtifact(film, .{}).step);
+
     // The mouse pointer as a cursor theme, for apps that draw it themselves.
     const flick = b.createModule(.{ .root_source_file = b.path("src/flick.zig"), .target = target, .optimize = optimize });
     const write_flick = b.addRunArtifact(b.addExecutable(.{ .name = "flick", .root_module = flick }));

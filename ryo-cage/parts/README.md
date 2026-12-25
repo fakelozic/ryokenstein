@@ -25,6 +25,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`sound`](sound) | How loud everything is, through which device, and what is playing. | `ryo-sound` (PipeWire, PulseAudio), `ryo-sound.alsa` (no sound server) |
 | [`chime`](chime) | Plays one short sound. It ends when nobody asks for one any more. | `ryo-chime` (libcanberra) |
 | [`music`](music) | Which song is playing, and stops it or goes on. It ends when nobody listens. | `ryo-music` (MPRIS) |
+| [`cast`](cast) | Passes one film, of the screen or of one window, on to PipeWire, where calls and recorders get it. The panel starts one for each, once the person said yes. | `ryo-cast` (PipeWire, GBM) |
 | [`tray`](tray) | Which apps go on in the background, their icons and their menus. | `ryo-tray` |
 
 ## How they fit together

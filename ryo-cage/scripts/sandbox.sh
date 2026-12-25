@@ -3,6 +3,7 @@
 # no sound, no session bus. CARD=1 lets it use the graphics card, only for drawing.
 # NAMES=1 shows it the apps and icons of this account, to look at.
 # NET=1 lets it use the network.
+# SET="A=b C=d" are variables for whatever runs in there.
 # Usage: scripts/sandbox.sh OUT_DIR [ryo-cage options] -- APP...
 #   Inside, OUT_DIR is /out, and the installed apps are on the PATH.
 set -eu
@@ -24,6 +25,8 @@ if [ -n "${NAMES:-}" ]; then
 fi
 [ -n "${NET:-}" ] && card+=(--share-net --ro-bind /sys/class/net /sys/class/net --ro-bind-try /run/systemd/resolve /run/systemd/resolve)
 [ -d /opt/helium ] && card+=(--ro-bind /opt/helium /opt/helium)
+set=()
+for v in ${SET:-}; do set+=(--setenv "${v%%=*}" "${v#*=}"); done
 # A core limit of 1 keeps a crash in here from the desktop's crash reporter.
 exec prlimit --core=1:1 -- bwrap --die-with-parent --unshare-all --new-session \
   --ro-bind /usr /usr --ro-bind /etc /etc \
@@ -32,5 +35,5 @@ exec prlimit --core=1:1 -- bwrap --die-with-parent --unshare-all --new-session \
   --dir /sandbox --perms 0700 --dir /sandbox/run --dir /sandbox/home/Music \
   --ro-bind "$HOME/.local/bin" /apps --ro-bind "${RYO_CAGE:-$root/zig-out/bin/ryo-cage}" /ryo-cage --bind "$out" /out \
   --clearenv --setenv PATH /apps:/usr/bin --setenv LANG C.UTF-8 --setenv HOME /sandbox/home \
-  --setenv XDG_DATA_DIRS /out/share:/usr/local/share:/usr/share --setenv XDG_RUNTIME_DIR /sandbox/run --setenv WAYLAND_DEBUG "${WAYLAND_DEBUG:-}" --chdir /sandbox \
+  --setenv XDG_DATA_DIRS /out/share:/usr/local/share:/usr/share --setenv XDG_RUNTIME_DIR /sandbox/run --setenv WAYLAND_DEBUG "${WAYLAND_DEBUG:-}" --chdir /sandbox "${set[@]}" \
   /ryo-cage "$@"
