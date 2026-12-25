@@ -1,6 +1,7 @@
 //! `zig build -Doptimize=safe` builds ryo-panel, ryo-settings and ryo-lock into zig-out/bin, `zig build test` runs every
 //! test (`test-settings` and `test-lock` only those of one), `zig build shots -- DIR`, `settings-shots -- DIR` and
-//! `lock-shots -- DIR` draw every scene of theirs into DIR, without a screen.
+//! `lock-shots -- DIR` draw every scene of theirs into DIR, without a screen. A test that says something looks different:
+//! src/looks.zig.
 
 const std = @import("std");
 const zui_build = @import("zui");
@@ -68,6 +69,9 @@ pub fn build(b: *std.Build) void {
     const skip = b.option(bool, "skip-scenes", "Leave out the tests that play every scene") orelse false;
     const options = b.addOptions();
     options.addOption(bool, "skip_scenes", skip);
+    // How everything looks (src/looks.zig), and what may be different from now on.
+    options.addOption([]const u8, "looks", b.root.joinString(b.allocator, "looks") catch @panic("OOM"));
+    const meant = b.option([]const u8, "meant", "Parts that were meant to look different: names from the tests' list, @scene, or all") orelse "";
     module.addOptions("options", options);
     shots.root_module.addOptions("options", options);
     settings.addOptions("options", options);
@@ -75,16 +79,26 @@ pub fn build(b: *std.Build) void {
     lock.addOptions("options", options);
     lock_shots.root_module.addOptions("options", options);
     const step = b.step("test", "Run every test, and build the program");
-    step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module, .filters = filters })).step);
+    step.dependOn(&looked(b, b.addRunArtifact(b.addTest(.{ .root_module = module, .filters = filters })), "looks/panel.txt", meant).step);
     step.dependOn(&exe.step);
 
     const settings_step = b.step("test-settings", "Run the tests of Settings, and build it");
-    settings_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "settings-test", .root_module = settings, .filters = filters })).step);
+    settings_step.dependOn(&looked(b, b.addRunArtifact(b.addTest(.{ .name = "settings-test", .root_module = settings, .filters = filters })), "looks/settings.txt", meant).step);
     settings_step.dependOn(&settings_exe.step);
     step.dependOn(settings_step);
 
     const lock_step = b.step("test-lock", "Run the tests of the lock screen, and build it");
-    lock_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "lock-test", .root_module = lock, .filters = filters })).step);
+    lock_step.dependOn(&looked(b, b.addRunArtifact(b.addTest(.{ .name = "lock-test", .root_module = lock, .filters = filters })), "looks/lock.txt", meant).step);
     lock_step.dependOn(&lock_exe.step);
     step.dependOn(lock_step);
+}
+
+/// A run of tests that compares how things look with what `file` says.
+fn looked(b: *std.Build, run: *std.Build.Step.Run, file: []const u8, meant: []const u8) *std.Build.Step.Run {
+    run.addFileInput(b.path(file));
+    if (meant.len > 0) {
+        run.setEnvironmentVariable("RYO_MEANT", meant);
+        run.has_side_effects = true;
+    }
+    return run;
 }

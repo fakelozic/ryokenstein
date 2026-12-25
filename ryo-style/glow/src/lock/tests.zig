@@ -325,15 +325,23 @@ test "beside the name: their picture, or the letter if they have none" {
     try t.expectEqual(letter, try Look.red(&p));
 }
 
-test "every scene is drawn, and only what changed is drawn again" {
+test "every scene is drawn, and only what changed is drawn again, and all looks as it did" {
+    const looks = @import("../looks.zig");
+    var all: looks.Looks = .init(t.allocator);
+    defer all.deinit();
     for (&scenes.scenes) |*s| {
+        var names: looks.Names = undefined;
+        all.listen(&names);
+        defer names.deinit();
         var p: Play = undefined;
         try p.init(t.allocator, s.size, s.scale, s.choices);
         defer p.deinit();
         p.h.check_every_frame = true;
         try s.run(&p);
         try t.expect(!p.open);
+        try all.add(s.name, "", &p.h.ui.list, s.scale);
     }
+    try all.check("lock.txt");
 }
 
 test "at rest nothing is drawn, and only the light is waited for" {

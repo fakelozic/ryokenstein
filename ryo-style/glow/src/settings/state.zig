@@ -1100,8 +1100,6 @@ pub const Settings = struct {
         s.change(p);
     }
 
-    /// The colours "Solid colour" can have. The first is the design's.
-
     /// Whose wallpaper is chosen here: the lock screen's on its page, and in the other window as it says there.
     pub fn forLock(s: *const Settings) bool {
         return if (s.window == .walls) s.for_lock else s.page == .lock;

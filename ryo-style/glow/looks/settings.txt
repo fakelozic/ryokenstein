@@ -1,0 +1,1812 @@
+accelerate#0 1005,304,1041,325 c04938cb mouse@dark
+accelerate#0 1005,304,1041,325 2ecd0892 mouse@solid
+add#0 812,14,950,50 d2cbd976 walls-keys@dark
+add#0 812,14,950,50 a638445d walls-keys@solid
+add#0 583,16,668,48 a267bee5 walls-lock@dark walls-none@dark walls-solid@dark
+add#0 583,16,668,48 1336b85e walls-lock@solid walls-none@solid walls-solid@solid
+add#0 1134,16,1268,48 3c26d7a8 walls-mine@dark walls@dark
+add#0 1134,16,1268,48 f27732b3 walls-mine@solid walls@solid
+after#0 959,1016,975,1032 358da704 large@dark
+after#0 959,1016,975,1032 68f435fc large@solid
+alarm_sound#0 359,304,509,322 28d3b0ff narrow-sound@dark
+alarm_sound#0 359,304,509,322 3b584553 narrow-sound@solid
+alarm_sound#0 731,285,971,303 867b631c sound@dark
+alarm_sound#0 731,285,971,303 7b1ce1a8 sound@solid
+all#0 925,383,1041,413 162b815b lock-own@dark
+all#0 925,383,1041,413 da062568 lock-own@solid
+all#0 925,368,1041,398 331303d0 look@dark plain@dark ring-choice@dark ring@dark
+all#0 925,368,1041,398 c1737ee1 look@solid plain@solid ring-choice@solid ring@solid
+all#0 463,337,579,367 a5d03920 narrow-lock@dark
+all#0 463,337,579,367 74b51f2e narrow-lock@solid
+all#0 463,332,579,362 5811b432 narrow@dark
+all#0 463,332,579,362 22964547 narrow@solid
+all#0 598,350,714,380 410457fe w740@dark
+all#0 598,350,714,380 e07f6dd7 w740@solid
+all#0 636,327,752,357 fa021abb w780@dark
+all#0 636,327,752,357 97090636 w780@solid
+back 275,10,291,26 faff894d apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+back 275,10,291,26 7108b012 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+back 275,10,291,26 5dd8fe70 look@dark
+back 275,10,291,26 9dfff064 look@solid
+back 59,10,75,26 1b0bcfa2 narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+back 59,10,75,26 7d0e101a narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+back 61,10,77,26 7e9a725f narrow-search@dark
+back 61,10,77,26 ceff2fd2 narrow-search@solid
+back 66,10,82,26 db67f738 w740@dark
+back 66,10,82,26 da0a0757 w740@solid
+back 264,10,280,26 560e7fd7 w780@dark
+back 264,10,280,26 3784f47f w780@solid
+before#0 824,1011,937,1038 8ed39c88 large@dark
+before#0 824,1011,937,1038 f53acef6 large@solid
+bluetooth#0 1005,117,1041,138 b3a9b712 bt@dark
+bluetooth#0 1005,117,1041,138 b5013f22 bt@solid
+brand 290,98,1041,207 53205458 info@dark typing@dark
+brand 290,98,1041,207 4f159262 info@solid typing@solid
+brightness#0 731,507,971,525 5c5146a1 displays@dark keep@dark screen@dark
+brightness#0 731,507,971,525 1315ed4b displays@solid keep@solid screen@solid
+button#0 797,354,1041,395 6747b4db power@dark
+button#0 797,354,1041,395 f5848e08 power@solid
+choice#0 818,301,914,327 eba0acaa fonts@dark
+choice#0 818,301,914,327 b78c9209 fonts@solid
+choice#0 818,311,872,337 ae28a596 open-list@dark
+choice#0 818,311,872,337 e22b5a87 open-list@solid
+choice#1 813,331,1037,361 32df11f7 fonts@dark
+choice#1 813,331,1037,361 9bec5814 fonts@solid
+choice#1 818,343,888,369 894dc918 open-list@dark
+choice#1 818,343,888,369 1d4bca08 open-list@solid
+choice#2 818,365,893,391 fd28545f fonts@dark
+choice#2 818,365,893,391 2fbe974c fonts@solid
+choice#2 813,373,1037,403 0440ed40 open-list@dark
+choice#2 813,373,1037,403 29f36fb2 open-list@solid
+choice#201 818,217,870,243 b43926fc long-list@dark
+choice#201 818,217,870,243 ff256f01 long-list@solid
+choice#202 818,249,877,275 c4c7861a long-list@dark
+choice#202 818,249,877,275 a94ce95d long-list@solid
+choice#203 818,281,866,307 2385c67a long-list@dark
+choice#203 818,281,866,307 a91ab249 long-list@solid
+choice#204 818,313,884,339 7e802d3e long-list@dark
+choice#204 818,313,884,339 3a2fb4d6 long-list@solid
+choice#205 818,345,858,371 e444113b long-list@dark
+choice#205 818,345,858,371 8e74163d long-list@solid
+choice#206 818,377,890,403 d509abd2 long-list@dark
+choice#206 818,377,890,403 95702ab7 long-list@solid
+choice#207 813,407,1037,437 79d2cce5 long-list@dark
+choice#207 813,407,1037,437 ce80f8b2 long-list@solid
+choice#208 818,441,884,467 fdb2b517 long-list@dark
+choice#208 818,441,884,467 b132d4f5 long-list@solid
+choice#209 818,473,863,499 9af45027 long-list@dark
+choice#209 818,473,863,499 1dbbd1c0 long-list@solid
+choice#210 818,505,875,531 6e746f8c long-list@dark
+choice#210 818,505,875,531 9bf5b82b long-list@solid
+choice#211 818,537,919,563 8f9698f7 long-list@dark
+choice#211 818,537,919,563 521a2212 long-list@solid
+choice#212 818,569,896,595 a9a19336 long-list@dark
+choice#212 818,569,896,595 ef667dcf long-list@solid
+choice#213 818,601,905,627 f5d8d838 long-list@dark
+choice#213 818,601,905,627 f33592dd long-list@solid
+choice#3 818,397,897,423 1803b05d fonts@dark
+choice#3 818,397,897,423 8f19aabb fonts@solid
+clear 217,54,233,70 caf54de2 found@dark nothing@dark
+clear 217,54,233,70 2e23a731 found@solid nothing@solid
+clear 605,54,621,70 bd043713 narrow-search@dark
+clear 605,54,621,70 f4b498be narrow-search@solid
+clear 343,23,359,39 5e323fe2 walls-none@dark
+clear 343,23,359,39 2e63ddec walls-none@solid
+clip_clear#0 972,392,1041,424 16db83a8 clip-clear@dark clip-off@dark clip@dark
+clip_clear#0 972,392,1041,424 7f0058b7 clip-clear@solid clip-off@solid clip@solid
+clip_most#0 889,161,1041,202 2e0c475e clip-clear@dark clip@dark
+clip_most#0 889,161,1041,202 c59e59fd clip-clear@solid clip@solid
+clip_most#0 889,161,1041,202 95e5e6d6 clip-off@dark
+clip_most#0 889,161,1041,202 08748ed7 clip-off@solid
+clip_on#0 1005,117,1041,138 b3a9b712 clip-clear@dark clip@dark
+clip_on#0 1005,117,1041,138 b5013f22 clip-clear@solid clip@solid
+clip_on#0 1005,117,1041,138 69383568 clip-off@dark
+clip_on#0 1005,117,1041,138 3fecb0f5 clip-off@solid
+clip_pictures#0 1005,216,1041,237 1d556149 clip-clear@dark clip@dark
+clip_pictures#0 1005,216,1041,237 fb120395 clip-clear@solid clip@solid
+clip_pictures#0 1005,216,1041,237 42fc42ba clip-off@dark
+clip_pictures#0 1005,216,1041,237 87a9df63 clip-off@solid
+clip_secrets#0 1005,314,1041,335 39b95556 clip-clear@dark clip@dark
+clip_secrets#0 1005,314,1041,335 f3a5270e clip-clear@solid clip@solid
+clip_secrets#0 1005,314,1041,335 269d5292 clip-off@dark
+clip_secrets#0 1005,314,1041,335 5ce82375 clip-off@solid
+clip_stay#0 1005,262,1041,283 746d7fc9 clip-clear@dark clip@dark
+clip_stay#0 1005,262,1041,283 4ef73fd7 clip-clear@solid clip@solid
+clip_stay#0 1005,262,1041,283 b13b8b6d clip-off@dark
+clip_stay#0 1005,262,1041,283 39506c8a clip-off@solid
+clock#0 394,964,579,1005 90b6bca4 narrow-panel@dark
+clock#0 394,964,579,1005 8cc08e2f narrow-panel@solid
+clock#0 856,972,1041,1013 eabad005 off@dark panel@dark
+clock#0 856,972,1041,1013 6b8dd1cf off@solid panel@solid
+close 1050,10,1066,26 63576cb5 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+close 1050,10,1066,26 a987d987 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+close 570,10,586,26 05845788 narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+close 570,10,586,26 99b89eb8 narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+close 610,10,626,26 74634c44 narrow-search@dark
+close 610,10,626,26 3d648e46 narrow-search@solid
+close 710,10,726,26 28bd20b1 w740@dark
+close 710,10,726,26 f842f9a6 w740@solid
+close 750,10,766,26 e2465b48 w780@dark
+close 750,10,766,26 e9956f6a w780@solid
+close 964,23,980,39 bc3e1427 walls-keys@dark
+close 964,23,980,39 ecfb2597 walls-keys@solid
+close 684,23,700,39 cbcafc61 walls-lock@dark walls-none@dark walls-solid@dark
+close 684,23,700,39 06961f28 walls-lock@solid walls-none@solid walls-solid@solid
+close 1284,23,1300,39 8e0e6571 walls-mine@dark walls@dark
+close 1284,23,1300,39 5453035f walls-mine@solid walls@solid
+colour#0 669,299,815,331 8e1724aa look@dark plain@dark ring-choice@dark ring@dark
+colour#0 669,299,815,331 03cd7fb6 look@solid plain@solid ring-choice@solid ring@solid
+colour#0 207,263,353,295 adcc2447 narrow@dark
+colour#0 207,263,353,295 98f1558c narrow@solid
+colour#0 342,281,488,313 c3c2b3ee w740@dark
+colour#0 342,281,488,313 3dde5ccd w740@solid
+colour#0 380,258,526,290 91c67584 w780@dark
+colour#0 380,258,526,290 00c8f795 w780@solid
+colour#1 821,299,949,331 d772e762 look@dark plain@dark ring-choice@dark ring@dark
+colour#1 821,299,949,331 a2696a87 look@solid plain@solid ring-choice@solid ring@solid
+colour#1 359,263,487,295 dcea8cbd narrow@dark
+colour#1 359,263,487,295 ad6495d4 narrow@solid
+colour#1 494,281,622,313 c1d48678 w740@dark
+colour#1 494,281,622,313 b43267ae w740@solid
+colour#1 532,258,660,290 f78473ed w780@dark
+colour#1 532,258,660,290 fa562df9 w780@solid
+colour#2 955,299,1041,331 6c9320f4 look@dark plain@dark ring-choice@dark ring@dark
+colour#2 955,299,1041,331 08e735f3 look@solid plain@solid ring-choice@solid ring@solid
+colour#2 493,263,579,295 3068dbf1 narrow@dark
+colour#2 493,263,579,295 cd7bd12a narrow@solid
+colour#2 628,281,714,313 1a6122ab w740@dark
+colour#2 628,281,714,313 0ec8b7bb w740@solid
+colour#2 666,258,752,290 b57eec8a w780@dark
+colour#2 666,258,752,290 d00aa96a w780@solid
+count#0 730,613,746,642 340a395c shining@dark wins@dark
+count#0 730,613,746,642 05ffa316 shining@solid wins@solid
+count#0 730,613,746,642 3505eb9b tall@dark
+count#0 730,613,746,642 6729aec9 tall@solid
+count#1 760,613,779,642 500e51ef shining@dark wins@dark
+count#1 760,613,779,642 62464e5e shining@solid wins@solid
+count#1 760,613,779,642 6841357b tall@dark
+count#1 760,613,779,642 f36a3693 tall@solid
+count#2 792,613,812,642 1c2a76cf shining@dark wins@dark
+count#2 792,613,812,642 e56e11a4 shining@solid wins@solid
+count#2 792,613,812,642 3a2079b9 tall@dark
+count#2 792,613,812,642 3babf45a tall@solid
+count#3 824,613,844,642 9127f25c shining@dark wins@dark
+count#3 824,613,844,642 3951dbbb shining@solid wins@solid
+count#3 824,613,844,642 123422b1 tall@dark
+count#3 824,613,844,642 03f62725 tall@solid
+count#4 857,613,876,642 7f013e7b shining@dark wins@dark
+count#4 857,613,876,642 452887ab shining@solid wins@solid
+count#4 857,613,876,642 1943bf4e tall@dark
+count#4 857,613,876,642 f54af1e7 tall@solid
+count#5 883,611,913,643 dd914ff1 shining@dark wins@dark
+count#5 883,611,913,643 77974a87 shining@solid wins@solid
+count#5 883,611,913,643 5b8f9a4b tall@dark
+count#5 883,611,913,643 a3a6e31a tall@solid
+count#6 921,613,940,642 6ae89927 shining@dark wins@dark
+count#6 921,613,940,642 0971220a shining@solid wins@solid
+count#6 921,613,940,642 c379c8bc tall@dark
+count#6 921,613,940,642 22b6c10b tall@solid
+count#7 952,613,972,642 769fcdfa shining@dark wins@dark
+count#7 952,613,972,642 12b16ad7 shining@solid wins@solid
+count#7 952,613,972,642 e9392bc2 tall@dark
+count#7 952,613,972,642 5936d01e tall@solid
+count#8 984,613,1004,642 794a1489 shining@dark wins@dark
+count#8 984,613,1004,642 5baf31d8 shining@solid wins@solid
+count#8 984,613,1004,642 7f1b7bdb tall@dark
+count#8 984,613,1004,642 d13df69c tall@solid
+count#9 1013,613,1039,642 bd7f90c4 shining@dark wins@dark
+count#9 1013,613,1039,642 085e903e shining@solid wins@solid
+count#9 1013,613,1039,642 afaf79a9 tall@dark
+count#9 1013,613,1039,642 01f9ce9c tall@solid
+crumb#0 284,50,414,84 2cc43ebe effects@dark fonts@dark panel-icons@dark type@dark
+crumb#0 284,50,414,84 a7e7ac41 effects@solid fonts@solid panel-icons@solid type@solid
+crumb#0 284,50,393,84 75dcdcd6 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+crumb#0 284,50,393,84 2f87d64f keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+crumb#0 284,50,384,84 f94f065f password-wrong@dark password@dark wifi-on@dark wired@dark wireless@dark
+crumb#0 284,50,384,84 04b01103 password-wrong@solid password@solid wifi-on@solid wired@solid wireless@solid
+crumb#0 284,50,357,84 9ea43a51 startup@dark
+crumb#0 284,50,357,84 e0537767 startup@solid
+crumb#0 284,50,359,84 fca4e048 tray@dark
+crumb#0 284,50,359,84 dd2066b0 tray@solid
+dark#0 809,216,1041,248 33fa74b9 power@dark
+dark#0 809,216,1041,248 b7874b97 power@solid
+date#0 543,835,579,856 9efa79ae narrow-panel@dark
+date#0 543,835,579,856 5682fc8f narrow-panel@solid
+date#0 1005,843,1041,864 f434bd51 off@dark
+date#0 1005,843,1041,864 41d18be7 off@solid
+date#0 1005,843,1041,864 7ef795ea panel@dark
+date#0 1005,843,1041,864 361bac48 panel@solid
+delay#0 731,275,971,293 03161730 keys@dark
+delay#0 731,275,971,293 a58620fb keys@solid
+demo#0 985,218,1041,250 0b23170a effects@dark
+demo#0 985,218,1041,250 2459e6f9 effects@solid
+device 946,222,1041,254 bf2bd691 bt@dark
+device 946,282,1041,314 0b8e9b9c bt@dark
+device 963,342,1041,374 a3800ed1 bt@dark
+device 946,222,1041,254 7d6f855e bt@solid
+device 946,282,1041,314 addacc8a bt@solid
+device 963,342,1041,374 1301c4aa bt@solid
+dialog 0,0,1080,820 06dafd93 clip-clear@dark keep@dark keys-pressed@dark new-keys@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark
+dialog 0,0,1080,820 4ad4b9ec clip-clear@solid keep@solid keys-pressed@solid new-keys@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid
+displays 290,98,1041,302 26a6e4a7 displays@dark keep@dark screen@dark
+displays 290,98,1041,302 64daa5b2 displays@solid keep@solid screen@solid
+dns#0 809,325,1041,357 612cc00a net@dark
+dns#0 809,325,1041,357 77adbb00 net@solid
+dock_grow#0 359,471,509,489 79a42135 narrow-panel@dark
+dock_grow#0 359,471,509,489 e0e71152 narrow-panel@solid
+dock_grow#0 731,498,971,516 524e8a3c off@dark panel@dark
+dock_grow#0 731,498,971,516 d1b82929 off@solid panel@solid
+dock_show#0 344,327,579,368 7ddb1cf1 narrow-panel@dark
+dock_show#0 344,327,579,368 02964aa7 narrow-panel@solid
+dock_show#0 806,364,1041,405 ea19b27c off@dark panel@dark
+dock_show#0 806,364,1041,405 838ad6ad off@solid panel@solid
+dock_size#0 359,414,509,432 b226f6af narrow-panel@dark
+dock_size#0 359,414,509,432 d7e085f4 narrow-panel@solid
+dock_size#0 731,441,971,459 d951776f off@dark panel@dark
+dock_size#0 731,441,971,459 ad551745 off@solid panel@solid
+done#0 1866,20,1900,54 d6015e18 large@dark large@solid
+double#0 731,359,971,377 953b855d mouse@dark
+double#0 731,359,971,377 3b73baa4 mouse@solid
+edge 0,0,1080,820 7616ab3c apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark time@dark tray@dark type@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+edge 0,0,1080,820 9ba22645 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid time@solid tray@solid type@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+edge 0,0,600,480 ccef19c8 narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+edge 0,0,600,480 a3836ddf narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+edge 0,0,640,700 3bbe26dd narrow-search@dark
+edge 0,0,640,700 96bc25e6 narrow-search@solid
+edge 0,0,740,814 a8ba3562 w740@dark
+edge 0,0,740,814 ae80af1a w740@solid
+edge 0,0,780,814 6b1cae8c w780@dark
+edge 0,0,780,814 3691c787 w780@solid
+edge 0,0,1000,640 e58229a1 walls-keys@dark
+edge 0,0,1000,640 3c0d7ce1 walls-keys@solid
+edge 0,0,720,480 6096ff92 walls-lock@dark walls-none@dark walls-solid@dark
+edge 0,0,720,480 726c8069 walls-lock@solid walls-none@solid walls-solid@solid
+edge 0,0,1320,900 ff1a9cf0 walls-mine@dark walls@dark
+edge 0,0,1320,900 c54d5484 walls-mine@solid walls@solid
+eye#0 678,374,698,394 303fc12c password-again@dark
+eye#0 678,374,698,394 459239ef password-again@solid
+eye#0 678,365,698,385 b377539a password-wrong@dark password@dark
+eye#0 678,365,698,385 cca9fd62 password-wrong@solid password@solid
+face#0 956,205,1041,237 d657749e own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+face#0 956,205,1041,237 4075795d own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+files#0 809,322,1041,354 3739e14c apps@dark open-list@dark
+files#0 809,322,1041,354 2bf41846 apps@solid open-list@solid
+film#0 809,430,1041,462 c2e484cf apps@dark open-list@dark
+film#0 809,430,1041,462 5d5b6921 apps@solid open-list@solid
+find#0 937,423,1041,455 bc785752 bt@dark
+find#0 937,423,1041,455 e7610287 bt@solid
+focus#0 873,393,1044,434 4e72bf6a shining@dark tall@dark wins@dark
+focus#0 873,393,1044,434 907b3f09 shining@solid tall@solid wins@solid
+font#0 809,258,1041,290 a00d71b6 fonts@dark
+font#0 809,258,1041,290 862745b4 fonts@solid
+font#0 809,258,1041,290 93734f25 panel-icons@dark type@dark
+font#0 809,258,1041,290 cc6599e7 panel-icons@solid type@solid
+forget#0 959,340,1041,372 ee0098e5 shining@dark tall@dark wins@dark
+forget#0 959,340,1041,372 bb4028fe shining@solid tall@solid wins@solid
+forward 305,10,321,26 2902255c apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+forward 305,10,321,26 a3fc30ef apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+forward 89,10,105,26 39c65a8f narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+forward 89,10,105,26 c53509db narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+forward 91,10,107,26 6ac24f3a narrow-search@dark
+forward 91,10,107,26 fb019fab narrow-search@solid
+forward 96,10,112,26 56b4409f w740@dark
+forward 96,10,112,26 b8a6aca8 w740@solid
+forward 294,10,310,26 35fbcbab w780@dark
+forward 294,10,310,26 92247092 w780@solid
+found 285,439,1046,500 208126dc shining@dark
+found 285,439,1046,500 19b19216 shining@solid
+go 544,385,706,421 fa7f7f33 clip-clear@dark
+go 544,385,706,421 bd8747fc clip-clear@solid
+go 544,404,706,440 5a2aaa69 keep@dark
+go 544,404,706,440 4ce4f9cc keep@solid
+go 544,399,706,435 792026f5 keys-pressed@dark
+go 544,399,706,435 4a2da06d keys-pressed@solid
+go 544,399,706,435 0b3c8f7f new-keys@dark
+go 544,399,706,435 3c46904a new-keys@solid
+go 544,424,706,460 84ea8c45 password-again@dark
+go 544,424,706,460 38bcc0e3 password-again@solid
+go 544,424,706,460 d7c5bd72 password-differs@dark password-now@dark
+go 544,424,706,460 f7a5f1f4 password-differs@solid password-now@solid
+go 544,415,706,451 de0264c5 password-wrong@dark password@dark
+go 544,415,706,451 dc8932e6 password-wrong@solid password@solid
+ground 0,0,1080,820 716f59a9 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark time@dark tray@dark type@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+ground 0,0,1080,820 8eaf2f5b apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid time@solid tray@solid type@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+ground 319,285,761,483 8bb50031 clip-clear@dark
+ground 319,285,761,483 23f13af3 clip-clear@solid
+ground 319,266,761,502 55b17e35 keep@dark
+ground 319,266,761,502 e6c2751c keep@solid
+ground 319,271,761,497 ea262c69 keys-pressed@dark new-keys@dark
+ground 319,271,761,497 7cafcbf9 keys-pressed@solid new-keys@solid
+ground 0,0,600,480 5576768f narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+ground 0,0,600,480 efce7b7c narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+ground 0,0,640,700 837e4a6d narrow-search@dark
+ground 0,0,640,700 a6f12119 narrow-search@solid
+ground 319,246,761,522 063e4033 password-again@dark password-differs@dark password-now@dark
+ground 319,246,761,522 6b3a6dd2 password-again@solid password-differs@solid password-now@solid
+ground 319,255,761,513 5de6448b password-wrong@dark password@dark
+ground 319,255,761,513 56d84fc6 password-wrong@solid password@solid
+ground 0,0,1080,1000 843c267b tall@dark
+ground 0,0,1080,1000 dd40df12 tall@solid
+ground 0,0,740,814 c149b44e w740@dark
+ground 0,0,740,814 25a89459 w740@solid
+ground 0,0,780,814 fc8c798a w780@dark
+ground 0,0,780,814 77a1eaea w780@solid
+ground 0,0,1000,640 1bc0b94b walls-keys@dark
+ground 0,0,1000,640 4c40883b walls-keys@solid
+ground 0,0,720,480 3706ac60 walls-lock@dark walls-none@dark walls-solid@dark
+ground 0,0,720,480 7cb81acd walls-lock@solid walls-none@solid walls-solid@solid
+ground 0,0,1320,900 04ed7197 walls-mine@dark walls@dark
+ground 0,0,1320,900 38818699 walls-mine@solid walls@solid
+ground#0 321,553,579,594 8a96f217 narrow-panel@dark
+ground#0 321,553,579,594 e8edf0aa narrow-panel@solid
+ground#0 783,570,1041,611 ed854305 off@dark panel@dark
+ground#0 783,570,1041,611 9570c453 off@solid panel@solid
+group 285,225,384,254 b9f26ddc apps@dark open-list@dark
+group 285,225,384,254 63f047c7 apps@solid open-list@solid
+group 285,583,432,612 c59f9814 bell@dark snack@dark
+group 285,583,432,612 975a6e3e bell@solid snack@solid
+group 285,177,376,205 d10f32ca bt@dark
+group 285,177,376,205 49e95061 bt@solid
+group 285,226,344,255 e5f5984e info@dark typing@dark
+group 285,547,348,575 43758693 info@dark typing@dark
+group 285,226,344,255 754fa725 info@solid typing@solid
+group 285,547,348,575 b3104ba6 info@solid typing@solid
+group 285,441,361,470 9b8c85bf keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+group 285,708,383,737 96ed7ce6 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+group 285,441,361,470 9366533b keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+group 285,708,383,737 3d22c285 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+group 285,225,371,254 7ab26198 keys@dark
+group 285,225,371,254 adef3573 keys@solid
+group 285,93,343,122 c8f16e62 lock-own@dark lock@dark
+group 285,563,335,591 b1d288ee lock-own@dark
+group 285,841,388,869 56416f67 lock-own@dark
+group 285,93,343,122 da2d40b1 lock-own@solid lock@solid
+group 285,563,335,591 b16a6a49 lock-own@solid
+group 285,841,388,869 c5b5eb8a lock-own@solid
+group 285,391,335,419 96b52ac6 lock@dark
+group 285,669,388,697 4095d3f3 lock@dark
+group 285,391,335,419 b45a1a70 lock@solid
+group 285,669,388,697 a9995b29 lock@solid
+group 285,93,335,122 9b6361af long-list@dark time@dark
+group 285,93,335,122 6197b43a long-list@solid time@solid
+group 285,96,335,125 6cb5071a look@dark plain@dark ring-choice@dark ring@dark
+group 285,96,335,125 0c0ad269 look@solid plain@solid ring-choice@solid ring@solid
+group 285,93,343,122 703b63d5 mouse@dark
+group 285,522,366,551 4d4da6be mouse@dark
+group 285,93,343,122 af7cd99f mouse@solid
+group 285,522,366,551 ebec9d7b mouse@solid
+group 69,93,127,122 bfeda4e5 narrow-lock@dark
+group 69,476,119,505 ef158576 narrow-lock@dark
+group 69,755,172,783 b53094f9 narrow-lock@dark
+group 69,93,127,122 2ddf7d29 narrow-lock@solid
+group 69,476,119,505 c25ad44d narrow-lock@solid
+group 69,755,172,783 d52fa822 narrow-lock@solid
+group 69,93,136,122 c1c9d21e narrow-panel@dark
+group 69,267,115,295 f059636b narrow-panel@dark
+group 69,631,178,659 9bf6f6d8 narrow-panel@dark
+group 69,1032,202,1060 787f18f8 narrow-panel@dark
+group 69,93,136,122 b204d2df narrow-panel@solid
+group 69,267,115,295 14bcf125 narrow-panel@solid
+group 69,631,178,659 85a0ec29 narrow-panel@solid
+group 69,1032,202,1060 7d5d048d narrow-panel@solid
+group 69,359,184,387 36a16d4d narrow-sound@dark
+group 69,571,128,600 fba97506 narrow-sound@dark
+group 69,736,115,765 0f8fea85 narrow-sound@dark
+group 69,359,184,387 8ba8ae14 narrow-sound@solid
+group 69,571,128,600 5c6a7d9d narrow-sound@solid
+group 69,736,115,765 668862a1 narrow-sound@solid
+group 69,96,119,125 57ba8524 narrow@dark
+group 69,96,119,125 178c431a narrow@solid
+group 285,283,437,311 2b973e6d net@dark
+group 285,283,437,311 650d83e4 net@solid
+group 285,93,352,122 e6ef3375 off@dark panel@dark
+group 285,313,331,341 652c319a off@dark panel@dark
+group 285,639,394,667 a61e852f off@dark panel@dark
+group 285,1040,418,1068 8d3765b2 off@dark panel@dark
+group 285,93,352,122 15a4afba off@solid panel@solid
+group 285,313,331,341 b350c1fc off@solid panel@solid
+group 285,639,394,667 37d7f867 off@solid panel@solid
+group 285,1040,418,1068 a8977244 off@solid panel@solid
+group 285,490,378,518 16dc2b7f own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+group 285,490,378,518 5f014d83 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+group 285,225,429,254 9242ba6c password-wrong@dark password@dark wifi-on@dark
+group 285,225,429,254 c7eae16c password-wrong@solid password@solid wifi-on@solid
+group 285,171,433,200 9628024a power@dark
+group 285,171,433,200 a0e3603c power@solid
+group 285,93,433,122 c01c83a5 shining@dark tall@dark wins@dark
+group 285,519,383,547 adcbcb6a shining@dark tall@dark wins@dark
+group 285,93,433,122 8dd892dc shining@solid tall@solid wins@solid
+group 285,519,383,547 0d62edb5 shining@solid tall@solid wins@solid
+group 285,340,400,368 23435a93 sound@dark
+group 285,552,344,581 d624a3c1 sound@dark
+group 285,717,331,746 32591ad3 sound@dark
+group 285,340,400,368 2bd98d4b sound@solid
+group 285,552,344,581 b3e22f9a sound@solid
+group 285,717,331,746 af44a35b sound@solid
+group 285,93,524,122 5e60cf92 startup@dark
+group 285,93,524,122 df9d4a10 startup@solid
+group 285,93,421,122 f094387f tray@dark
+group 285,93,421,122 b0a7b72f tray@solid
+group 76,96,126,125 bb2589a4 w740@dark
+group 76,96,126,125 4ad1a178 w740@solid
+group 274,96,324,125 6173b8b9 w780@dark
+group 274,96,324,125 375f6c4e w780@solid
+group 285,93,427,122 9418c063 wired@dark
+group 285,93,427,122 8565ba45 wired@solid
+group#0 1005,174,1041,195 e1d24a03 bell@dark snack@dark
+group#0 1005,174,1041,195 4530e367 bell@solid snack@solid
+hush 323,112,584,139 476dcb52 narrow-sound@dark
+hush 323,179,584,206 15fdbc25 narrow-sound@dark
+hush 323,245,584,272 892692ab narrow-sound@dark
+hush 323,404,584,431 d1bc1224 narrow-sound@dark
+hush 323,458,584,485 32c55964 narrow-sound@dark
+hush 323,512,584,539 99393483 narrow-sound@dark
+hush 323,836,584,863 b244f999 narrow-sound@dark
+hush 323,112,584,139 07c5fb5d narrow-sound@solid
+hush 323,179,584,206 ad065499 narrow-sound@solid
+hush 323,245,584,272 edac3784 narrow-sound@solid
+hush 323,404,584,431 d8ea7c32 narrow-sound@solid
+hush 323,458,584,485 a56b8fa8 narrow-sound@solid
+hush 323,512,584,539 cc8ba95c narrow-sound@solid
+hush 323,836,584,863 22b6ee8c narrow-sound@solid
+hush 695,112,1046,139 a9f590c1 sound@dark
+hush 695,169,1046,196 36e593c5 sound@dark
+hush 695,226,1046,253 e6dab077 sound@dark
+hush 695,385,1046,412 6a70cc80 sound@dark
+hush 695,439,1046,466 c7745c00 sound@dark
+hush 695,493,1046,520 d9622e59 sound@dark
+hush 695,817,1046,844 5f1bdffa sound@dark
+hush 695,112,1046,139 557cbec5 sound@solid
+hush 695,169,1046,196 ff541e6f sound@solid
+hush 695,226,1046,253 9ff6ab41 sound@solid
+hush 695,385,1046,412 2c44179e sound@solid
+hush 695,439,1046,466 a6270e91 sound@solid
+hush 695,493,1046,520 b062117d sound@solid
+hush 695,817,1046,844 2d05ca6c sound@solid
+icons#0 837,423,1041,464 a569d06a panel-icons@dark
+icons#0 837,423,1041,464 5c398143 panel-icons@solid
+in#0 359,840,509,858 7fc46844 narrow-sound@dark
+in#0 359,840,509,858 4575e6f7 narrow-sound@solid
+in#0 731,821,971,839 65629903 sound@dark
+in#0 731,821,971,839 2a0186ce sound@solid
+in_device#0 347,779,579,811 d8af188c narrow-sound@dark
+in_device#0 347,779,579,811 506b6c7d narrow-sound@solid
+in_device#0 809,760,1041,792 e0e457b6 sound@dark
+in_device#0 809,760,1041,792 15e224df sound@solid
+jump#10 290,103,1041,152 0b81051e net@dark
+jump#10 290,103,1041,152 b0124bf9 net@solid
+jump#19 280,152,1051,193 e5453086 keys@dark
+jump#19 280,152,1051,193 4ba4ba91 keys@solid
+jump#2 280,606,1051,646 92f177fe look@dark plain@dark ring-choice@dark ring@dark
+jump#2 280,606,1051,646 c4235c40 look@solid plain@solid ring-choice@solid ring@solid
+jump#2 64,530,589,570 9de99ca5 narrow@dark
+jump#2 64,530,589,570 ab7ccc1e narrow@solid
+jump#2 71,569,724,610 fd2f4999 w740@dark
+jump#2 71,569,724,610 f9589335 w740@solid
+jump#2 269,520,762,561 e534d53b w780@dark
+jump#2 269,520,762,561 e2f335dc w780@solid
+jump#3 280,659,1051,699 0ee08352 look@dark plain@dark ring-choice@dark ring@dark
+jump#3 280,659,1051,699 67c672d9 look@solid plain@solid ring-choice@solid ring@solid
+jump#3 64,583,589,623 eb44c5c9 narrow@dark
+jump#3 64,583,589,623 f3094a80 narrow@solid
+jump#3 71,622,724,663 9c36c63e w740@dark
+jump#3 71,622,724,663 9b133329 w740@solid
+jump#3 269,573,762,614 a12188c7 w780@dark
+jump#3 269,573,762,614 999d9e10 w780@solid
+jump#5 74,1077,579,1104 a0672358 narrow-panel@dark
+jump#5 74,1077,579,1104 5e7a891f narrow-panel@solid
+jump#5 290,1085,1041,1112 31200f5b off@dark panel@dark
+jump#5 290,1085,1041,1112 20599861 off@solid panel@solid
+jump#8 280,152,1051,193 e69a7e3c apps@dark open-list@dark
+jump#8 280,152,1051,193 9707713e apps@solid open-list@solid
+keep 1005,141,1041,162 ca2d3885 tray@dark
+keep 1005,196,1041,217 7500e703 tray@dark
+keep 1005,250,1041,271 91aa5642 tray@dark
+keep 1005,304,1041,325 56854683 tray@dark
+keep 1005,141,1041,162 6a9959a3 tray@solid
+keep 1005,196,1041,217 d65b3e54 tray@solid
+keep 1005,250,1041,271 4548f9ca tray@solid
+keep 1005,304,1041,325 9f571898 tray@solid
+keys#0 926,113,1037,138 b3c73f38 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#0 926,113,1037,138 b55baf2e keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#1 956,167,1037,193 b3ebe9e7 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#1 956,167,1037,193 00356275 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#2 909,221,1037,247 f0bc698d keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#2 909,221,1037,247 c39f71aa keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#3 955,275,1037,301 334b315a keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#3 955,275,1037,301 95107f37 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#4 957,329,1037,355 fd52f55d keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#4 957,329,1037,355 9d235e99 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#5 961,383,1037,409 ece15f62 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#5 961,383,1037,409 872f1bcf keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#6 907,487,1037,513 3e6b676f keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#6 907,487,1037,513 486fa3c3 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#7 909,542,1037,567 d8f8e02e keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#7 909,542,1037,567 f522b9c9 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#8 957,596,1037,621 03d34192 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#8 957,596,1037,621 273e1a6b keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+keys#9 895,650,1037,675 52744452 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+keys#9 895,650,1037,675 787cba23 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+known#0 1005,169,1041,190 89113508 password-wrong@dark password@dark wifi-on@dark
+known#0 1005,169,1041,190 5a224a22 password-wrong@solid password@solid wifi-on@solid
+known#0 1005,169,1041,190 fa8f568d wireless@dark
+known#0 1005,169,1041,190 8d4cc5a1 wireless@solid
+launcher#0 929,106,1041,147 41b5591e apps@dark open-list@dark
+launcher#0 929,106,1041,147 dea6fb2f apps@solid open-list@solid
+layout#0 809,109,1041,141 2b20c914 keys@dark
+layout#0 809,109,1041,141 46cd14b4 keys@solid
+lock_dark#0 809,883,1041,915 9a9488d5 lock-own@dark
+lock_dark#0 809,883,1041,915 8277ee84 lock-own@solid
+lock_dark#0 809,711,1041,743 01015fdd lock@dark
+lock_dark#0 809,711,1041,743 30cf3601 lock@solid
+lock_dark#0 347,797,579,829 d03dbf91 narrow-lock@dark
+lock_dark#0 347,797,579,829 c8598bfb narrow-lock@solid
+lock_messages#0 1005,665,1041,686 9c287f5e lock-own@dark
+lock_messages#0 1005,665,1041,686 d492ee81 lock-own@solid
+lock_messages#0 1005,493,1041,514 dd5d99dd lock@dark
+lock_messages#0 1005,493,1041,514 015f93e1 lock@solid
+lock_messages#0 543,579,579,600 4c9119c7 narrow-lock@dark
+lock_messages#0 543,579,579,600 44ba97b5 narrow-lock@solid
+lock_music#0 1005,781,1041,802 8b534b35 lock-own@dark
+lock_music#0 1005,781,1041,802 38680edd lock-own@solid
+lock_music#0 1005,609,1041,630 0ba46e88 lock@dark
+lock_music#0 1005,609,1041,630 ab9c209d lock@solid
+lock_music#0 543,695,579,716 f463d159 narrow-lock@dark
+lock_music#0 543,695,579,716 f63e0061 narrow-lock@solid
+lock_now#0 985,1015,1041,1047 5481a1a3 lock-own@dark
+lock_now#0 985,1015,1041,1047 3e6f2bf5 lock-own@solid
+lock_now#0 985,843,1041,875 b7bba620 lock@dark
+lock_now#0 985,843,1041,875 70412c14 lock@solid
+lock_now#0 523,929,579,961 af4d7684 narrow-lock@dark
+lock_now#0 523,929,579,961 51a3b752 narrow-lock@solid
+lock_previews#0 1005,721,1041,742 b3123e56 lock-own@dark
+lock_previews#0 1005,721,1041,742 eb959833 lock-own@solid
+lock_previews#0 1005,549,1041,570 7401bf83 lock@dark
+lock_previews#0 1005,549,1041,570 8e2fe6a7 lock@solid
+lock_previews#0 543,635,579,656 0160b499 narrow-lock@dark
+lock_previews#0 543,635,579,656 33357cf1 narrow-lock@solid
+lock_same#0 1005,334,1041,355 a8595501 lock-own@dark
+lock_same#0 1005,334,1041,355 7f637896 lock-own@solid
+lock_same#0 1005,334,1041,355 fdf7de0b lock@dark
+lock_same#0 1005,334,1041,355 ab3958a1 lock@solid
+lock_same#0 543,288,579,309 8340ba5f narrow-lock@dark
+lock_same#0 543,288,579,309 ae381867 narrow-lock@solid
+lock_seconds#0 1005,611,1041,632 a4a10dc8 lock-own@dark
+lock_seconds#0 1005,611,1041,632 8ad04e57 lock-own@solid
+lock_seconds#0 1005,438,1041,459 1496a880 lock@dark
+lock_seconds#0 1005,438,1041,459 123834c0 lock@solid
+lock_seconds#0 543,524,579,545 cf5325bb narrow-lock@dark
+lock_seconds#0 543,524,579,545 0fb3ce14 narrow-lock@solid
+lock_sleep#0 1005,943,1041,964 0f79e088 lock-own@dark
+lock_sleep#0 1005,943,1041,964 5b8d5fd7 lock-own@solid
+lock_sleep#0 1005,771,1041,792 4af82cc3 lock@dark
+lock_sleep#0 1005,771,1041,792 2534bfec lock@solid
+lock_sleep#0 543,857,579,878 c6893387 narrow-lock@dark
+lock_sleep#0 543,857,579,878 5455beb6 narrow-lock@solid
+loud#0 543,677,579,698 63fc3620 narrow-sound@dark
+loud#0 543,677,579,698 99acb9ba narrow-sound@solid
+loud#0 1005,658,1041,679 146bd3bd sound@dark
+loud#0 1005,658,1041,679 3350b38e sound@solid
+main#0 921,132,1041,173 05ac9810 mouse@dark
+main#0 921,132,1041,173 ab5afd31 mouse@solid
+maximize 1020,10,1036,26 95c336ae apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark time@dark tray@dark type@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+maximize 1020,10,1036,26 051b8487 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid time@solid tray@solid type@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+maximize 540,10,556,26 1b31b04c narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+maximize 540,10,556,26 fd3c07b4 narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+maximize 580,10,596,26 b943df23 narrow-search@dark
+maximize 580,10,596,26 5366c509 narrow-search@solid
+maximize 1020,10,1036,26 0e977552 tall@dark
+maximize 1020,10,1036,26 4c5a2d35 tall@solid
+maximize 680,10,696,26 21d1a6e0 w740@dark
+maximize 680,10,696,26 76e1dd2b w740@solid
+maximize 720,10,736,26 b796b2c4 w780@dark
+maximize 720,10,736,26 60c003dd w780@solid
+me 290,98,475,170 a967886c own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+me 290,98,475,170 73aff361 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+me_name#0 801,260,1041,292 3892b3d3 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+me_name#0 801,260,1041,292 079b08b1 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+memory#0 543,679,579,700 7acedfa5 narrow-panel@dark
+memory#0 543,679,579,700 8d24a356 narrow-panel@solid
+memory#0 1005,687,1041,708 38521630 off@dark
+memory#0 1005,687,1041,708 c8986d92 off@solid
+memory#0 1005,687,1041,708 2604be4b panel@dark
+memory#0 1005,687,1041,708 3470d597 panel@solid
+memory_as#0 361,720,579,761 f661ab90 narrow-panel@dark
+memory_as#0 361,720,579,761 46dffc6f narrow-panel@solid
+memory_as#0 823,728,1041,769 73df93a8 off@dark
+memory_as#0 823,728,1041,769 ea788e17 off@solid
+memory_as#0 823,728,1041,769 336ce70d panel@dark
+memory_as#0 823,728,1041,769 9f7cfcf9 panel@solid
+menu 786,274,1064,456 ef19c7db fonts@dark
+menu 786,274,1064,456 d46105ea fonts@solid
+menu 786,206,1064,644 264818e5 long-list@dark
+menu 786,206,1064,644 d9afa4f7 long-list@solid
+menu 786,284,1064,434 179d1944 open-list@dark
+menu 786,284,1064,434 42d57f01 open-list@solid
+message_sound#0 359,250,509,268 d4d01de3 narrow-sound@dark
+message_sound#0 359,250,509,268 118b3012 narrow-sound@solid
+message_sound#0 731,231,971,249 bee19308 sound@dark
+message_sound#0 731,231,971,249 a9415b52 sound@solid
+metered#0 1005,438,1041,459 3414359d wired@dark
+metered#0 1005,438,1041,459 13e7c309 wired@solid
+mini#0 285,393,664,567 86a99101 bell@dark snack@dark
+mini#0 285,393,664,567 4a4f15ad bell@solid snack@solid
+mini#0 285,132,531,297 4a303401 lock-own@dark
+mini#0 285,132,531,297 64b8c3c2 lock-own@solid
+mini#0 285,128,535,297 480c3581 lock@dark
+mini#0 285,128,535,297 822377c0 lock@solid
+mini#0 285,131,531,265 739fe38b look@dark plain@dark ring-choice@dark ring@dark
+mini#0 285,127,535,265 aea46fe3 look@solid plain@solid ring@solid
+mini#0 69,132,233,250 0fc10c6d narrow-lock@dark
+mini#0 69,132,233,250 9b168b9b narrow-lock@solid
+mini#0 69,128,237,250 6cc7af80 narrow-panel@dark
+mini#0 69,128,237,250 d0a9d456 narrow-panel@solid
+mini#0 69,127,233,229 4d0f9d74 narrow@dark
+mini#0 69,127,237,229 217be595 narrow@solid
+mini#0 285,128,535,297 3e000718 off@dark panel@dark
+mini#0 285,128,535,297 284876bc off@solid panel@solid
+mini#0 283,124,538,265 bf0f1e21 ring-choice@solid
+mini#0 285,128,663,306 79bc282b shining@dark tall@dark wins@dark
+mini#0 285,128,663,306 f23a2661 shining@solid tall@solid wins@solid
+mini#0 76,131,283,248 82ba1986 w740@dark
+mini#0 76,127,287,248 783a0333 w740@solid
+mini#0 274,126,427,225 e5a8320d w780@dark
+mini#0 274,126,431,225 2e6e39db w780@solid
+mini#1 668,389,1046,567 3ebbad2f bell@dark snack@dark
+mini#1 668,389,1046,567 a5d7b6cb bell@solid snack@solid
+mini#1 540,128,790,297 279e47ff lock-own@dark
+mini#1 540,128,790,297 c62d1c6f lock-own@solid
+mini#1 540,132,786,297 033675bd lock@dark
+mini#1 540,132,786,297 f81577a6 lock@solid
+mini#1 540,127,790,265 3b2371a0 look@dark plain@dark ring@dark
+mini#1 540,131,786,265 13bfca80 look@solid plain@solid ring-choice@solid ring@solid
+mini#1 242,128,410,250 8b99048c narrow-lock@dark
+mini#1 242,128,410,250 190f4d6f narrow-lock@solid
+mini#1 242,131,406,250 5d3751ce narrow-panel@dark
+mini#1 242,131,406,250 11f915fb narrow-panel@solid
+mini#1 242,127,410,229 e2af98ce narrow@dark
+mini#1 242,127,406,229 8a59f043 narrow@solid
+mini#1 540,132,786,297 d0b4af68 off@dark panel@dark
+mini#1 540,132,786,297 404c9be9 off@solid panel@solid
+mini#1 538,124,793,265 b1a6e114 ring-choice@dark
+mini#1 668,132,1041,306 9d9d6a9f shining@dark tall@dark wins@dark
+mini#1 668,132,1041,306 782b5777 shining@solid tall@solid wins@solid
+mini#1 292,127,502,248 b0f87940 w740@dark
+mini#1 292,131,498,248 74115bf2 w740@solid
+mini#1 436,126,594,225 ad979f65 w780@dark
+mini#1 436,126,590,225 2b74a23b w780@solid
+mini#2 795,132,1041,297 afbb6eb4 lock-own@dark lock@dark
+mini#2 795,132,1041,297 5bf6c2ce lock-own@solid lock@solid
+mini#2 795,131,1042,265 22543864 look@dark plain@dark ring-choice@dark ring@dark
+mini#2 795,131,1042,265 65b9315e look@solid plain@solid ring-choice@solid ring@solid
+mini#2 415,132,579,250 0be790d2 narrow-lock@dark
+mini#2 415,132,579,250 5cb84cf5 narrow-lock@solid
+mini#2 415,131,579,250 2d830587 narrow-panel@dark
+mini#2 415,131,579,250 628d1f44 narrow-panel@solid
+mini#2 411,127,588,229 f1d75165 narrow@dark
+mini#2 411,127,588,229 0465ae5a narrow@solid
+mini#2 795,132,1041,297 a4694b37 off@dark panel@dark
+mini#2 795,132,1041,297 7d6176c8 off@solid panel@solid
+mini#2 507,131,719,248 3a3e3ddc w740@dark
+mini#2 507,131,719,248 f0094527 w740@solid
+mini#2 594,126,762,225 198ef825 w780@dark
+mini#2 594,126,762,225 9fc9315f w780@solid
+minimize 990,10,1006,26 da5c20c6 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+minimize 990,10,1006,26 afcd5476 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+minimize 510,10,526,26 83908adf narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+minimize 510,10,526,26 7272a503 narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+minimize 550,10,566,26 2d97a075 narrow-search@dark
+minimize 550,10,566,26 e91c60d3 narrow-search@solid
+minimize 650,10,666,26 42091738 w740@dark
+minimize 650,10,666,26 ca9160ee w740@solid
+minimize 690,10,706,26 237ab0a3 w780@dark
+minimize 690,10,706,26 d3afcb13 w780@solid
+monitor#0 352,117,554,288 3a402403 displays@dark
+monitor#0 352,117,554,288 e85237d7 displays@solid
+monitor#0 569,121,763,288 db808853 keep@dark screen@dark
+monitor#0 569,121,763,288 4d3e5d6f keep@solid screen@solid
+monitor#1 593,121,737,288 887d3d2c displays@dark
+monitor#1 593,121,737,288 57f06891 displays@solid
+monitor#2 781,135,975,288 dee3f138 displays@dark
+monitor#2 781,135,975,288 7850a584 displays@solid
+mono#0 809,316,1041,348 ad93594c fonts@dark panel-icons@dark type@dark
+mono#0 809,316,1041,348 3dff3941 fonts@solid panel-icons@solid type@solid
+motion#0 802,106,1041,147 dd84b10c effects@dark
+motion#0 802,106,1041,147 31f893af effects@solid
+mute 1005,631,1041,652 d214cb95 bell@dark snack@dark
+mute 1005,686,1041,707 3fd3df8d bell@dark snack@dark
+mute 1005,740,1041,761 f965e975 bell@dark snack@dark
+mute 1005,631,1041,652 be701342 bell@solid snack@solid
+mute 1005,686,1041,707 8f3f13a1 bell@solid snack@solid
+mute 1005,740,1041,761 5b43c883 bell@solid snack@solid
+name#0 801,269,1041,301 a3bc8731 info@dark
+name#0 801,269,1041,301 043e7b68 info@solid
+name#0 801,269,1041,301 ff5859eb typing@dark
+name#0 801,269,1041,301 08f7ee28 typing@solid
+natural#0 1005,466,1041,487 d3584cdc mouse@dark
+natural#0 1005,466,1041,487 4cfb67d8 mouse@solid
+network 946,270,1041,302 f699e1d5 password-wrong@dark password@dark wifi-on@dark
+network 963,331,1041,363 8c94dbb2 password-wrong@dark password@dark wifi-on@dark
+network 963,391,1041,423 b69b1582 password-wrong@dark password@dark wifi-on@dark
+network 946,270,1041,302 6db742b0 password-wrong@solid password@solid wifi-on@solid
+network 963,331,1041,363 98d4a8b8 password-wrong@solid password@solid wifi-on@solid
+network 963,391,1041,423 3df60be6 password-wrong@solid password@solid wifi-on@solid
+no 374,385,536,421 99263fa0 clip-clear@dark
+no 374,385,536,421 4643f604 clip-clear@solid
+no 374,404,536,440 93f2cdf6 keep@dark
+no 374,404,536,440 1205457a keep@solid
+no 374,399,536,435 4bf5abff keys-pressed@dark new-keys@dark
+no 374,399,536,435 b479b492 keys-pressed@solid new-keys@solid
+no 374,424,536,460 3484bd4c password-again@dark password-differs@dark password-now@dark
+no 374,424,536,460 b2306763 password-again@solid password-differs@solid password-now@solid
+no 374,415,536,451 d173795a password-wrong@dark password@dark
+no 374,415,536,451 72c7faf1 password-wrong@solid password@solid
+no_password#0 1005,430,1041,451 4293a21d own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+no_password#0 1005,430,1041,451 4821ab8f own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+note#0 957,349,1041,381 38ea22ef bell@dark snack@dark
+note#0 957,349,1041,381 8b287713 bell@solid snack@solid
+nothing 285,113,709,140 bed90350 nothing@dark
+nothing 285,113,709,140 667e7027 nothing@solid
+nothing 233,87,486,115 da15b557 walls-none@dark
+nothing 233,87,486,115 dd7c27bd walls-none@solid
+open#0 825,160,1041,201 ecae98b8 effects@dark
+open#0 825,160,1041,201 72729c14 effects@solid
+out#0 359,116,509,134 f96a5cea narrow-sound@dark
+out#0 359,116,509,134 56ec37d9 narrow-sound@solid
+out#0 731,116,971,134 07c04002 sound@dark
+out#0 731,116,971,134 aa53d3db sound@solid
+out_device#0 347,614,579,646 3d84f1be narrow-sound@dark
+out_device#0 347,614,579,646 f28afc1a narrow-sound@solid
+out_device#0 809,595,1041,627 b1572e73 sound@dark
+out_device#0 809,595,1041,627 a16df0e4 sound@solid
+own_sound#0 359,183,509,201 d5562cf0 narrow-sound@dark
+own_sound#0 359,183,509,201 982ae32f narrow-sound@solid
+own_sound#0 731,174,971,192 d0d7c34f sound@dark
+own_sound#0 731,174,971,192 e4abe021 sound@solid
+page#0 19,95,143,124 36dd8a7b apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark power@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark typing@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#0 19,95,143,124 85801d45 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid power@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid typing@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#0 9,92,243,128 d0530cce effects@dark fonts@dark look@dark panel-icons@dark plain@dark ring-choice@dark ring@dark type@dark w780@dark
+page#0 9,92,243,128 66206a49 effects@solid fonts@solid look@solid panel-icons@solid plain@solid ring-choice@solid ring@solid type@solid w780@solid
+page#0 19,100,39,120 75084ff0 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark
+page#0 19,100,39,120 119913c7 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid
+page#0 9,92,47,128 89003099 narrow@dark w740@dark
+page#0 9,92,47,128 bc14317c narrow@solid w740@solid
+page#1 19,133,143,162 2977c2b4 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#1 19,133,143,162 d3e9a2ad apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#1 9,130,243,166 652c9c9a lock-own@dark lock@dark
+page#1 9,130,243,166 78b29281 lock-own@solid lock@solid
+page#1 9,130,47,166 cc1a8492 narrow-lock@dark
+page#1 9,130,47,166 8c60be6a narrow-lock@solid
+page#1 19,138,39,158 d7345f5b narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#1 19,138,39,158 b41f0d87 narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#12 19,336,124,365 e6bdb6d2 apps@dark bell@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#12 19,336,124,365 e88cacc2 apps@solid bell@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#12 9,333,243,369 aa17312d bt@dark
+page#12 9,333,243,369 00665bea bt@solid
+page#12 19,341,39,361 1710b5a8 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#12 19,341,39,361 81b5c268 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#13 19,374,102,403 c300c30b apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#13 19,374,102,403 3f234932 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#13 19,379,39,399 054437dd narrow-lock@dark narrow-panel@dark narrow-search@dark narrow@dark w740@dark
+page#13 19,379,39,399 1ee09f6d narrow-lock@solid narrow-panel@solid narrow-search@solid narrow@solid w740@solid
+page#13 9,371,47,407 a821e0fa narrow-sound@dark
+page#13 9,371,47,407 73b9b6c3 narrow-sound@solid
+page#13 9,371,243,407 7e74b26b sound@dark
+page#13 9,371,243,407 ae9733f0 sound@solid
+page#14 19,412,116,441 5373d0fd apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark effects@dark fonts@dark found@dark info@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#14 19,412,116,441 8a20da13 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid effects@solid fonts@solid found@solid info@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#14 9,409,243,445 456ab788 displays@dark keep@dark screen@dark
+page#14 9,409,243,445 af026575 displays@solid keep@solid screen@solid
+page#14 19,417,39,437 9e65433a narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#14 19,417,39,437 470b655d narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#15 19,450,233,491 15c0cfa3 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#15 19,450,233,491 be7af9d0 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#15 19,455,39,491 18aabfe6 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#15 19,455,39,491 01e552dd narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#15 9,447,243,491 6dea727b power@dark
+page#15 9,447,243,491 ba55390b power@solid
+page#16 19,501,146,530 ca7445cd apps@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#16 19,501,146,530 06786306 apps@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#16 9,498,243,534 cdbfa96d bell@dark snack@dark
+page#16 9,498,243,534 2a0ecf4e bell@solid snack@solid
+page#16 19,506,39,526 557ff382 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#16 19,506,39,526 a7f8c9a0 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#17 19,539,125,568 e47e48d3 apps@dark bell@dark bt@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#17 19,539,125,568 3473b5e7 apps@solid bell@solid bt@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#17 9,536,243,572 9985efed clip-clear@dark clip-off@dark clip@dark
+page#17 9,536,243,572 7c4a4aa1 clip-clear@solid clip-off@solid clip@solid
+page#17 19,544,39,564 8590e42c narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#17 19,544,39,564 2b18edd6 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#18 19,577,124,606 615c70dc apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#18 19,577,124,606 34f62d3d apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#18 9,574,243,610 fe67f37d keys-pressed@dark keys@dark new-keys@dark no-spaces@dark shortcuts@dark
+page#18 9,574,243,610 462602b5 keys-pressed@solid keys@solid new-keys@solid no-spaces@solid shortcuts@solid
+page#18 19,582,39,602 a99e0567 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#18 19,582,39,602 52d95047 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#20 19,615,233,656 8dad745e apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#20 19,615,233,656 c70ecf85 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#20 9,612,243,656 72301fa5 mouse@dark
+page#20 9,612,243,656 8c6dc1c8 mouse@solid
+page#20 19,620,39,656 6ba12237 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#20 19,620,39,656 caf6d451 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#21 19,666,98,695 9038e5eb apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark panel-icons@dark panel@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#21 19,666,98,695 ab09d7dc apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid panel-icons@solid panel@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#21 19,671,39,691 8aa5a3ff narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#21 19,671,39,691 a2b950ae narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#21 9,663,243,699 303b612f own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+page#21 9,663,243,699 4ef7501e own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+page#22 19,704,92,733 cf11782b apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#22 19,704,92,733 037c7780 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#22 9,701,243,737 d1337936 long-list@dark time@dark
+page#22 9,701,243,737 b2781123 long-list@solid time@solid
+page#22 19,709,39,729 e6c1f7e1 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#22 19,709,39,729 10589749 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#23 19,742,99,771 e295f194 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark time@dark tray@dark type@dark users@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#23 19,742,99,771 33235592 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid time@solid tray@solid type@solid users@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#23 9,739,243,775 7f7557f9 info@dark typing@dark
+page#23 9,739,243,775 1bb09357 info@solid typing@solid
+page#23 19,747,39,767 6858f4a9 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark
+page#23 19,747,39,767 a5b9eab4 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid
+page#23 19,742,99,771 076f5b5f tall@dark
+page#23 19,742,99,771 a3ff6057 tall@solid
+page#23 19,747,39,767 4342eeb0 w740@dark
+page#23 19,747,39,767 0595e5f0 w740@solid
+page#23 19,742,99,771 11652650 w780@dark
+page#23 19,742,99,771 a1a4371a w780@solid
+page#4 19,171,95,200 08a8d5f4 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark open-list@dark own-picture@dark panel-icons@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#4 19,171,95,200 556007c9 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid open-list@solid own-picture@solid panel-icons@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#4 19,176,39,196 ffb00648 narrow-lock@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#4 19,176,39,196 9f2903d7 narrow-lock@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#4 9,168,47,204 126a060e narrow-panel@dark
+page#4 9,168,47,204 56591b22 narrow-panel@solid
+page#4 9,168,243,204 f7e56d82 off@dark panel@dark tray@dark
+page#4 9,168,243,204 75c4d9c6 off@solid panel@solid tray@solid
+page#6 19,209,122,238 c2c7e0e1 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shortcuts@dark snack@dark sound@dark startup@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wired@dark wireless@dark
+page#6 19,209,122,238 7224d3fb apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shortcuts@solid snack@solid sound@solid startup@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wired@solid wireless@solid
+page#6 19,214,39,234 46674242 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#6 19,214,39,234 962686ce narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#6 9,206,243,242 840f5542 shining@dark tall@dark wins@dark
+page#6 9,206,243,242 4bf51d0a shining@solid tall@solid wins@solid
+page#7 9,244,243,288 8668f4f9 apps@dark open-list@dark startup@dark
+page#7 9,244,243,288 8e404539 apps@solid open-list@solid startup@solid
+page#7 19,247,233,288 d119badf bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#7 19,247,233,288 3a421daf bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#7 19,252,39,288 73d874ac narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#7 19,252,39,288 352fe5b0 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#9 19,298,117,327 7884bc63 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wins@dark
+page#9 19,298,117,327 fde95236 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wins@solid
+page#9 19,303,39,323 9441d956 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+page#9 19,303,39,323 c4c25dcb narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+page#9 9,295,243,331 b9126fe1 net@dark password-wrong@dark password@dark wifi-on@dark wired@dark wireless@dark
+page#9 9,295,243,331 b19a4ed7 net@solid password-wrong@solid password@solid wifi-on@solid wired@solid wireless@solid
+page-bar 1075,36,1080,635 ca81c609 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+page-bar 1075,36,1080,635 accab669 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+page-bar 1075,36,1080,621 6aabe95b lock-own@dark
+page-bar 1075,36,1080,621 ca36c36e lock-own@solid
+page-bar 1075,36,1080,735 522d7e99 lock@dark
+page-bar 1075,36,1080,735 fb14c789 lock@solid
+page-bar 595,36,600,240 975fe4ae narrow-lock@dark
+page-bar 595,36,600,240 d2b5365d narrow-lock@solid
+page-bar 595,36,600,214 c5023a48 narrow-panel@dark
+page-bar 595,36,600,214 68c60d54 narrow-panel@solid
+page-bar 595,36,600,263 9695d2d8 narrow-sound@dark
+page-bar 595,36,600,263 4d25c714 narrow-sound@solid
+page-bar 595,36,600,350 75a6c68d narrow@dark
+page-bar 595,36,600,350 10fadfb8 narrow@solid
+page-bar 1075,36,1080,586 9c43279a off@dark panel@dark
+page-bar 1075,36,1080,586 c743db48 off@solid panel@solid
+page-bar 1075,36,1080,760 e117e757 sound@dark
+page-bar 1075,36,1080,760 767fbbda sound@solid
+page-bar 1075,36,1080,574 b99ba9d4 startup@dark
+page-bar 1075,36,1080,574 543c0c75 startup@solid
+page-bar 995,179,1000,546 d73fbb5b walls-keys@dark
+page-bar 995,179,1000,546 9e006e08 walls-keys@solid
+page-bar 715,64,720,101 08be6208 walls-lock@dark
+page-bar 715,64,720,101 6bdd962b walls-lock@solid
+page-bar 715,64,720,134 80ad1957 walls-solid@dark
+page-bar 715,64,720,134 48df3b69 walls-solid@solid
+password 374,364,706,404 2f70b0de password-again@dark
+password 374,364,706,404 1d48aa37 password-again@solid
+password 374,364,706,404 253e4b27 password-differs@dark
+password 374,364,706,404 38459e07 password-differs@solid
+password 374,364,706,404 a03b1a65 password-now@dark
+password 374,364,706,404 736e8cad password-now@solid
+password 374,355,706,395 af8c7c2b password-wrong@dark
+password 374,355,706,395 c99e4e0b password-wrong@solid
+password 374,355,706,395 e889a6df password@dark
+password 374,355,706,395 35f47dc9 password@solid
+password#0 956,368,1041,400 605483b3 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+password#0 956,368,1041,400 0ce48dc6 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+pics#0 809,376,1041,408 cb13db49 apps@dark open-list@dark
+pics#0 809,376,1041,408 a1055814 apps@solid open-list@solid
+pointer#0 907,187,1041,228 5b09406d mouse@dark
+pointer#0 907,187,1041,228 0e18fbc7 mouse@solid
+power#0 809,109,1041,141 42d76dd1 power@dark
+power#0 809,109,1041,141 78b9fbb3 power@solid
+question 370,330,688,368 d88303dd clip-clear@dark
+question 370,330,688,368 d4dbe83a clip-clear@solid
+question 374,308,705,388 75abcd5d keep@dark
+question 374,308,705,388 90be37eb keep@solid
+question 370,313,709,380 31c973d6 keys-pressed@dark
+question 370,313,709,380 25dd6647 keys-pressed@solid
+question 370,313,709,379 b921f89a new-keys@dark
+question 370,313,709,379 a0a39745 new-keys@solid
+question 367,288,669,348 fb5e9171 password-again@dark
+question 367,288,669,348 17231b42 password-again@solid
+question 367,288,651,348 5fd41fcf password-differs@dark
+question 367,288,651,348 187fc037 password-differs@solid
+question 367,288,639,348 8d87e7dc password-now@dark
+question 367,288,639,348 55ac6628 password-now@solid
+question 373,300,613,338 acca1f89 password-wrong@dark password@dark
+question 373,300,613,338 de1b3762 password-wrong@solid password@solid
+quiet#0 1005,117,1041,138 69383568 bell@dark snack@dark
+quiet#0 1005,117,1041,138 3fecb0f5 bell@solid snack@solid
+radio#0 1005,174,1041,195 047bfa31 net@dark
+radio#0 1005,174,1041,195 23d15862 net@solid
+radio#0 1005,115,1041,136 1b4551f5 password-wrong@dark password@dark wifi-on@dark
+radio#0 1005,115,1041,136 797d4078 password-wrong@solid password@solid wifi-on@solid
+radio#0 1005,115,1041,136 301dfba6 wireless@dark
+radio#0 1005,115,1041,136 b24d620d wireless@solid
+rate#0 809,392,1041,424 b70da934 displays@dark keep@dark screen@dark
+rate#0 809,392,1041,424 bb53407e displays@solid keep@solid screen@solid
+repeat#0 731,329,971,347 7d000fb8 keys@dark
+repeat#0 731,329,971,347 5b9637e5 keys@solid
+reset_keys#0 969,991,1041,1023 ed63055f keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+reset_keys#0 969,991,1041,1023 4471c103 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+result#0 280,102,1051,158 731307f0 found@dark
+result#0 280,102,1051,158 237a58f6 found@solid
+result#0 66,145,629,201 786a5878 narrow-search@dark
+result#0 66,145,629,201 3d15500a narrow-search@solid
+result#1 296,164,1041,212 c94eaa12 found@dark
+result#1 296,164,1041,212 d0da49e9 found@solid
+result#1 82,207,619,255 13a926ba narrow-search@dark
+result#1 82,207,619,255 1cf8273f narrow-search@solid
+result#10 296,686,1041,734 d5716286 found@dark
+result#10 296,686,1041,734 08ba1912 found@solid
+result#2 296,222,1041,270 2faab4a1 found@dark
+result#2 296,222,1041,270 28f4fdeb found@solid
+result#2 82,265,619,313 24a5dd0c narrow-search@dark
+result#2 82,265,619,313 9b637f85 narrow-search@solid
+result#3 296,280,1041,328 1c94854d found@dark
+result#3 296,280,1041,328 06736c8a found@solid
+result#3 82,323,619,371 75b4a3bf narrow-search@dark
+result#3 82,323,619,371 ce9e799f narrow-search@solid
+result#4 296,338,1041,386 1277e836 found@dark
+result#4 296,338,1041,386 6b7ab83a found@solid
+result#4 82,381,619,429 b8605da8 narrow-search@dark
+result#4 82,381,619,429 2f4b7fd1 narrow-search@solid
+result#5 296,396,1041,444 7b78cf82 found@dark
+result#5 296,396,1041,444 fd3ddeff found@solid
+result#5 82,439,619,487 820232fc narrow-search@dark
+result#5 82,439,619,487 4c496294 narrow-search@solid
+result#6 296,454,1041,502 cf43ad32 found@dark
+result#6 296,454,1041,502 d13f6b67 found@solid
+result#6 82,497,619,545 c486b2c3 narrow-search@dark
+result#6 82,497,619,545 72fc8ec1 narrow-search@solid
+result#7 296,512,1041,560 76d5a5c8 found@dark
+result#7 296,512,1041,560 7ef5eb4c found@solid
+result#7 82,555,619,603 21b2d6c5 narrow-search@dark
+result#7 82,555,619,603 19e1c157 narrow-search@solid
+result#8 296,570,1041,618 f1859597 found@dark
+result#8 296,570,1041,618 0eef6fc1 found@solid
+result#9 296,628,1041,676 35541079 found@dark
+result#9 296,628,1041,676 a3d87b9b found@solid
+row 285,112,401,139 dd605cd7 apps@dark open-list@dark
+row 285,270,382,297 555623af apps@dark open-list@dark
+row 285,311,1041,352 93c467c0 apps@dark open-list@dark
+row 285,365,1041,406 d854f3ed apps@dark open-list@dark
+row 285,419,1041,460 3d29f72c apps@dark open-list@dark
+row 285,473,1041,514 332de263 apps@dark open-list@dark
+row 285,527,1041,568 b654423c apps@dark open-list@dark
+row 285,112,401,139 49749572 apps@solid open-list@solid
+row 285,270,382,297 cbc31d2c apps@solid open-list@solid
+row 285,311,1041,352 97577c10 apps@solid open-list@solid
+row 285,365,1041,406 be159a93 apps@solid open-list@solid
+row 285,419,1041,460 4a42625e apps@solid open-list@solid
+row 285,473,1041,514 115da6ff apps@solid open-list@solid
+row 285,527,1041,568 b34a6288 apps@solid open-list@solid
+row 285,103,627,152 bbc18072 bell@dark snack@dark
+row 285,157,1041,198 5eaa936b bell@dark snack@dark
+row 285,211,1041,266 55444fe2 bell@dark snack@dark
+row 285,271,1041,312 c574ca95 bell@dark snack@dark
+row 290,669,1041,710 fb3860b0 bell@dark snack@dark
+row 290,723,1041,764 c4865adb bell@dark snack@dark
+row 291,628,365,655 eac1f00c bell@dark snack@dark
+row 285,103,627,152 a4abe873 bell@solid snack@solid
+row 285,157,1041,198 ee7f5091 bell@solid snack@solid
+row 285,211,1041,266 310400ee bell@solid snack@solid
+row 285,271,1041,312 60e7b96e bell@solid snack@solid
+row 290,669,1041,710 531783eb bell@solid snack@solid
+row 290,723,1041,764 4e38e37f bell@solid snack@solid
+row 291,628,365,655 b58fc51f bell@solid snack@solid
+row 285,103,604,152 463a32c5 bt@dark
+row 285,213,423,262 452021c3 bt@dark
+row 285,267,1041,322 fd84dd07 bt@dark
+row 285,327,1041,382 69caeb7e bt@dark
+row 285,425,398,452 4d97aee1 bt@dark
+row 285,103,604,152 f3f5d6ec bt@solid
+row 285,213,423,262 89dacb44 bt@solid
+row 285,267,1041,322 aff32d16 bt@solid
+row 285,327,1041,382 73cbfa23 bt@solid
+row 285,425,398,452 cf41f3ed bt@solid
+row 285,103,476,152 42ae3492 clip-clear@dark clip-off@dark clip@dark
+row 285,384,473,432 f40b0b12 clip-clear@dark clip@dark
+row 295,133,431,203 6f57a20d clip-clear@dark clip@dark
+row 295,171,421,249 d64b4103 clip-clear@dark clip@dark
+row 295,217,447,295 7c7ab37c clip-clear@dark clip@dark
+row 295,263,630,349 90141721 clip-clear@dark clip@dark
+row 285,103,476,152 7c346bf3 clip-clear@solid clip-off@solid clip@solid
+row 285,384,473,432 a541da64 clip-clear@solid clip@solid
+row 295,133,431,203 1d27c0e8 clip-clear@solid clip@solid
+row 295,171,421,249 461d59d2 clip-clear@solid clip@solid
+row 295,217,447,295 f111677a clip-clear@solid clip@solid
+row 295,263,630,349 652e6aa3 clip-clear@solid clip@solid
+row 285,384,473,432 10740462 clip-off@dark
+row 295,133,431,203 6d169821 clip-off@dark
+row 295,171,421,249 8cbf5d50 clip-off@dark
+row 295,217,447,295 a2b1bd16 clip-off@dark
+row 295,263,630,349 9549a2dd clip-off@dark
+row 285,384,473,432 96b60164 clip-off@solid
+row 295,133,431,203 8cd06227 clip-off@solid
+row 295,171,421,249 ef0969ab clip-off@solid
+row 295,217,447,295 9d5c0ba2 clip-off@solid
+row 295,263,630,349 5e9a06a3 clip-off@solid
+row 285,340,364,367 40b35bc5 displays@dark keep@dark screen@dark
+row 285,380,1041,421 300f497c displays@dark keep@dark screen@dark
+row 285,434,1041,475 31fb96ed displays@dark keep@dark screen@dark
+row 285,488,1046,529 580d22f1 displays@dark keep@dark screen@dark
+row 285,340,364,367 5add1e2a displays@solid keep@solid screen@solid
+row 285,380,1041,421 cb081b41 displays@solid keep@solid screen@solid
+row 285,434,1041,475 4db94fd7 displays@solid keep@solid screen@solid
+row 285,488,1046,529 47562fc4 displays@solid keep@solid screen@solid
+row 285,112,406,139 3e94bd09 effects@dark
+row 285,152,1041,193 008dd8a9 effects@dark
+row 285,206,1041,247 e663769b effects@dark
+row 285,112,406,139 c17a3faa effects@solid
+row 285,152,1041,193 be7eb624 effects@solid
+row 285,206,1041,247 57f0d903 effects@solid
+row 285,261,374,288 e97881a2 fonts@dark panel-icons@dark type@dark
+row 285,301,1041,356 ebaaf45e fonts@dark panel-icons@dark type@dark
+row 285,361,1041,402 67a90b0d fonts@dark panel-icons@dark type@dark
+row 285,261,374,288 7b490a21 fonts@solid panel-icons@solid type@solid
+row 285,301,1041,356 569532c5 fonts@solid panel-icons@solid type@solid
+row 285,361,1041,402 dbc38889 fonts@solid panel-icons@solid type@solid
+row 285,271,380,298 5c9c0e34 info@dark typing@dark
+row 285,312,1046,353 52957fe6 info@dark typing@dark
+row 285,366,1046,407 04f2f629 info@dark typing@dark
+row 285,420,1046,461 8bb799eb info@dark typing@dark
+row 285,474,1046,515 f000a061 info@dark typing@dark
+row 285,592,1046,619 ecea7bc1 info@dark typing@dark
+row 285,632,1046,674 b88f3d84 info@dark typing@dark
+row 285,686,1046,728 7aeb78e7 info@dark typing@dark
+row 285,271,380,298 36dbb478 info@solid typing@solid
+row 285,312,1046,353 475545df info@solid typing@solid
+row 285,366,1046,407 85b23a9b info@solid typing@solid
+row 285,420,1046,461 ad8ab64a info@solid typing@solid
+row 285,474,1046,515 6278ae38 info@solid typing@solid
+row 285,592,1046,619 166f9da6 info@solid typing@solid
+row 285,632,1046,674 2a66611b info@solid typing@solid
+row 285,686,1046,728 6963b802 info@solid typing@solid
+row 285,112,379,139 058d0228 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,152,1041,193 45714e5b keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,206,1041,247 dfddfc86 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,260,1041,301 cefb4733 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,314,1041,355 8a10f681 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,368,1041,409 44b2a68c keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,486,387,513 7a1be0af keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,527,1041,568 541860be keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,581,1041,622 00f8364a keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,635,1041,676 0e569365 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,753,1037,780 05f18244 keys-pressed@dark no-spaces@dark
+row 285,794,1041,835 abb16601 keys-pressed@dark no-spaces@dark
+row 285,848,1041,889 2442486c keys-pressed@dark no-spaces@dark
+row 285,902,1041,943 580a3934 keys-pressed@dark no-spaces@dark
+row 285,993,461,1020 2ae79ef0 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+row 285,112,379,139 de2fea19 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,152,1041,193 de791b4d keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,206,1041,247 b00ab9cd keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,260,1041,301 7d7aab79 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,314,1041,355 60b3661a keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,368,1041,409 d3765879 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,486,387,513 2c217f2a keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,527,1041,568 aff1c5c1 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,581,1041,622 ddbb0f97 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,635,1041,676 346b48da keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,753,1037,780 d9cf9578 keys-pressed@solid no-spaces@solid
+row 285,794,1041,835 c2b23a35 keys-pressed@solid no-spaces@solid
+row 285,848,1041,889 723b1e46 keys-pressed@solid no-spaces@solid
+row 285,902,1041,943 49f47b70 keys-pressed@solid no-spaces@solid
+row 285,993,461,1020 8c879379 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+row 285,112,339,139 c4102e51 keys@dark
+row 285,270,1046,297 8d80b6b2 keys@dark
+row 285,311,1046,352 f06bf54f keys@dark
+row 285,365,1041,406 cf08816e keys@dark
+row 285,112,339,139 900a7dad keys@solid
+row 285,270,1046,297 06ee4490 keys@solid
+row 285,311,1046,352 ac1210fd keys@solid
+row 285,365,1041,406 7444f259 keys@solid
+row 285,331,501,358 81e87ae3 lock-own@dark lock@dark
+row 285,608,353,635 98f0d3d5 lock-own@dark
+row 285,648,1041,689 56994b64 lock-own@dark
+row 285,761,1041,816 1f7109f0 lock-own@dark
+row 285,886,460,913 dc667ef2 lock-own@dark
+row 285,926,1041,967 be197b3e lock-own@dark
+row 285,1018,375,1045 b71288d2 lock-own@dark
+row 295,670,558,756 94377f63 lock-own@dark
+row 285,331,501,358 8d7fc5cc lock-own@solid lock@solid
+row 285,608,353,635 8097dff9 lock-own@solid
+row 285,648,1041,689 03cc689f lock-own@solid
+row 285,761,1041,816 9593c393 lock-own@solid
+row 285,886,460,913 cf6dea7f lock-own@solid
+row 285,926,1041,967 e694747f lock-own@solid
+row 285,1018,375,1045 a1920be5 lock-own@solid
+row 295,670,558,756 697046ce lock-own@solid
+row 285,436,353,463 1b06f125 lock@dark
+row 285,476,1041,517 1219150a lock@dark
+row 285,589,1041,644 7e3fd2c7 lock@dark
+row 285,714,460,741 2da30372 lock@dark
+row 285,754,1041,795 e4bcc8e6 lock@dark
+row 285,846,375,873 9a3a90b3 lock@dark
+row 295,498,558,584 d498332a lock@dark
+row 285,436,353,463 9f554ce9 lock@solid
+row 285,476,1041,517 9641fd76 lock@solid
+row 285,589,1041,644 2db0890b lock@solid
+row 285,714,460,741 4b6db676 lock@solid
+row 285,754,1041,795 2c74a2b6 lock@solid
+row 285,846,375,873 23ed7233 lock@solid
+row 295,498,558,584 fd262d54 lock@solid
+row 285,138,375,165 984bb0f8 long-list@dark time@dark
+row 285,179,1041,220 80f1aca3 long-list@dark time@dark
+row 285,138,375,165 641ccd84 long-list@solid time@solid
+row 285,179,1041,220 e595101b long-list@solid time@solid
+row 285,301,346,328 2f028b90 look@dark plain@dark ring-choice@dark ring@dark
+row 285,566,433,593 922111d9 look@dark plain@dark ring-choice@dark ring@dark
+row 285,301,346,328 0a1ede65 look@solid plain@solid ring-choice@solid ring@solid
+row 285,566,433,593 57496430 look@solid plain@solid ring-choice@solid ring@solid
+row 285,138,392,165 13ec9e4f mouse@dark
+row 285,179,1041,220 30ef7f8f mouse@dark
+row 285,233,1046,274 ccf9892a mouse@dark
+row 285,287,1041,328 4bac4448 mouse@dark
+row 285,341,1046,382 0eecbdc0 mouse@dark
+row 285,395,1046,436 35d7ac24 mouse@dark
+row 285,449,1041,490 7d745aaa mouse@dark
+row 285,567,370,594 54f75355 mouse@dark
+row 285,608,1041,649 fc346480 mouse@dark
+row 285,138,392,165 54c95bf7 mouse@solid
+row 285,179,1041,220 e7e8700d mouse@solid
+row 285,233,1046,274 054ae560 mouse@solid
+row 285,287,1041,328 0b198bbf mouse@solid
+row 285,341,1046,382 287a5bd9 mouse@solid
+row 285,395,1046,436 cfd5a82a mouse@solid
+row 285,449,1041,490 1282b7ca mouse@solid
+row 285,567,370,594 f8466ce3 mouse@solid
+row 285,608,1041,649 fec9d82d mouse@solid
+row 69,285,285,312 fb44f3c5 narrow-lock@dark
+row 69,521,137,548 edd5aea4 narrow-lock@dark
+row 69,562,579,603 f4e4991f narrow-lock@dark
+row 69,675,579,730 fd997a7a narrow-lock@dark
+row 69,800,244,827 aafc639a narrow-lock@dark
+row 69,840,579,881 7a152270 narrow-lock@dark
+row 69,932,159,959 7f77ea88 narrow-lock@dark
+row 79,584,342,669 bfef0208 narrow-lock@dark
+row 69,285,285,312 73574ca1 narrow-lock@solid
+row 69,521,137,548 f3957e3e narrow-lock@solid
+row 69,562,579,603 9264c9a5 narrow-lock@solid
+row 69,675,579,730 f507013e narrow-lock@solid
+row 69,800,244,827 a288eea9 narrow-lock@solid
+row 69,840,579,881 6a245c72 narrow-lock@solid
+row 69,932,159,959 2b1a20f9 narrow-lock@solid
+row 79,584,342,669 3950f69f narrow-lock@solid
+row 69,303,322,390 e6bcf0c0 narrow-panel@dark
+row 69,395,584,436 0ad0ea7b narrow-panel@dark
+row 69,449,584,504 f1727576 narrow-panel@dark
+row 69,539,277,606 3ef0765b narrow-panel@dark
+row 69,676,110,703 2f039325 narrow-panel@dark
+row 69,768,579,809 0919b5a4 narrow-panel@dark
+row 79,684,161,753 1ad0f1a6 narrow-panel@dark
+row 79,790,174,868 69bf4f54 narrow-panel@dark
+row 79,836,202,914 cbf04824 narrow-panel@dark
+row 79,882,151,960 7d1c0e01 narrow-panel@dark
+row 79,928,134,997 def60a46 narrow-panel@dark
+row 69,303,322,390 fb5ec067 narrow-panel@solid
+row 69,395,584,436 6fda9450 narrow-panel@solid
+row 69,449,584,504 00e54c08 narrow-panel@solid
+row 69,539,277,606 9d7d3b4e narrow-panel@solid
+row 69,676,110,703 77ffb2f6 narrow-panel@solid
+row 69,768,579,809 e453b343 narrow-panel@solid
+row 79,684,161,753 70f9af83 narrow-panel@solid
+row 79,790,174,868 c7bf5490 narrow-panel@solid
+row 79,836,202,914 7c7d0ebc narrow-panel@solid
+row 79,882,151,960 9c1a27dc narrow-panel@solid
+row 79,928,134,997 35e04873 narrow-panel@solid
+row 69,112,128,139 94e5442b narrow-sound@dark
+row 69,152,579,226 7598e88a narrow-sound@dark
+row 69,231,579,272 c432554f narrow-sound@dark
+row 69,285,584,326 37719030 narrow-sound@dark
+row 69,616,171,643 263e44f0 narrow-sound@dark
+row 69,657,579,711 8c96de6e narrow-sound@dark
+row 69,781,160,808 28338212 narrow-sound@dark
+row 69,822,579,863 fe7d42e4 narrow-sound@dark
+row 74,444,579,485 cf08e898 narrow-sound@dark
+row 74,498,579,539 3dad6916 narrow-sound@dark
+row 75,404,145,431 69230882 narrow-sound@dark
+row 69,112,128,139 24fe9c82 narrow-sound@solid
+row 69,152,579,226 0c2f243c narrow-sound@solid
+row 69,231,579,272 1b3a5624 narrow-sound@solid
+row 69,285,584,326 a84f1883 narrow-sound@solid
+row 69,616,171,643 ef0a8fe1 narrow-sound@solid
+row 69,657,579,711 037b0f77 narrow-sound@solid
+row 69,781,160,808 72fa6be7 narrow-sound@solid
+row 69,822,579,863 d8a373b3 narrow-sound@solid
+row 74,444,579,485 2c599b41 narrow-sound@solid
+row 74,498,579,539 737bbb59 narrow-sound@solid
+row 75,404,145,431 53108e52 narrow-sound@solid
+row 69,266,130,292 4a512779 narrow@dark
+row 69,490,217,517 d8695881 narrow@dark
+row 69,266,130,292 32212ba5 narrow@solid
+row 69,490,217,517 87e26b36 narrow@solid
+row 285,157,1041,198 b42acb76 net@dark
+row 285,328,383,355 16130e27 net@dark
+row 295,179,1041,248 66513853 net@dark
+row 285,157,1041,198 539db2fe net@solid
+row 285,328,383,355 9c1cdae8 net@solid
+row 295,179,1041,248 e0c78aef net@solid
+row 285,753,1037,780 bec5139f new-keys@dark shortcuts@dark
+row 285,794,1041,835 89bfd2ef new-keys@dark shortcuts@dark
+row 285,848,1041,889 b985d9ff new-keys@dark shortcuts@dark
+row 285,902,1041,943 fa1008d4 new-keys@dark shortcuts@dark
+row 285,753,1037,780 d37f93a3 new-keys@solid shortcuts@solid
+row 285,794,1041,835 48328fda new-keys@solid shortcuts@solid
+row 285,848,1041,889 251d0d79 new-keys@solid shortcuts@solid
+row 285,902,1041,943 acf24fd1 new-keys@solid shortcuts@solid
+row 285,349,763,417 d7b82ceb off@dark panel@dark
+row 285,422,1046,463 06fc2c9d off@dark panel@dark
+row 285,476,1046,531 3120c60e off@dark panel@dark
+row 285,566,673,614 a676eebe off@dark panel@dark
+row 285,684,326,711 416bc64e off@dark panel@dark
+row 285,776,1041,817 9c5020d1 off@dark panel@dark
+row 295,692,377,761 a58db975 off@dark
+row 295,798,390,876 0cd9e891 off@dark panel@dark
+row 295,844,418,922 c16fe7c9 off@dark panel@dark
+row 295,890,367,968 5e03fda9 off@dark panel@dark
+row 295,936,350,1005 d20dd924 off@dark panel@dark
+row 285,349,763,417 40b8d5f5 off@solid panel@solid
+row 285,422,1046,463 fc3eb46a off@solid panel@solid
+row 285,476,1046,531 feb5c7ba off@solid panel@solid
+row 285,566,673,614 bc5797c1 off@solid panel@solid
+row 285,684,326,711 06201352 off@solid panel@solid
+row 285,776,1041,817 7368fdb0 off@solid panel@solid
+row 295,692,377,761 cb1a9570 off@solid
+row 295,798,390,876 7a68a2b9 off@solid panel@solid
+row 295,844,418,922 3fd0ac66 off@solid panel@solid
+row 295,890,367,968 b9c5bbae off@solid panel@solid
+row 295,936,350,1005 e2c043e7 off@solid panel@solid
+row 285,208,341,235 50ee606f own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+row 285,248,1041,289 d1337aa1 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+row 285,302,1046,343 530c4958 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+row 285,356,1041,397 f0d4d564 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+row 285,410,1041,465 659d0173 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+row 290,535,1046,562 59b08e77 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+row 290,575,1046,616 de297312 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+row 285,208,341,235 ae0be1f6 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+row 285,248,1041,289 fb233a97 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+row 285,302,1046,343 2e2b71fa own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+row 285,356,1041,397 eccb978e own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+row 285,410,1041,465 2cf66082 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+row 290,535,1046,562 dae4461f own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+row 290,575,1046,616 1e81ad25 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+row 285,415,1041,456 c04f1312 panel-icons@dark
+row 285,415,1041,456 e98c7cdb panel-icons@solid
+row 295,692,377,761 33ab1ae9 panel@dark
+row 295,692,377,761 e8ad9053 panel@solid
+row 285,112,330,139 04ef51ad password-wrong@dark password@dark wifi-on@dark wireless@dark
+row 285,152,1041,193 43fe7be1 password-wrong@dark password@dark wifi-on@dark wireless@dark
+row 285,262,932,310 c1d9c7e2 password-wrong@dark password@dark wifi-on@dark
+row 285,316,1041,371 2278b475 password-wrong@dark wifi-on@dark
+row 285,376,1041,431 1a0dc2c7 password-wrong@dark password@dark wifi-on@dark
+row 285,112,330,139 2af4e6bc password-wrong@solid password@solid wifi-on@solid wireless@solid
+row 285,152,1041,193 bf09d8d0 password-wrong@solid password@solid wifi-on@solid wireless@solid
+row 285,262,932,310 607d31dc password-wrong@solid password@solid wifi-on@solid
+row 285,316,1041,371 4380de30 password-wrong@solid wifi-on@solid
+row 285,376,1041,431 7bf59fe5 password-wrong@solid password@solid wifi-on@solid
+row 285,316,1041,371 b2f5f5fa password@dark
+row 285,316,1041,371 a80cdce2 password@solid
+row 285,112,378,139 503ddc4e power@dark
+row 285,208,545,256 5343c108 power@dark
+row 285,262,1041,317 dedff5b0 power@dark
+row 285,360,383,387 773b772f power@dark
+row 285,112,378,139 ff7369c0 power@solid
+row 285,208,545,256 149d795f power@solid
+row 285,262,1041,317 8d5c74ca power@solid
+row 285,360,383,387 4592821b power@solid
+row 285,332,446,380 29c5cb0b shining@dark tall@dark wins@dark
+row 285,385,1041,427 c1a4f086 shining@dark tall@dark wins@dark
+row 285,439,1041,494 9398f83a shining@dark tall@dark wins@dark
+row 285,564,405,591 ad7fa1c6 shining@dark tall@dark wins@dark
+row 295,572,391,641 4af5a384 shining@dark wins@dark
+row 285,332,446,380 acb831b5 shining@solid tall@solid wins@solid
+row 285,385,1041,427 b4aa7123 shining@solid tall@solid wins@solid
+row 285,439,1041,494 95e1a0bb shining@solid tall@solid wins@solid
+row 285,564,405,591 c8af84d3 shining@solid tall@solid wins@solid
+row 295,572,391,641 f28b6989 shining@solid wins@solid
+row 285,112,344,139 7c0a59e3 sound@dark
+row 285,152,1041,207 af525d16 sound@dark
+row 285,212,1041,253 9dc3f0eb sound@dark
+row 285,266,1046,307 ba6bb53c sound@dark
+row 285,597,387,624 8d3f275a sound@dark
+row 285,638,1041,692 a86f0f5f sound@dark
+row 285,762,376,789 94e1f45f sound@dark
+row 285,803,1041,844 4a770fa2 sound@dark
+row 290,425,1041,466 81d5dcf1 sound@dark
+row 290,479,1041,520 ad25dd59 sound@dark
+row 291,385,361,412 9bd80792 sound@dark
+row 285,112,344,139 7bd40b32 sound@solid
+row 285,152,1041,207 71cfbca3 sound@solid
+row 285,212,1041,253 58a8bc95 sound@solid
+row 285,266,1046,307 955b0f2f sound@solid
+row 285,597,387,624 6408f564 sound@solid
+row 285,638,1041,692 0a795262 sound@solid
+row 285,762,376,789 4d8cb9c1 sound@solid
+row 285,803,1041,844 8b6ef3c8 sound@solid
+row 290,425,1041,466 9968d9d0 sound@solid
+row 290,479,1041,520 d09a7843 sound@solid
+row 291,385,361,412 1a714ced sound@solid
+row 290,179,1041,220 7b7d2ea9 startup@dark
+row 290,233,1041,274 54c2afeb startup@dark
+row 290,287,1041,328 064e043b startup@dark
+row 290,341,1041,382 c0e8dcaa startup@dark
+row 290,395,1041,436 16499402 startup@dark
+row 290,449,1041,490 7817b45c startup@dark
+row 290,503,1041,544 04b10ffd startup@dark
+row 290,557,1041,598 c1347083 startup@dark
+row 290,611,1041,652 1f11902b startup@dark
+row 290,665,1041,706 e3c60150 startup@dark
+row 290,719,1041,760 272d5674 startup@dark
+row 290,773,1041,814 c2470ee4 startup@dark
+row 290,827,1041,868 7fc588e5 startup@dark
+row 290,881,1041,922 1348eb92 startup@dark
+row 290,935,1041,976 964b6c33 startup@dark
+row 290,989,1041,1030 ba7ec6b0 startup@dark
+row 290,1043,1041,1084 1b38558b startup@dark
+row 290,1097,1041,1138 6872c274 startup@dark
+row 291,138,380,165 c447d392 startup@dark
+row 290,179,1041,220 cfa6b897 startup@solid
+row 290,233,1041,274 c0e5f1bd startup@solid
+row 290,287,1041,328 a17df35d startup@solid
+row 290,341,1041,382 a5db11c3 startup@solid
+row 290,395,1041,436 8e98719e startup@solid
+row 290,449,1041,490 e2155a1c startup@solid
+row 290,503,1041,544 3e6878e2 startup@solid
+row 290,557,1041,598 b2f1099a startup@solid
+row 290,611,1041,652 dcec089c startup@solid
+row 290,665,1041,706 955d46c2 startup@solid
+row 290,719,1041,760 19ecbe18 startup@solid
+row 290,773,1041,814 65a81809 startup@solid
+row 290,827,1041,868 c7053d18 startup@solid
+row 290,881,1041,922 f8f1668e startup@solid
+row 290,935,1041,976 09b3078e startup@solid
+row 290,989,1041,1030 376c7d35 startup@solid
+row 290,1043,1041,1084 0fe8e6d2 startup@solid
+row 290,1097,1041,1138 bd72ea83 startup@solid
+row 291,138,380,165 766bffde startup@solid
+row 295,572,391,641 051477ff tall@dark
+row 295,572,391,641 1febff65 tall@solid
+row 290,179,1041,220 a294e494 tray@dark
+row 290,233,1041,274 ef709a9c tray@dark
+row 290,287,1041,328 21fdf111 tray@dark
+row 291,138,365,165 9b357dd6 tray@dark
+row 290,179,1041,220 2d0a52be tray@solid
+row 290,233,1041,274 ba482077 tray@solid
+row 290,287,1041,328 c738ae4c tray@solid
+row 291,138,365,165 60d1a256 tray@solid
+row 76,284,137,311 2a2d0f7e w740@dark
+row 76,530,224,557 8f0716e5 w740@dark
+row 76,284,137,311 3ad48cdd w740@solid
+row 76,530,224,557 8a3e40e8 w740@solid
+row 274,261,335,288 202db804 w780@dark
+row 274,481,422,508 8e8154b3 w780@dark
+row 274,261,335,288 5ca3a0ec w780@solid
+row 274,481,422,508 a064d940 w780@solid
+row 285,138,1046,165 f70790bf wired@dark
+row 285,179,1046,220 d30fd4b3 wired@dark
+row 285,233,1046,274 b56592fb wired@dark
+row 285,287,1046,328 a60b0178 wired@dark
+row 285,341,1046,382 c8a3b14d wired@dark
+row 285,424,570,472 fa63ffe7 wired@dark
+row 285,138,1046,165 b48acb81 wired@solid
+row 285,179,1046,220 a9bf26ff wired@solid
+row 285,233,1046,274 97639c60 wired@solid
+row 285,287,1046,328 47191a7d wired@solid
+row 285,341,1046,382 203dd5d6 wired@solid
+row 285,424,570,472 823410d0 wired@solid
+sample 290,98,1041,222 b12350cd fonts@dark panel-icons@dark type@dark
+sample 290,98,1041,222 aa168f15 fonts@solid panel-icons@solid type@solid
+scale#0 716,442,1041,483 c2c0498b displays@dark screen@dark
+scale#0 716,442,1041,483 e6d517df displays@solid screen@solid
+scale#0 719,442,1041,483 962d784f keep@dark
+scale#0 719,442,1041,483 421fd16c keep@solid
+scroll-bar 1035,406,1039,430 df943017 long-list@dark
+scroll-bar 1035,406,1039,430 557c3c9a long-list@solid
+scroll-bar 50,88,54,299 06113c2d narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+scroll-bar 50,88,54,299 2de5776e narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+scroll-bar 50,88,54,611 9d02ee81 narrow-search@dark
+scroll-bar 50,88,54,611 2349c44d narrow-search@solid
+search 46,48,165,76 b5d33a3f apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+search 46,48,165,76 653960b8 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+search 46,48,86,76 5c69a19c found@dark
+search 46,48,86,76 0d052f02 found@solid
+search 41,48,160,76 bad64861 narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark
+search 41,48,160,76 93ab5208 narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid
+search 46,48,83,76 f308c698 narrow-search@dark
+search 46,48,83,76 4f88f1d7 narrow-search@solid
+search 46,48,125,76 cd2cb614 nothing@dark
+search 46,48,125,76 f0b9d3e8 nothing@solid
+search 41,48,160,76 a989af1d w740@dark
+search 41,48,160,76 e16887c8 w740@solid
+search 273,18,413,46 b61cf330 walls-keys@dark walls-mine@dark walls@dark
+search 273,18,413,46 aaa8e144 walls-keys@solid walls-mine@solid walls@solid
+search 273,18,333,46 2bd05cbb walls-lock@dark walls-solid@dark
+search 273,18,333,46 284e4c54 walls-lock@solid walls-solid@solid
+search 253,18,332,46 dff70ca0 walls-none@dark
+search 253,18,332,46 df7ab510 walls-none@solid
+search-ground 9,44,243,80 45c340dd apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+search-ground 9,44,243,80 9b2e9c6c apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+search-ground 8,43,244,81 14b9d85f found@dark nothing@dark
+search-ground 8,43,244,81 5baa097e found@solid nothing@solid
+search-ground 9,44,47,80 95e02b21 narrow-lock@dark narrow-panel@dark narrow-sound@dark narrow@dark w740@dark
+search-ground 9,44,47,80 b98049f7 narrow-lock@solid narrow-panel@solid narrow-sound@solid narrow@solid w740@solid
+search-ground 8,43,632,81 63211d7b narrow-search@dark
+search-ground 8,43,632,81 19286d90 narrow-search@solid
+search-ground 238,13,578,51 3e8f91bb walls-keys@dark walls-mine@dark walls@dark
+search-ground 238,13,578,51 ce2068cc walls-keys@solid walls-mine@solid walls@solid
+search-ground 238,13,370,51 ba32f531 walls-lock@dark walls-solid@dark
+search-ground 238,13,370,51 bd64fddf walls-lock@solid walls-solid@solid
+search-ground 237,12,371,52 a398be75 walls-none@dark
+search-ground 237,12,371,52 80bae96d walls-none@solid
+seconds#0 543,881,579,902 462aeac9 narrow-panel@dark
+seconds#0 543,881,579,902 8e387852 narrow-panel@solid
+seconds#0 1005,889,1041,910 f8f2b41a off@dark panel@dark
+seconds#0 1005,889,1041,910 354987ad off@solid panel@solid
+shelf#0 10,64,206,100 a9f56f8e walls-keys@dark walls-lock@dark walls-none@dark walls@dark
+shelf#0 10,64,206,100 53028fe5 walls-keys@solid walls-lock@solid walls-none@solid walls@solid
+shelf#0 17,68,199,96 9fac72ff walls-mine@dark
+shelf#0 17,68,199,96 44460395 walls-mine@solid
+shelf#0 17,68,199,96 c9595124 walls-solid@dark
+shelf#0 17,68,199,96 0d9280cd walls-solid@solid
+shelf#1 17,106,199,134 362cacdf walls-keys@dark walls-lock@dark walls-none@dark walls@dark
+shelf#1 17,106,199,134 a30cd4ca walls-keys@solid walls-lock@solid walls-none@solid walls@solid
+shelf#1 17,106,199,134 d7a185cf walls-mine@dark walls-solid@dark
+shelf#1 17,106,199,134 d8fc0e9a walls-mine@solid walls-solid@solid
+shelf#2 17,144,199,186 585ee6eb walls-keys@dark walls-lock@dark walls-none@dark walls-solid@dark walls@dark
+shelf#2 17,144,199,186 61d4f09f walls-keys@solid walls-lock@solid walls-none@solid walls-solid@solid walls@solid
+shelf#2 10,140,206,186 5077e1d8 walls-mine@dark
+shelf#2 10,140,206,186 5adf32d5 walls-mine@solid
+shelf#3 17,199,199,227 ee237fb2 walls-keys@dark walls-lock@dark walls-mine@dark walls-none@dark walls-solid@dark walls@dark
+shelf#3 17,199,199,227 e908b637 walls-keys@solid walls-lock@solid walls-mine@solid walls-none@solid walls-solid@solid walls@solid
+shelf#4 17,237,199,265 91013342 walls-keys@dark walls-lock@dark walls-mine@dark walls-none@dark walls-solid@dark walls@dark
+shelf#4 17,237,199,265 4dc35369 walls-keys@solid walls-lock@solid walls-mine@solid walls-none@solid walls-solid@solid walls@solid
+shelf#5 17,275,199,303 3bd4d62a walls-keys@dark walls-lock@dark walls-mine@dark walls-none@dark walls-solid@dark walls@dark
+shelf#5 17,275,199,303 49450195 walls-keys@solid walls-lock@solid walls-mine@solid walls-none@solid walls-solid@solid walls@solid
+shelf#6 17,313,199,341 98aea806 walls-keys@dark walls-lock@dark walls-mine@dark walls-none@dark walls@dark
+shelf#6 17,313,199,341 594b9168 walls-keys@solid walls-lock@solid walls-mine@solid walls-none@solid walls@solid
+shelf#6 10,309,206,345 42b33433 walls-solid@dark
+shelf#6 10,309,206,345 b3af4bec walls-solid@solid
+size#0 809,337,1041,369 b818acee displays@dark keep@dark screen@dark
+size#0 809,337,1041,369 09a6cdbf displays@solid keep@solid screen@solid
+sky#0 795,115,833,153 924b7bbe own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+sky#0 795,115,833,153 75eec8d5 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+sky#1 841,119,871,149 a433cd61 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+sky#1 841,119,871,149 18e83396 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+sky#2 883,119,913,149 1b8939d0 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+sky#2 883,119,913,149 da5104d2 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+sky#3 925,119,955,149 7e68aae2 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+sky#3 925,119,955,149 7234dd63 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+sky#4 967,119,997,149 761c83b9 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+sky#4 967,119,997,149 67a10a7a own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+sky#5 1009,119,1039,149 47f5f95b own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+sky#5 1009,119,1039,149 58fb9359 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+sleep#0 809,277,1041,309 538c395f power@dark
+sleep#0 809,277,1041,309 a8399789 power@solid
+snack 438,747,894,830 bcefb755 own-picture@dark
+snack 438,747,894,830 c687169a own-picture@solid
+snack 468,747,864,830 ea4b6284 snack@dark
+snack 468,747,864,830 ec809ad0 snack@solid
+snack 524,814,1012,908 eb0e1756 walls-mine@dark
+snack 524,814,1012,908 8353b8a3 walls-mine@solid
+snap#0 1005,460,1041,481 c5e2134a shining@dark tall@dark wins@dark
+snap#0 1005,460,1041,481 8e6818ce shining@solid tall@solid wins@solid
+spaces_on#0 1005,567,1041,588 70694c7c shining@dark wins@dark
+spaces_on#0 1005,567,1041,588 06ee3869 shining@solid wins@solid
+spaces_on#0 1005,567,1041,588 84fb97e8 tall@dark
+spaces_on#0 1005,567,1041,588 026ec77b tall@solid
+speed#0 731,251,971,269 70a6c4e9 mouse@dark
+speed#0 731,251,971,269 47cb7a58 mouse@solid
+starts 1005,141,1041,162 ca2d3885 startup@dark
+starts 1005,196,1041,217 7500e703 startup@dark
+starts 1005,250,1041,271 91aa5642 startup@dark
+starts 1005,304,1041,325 c04938cb startup@dark
+starts 1005,358,1041,379 63f9590f startup@dark
+starts 1005,412,1041,433 e1884ccd startup@dark
+starts 1005,466,1041,487 d3584cdc startup@dark
+starts 1005,520,1041,541 dee608d1 startup@dark
+starts 1005,574,1041,595 bf254365 startup@dark
+starts 1005,628,1041,649 0533fb4e startup@dark
+starts 1005,682,1041,703 25cc3f1a startup@dark
+starts 1005,736,1041,757 ddd52c2a startup@dark
+starts 1005,790,1041,811 d8c0b945 startup@dark
+starts 1005,844,1041,865 686c7cd0 startup@dark
+starts 1005,898,1041,919 f13c0fd7 startup@dark
+starts 1005,952,1041,973 a99b3a1c startup@dark
+starts 1005,1006,1041,1027 30e3b5ec startup@dark
+starts 1005,1060,1041,1081 e0d93b01 startup@dark
+starts 1005,1114,1041,1135 9fa8a777 startup@dark
+starts 1005,141,1041,162 6a9959a3 startup@solid
+starts 1005,196,1041,217 d65b3e54 startup@solid
+starts 1005,250,1041,271 4548f9ca startup@solid
+starts 1005,304,1041,325 2ecd0892 startup@solid
+starts 1005,358,1041,379 d9a10b08 startup@solid
+starts 1005,412,1041,433 de5fd011 startup@solid
+starts 1005,466,1041,487 4cfb67d8 startup@solid
+starts 1005,520,1041,541 06b2f3e7 startup@solid
+starts 1005,574,1041,595 e23b3b80 startup@solid
+starts 1005,628,1041,649 7bb5032c startup@solid
+starts 1005,682,1041,703 11415ab7 startup@solid
+starts 1005,736,1041,757 608415d4 startup@solid
+starts 1005,790,1041,811 79108458 startup@solid
+starts 1005,844,1041,865 8b425495 startup@solid
+starts 1005,898,1041,919 cc205f2b startup@solid
+starts 1005,952,1041,973 d0d36ebd startup@solid
+starts 1005,1006,1041,1027 8e83becf startup@solid
+starts 1005,1060,1041,1081 e149d54a startup@solid
+starts 1005,1114,1041,1135 1f55bbcc startup@solid
+stay#0 285,279,1041,379 e84c580f bell@dark snack@dark
+stay#0 285,279,1041,379 10f7db5e bell@solid snack@solid
+tap#0 1005,570,1041,591 7bf8aeb1 mouse@dark
+tap#0 1005,570,1041,591 15991f78 mouse@solid
+term#0 809,538,1041,570 724b5800 apps@dark open-list@dark
+term#0 809,538,1041,570 ad65cbc4 apps@solid open-list@solid
+text_size#0 837,369,1041,410 2dd0ea02 fonts@dark type@dark
+text_size#0 837,369,1041,410 0d009575 fonts@solid type@solid
+text_size#0 837,369,1041,410 b15f828a panel-icons@dark
+text_size#0 837,369,1041,410 9af5db4c panel-icons@solid
+title 283,45,352,88 24d42355 apps@dark open-list@dark
+title 283,45,352,88 ee96bcfe apps@solid open-list@solid
+title 283,45,428,88 9526aa51 bell@dark snack@dark
+title 283,45,428,88 f344efe2 bell@solid snack@solid
+title 283,45,396,88 a71e501e bt@dark
+title 283,45,396,88 2344aebb bt@solid
+title 283,45,397,88 71133b8d clip-clear@dark clip-off@dark clip@dark
+title 283,45,397,88 d1baac73 clip-clear@solid clip-off@solid clip@solid
+title 283,45,385,88 90384a29 displays@dark keep@dark screen@dark
+title 283,45,385,88 4b2e5251 displays@solid keep@solid screen@solid
+title 412,45,498,88 d7bb3e8d effects@dark
+title 412,45,498,88 f74ad44a effects@solid
+title 412,45,551,88 a6fc7d91 fonts@dark panel-icons@dark type@dark
+title 412,45,551,88 da4fe3ca fonts@solid panel-icons@solid type@solid
+title 283,45,445,88 78794766 found@dark nothing@dark
+title 283,45,445,88 14c7a6eb found@solid nothing@solid
+title 283,45,360,88 c773ff44 info@dark typing@dark
+title 283,45,360,88 bbb56cb7 info@solid typing@solid
+title 390,45,607,88 0b47ac07 keys-pressed@dark new-keys@dark no-spaces@dark shortcuts@dark
+title 390,45,607,88 ba08ba23 keys-pressed@solid new-keys@solid no-spaces@solid shortcuts@solid
+title 283,45,397,88 1cbca5f0 keys@dark
+title 283,45,397,88 69fede2a keys@solid
+title 283,45,423,88 4a9b54f2 lock-own@dark lock@dark
+title 283,45,423,88 05cc5a5c lock-own@solid lock@solid
+title 283,45,349,88 6e4cc239 long-list@dark time@dark
+title 283,45,349,88 6364368a long-list@solid time@solid
+title 283,45,424,88 af368f38 look@dark plain@dark ring-choice@dark ring@dark
+title 283,45,424,88 8547a106 look@solid plain@solid ring-choice@solid ring@solid
+title 283,45,497,88 fa84fd73 mouse@dark
+title 283,45,497,88 2a924411 mouse@solid
+title 67,45,207,88 4f0d7abc narrow-lock@dark
+title 67,45,207,88 98e75ad5 narrow-lock@solid
+title 67,45,138,88 e7b06a75 narrow-panel@dark
+title 67,45,138,88 b0201f83 narrow-panel@solid
+title 69,88,231,131 26e6b90e narrow-search@dark
+title 69,88,231,131 605991a7 narrow-search@solid
+title 67,45,148,88 28c73222 narrow-sound@dark
+title 67,45,148,88 8a1599d9 narrow-sound@solid
+title 67,45,208,88 df216dc8 narrow@dark
+title 67,45,208,88 f7aa5ce7 narrow@solid
+title 283,45,386,88 7ea84529 net@dark
+title 283,45,386,88 9e9d01ef net@solid
+title 283,45,354,88 49c2b9e7 off@dark panel@dark
+title 283,45,354,88 9cae161e off@solid panel@solid
+title 283,45,358,88 b265ecd4 own-picture@dark password-again@dark password-differs@dark password-now@dark users@dark
+title 283,45,358,88 87807dc6 own-picture@solid password-again@solid password-differs@solid password-now@solid users@solid
+title 382,45,452,88 07e27671 password-wrong@dark password@dark wifi-on@dark wireless@dark
+title 382,45,452,88 2d6eac28 password-wrong@solid password@solid wifi-on@solid wireless@solid
+title 283,45,363,88 1aa7008e power@dark
+title 283,45,363,88 0a897329 power@solid
+title 283,45,395,88 43b88d70 shining@dark tall@dark wins@dark
+title 283,45,395,88 339fca36 shining@solid tall@solid wins@solid
+title 283,45,364,88 b64f04b6 sound@dark
+title 283,45,364,88 7d0c1aa7 sound@solid
+title 355,45,505,88 0ceeefbd startup@dark
+title 355,45,505,88 246378be startup@solid
+title 357,45,552,88 e72fc77a tray@dark
+title 357,45,552,88 56ab3d7b tray@solid
+title 74,45,215,88 cce8059b w740@dark
+title 74,45,215,88 ea904e10 w740@solid
+title 272,45,413,88 d86a73d2 w780@dark
+title 272,45,413,88 5e414d88 w780@solid
+title 382,45,484,88 02f78e1e wired@dark
+title 382,45,484,88 ac4005e8 wired@solid
+title-bar 20,4,115,32 76c8bd27 apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+title-bar 20,4,115,32 4efcd464 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+title-bar 20,8,40,28 d5a1b9b0 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
+title-bar 20,8,40,28 73d113bd narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
+title-bar 16,15,123,49 9213189a walls-keys@dark walls-lock@dark walls-mine@dark walls-none@dark walls-solid@dark walls@dark
+title-bar 16,15,123,49 86c30d75 walls-keys@solid walls-lock@solid walls-mine@solid walls-none@solid walls-solid@solid walls@solid
+trying#0 801,376,1041,408 6adf6d4e keys@dark
+trying#0 801,376,1041,408 38ca7cb8 keys@solid
+twelve#0 880,132,1044,173 0f46e7d1 long-list@dark time@dark
+twelve#0 880,132,1044,173 ba298c51 long-list@solid time@solid
+twelve#0 418,918,582,959 9aa77a71 narrow-panel@dark
+twelve#0 418,918,582,959 08df9777 narrow-panel@solid
+twelve#0 880,926,1044,967 941a6100 off@dark panel@dark
+twelve#0 880,926,1044,967 8dc84119 off@solid panel@solid
+typing#0 1005,625,1041,646 d952da04 mouse@dark
+typing#0 1005,625,1041,646 0c78db53 mouse@solid
+undo#0 923,842,981,874 3d171912 walls-mine@dark
+undo#0 923,842,981,874 130cc007 walls-mine@solid
+viewer 0,0,1920,1080 c5f18c89 large@dark
+viewer 0,0,1920,1080 4e0c84dd large@solid
+viewer-bar 781,975,1138,1081 d533d74b large@dark
+viewer-bar 781,975,1138,1081 b6421af4 large@solid
+volume#5 359,408,509,426 9f6ab8ff narrow-sound@dark
+volume#5 359,408,509,426 d89973e4 narrow-sound@solid
+volume#5 731,389,971,407 70f18102 sound@dark
+volume#5 731,389,971,407 b9e1b611 sound@solid
+volume#6 359,462,509,480 13b089aa narrow-sound@dark
+volume#6 359,462,509,480 0ac1b9fb narrow-sound@solid
+volume#6 731,443,971,461 3c62589b sound@dark
+volume#6 731,443,971,461 2637e24e sound@solid
+volume#7 359,516,509,534 39b4aab7 narrow-sound@dark
+volume#7 359,516,509,534 78f9b3b2 narrow-sound@solid
+volume#7 731,497,971,515 9e5d26e4 sound@dark
+volume#7 731,497,971,515 26c789d4 sound@solid
+wall 286,421,535,547 9ed8f767 lock-own@dark
+wall 545,425,786,543 5660c4e8 lock-own@dark lock-own@solid
+wall 800,425,1041,543 f4bbe539 lock-own@dark
+wall 286,421,535,547 b03b540c lock-own@solid
+wall 800,425,1041,543 56566fb3 lock-own@solid
+wall 286,406,535,532 28bef952 look@dark ring-choice@dark
+wall 545,410,786,528 50a30956 look@dark look@solid ring-choice@dark ring-choice@solid ring@dark ring@solid
+wall 800,410,1041,528 4fcc9512 look@dark ring-choice@dark ring@dark
+wall 286,406,535,532 4c2bce68 look@solid ring-choice@solid
+wall 800,410,1041,528 caeced45 look@solid ring-choice@solid ring@solid
+wall 70,375,237,461 d0fa3580 narrow-lock@dark
+wall 247,379,406,457 976576c2 narrow-lock@dark narrow-lock@solid
+wall 420,379,579,457 e6a3b397 narrow-lock@dark
+wall 70,375,237,461 49da1949 narrow-lock@solid
+wall 420,379,579,457 30cc18a2 narrow-lock@solid
+wall 70,370,237,456 7971fb7d narrow@dark
+wall 247,374,406,452 bc0503a1 narrow@dark narrow@solid
+wall 420,374,579,452 9bfbdbe7 narrow@dark
+wall 70,370,237,456 65cc6d40 narrow@solid
+wall 420,374,579,452 30b0d014 narrow@solid
+wall 286,406,535,532 4e4dc295 plain@dark
+wall 545,410,786,528 ab06aa81 plain@dark
+wall 800,410,1041,528 da4d3552 plain@dark plain@solid
+wall 286,406,535,532 8b7a3f3a plain@solid
+wall 545,410,786,528 7764abd6 plain@solid
+wall 286,406,535,532 5467253a ring@dark
+wall 286,406,535,532 05599e4b ring@solid
+wall 77,388,287,495 44ec9ee9 w740@dark
+wall 297,392,498,491 a5091d42 w740@dark w740@solid
+wall 512,392,714,491 8fabc3e5 w740@dark
+wall 77,388,287,495 f84b6977 w740@solid
+wall 512,392,714,491 d6553a0b w740@solid
+wall 275,365,431,446 a98312e0 w780@dark
+wall 441,369,590,442 4762414c w780@dark w780@solid
+wall 604,369,752,442 6156bcab w780@dark
+wall 275,365,431,446 43e0edf8 w780@solid
+wall 604,369,752,442 5c06be70 w780@solid
+wall 238,37,474,169 f114eba6 walls-keys@dark
+wall 238,185,474,318 91f9703f walls-keys@dark
+wall 238,334,474,466 8106d07f walls-keys@dark walls-keys@solid
+wall 238,482,474,615 c02ce592 walls-keys@dark walls-keys@solid
+wall 238,631,474,764 079823a2 walls-keys@dark walls-keys@solid
+wall 490,37,726,169 c89e3c1a walls-keys@dark
+wall 490,185,726,318 d3820b4a walls-keys@dark
+wall 490,334,726,466 2d17ef93 walls-keys@dark walls-keys@solid
+wall 490,482,726,615 f0a39e9f walls-keys@dark walls-keys@solid
+wall 490,631,726,764 eb9168ab walls-keys@dark walls-keys@solid
+wall 742,37,978,169 f053a206 walls-keys@dark
+wall 742,185,978,318 d882e1b3 walls-keys@dark walls-keys@solid
+wall 742,334,978,466 08c5066e walls-keys@dark walls-keys@solid
+wall 742,482,978,615 f2d403da walls-keys@dark walls-keys@solid
+wall 238,37,474,169 fd3e30f3 walls-keys@solid
+wall 238,185,474,318 6b4f9790 walls-keys@solid
+wall 490,37,726,169 fc8ba912 walls-keys@solid
+wall 490,185,726,318 d5bf19e1 walls-keys@solid
+wall 742,37,978,169 658ef1da walls-keys@solid
+wall 0,0,0,0 8cc2709c walls-lock@dark walls-lock@solid walls-solid@dark walls-solid@solid
+wall 234,64,702,330 8991158e walls-lock@dark
+wall 238,342,698,601 505b0bf3 walls-lock@dark walls-lock@solid
+wall 234,64,702,330 c35eac36 walls-lock@solid
+wall 238,68,491,210 3e47ec4a walls-mine@dark walls-mine@solid
+wall 238,226,491,368 db8b374f walls-mine@dark walls-mine@solid
+wall 507,68,760,210 de6ac35c walls-mine@dark walls-mine@solid
+wall 507,226,760,368 7a680f75 walls-mine@dark walls-mine@solid
+wall 772,222,1033,372 e00c834a walls-mine@dark
+wall 776,68,1029,210 606ad940 walls-mine@dark walls-mine@solid
+wall 1045,68,1298,210 dee5baeb walls-mine@dark walls-mine@solid
+wall 772,222,1033,372 327de3df walls-mine@solid
+wall 234,64,702,330 a760ac76 walls-solid@dark
+wall 238,342,698,601 f6a504ff walls-solid@dark walls-solid@solid
+wall 234,64,702,330 6cd9668b walls-solid@solid
+wall 234,64,495,214 8284e87d walls@dark
+wall 238,226,491,368 2a12e1df walls@dark
+wall 238,384,491,526 038303ba walls@dark walls@solid
+wall 238,542,491,685 8a07e8f7 walls@dark walls@solid
+wall 238,701,491,843 3eddf4b8 walls@dark walls@solid
+wall 507,68,760,210 e3eeb426 walls@dark walls@solid
+wall 507,226,760,368 99748fb7 walls@dark
+wall 507,384,760,526 2e7dd687 walls@dark walls@solid
+wall 507,542,760,685 d56c1a8b walls@dark walls@solid
+wall 776,68,1029,210 597f76e4 walls@dark
+wall 776,226,1029,368 281276d4 walls@dark
+wall 776,384,1029,526 b09ee4d2 walls@dark walls@solid
+wall 776,542,1029,685 d0edb6e5 walls@dark walls@solid
+wall 1045,68,1298,210 a8b885c9 walls@dark
+wall 1045,226,1298,368 ac8e7cf8 walls@dark
+wall 1045,384,1298,526 5344899d walls@dark walls@solid
+wall 1045,542,1298,685 3d41b93d walls@dark walls@solid
+wall 234,64,495,214 5aa889e2 walls@solid
+wall 238,226,491,368 641af7c8 walls@solid
+wall 507,226,760,368 aad0d82f walls@solid
+wall 776,68,1029,210 317d41da walls@solid
+wall 776,226,1029,368 fb361ce1 walls@solid
+wall 1045,68,1298,210 e19bee2e walls@solid
+wall 1045,226,1298,368 09c80352 walls@solid
+wallpapers 285,384,454,412 7bb1e50d lock-own@dark
+wallpapers 285,384,454,412 9274f469 lock-own@solid
+wallpapers 285,368,366,396 cab081d1 look@dark plain@dark ring-choice@dark ring@dark
+wallpapers 285,368,366,396 ac891eeb look@solid plain@solid ring-choice@solid ring@solid
+wallpapers 69,338,238,366 4b22bc44 narrow-lock@dark
+wallpapers 69,338,238,366 9cbe2259 narrow-lock@solid
+wallpapers 69,332,150,361 d4610e0c narrow@dark
+wallpapers 69,332,150,361 97fd5ef0 narrow@solid
+wallpapers 76,351,157,379 9604ba18 w740@dark
+wallpapers 76,351,157,379 80d12cdf w740@solid
+wallpapers 274,328,355,356 44672d38 w780@dark
+wallpapers 274,328,355,356 877aa49d w780@solid
+web#0 809,268,1041,300 0818d418 apps@dark
+web#0 809,268,1041,300 3a58aca6 apps@solid
+web#0 809,268,1041,300 8f13ee6c open-list@dark
+web#0 809,268,1041,300 c3c0ea88 open-list@solid
+wheel#0 731,413,971,431 2c7b1876 mouse@dark
+wheel#0 731,413,971,431 0165cd25 mouse@solid
+whom#0 610,13,802,54 4f8cdc6a walls-keys@dark
+whom#0 610,13,802,54 2fe466bb walls-keys@solid
+whom#0 382,13,574,54 2e66147d walls-lock@dark walls-none@dark walls-solid@dark
+whom#0 382,13,574,54 f57036cf walls-lock@solid walls-none@solid walls-solid@solid
+whom#0 930,13,1122,54 3efaade3 walls-mine@dark walls@dark
+whom#0 930,13,1122,54 963df860 walls-mine@solid walls@solid
+windows#0 867,560,1041,601 6d1b137d look@dark plain@dark ring-choice@dark ring@dark
+windows#0 870,560,1044,601 4f97d05a look@solid plain@solid ring-choice@solid ring@solid
+windows#0 405,484,579,525 8756a2e1 narrow@dark
+windows#0 408,484,582,525 6d40ff28 narrow@solid
+windows#0 540,524,714,565 39f23ffd w740@dark
+windows#0 543,524,717,565 c82643bf w740@solid
+windows#0 578,474,752,515 0d07dc7f w780@dark
+windows#0 581,474,755,515 f44ed901 w780@solid
+words 808,272,880,298 c99b2750 typing@dark
+words 808,272,880,298 4673d980 typing@solid
+words#0 1005,231,1041,252 ec18a9e4 bell@dark snack@dark
+words#0 1005,231,1041,252 fb9c3e73 bell@solid snack@solid
+write#0 809,484,1041,516 2f54bd2d apps@dark open-list@dark
+write#0 809,484,1041,516 3928de5a apps@solid open-list@solid
+wrong 354,274,726,480 8123a858 password-differs@dark
+wrong 354,274,726,480 f4a907ee password-differs@solid
+wrong 354,283,726,471 4787a311 password-wrong@dark
+wrong 354,283,726,471 27866562 password-wrong@solid
+yes#0 987,1008,1101,1040 f96ada38 large@dark
+yes#0 987,1008,1101,1040 46629f81 large@solid
+zone#0 809,190,1041,222 a500f890 long-list@dark
+zone#0 809,190,1041,222 9a586c01 long-list@solid
+zone#0 809,190,1041,222 1671713b time@dark
+zone#0 809,190,1041,222 b07e22a2 time@solid

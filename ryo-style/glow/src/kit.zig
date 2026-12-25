@@ -3,6 +3,7 @@
 const std = @import("std");
 const zui = @import("zui");
 const look = @import("look.zig");
+const looks = @import("looks.zig");
 const signs = @import("signs.zig");
 const App = @import("app.zig").App;
 pub const Face = @import("fonts.zig").Face;
@@ -88,10 +89,14 @@ pub fn thin(ui: *Ui) f32 {
 }
 
 pub fn element(ui: *Ui, name: []const u8) void {
-    ui.list.element(zui.ui.id.of(ui.scopeId(), name)) catch |e| ui.fail(e);
+    begin(ui, zui.ui.id.of(ui.scopeId(), name), name, null);
 }
 pub fn elementN(ui: *Ui, name: []const u8, n: u64) void {
-    ui.list.element(zui.ui.id.ofValue(zui.ui.id.of(ui.scopeId(), name), n)) catch |e| ui.fail(e);
+    begin(ui, zui.ui.id.ofValue(zui.ui.id.of(ui.scopeId(), name), n), name, n);
+}
+fn begin(ui: *Ui, key: u64, name: []const u8, n: ?u64) void {
+    if (@import("builtin").is_test) if (looks.names) |q| q.note(key, name, n);
+    ui.list.element(key) catch |e| ui.fail(e);
 }
 pub fn hash(words: []const u8) u64 {
     return std.hash.Wyhash.hash(0, words);

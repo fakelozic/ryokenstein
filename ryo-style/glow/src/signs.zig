@@ -294,6 +294,7 @@ fn covered(s: *const Shape, px: u32, k: f32, line: bool, cover: []f32) void {
     @memset(buffer[0..cover.len], 0);
     var c: draw.Canvas = .init(buffer[0..cover.len], px, px, .argb8888, .one);
     c.tone = .plain;
+    c.scratch = scratch;
     const side: f32 = @floatFromInt(px);
     c.symbol(.{ .x = 0, .y = 0, .w = side, .h = side }, .{ side / k, side / k }, s.points, s.ends, .{
         .fill = if (line) .transparent else .white,
@@ -303,6 +304,9 @@ fn covered(s: *const Shape, px: u32, k: f32, line: bool, cover: []f32) void {
     });
     for (cover, buffer[0..cover.len]) |*v, p| v.* = @as(f32, @floatFromInt(p >> 24)) / 255;
 }
+
+/// Where it is worked out. Two threads can't share it: the programs paint in one, but the tests play scenes in several.
+pub threadlocal var scratch: *draw.canvas.Scratch = &draw.canvas.shared_scratch;
 
 /// The ones that are painted.
 pub const Kept = struct {

@@ -1,0 +1,1378 @@
+ask/eye#0 380,158,400,178 02caee76 ask
+ask/eye#0 380,158,400,178 06095951 ask-light
+ask/eye#0 380,138,400,158 0957eb75 net-ask root
+ask/eye#0 380,156,400,176 4d50b4b7 net-silent
+ask/go 246,208,408,244 f3c88266 ask
+ask/go 246,208,408,244 67882051 ask-broken ask-wrong
+ask/go 246,146,408,182 fe415439 ask-busy
+ask/go 246,192,408,228 a91068cc ask-keys ask-off
+ask/go 246,208,408,244 c5a145ac ask-light
+ask/go 246,206,408,242 d4940463 ask-locked
+ask/go 246,128,408,164 e79943c3 ask-none
+ask/go 246,192,408,228 43d59436 ask-off-light
+ask/go 246,208,408,244 af310efa ask-wait
+ask/go 246,146,408,182 3c4a8f61 end
+ask/go 246,188,408,224 dab68f2b net-ask
+ask/go 246,206,408,242 ccddeb4c net-silent
+ask/go 246,188,408,224 72278b90 root
+ask/go 246,188,408,224 a0d01889 root-app
+ask/go 246,188,408,224 1df8dd5e root-light
+ask/go 246,226,408,262 94c4607d root-long
+ask/go 246,226,408,262 1db08687 root-none
+ask/go 246,188,408,224 d2d6baa5 root-wrong
+ask/ground 21,28,463,306 11534981 ask ask-broken ask-wrong
+ask/ground 21,28,463,244 85510e39 ask-busy end end-failed
+ask/ground 21,28,463,290 a53fbdfa ask-keys ask-off
+ask/ground 21,28,463,306 b20b3759 ask-light ask-wait
+ask/ground 21,28,463,304 4b225d50 ask-locked net-silent
+ask/ground 21,28,463,226 b7c3f9e3 ask-none
+ask/ground 21,28,463,290 6699436f ask-off-light
+ask/ground 21,28,463,286 39bc2601 net-ask root root-app root-wrong
+ask/ground 21,28,463,286 a97a2184 root-light
+ask/ground 21,28,463,324 dc388a52 root-long
+ask/ground 21,28,463,324 ab0cb5b2 root-none
+ask/no 76,208,238,244 d1ab06b5 ask ask-broken ask-wrong
+ask/no 76,146,238,182 4a4068fd ask-busy end
+ask/no 73,189,241,231 caa2b724 ask-keys
+ask/no 76,208,238,244 025668e8 ask-light ask-wait
+ask/no 76,206,238,242 4be22306 ask-locked net-silent
+ask/no 76,128,238,164 370dbd90 ask-none
+ask/no 76,192,238,228 320eac9d ask-off
+ask/no 76,192,238,228 562ef3a1 ask-off-light
+ask/no 76,146,408,182 8cd01753 end-failed
+ask/no 76,188,238,224 0625f144 net-ask root root-app root-wrong
+ask/no 76,188,238,224 fd406d33 root-light
+ask/no 76,226,238,262 f9620e56 root-long
+ask/no 76,226,238,262 fcb6adb7 root-none
+ask/password 76,148,408,188 bf003182 ask
+ask/password 76,148,408,188 86e8c5a4 ask-broken
+ask/password 76,148,408,188 15547334 ask-light
+ask/password 76,146,408,186 49b2d805 ask-locked
+ask/password 76,148,408,188 ed92db31 ask-wait
+ask/password 76,148,408,188 24cc8337 ask-wrong
+ask/password 76,128,408,168 b7b12731 net-ask
+ask/password 76,146,408,186 7a752ece net-silent
+ask/password 76,128,408,168 03c12f8e root
+ask/password 76,128,408,168 5f0ab786 root-app
+ask/password 76,128,408,168 9e99c37f root-light
+ask/password 76,166,408,206 ab4a03ab root-long
+ask/password 76,166,408,206 3a1142dc root-none
+ask/password 76,128,408,168 6edc326d root-wrong
+ask/question 76,70,413,134 2cb80686 ask ask-broken ask-wrong
+ask/question 72,70,406,130 b8511d50 ask-busy
+ask/question 72,70,264,170 934079cd ask-keys ask-off
+ask/question 76,70,413,134 0a3e2834 ask-light ask-wait
+ask/question 69,70,339,119 5ec5e58e ask-locked
+ask/question 73,73,200,111 93dcff98 ask-none
+ask/question 72,70,264,170 68d73ced ask-off-light
+ask/question 76,70,386,130 5e5ed433 end
+ask/question 72,70,276,130 bd640caa end-failed
+ask/question 75,73,304,111 d9821834 net-ask
+ask/question 74,70,309,119 5643dd09 net-silent
+ask/question 70,73,335,111 614fa3e9 root root-wrong
+ask/question 76,73,266,111 39739ae0 root-app
+ask/question 70,73,335,111 1228f28e root-light
+ask/question 76,70,374,150 f6a72ad7 root-long
+ask/question 69,70,359,150 3f17f4c0 root-none
+ask/wrong 56,56,428,264 9bd9bf1d ask-broken
+ask/wrong 56,56,428,262 a0220751 ask-locked
+ask/wrong 56,56,428,264 d22db879 ask-wait
+ask/wrong 56,56,428,264 3d31e570 ask-wrong
+ask/wrong 56,56,428,262 d61ed224 net-silent
+ask/wrong 56,56,428,244 ec420021 root-light
+ask/wrong 56,56,428,244 b7366754 root-wrong
+bar/app 789,9,810,31 6969f3c9 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/app 829,0,850,31 d9cbfb59 bell-top clip-top messages-top shot-top start-all-top top
+bar/app 869,9,890,31 e81112a6 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/app 909,9,930,31 3b1d87cd bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/app 949,9,970,31 893393bb bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/app 982,0,1018,36 fa5631d9 bell-top clip-top messages-top shot-top start-all-top top
+bar/app 1029,9,1050,31 d0e0e38e bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/app 1069,0,1090,31 4d410395 bell-top clip-top messages-top shot-top start-all-top top
+bar/app 1109,0,1130,31 3501f695 bell-top clip-top messages-top shot-top start-all-top top
+bar/app 1149,0,1170,31 e6263232 bell-top clip-top messages-top shot-top start-all-top top
+bar/app 829,9,850,40 5f21feab bottom end-failed
+bar/app 982,4,1018,40 92d1fa83 bottom
+bar/app 1069,9,1090,40 fe51c15b bottom end-failed
+bar/app 1109,9,1130,40 51d8b26a bottom end-failed
+bar/app 1149,9,1170,40 05f74368 bottom end-failed
+bar/app 261,9,282,31 e2c5d407 bottom-crowded
+bar/app 287,9,308,40 a1267d21 bottom-crowded
+bar/app 313,9,334,31 40ba7d63 bottom-crowded
+bar/app 339,9,360,31 7cc54d51 bottom-crowded
+bar/app 365,9,386,31 4026f0ef bottom-crowded
+bar/app 391,4,413,40 7a67b1f8 bottom-crowded
+bar/app 417,9,438,31 ae91508d bottom-crowded
+bar/app 443,9,464,40 777fe0c0 bottom-crowded
+bar/app 469,9,490,40 5f8f2787 bottom-crowded
+bar/app 495,9,516,40 dc77dd14 bottom-crowded
+bar/app 521,9,542,40 ef106121 bottom-crowded
+bar/app 547,9,568,40 d3367467 bottom-crowded
+bar/app 573,9,594,40 1923509e bottom-crowded
+bar/app 599,9,620,40 c63c30b7 bottom-crowded
+bar/app 625,9,646,40 08ed12d7 bottom-crowded
+bar/app 651,9,672,40 4ad60d32 bottom-crowded
+bar/app 677,9,698,40 c3c45a61 bottom-crowded
+bar/app 703,9,724,40 16bce720 bottom-crowded
+bar/app 729,9,750,40 00160dae bottom-crowded
+bar/app 755,9,776,40 8a8d555c bottom-crowded
+bar/app 781,9,802,40 d16e65dc bottom-crowded
+bar/app 807,9,828,40 182467c1 bottom-crowded
+bar/app 833,9,854,40 3989c6b2 bottom-crowded
+bar/app 859,9,880,40 5b02ef16 bottom-crowded
+bar/app 989,9,1010,31 fa622428 end-failed
+bar/app 789,9,810,31 f2bb78bc start-me-top
+bar/app 829,0,850,31 234cfaac start-me-top
+bar/app 869,9,890,31 4ef0a7ab start-me-top
+bar/app 909,9,930,31 efb007f6 start-me-top
+bar/app 949,9,970,31 8b6bd998 start-me-top
+bar/app 982,0,1018,36 fc93105b start-me-top
+bar/app 1029,9,1050,31 c89e598b start-me-top
+bar/app 1069,0,1090,31 4a1530c7 start-me-top
+bar/app 1109,0,1130,31 63349da4 start-me-top
+bar/app 1149,0,1170,31 b044fdfa start-me-top
+bar/bell 1699,6,1719,26 2921000a ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass memory more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/bell 1699,6,1719,26 526dd04d ask-light ask-none ask-wait calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/bell 1699,6,1719,26 48ae2e86 ask-off-light net-light
+bar/bell 1810,6,1830,26 f54cb0dd bare
+bar/bell 1694,2,1724,29 3ac66b33 bell bell-open
+bar/bell 1673,2,1703,29 54fea8a0 bell-flat
+bar/bell 1054,2,1084,29 806a9f8f bell-full
+bar/bell 1694,2,1724,29 34966677 bell-light
+bar/bell 1694,2,1724,29 c81107e3 bell-mint
+bar/bell 1694,3,1724,29 94704696 bell-none
+bar/bell 1671,4,1703,36 51d0d98f bell-top
+bar/bell 1677,10,1697,30 25d68034 bottom clip-top end-failed shot-top start-all-top top
+bar/bell 1037,10,1057,30 d8d66f11 bottom-crowded
+bar/bell 1644,8,1669,33 544d65c1 clip-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/bell 1958,12,1998,52 f68cb0d8 clip-2x
+bar/bell 1059,6,1079,26 264fa8bd clip-low crowded sound-small
+bar/bell 1699,6,1719,26 1d5b2498 clip-mint memory-mint rest-mint shot-mint
+bar/bell 1700,6,1720,26 50589d48 clock-font
+bar/bell 1699,2,1722,26 731818dc didnt dock-grown dock-largest dock-menu dock-smallest glass-dock-menu message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more
+bar/bell 1644,3,1672,33 1cf6ab12 dock-grown-1.25x
+bar/bell 1678,6,1698,26 65db0a07 graph
+bar/bell 1644,3,1672,33 b79a2746 messages-1.25x
+bar/bell 1958,4,2004,52 9bed0542 messages-2x
+bar/bell 1699,2,1722,26 6effa6f1 messages-light more-light
+bar/bell 1059,2,1082,26 76eb90e8 messages-low
+bar/bell 1699,2,1722,26 82515761 messages-mint
+bar/bell 1677,6,1701,30 8ad9de84 messages-top
+bar/bell 1478,12,1518,52 e596b18c rest-2x shot-2x
+bar/bell 1677,10,1697,30 8ce113da start-me-top
+bar/clip 1571,6,1591,26 372b9b2f ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/clip 1571,6,1591,26 868a4f81 ask-light ask-none ask-wait bell-light calendar-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/clip 1571,6,1591,26 8030688b ask-off-light net-light
+bar/clip 1682,6,1702,26 fd912ee9 bare
+bar/clip 1550,6,1570,26 cffa1e2a bell-flat graph
+bar/clip 931,6,951,26 12d39b89 bell-full crowded messages-low sound-small
+bar/clip 1571,6,1591,26 8dd32934 bell-mint memory-mint messages-mint rest-mint shot-mint
+bar/clip 1541,10,1561,30 c897dfc3 bell-top bottom end-failed messages-top shot-top start-all-top top
+bar/clip 901,10,921,30 976ef7cb bottom-crowded
+bar/clip 1566,3,1596,29 591bd618 clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off
+bar/clip 1477,4,1515,36 781ad41e clip-1.25x
+bar/clip 1692,6,1752,58 5059e070 clip-2x
+bar/clip 1566,3,1596,29 0eddcb7d clip-light clip-mouse-light
+bar/clip 926,3,956,29 9ff646b0 clip-low
+bar/clip 1566,3,1596,29 44103e9f clip-mint
+bar/clip 1535,4,1567,36 ab4da997 clip-top
+bar/clip 1572,6,1592,26 3ff1cf5f clock-font
+bar/clip 1484,8,1509,33 e33651ba dock-grown-1.25x
+bar/clip 1484,8,1509,33 ef765747 messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/clip 1702,12,1742,52 34425ba8 messages-2x
+bar/clip 1222,12,1262,52 c9eb7056 rest-2x shot-2x
+bar/clip 1603,6,1623,26 f22831ec sound-off
+bar/clip 1541,10,1561,30 a227bc02 start-me-top
+bar/clock 1734,2,1900,30 871e5380 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/clock 1734,2,1900,30 bb71a2c1 ask-light ask-none ask-wait bell-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/clock 1734,2,1900,30 1720e7a0 ask-off-light net-light
+bar/clock 1845,2,1900,30 01e4a555 bare
+bar/clock 1713,2,1901,30 2bbdd945 bell-flat graph
+bar/clock 1094,2,1260,30 3c69560b bell-full clip-low crowded messages-low sound-small
+bar/clock 1734,2,1900,30 21e931d4 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/clock 1712,4,1901,36 5e57d1aa bell-top bottom clip-top end-failed messages-top shot-top start-all-top
+bar/clock 1072,4,1261,36 770597a9 bottom-crowded
+bar/clock 1730,2,1904,30 702a24f2 calendar messages-beside
+bar/clock 1730,2,1904,30 ff0597f9 calendar-light
+bar/clock 1688,2,1895,38 66f5a563 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/clock 2029,5,2359,59 fe77b885 clip-2x messages-2x
+bar/clock 1735,2,1901,30 437eaf27 clock-font
+bar/clock 1688,2,1895,38 9280ed48 dock-grown-1.25x
+bar/clock 1549,5,1879,59 3e0d9df6 rest-2x shot-2x
+bar/clock 1712,4,1901,36 4b4706c6 start-me-top
+bar/clock 1709,4,1904,36 c66eee1b top
+bar/desktop 1908,0,1909,32 a0153a91 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-mint bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mint clip-mouse clip-none clip-nothing clip-off clock-font didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory memory-mint message message-answer message-rich messages messages-beside messages-mint messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest rest-mint root root-app root-long root-wrong shot shot-mint shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/desktop 1908,0,1909,32 33a2b4b3 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/desktop 1908,0,1909,32 dd4cd7fb ask-off-light net-light
+bar/desktop 1268,0,1269,32 1b8524df bell-full clip-low crowded messages-low sound-small
+bar/desktop 1908,0,1909,40 3f483a87 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/desktop 1268,0,1269,40 5117b2f6 bottom-crowded
+bar/desktop 1905,0,1906,40 940e1112 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/desktop 2376,0,2378,64 cd28aa90 clip-2x messages-2x
+bar/desktop 1905,0,1906,40 c8c646f0 dock-grown-1.25x
+bar/desktop 1896,0,1898,64 a14e691c rest-2x shot-2x
+bar/desktop 1908,0,1909,40 055ed7a3 start-me-top
+bar/ground 0,0,1920,32 220e00d6 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/ground 0,0,1920,32 01efb016 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/ground 0,0,1920,32 455108bc ask-off-light net-light
+bar/ground 0,0,1280,32 72ba7e21 bell-full clip-low crowded messages-low sound-small
+bar/ground 0,0,1920,32 c9b03a1d bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/ground 0,0,1920,40 47c19fe3 bell-top clip-top messages-top shot-top start-all-top top
+bar/ground 0,0,1920,40 c3a1442b bottom end-failed
+bar/ground 0,0,1280,40 646d2a55 bottom-crowded
+bar/ground 0,0,1920,40 9022b023 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/ground 0,0,2400,64 4e68eae7 clip-2x messages-2x
+bar/ground 0,0,1920,40 8ca72e3f dock-grown-1.25x
+bar/ground 0,0,1920,32 dcc61d10 glass glass-dock-menu
+bar/ground 0,0,1920,32 ecbaef82 glass-light
+bar/ground 0,0,1920,64 820bde31 rest-2x shot-2x
+bar/ground 0,0,1920,40 031ee6bf start-me-top
+bar/kept#1 1519,2,1530,13 7de7da0f more
+bar/kept#1 1519,2,1530,13 b07f3b0f more-light
+bar/memory 191,3,374,29 fcd48d16 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/memory 191,3,374,29 d6ab9573 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/memory 191,3,374,29 79ebbc9d ask-off-light net-light
+bar/memory 191,3,374,29 e3bded41 bell-mint clip-mint messages-mint rest-mint shot-mint
+bar/memory 203,6,393,34 0a5529a3 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/memory 239,4,468,36 9d16c767 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/memory 382,7,748,57 f609a383 clip-2x messages-2x rest-2x shot-2x
+bar/memory 239,4,468,36 a7cab328 dock-grown-1.25x
+bar/memory 191,3,410,29 9c60835a graph
+bar/memory 182,3,389,29 3688166a memory
+bar/memory 182,3,389,29 d499357c memory-light
+bar/memory 182,3,389,29 95be034c memory-mint
+bar/memory 203,6,393,34 7449b18a start-me-top
+bar/mic 1603,6,1623,26 608cc2bf ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/mic 1603,6,1623,26 fbdd073a ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/mic 1603,6,1623,26 25b5a764 ask-off-light net-light
+bar/mic 1714,6,1734,26 65855a74 bare
+bar/mic 1582,6,1602,26 3c22a6e1 bell-flat graph
+bar/mic 963,6,983,26 205038f3 bell-full clip-low crowded messages-low sound-small
+bar/mic 1603,6,1623,26 b0a73c22 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/mic 1575,10,1595,30 b4099734 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/mic 935,10,955,30 b441b10d bottom-crowded
+bar/mic 1524,8,1549,33 b9db0255 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/mic 1766,12,1806,52 d4b6e05d clip-2x messages-2x
+bar/mic 1604,6,1624,26 cdce993d clock-font
+bar/mic 1524,8,1549,33 b8128aa1 dock-grown-1.25x
+bar/mic 1286,12,1326,52 138ab1fb rest-2x shot-2x
+bar/mic 1575,10,1595,30 60d7e230 start-me-top
+bar/more 1534,3,1564,29 5a7dce73 more more-menu
+bar/more 1534,3,1564,29 c71a64d3 more-light
+bar/more 1541,8,1557,24 f44d0c37 tray-menu tray-under
+bar/net 1667,6,1687,26 f506a24d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net-ask net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under
+bar/net 1667,6,1687,26 e209dad4 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/net 1667,6,1687,26 37a50708 ask-off-light
+bar/net 1778,6,1798,26 8fe97792 bare
+bar/net 1646,6,1666,26 eb61dd96 bell-flat graph
+bar/net 1027,6,1047,26 f57a001b bell-full clip-low crowded messages-low sound-small
+bar/net 1667,6,1687,26 85161c21 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/net 1643,10,1663,30 e02170bc bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/net 1003,10,1023,30 856beee8 bottom-crowded
+bar/net 1604,8,1629,33 8ff944ff clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/net 1894,12,1934,52 d632254a clip-2x messages-2x
+bar/net 1668,6,1688,26 907effcb clock-font
+bar/net 1604,8,1629,33 65fff7ee dock-grown-1.25x
+bar/net 1662,3,1692,29 cd997385 net wifi-failed
+bar/net 1662,3,1692,29 4fbc82a2 net-light
+bar/net 1662,3,1692,29 91b1e43a net-off
+bar/net 1414,12,1454,52 3ec4f706 rest-2x shot-2x
+bar/net 1643,10,1663,30 8de3db14 start-me-top
+bar/sound 1635,6,1655,26 247c7836 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/sound 1635,6,1655,26 75a904ac ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light start-all-light start-deeds-list start-light
+bar/sound 1635,6,1655,26 a21528dd ask-off-light net-light
+bar/sound 1746,6,1766,26 d9066e31 bare
+bar/sound 1614,6,1634,26 60876088 bell-flat graph
+bar/sound 995,6,1015,26 fe3ef55a bell-full clip-low crowded messages-low
+bar/sound 1635,6,1655,26 5db1bfb5 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/sound 1609,10,1629,30 b54ce599 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
+bar/sound 969,10,989,30 77fda1da bottom-crowded
+bar/sound 1564,8,1589,33 00466c95 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/sound 1830,12,1870,52 5d0206de clip-2x messages-2x
+bar/sound 1636,6,1656,26 ee708404 clock-font
+bar/sound 1564,8,1589,33 07214cf6 dock-grown-1.25x
+bar/sound 1630,3,1660,29 5d810e31 glass sound
+bar/sound 1630,3,1660,29 d927633e glass-light sound-light
+bar/sound 1350,12,1390,52 5fab5036 rest-2x shot-2x
+bar/sound 1630,3,1660,29 ef8affdb sound-off
+bar/sound 990,3,1020,29 099c0609 sound-small
+bar/sound 1609,10,1629,30 c31d4a92 start-me-top
+bar/space#0 8,3,34,29 4ce6ee8f ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#0 8,3,34,29 961b42e4 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#0 8,3,34,29 9f631551 ask-off-light net-light
+bar/space#0 8,3,34,29 641d27d0 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/space#0 8,4,36,36 19f5c7e1 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
+bar/space#0 10,4,43,36 4ce6ee8f clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/space#0 16,6,68,58 fbc2916f clip-2x messages-2x rest-2x shot-2x
+bar/space#0 10,4,43,36 961b42e4 dock-grown-1.25x
+bar/space#0 8,4,36,36 e2756eff start-me-top
+bar/space#1 40,3,59,29 fb04bb8a ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#1 40,3,59,29 21df37ba ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#1 40,3,59,29 d4b55c20 ask-none
+bar/space#1 40,3,59,29 36122f22 ask-off-light net-light
+bar/space#1 40,3,59,29 be23fbf5 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/space#1 42,6,62,34 9d704401 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
+bar/space#1 50,4,73,36 5ca1ec59 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/space#1 81,7,115,57 091c36db clip-2x messages-2x rest-2x shot-2x
+bar/space#1 50,4,73,36 8989c83e dock-grown-1.25x
+bar/space#1 42,6,62,34 a25beb93 start-me-top
+bar/space#2 68,3,87,29 40841007 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#2 68,3,87,29 f1e1f2bf ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#2 68,3,87,29 7dc403d5 ask-off-light net-light
+bar/space#2 68,3,87,29 276c6213 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/space#2 72,6,92,34 e64cd229 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
+bar/space#2 85,4,108,36 439183ab clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/space#2 137,7,171,57 64b5e746 clip-2x messages-2x rest-2x shot-2x
+bar/space#2 85,4,108,36 47e23bf6 dock-grown-1.25x
+bar/space#2 72,6,92,34 012c3173 start-me-top
+bar/space#3 96,3,115,29 7930e1a5 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#3 96,3,115,29 c702c419 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#3 96,3,115,29 5069ba52 ask-none
+bar/space#3 96,3,115,29 50787a29 ask-off-light net-light
+bar/space#3 96,3,115,29 56f42970 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/space#3 102,6,122,34 84cde92f bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
+bar/space#3 120,4,143,36 ace6986f clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/space#3 193,7,227,57 e1a90fa2 clip-2x messages-2x rest-2x shot-2x
+bar/space#3 120,4,143,36 0e12da77 dock-grown-1.25x
+bar/space#3 102,6,122,34 64378570 start-me-top
+bar/space#4 124,3,143,29 251d8d55 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#4 124,3,143,29 70fdf6f1 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#4 124,3,143,29 214c6d35 ask-off-light net-light
+bar/space#4 124,3,143,29 2034917e bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/space#4 132,6,152,34 f1c4e9d1 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
+bar/space#4 155,4,178,36 748c99ce clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/space#4 249,7,283,57 9f3f6455 clip-2x messages-2x rest-2x shot-2x
+bar/space#4 155,4,178,36 76359bc5 dock-grown-1.25x
+bar/space#4 132,6,152,34 7071ad40 start-me-top
+bar/space#5 152,3,171,29 8d46a10d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#5 152,3,171,29 e3d7a6fc ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#5 152,3,171,29 e6422371 ask-off-light net-light
+bar/space#5 152,3,171,29 acf3e6e2 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+bar/space#5 162,6,182,34 ab4c2de8 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
+bar/space#5 190,4,213,36 5b896701 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+bar/space#5 305,7,339,57 ee50480f clip-2x messages-2x rest-2x shot-2x
+bar/space#5 190,4,213,36 74692042 dock-grown-1.25x
+bar/space#5 162,6,182,34 323a6412 start-me-top
+bar/start 750,10,771,31 86f528a7 bell-top bottom clip-top end-failed messages-top shot-top top
+bar/start 229,10,250,31 5acf1a8a bottom-crowded
+bar/start 744,4,776,36 9021931b start-all-top
+bar/start 744,4,776,36 14e0efef start-me-top
+capture/close#0 625,72,641,88 8cbb44b6 shot shot-top
+capture/close#0 781,90,801,110 c5ab8b3c shot-1.25x
+capture/close#0 1238,132,1294,188 e5569928 shot-2x
+capture/close#0 625,72,641,88 b5c6da22 shot-light
+capture/close#0 625,72,641,88 e351a169 shot-mint
+capture/close#0 619,66,647,94 e131dcea shot-window
+capture/ground 33,36,679,130 3b0fb6bc shot shot-top shot-window
+capture/ground 42,46,848,162 6e8c92f4 shot-1.25x
+capture/ground 68,74,1356,258 3b0fb6bc shot-2x
+capture/ground 33,36,679,130 77de3f33 shot-light
+capture/ground 33,36,679,130 e5424c88 shot-mint
+capture/now 449,67,612,93 428a408e shot shot-top
+capture/now 568,81,759,119 40f6d621 shot-1.25x
+capture/now 954,135,1168,185 a2761ab1 shot-2x
+capture/now 454,65,607,95 b7761171 shot-light
+capture/now 454,65,607,95 01940e90 shot-mint
+capture/now 476,67,585,93 a2761ab1 shot-window
+capture/pointer 394,70,443,91 16c5d1a2 shot shot-top shot-window
+capture/pointer 493,87,554,113 c048c545 shot-1.25x
+capture/pointer 788,139,886,181 16c5d1a2 shot-2x
+capture/pointer 394,70,443,91 7c0827b7 shot-light
+capture/pointer 394,70,443,91 05073448 shot-mint
+capture/way 66,65,286,95 42b3504e shot shot-top
+capture/way 82,81,357,119 5500a85e shot-1.25x
+capture/way 132,130,572,190 3927e7ae shot-2x
+capture/way 66,65,286,95 a5a05664 shot-light
+capture/way 66,65,286,95 b8a9637a shot-mint
+capture/way 66,65,286,95 3927e7ae shot-window
+capture/words 292,67,388,93 2a8e7ce6 shot shot-top shot-window
+capture/words 365,84,485,116 0d000986 shot-1.25x
+capture/words 586,135,775,185 2a8e7ce6 shot-2x
+capture/words 292,67,388,93 c3c1a7d5 shot-light
+capture/words 292,67,388,93 f87e0307 shot-mint
+deck_a/action#1 107,150,163,180 eb334d5f message-rich
+deck_a/action#1 107,131,221,161 72e199c0 shot-taken
+deck_a/action#1 107,131,221,161 40356af1 shot-taken-light
+deck_a/action#2 167,150,281,180 fd40e5a9 message-rich
+deck_a/bye 411,66,427,82 cb223639 didnt dock-grown dock-largest dock-menu dock-smallest glass-dock-menu message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top messages-top-right more shot-taken
+deck_a/bye 514,83,534,103 cec600f1 dock-grown-1.25x
+deck_a/bye 514,83,534,103 59d3045c messages-1.25x
+deck_a/bye 822,132,854,164 b631f9eb messages-2x
+deck_a/bye 411,66,427,82 ff419563 messages-light more-light shot-taken-light
+deck_a/bye 411,66,427,82 15c99c1e messages-mint
+deck_a/card#1 70,61,222,126 8f7ad4ad dock-grown dock-largest dock-menu dock-smallest glass-dock-menu
+deck_a/card#1 87,77,277,157 376db593 dock-grown-1.25x
+deck_a/card#1 70,61,426,145 f5b8ecd5 message message-answer
+deck_a/card#1 70,61,424,145 81f80aeb message-rich
+deck_a/card#1 88,333,534,438 362035d2 messages-1.25x
+deck_a/card#1 71,266,427,350 837e51ad messages-open messages-top messages-top-right
+deck_a/card#1 70,61,244,126 9822f1fb more
+deck_a/card#1 70,61,244,126 db77ecb9 more-light
+deck_a/card#1 72,61,424,126 b19fef9b shot-taken
+deck_a/card#1 72,61,424,126 e8e22f24 shot-taken-light
+deck_a/card#2 72,61,324,126 3538a793 didnt
+deck_a/card#2 88,228,306,308 160d68e4 messages-1.25x
+deck_a/card#2 71,182,245,247 d3bf8efd messages-low messages-open messages-top messages-top-right
+deck_a/card#3 70,61,308,126 320517ca messages messages-beside messages-low messages-open messages-top messages-top-right
+deck_a/card#3 87,77,385,157 98f26ddc messages-1.25x
+deck_a/card#3 139,124,614,250 6f1a4f6a messages-2x
+deck_a/card#3 70,61,308,126 0c4ece6c messages-light
+deck_a/card#3 70,61,308,126 f12799ea messages-mint
+deck_a/card#3 70,61,205,126 8416ff0f messages-secret
+deck_a/edge#1 43,94,449,164 3a6f7035 didnt
+deck_a/edge#1 43,132,449,202 e69c4e6b messages messages-beside messages-secret
+deck_a/edge#1 88,266,896,402 e69c4e6b messages-2x
+deck_a/edge#1 43,132,449,202 5b2a7fa7 messages-light
+deck_a/edge#1 43,132,449,202 aafc8071 messages-mint
+deck_a/edge#2 53,137,439,207 7e392deb messages messages-beside messages-secret
+deck_a/edge#2 108,276,876,412 7e392deb messages-2x
+deck_a/edge#2 53,137,439,207 32bc4b67 messages-light
+deck_a/edge#2 53,137,439,207 c52bf371 messages-mint
+deck_a/field 107,131,365,161 5dda8998 dock-grown dock-largest dock-menu dock-smallest glass-dock-menu messages messages-beside messages-low messages-open messages-secret messages-top messages-top-right more
+deck_a/field 134,164,456,201 0bd27703 dock-grown-1.25x
+deck_a/field 107,150,365,180 1c00c0bc message
+deck_a/field 107,150,365,180 b2f17e5f message-answer
+deck_a/field 134,164,456,201 5dda8998 messages-1.25x
+deck_a/field 214,262,730,322 5dda8998 messages-2x
+deck_a/field 107,131,365,161 0bd27703 messages-light more-light
+deck_a/field 107,131,365,161 37196fd0 messages-mint
+deck_a/ground 0,0,0,0 c8772cd8 didnt
+deck_a/ground 33,36,459,159 cb4ecf5b didnt
+deck_a/ground 33,36,459,197 2c6a9fc8 dock-grown dock-largest dock-menu dock-smallest messages messages-beside messages-low messages-open messages-secret messages-top messages-top-right more shot-taken
+deck_a/ground 42,46,573,246 41e0ef96 dock-grown-1.25x
+deck_a/ground 33,36,459,197 e8d4561b glass-dock-menu
+deck_a/ground 33,36,459,216 c4c212e9 message message-answer message-rich
+deck_a/ground 0,0,0,0 be140abe messages messages-2x messages-beside messages-light messages-mint
+deck_a/ground 0,0,0,0 6ad0eccf messages-1.25x messages-open messages-top messages-top-right
+deck_a/ground 42,46,573,246 e7a7701c messages-1.25x
+deck_a/ground 68,74,916,392 2c6a9fc8 messages-2x
+deck_a/ground 33,36,459,197 f24d463b messages-light more-light shot-taken-light
+deck_a/ground 0,0,0,0 2f6c1f89 messages-low
+deck_a/ground 33,36,459,197 2ece4abb messages-mint
+deck_a/ground 0,0,0,0 00237b0a messages-secret
+deck_a/link#106 131,119,297,145 61d6ec07 message-rich
+deck_a/older 70,220,545,318 82dbe490 messages-1.25x
+deck_a/older 70,325,545,447 6b5276c5 messages-1.25x
+deck_a/older 56,176,436,255 726aad26 messages-low messages-open messages-top messages-top-right
+deck_a/older 56,260,436,358 2e0c2a03 messages-open messages-top messages-top-right
+deck_a/send#0 369,131,424,161 d9cf8348 dock-grown dock-largest dock-menu dock-smallest glass-dock-menu messages messages-beside messages-low messages-open messages-secret messages-top messages-top-right more
+deck_a/send#0 461,164,530,201 6e9122c2 dock-grown-1.25x
+deck_a/send#0 369,150,424,180 6da5c273 message message-answer
+deck_a/send#0 461,164,530,201 d9cf8348 messages-1.25x
+deck_a/send#0 738,262,848,322 d9cf8348 messages-2x
+deck_a/send#0 369,131,424,161 6e9122c2 messages-light more-light
+deck_a/send#0 369,131,424,161 c58e632b messages-mint
+deck_b/bye 411,66,427,82 cb223639 message-rich messages messages-beside messages-low messages-open messages-secret messages-top messages-top-right
+deck_b/bye 514,83,534,103 59d3045c messages-1.25x
+deck_b/bye 822,132,854,164 b631f9eb messages-2x
+deck_b/bye 411,66,427,82 ff419563 messages-light
+deck_b/bye 411,66,427,82 15c99c1e messages-mint
+deck_b/card#2 70,61,421,224 daba4601 message-rich
+deck_b/card#4 70,61,422,145 fa4c0687 messages messages-beside messages-low messages-open messages-top messages-top-right
+deck_b/card#4 87,77,527,181 4893f2c8 messages-1.25x
+deck_b/card#4 139,124,843,289 728f1770 messages-2x
+deck_b/card#4 70,61,422,145 c82aa385 messages-light
+deck_b/card#4 70,61,422,145 9e1b2a8b messages-mint
+deck_b/card#4 70,61,213,126 e3f83e2d messages-secret
+deck_b/field 107,150,365,180 1c00c0bc messages messages-beside messages-low messages-open messages-top messages-top-right
+deck_b/field 134,188,456,225 1c00c0bc messages-1.25x
+deck_b/field 214,300,730,360 1c00c0bc messages-2x
+deck_b/field 107,150,365,180 15dea61a messages-light
+deck_b/field 107,150,365,180 da44198e messages-mint
+deck_b/field 107,131,365,161 5dda8998 messages-secret
+deck_b/ground 33,36,459,257 8314e928 message-rich
+deck_b/ground 33,36,459,216 c4c212e9 messages messages-beside messages-low messages-open messages-top messages-top-right
+deck_b/ground 42,46,573,270 077c7330 messages-1.25x
+deck_b/ground 68,74,916,430 c4c212e9 messages-2x
+deck_b/ground 33,36,459,216 2c1bde1e messages-light
+deck_b/ground 33,36,459,216 83fc9cb5 messages-mint
+deck_b/ground 33,36,459,197 2c6a9fc8 messages-secret
+deck_b/send#0 369,150,424,180 6da5c273 messages messages-beside messages-low messages-open messages-top messages-top-right
+deck_b/send#0 461,188,530,225 6da5c273 messages-1.25x
+deck_b/send#0 738,300,848,360 6da5c273 messages-2x
+deck_b/send#0 369,150,424,180 c97cb661 messages-light
+deck_b/send#0 369,150,424,180 6149905f messages-mint
+deck_b/send#0 369,131,424,161 d9cf8348 messages-secret
+deck_c/bye 411,66,427,82 cb223639 message-rich
+deck_c/card#3 70,61,237,106 f23ac847 message-rich
+deck_c/ground 33,36,459,139 0e4d0ef3 message-rich
+dock/app 734,38,769,74 53f9ea3e ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 786,38,821,86 39152560 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 838,38,873,74 4c0f6ece ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 890,38,925,74 315bc25e ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 942,38,977,74 ec9260aa ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 988,30,1036,86 7bd639c9 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1046,38,1081,74 a90385ed ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1098,38,1133,86 3719fad1 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1150,38,1185,86 443fa502 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1202,38,1237,86 377fc952 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 734,38,769,74 6df26b49 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 786,38,821,86 f397b528 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 838,38,873,74 6e4a07ce ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 890,38,925,74 fa7e96a1 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 942,38,977,74 33324925 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 988,30,1036,86 c8534cfe ask-light ask-wait bell-light calendar-light clip-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 1046,38,1081,74 5c1e8a93 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 1098,38,1133,86 403372fe ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 1150,38,1185,86 42eae2a6 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 1202,38,1237,86 f36635d8 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/app 812,38,847,74 d77b9c56 ask-none
+dock/app 864,38,899,74 c4840295 ask-none
+dock/app 916,38,951,74 4da5825b ask-none
+dock/app 968,38,1003,74 917d6d2a ask-none
+dock/app 1020,38,1055,74 c4ceb59a ask-none
+dock/app 1072,38,1107,74 dabf9622 ask-none
+dock/app 1124,38,1159,74 a0863496 ask-none
+dock/app 734,38,769,74 d9b1a3e2 ask-off-light net-light
+dock/app 786,38,821,86 d89cd78e ask-off-light net-light
+dock/app 838,38,873,74 bc6433cf ask-off-light net-light
+dock/app 890,38,925,74 900ad7da ask-off-light net-light
+dock/app 942,38,977,74 c39d6e25 ask-off-light net-light
+dock/app 988,30,1036,86 fec5471c ask-off-light net-light
+dock/app 1046,38,1081,74 208786c0 ask-off-light net-light
+dock/app 1098,38,1133,86 4fc49fc6 ask-off-light net-light
+dock/app 1150,38,1185,86 36080b16 ask-off-light net-light
+dock/app 1202,38,1237,86 2ba06787 ask-off-light net-light
+dock/app 414,26,456,74 be87e2b7 bell-full
+dock/app 466,38,501,86 4a733672 bell-full clip-low messages-low sound-small
+dock/app 518,26,560,74 582be76a bell-full
+dock/app 570,38,605,74 3a157e0e bell-full clip-low messages-low sound-small
+dock/app 622,26,664,74 c3440c68 bell-full
+dock/app 668,30,716,86 1679fae6 bell-full clip-low messages-low sound-small
+dock/app 726,26,768,74 b7b967b0 bell-full
+dock/app 778,38,813,86 bdea85bf bell-full clip-low messages-low sound-small
+dock/app 830,38,865,86 b16b880b bell-full clip-low messages-low sound-small
+dock/app 882,38,917,86 5fb3fa99 bell-full clip-low messages-low sound-small
+dock/app 734,38,769,74 441a1c2a bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 786,38,821,86 832be395 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 838,38,873,74 531de600 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 890,38,925,74 417a7adb bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 942,38,977,74 3fefc274 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 988,30,1036,86 ee92c6b1 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 1046,38,1081,74 6e2f463d bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 1098,38,1133,86 5e3dfbcb bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 1150,38,1185,86 646d736e bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 1202,38,1237,86 aba7ba1c bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/app 678,48,722,92 7ec5854a clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 743,48,787,108 0f6746f9 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 808,48,852,92 f6193dc7 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 873,48,917,92 1dccf178 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 938,48,982,92 f6b8e42f clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 995,38,1055,108 c969d31d clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 1068,48,1112,92 75262ea8 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 1133,48,1177,108 c1552842 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 1198,48,1242,108 d5f19e05 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 1263,48,1307,108 fbd42c2e clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/app 749,77,819,147 e05b0d8b clip-2x messages-2x
+dock/app 853,77,923,172 62bddec6 clip-2x messages-2x
+dock/app 957,77,1027,147 bf8dffa7 clip-2x messages-2x
+dock/app 1061,77,1131,147 7a3ab79a clip-2x messages-2x
+dock/app 1165,77,1235,147 2aee3317 clip-2x messages-2x
+dock/app 1256,60,1352,172 3999c183 clip-2x messages-2x
+dock/app 1373,77,1443,147 69b7cc08 clip-2x messages-2x
+dock/app 1477,77,1547,172 02241511 clip-2x messages-2x
+dock/app 1581,77,1651,172 39ba70e0 clip-2x messages-2x
+dock/app 1685,77,1755,172 2e582fc5 clip-2x messages-2x
+dock/app 414,38,449,74 d151433f clip-low messages-low sound-small
+dock/app 518,38,553,74 9411048a clip-low messages-low sound-small
+dock/app 622,38,657,74 5f7849a9 clip-low messages-low sound-small
+dock/app 726,38,761,74 c193c7fb clip-low messages-low sound-small
+dock/app 988,30,1036,86 5be9b4b8 clip-mouse-light
+dock/app 94,38,129,74 a00cd2f5 crowded
+dock/app 142,38,177,86 e4454cc7 crowded
+dock/app 190,38,225,74 9e79ba1b crowded
+dock/app 238,38,273,74 2e9f9e8e crowded
+dock/app 286,38,321,74 573f3f6c crowded
+dock/app 330,30,374,86 bb962469 crowded
+dock/app 382,38,417,74 0c0e724a crowded
+dock/app 430,38,465,86 4f0c46e0 crowded
+dock/app 478,38,513,86 46234425 crowded
+dock/app 526,38,561,86 db2bcc56 crowded
+dock/app 574,38,609,86 02704d16 crowded
+dock/app 622,38,657,86 026b167a crowded
+dock/app 670,38,705,86 a950e3a3 crowded
+dock/app 718,38,753,86 ee6070b6 crowded
+dock/app 766,38,801,86 2d846e78 crowded
+dock/app 814,38,849,86 577cb518 crowded
+dock/app 862,38,897,86 76c73b36 crowded
+dock/app 910,38,945,86 ae7279fb crowded
+dock/app 958,38,993,86 4cfa8955 crowded
+dock/app 1006,38,1041,86 7d86eb6a crowded
+dock/app 1054,38,1089,86 466e0b66 crowded
+dock/app 1102,38,1137,86 8ecd05f7 crowded
+dock/app 1150,38,1185,86 879e0670 crowded
+dock/app 1198,38,1233,86 b8ccd9c5 crowded
+dock/app 701,38,736,74 e2135c10 dock-grown dock-menu glass-dock-menu
+dock/app 753,38,788,86 ca5641ee dock-grown dock-menu glass-dock-menu
+dock/app 805,38,840,74 5dcd5f29 dock-grown dock-menu glass-dock-menu
+dock/app 857,38,892,74 2862b8c6 dock-grown dock-menu glass-dock-menu
+dock/app 909,38,944,74 c4c6fe95 dock-grown dock-menu glass-dock-menu
+dock/app 960,37,997,86 626a5491 dock-grown dock-menu glass-dock-menu
+dock/app 1016,27,1062,73 e7499b16 dock-grown dock-menu glass-dock-menu
+dock/app 1086,20,1139,86 9e81f552 dock-grown dock-menu glass-dock-menu
+dock/app 1164,24,1212,86 7a10c19e dock-grown dock-menu glass-dock-menu
+dock/app 1233,35,1271,86 9a79a5b0 dock-grown dock-menu glass-dock-menu
+dock/app 636,48,680,92 39a51fd2 dock-grown-1.25x
+dock/app 701,48,745,108 461d05da dock-grown-1.25x
+dock/app 766,48,810,92 2a069f5b dock-grown-1.25x
+dock/app 831,48,875,92 bf014e2a dock-grown-1.25x
+dock/app 896,48,940,92 9db27ceb dock-grown-1.25x
+dock/app 960,46,1006,108 d2dab8a5 dock-grown-1.25x
+dock/app 1030,34,1087,91 93418e20 dock-grown-1.25x
+dock/app 1118,25,1184,108 0cc10823 dock-grown-1.25x
+dock/app 1215,30,1276,108 9a28128e dock-grown-1.25x
+dock/app 1302,44,1350,108 b28cb50e dock-grown-1.25x
+dock/app 529,82,585,138 eb8630b7 dock-largest
+dock/app 605,82,661,152 c463a732 dock-largest
+dock/app 681,82,737,138 2a78c972 dock-largest
+dock/app 757,82,813,138 0941ee39 dock-largest
+dock/app 833,82,889,138 e62c4337 dock-largest
+dock/app 908,76,969,152 c69705ef dock-largest
+dock/app 994,44,1085,135 f21d2191 dock-largest
+dock/app 1125,22,1237,152 f912882e dock-largest
+dock/app 1278,38,1375,152 ad3320d8 dock-largest
+dock/app 1403,72,1469,152 9755aaae dock-largest
+dock/app 788,38,813,63 6b393797 dock-smallest
+dock/app 828,38,853,74 e6aca0b7 dock-smallest
+dock/app 868,38,893,63 7b2d235e dock-smallest
+dock/app 908,38,933,63 46eb3d5e dock-smallest
+dock/app 948,38,973,63 dc78722a dock-smallest
+dock/app 982,30,1018,74 e2623c92 dock-smallest
+dock/app 1028,38,1053,63 031a12ab dock-smallest
+dock/app 1062,30,1098,74 22dc8b33 dock-smallest
+dock/app 1108,38,1133,74 3b13e0ef dock-smallest
+dock/app 1148,38,1173,74 e7c69a8e dock-smallest
+dock/app 994,38,1029,74 8495f6cc end
+dock/app 1098,26,1140,86 d129214e message-rich
+dock/app 509,77,579,147 22dcaf6b rest-2x shot-2x
+dock/app 613,77,683,172 125794bc rest-2x shot-2x
+dock/app 717,77,787,147 bfc87edc rest-2x shot-2x
+dock/app 821,77,891,147 c1116c8f rest-2x shot-2x
+dock/app 925,77,995,147 59c096e4 rest-2x shot-2x
+dock/app 1016,60,1112,172 90307e79 rest-2x shot-2x
+dock/app 1133,77,1203,147 c55e0b03 rest-2x shot-2x
+dock/app 1237,77,1307,172 b2d7b4f8 rest-2x shot-2x
+dock/app 1341,77,1411,172 dc2c8768 rest-2x shot-2x
+dock/app 1445,77,1515,172 2b321b71 rest-2x shot-2x
+dock/ground 645,4,1275,114 879a269d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/ground 645,4,1275,114 90932d53 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+dock/ground 723,4,1197,114 3ed8de9d ask-none
+dock/ground 645,4,1275,114 26160896 ask-off-light net-light
+dock/ground 325,4,955,114 6fb8b5ed bell-full clip-low messages-low sound-small
+dock/ground 645,4,1275,114 2caa972f bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/ground 567,6,1353,142 2d6d2041 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
+dock/ground 572,10,1828,226 53a6b9e2 clip-2x messages-2x
+dock/ground 11,4,1269,114 268f504f crowded
+dock/ground 611,4,1309,114 b8bec88a dock-grown dock-menu
+dock/ground 525,6,1396,142 e4377793 dock-grown-1.25x
+dock/ground 414,46,1506,180 0fbbbc31 dock-largest
+dock/ground 711,4,1209,102 0051a0c0 dock-smallest
+dock/ground 645,4,1275,114 832faf50 glass
+dock/ground 611,4,1309,114 75404eb4 glass-dock-menu
+dock/ground 645,4,1275,114 4fc57b45 glass-light
+dock/ground 332,10,1588,226 093266ce rest-2x shot-2x
+dock/start 680,36,720,76 cb8735d1 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt end glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off tray-menu tray-under wifi-failed
+dock/start 680,36,720,76 ddb18ca4 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light
+dock/start 758,36,798,76 f15d8c41 ask-none
+dock/start 680,36,720,76 8a5629d8 ask-off-light net-light
+dock/start 360,36,400,76 c68790cd bell-full clip-low messages-low sound-small
+dock/start 680,36,720,76 1fcc3046 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
+dock/start 610,45,660,95 4d28fbde clip-1.25x messages-1.25x rest-1.25x shot-1.25x
+dock/start 640,72,720,152 0848d88a clip-2x messages-2x
+dock/start 44,36,84,76 6e9655d2 crowded
+dock/start 646,36,687,76 c9692fa8 dock-grown dock-menu glass-dock-menu
+dock/start 567,45,618,95 dea69439 dock-grown-1.25x
+dock/start 449,78,514,142 967c1c52 dock-largest
+dock/start 746,36,774,64 5d5d24da dock-smallest
+dock/start 676,32,724,80 5001f0a6 drag folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power
+dock/start 676,32,724,80 68efce54 folder-open-light folders-light start-all-light start-deeds-list start-light
+dock/start 400,72,480,152 04d9ea85 rest-2x shot-2x
+dock/start 605,40,665,100 d9b3f6d8 start-1.25x
+held/held 22,22,66,66 1ef62032 drag
+held/held 22,22,66,66 5915b8fe folder-aim folder-aim-folder
+menu/ground 33,36,207,173 0c8a833a dock-menu
+menu/ground 33,36,207,173 705cbbc0 glass-dock-menu
+menu/ground 33,36,247,232 43d45ff3 more-menu tray-menu
+menu/ground 33,36,207,166 9bb99beb panel-menu
+menu/ground 33,36,215,232 e067f65f start-menu
+menu/ground 33,36,253,199 8a35996e tray-under
+menu/item#0 67,59,172,85 9b809296 dock-menu glass-dock-menu
+menu/item#0 67,59,147,85 7fec76ea more-menu
+menu/item#0 67,59,155,85 bf210b94 panel-menu
+menu/item#0 67,59,110,85 b1b10ec3 start-menu
+menu/item#0 60,59,220,85 6d950026 tray-menu
+menu/item#0 71,59,218,89 5cb0840c tray-under
+menu/item#1 67,85,168,115 278d1692 dock-menu glass-dock-menu
+menu/item#1 67,85,214,115 481ee26f more-menu tray-menu
+menu/item#1 67,85,113,111 c7aa2155 panel-menu
+menu/item#1 67,85,176,115 3c334a7e start-menu
+menu/item#1 60,92,226,118 8ee57d29 tray-under
+menu/item#2 67,118,161,144 69e3c9d7 dock-menu glass-dock-menu
+menu/item#2 64,118,179,144 d0326a92 more-menu tray-menu
+menu/item#2 67,111,111,137 2bb2d315 panel-menu
+menu/item#2 60,118,188,144 460a9ba7 start-menu
+menu/item#2 64,118,190,144 e31a2fa1 tray-under
+menu/item#3 67,144,208,174 76987c32 more-menu tray-menu
+menu/item#3 67,144,176,174 eb39282c start-menu
+menu/item#3 91,144,135,170 c1840da8 tray-under
+menu/item#4 67,177,101,203 e9a9e5fc more-menu tray-menu
+menu/item#4 67,177,164,203 db05d890 start-menu
+pop/Microphone 56,228,372,255 79771d3d glass sound
+pop/Microphone 56,228,372,255 21192c0a glass-light sound-light
+pop/Microphone 56,197,372,224 82899808 sound-small
+pop/Playing-now 56,364,372,391 19f120f7 glass sound
+pop/Playing-now 56,364,372,391 eb2e7da0 glass-light sound-light
+pop/Playing-now 56,333,372,360 b0a048bf sound-small
+pop/address#0 67,292,457,318 438e81fc net wifi-failed
+pop/address#0 67,292,457,318 b43b8a84 net-light
+pop/address#1 67,322,457,348 148499a3 net wifi-failed
+pop/address#1 67,322,457,348 d4574e68 net-light
+pop/after#0 330,70,346,86 950256cb calendar messages-beside top
+pop/after#0 330,70,346,86 dff94e4a calendar-light
+pop/background#2 89,59,146,85 caf51c86 more more-menu
+pop/background#2 89,59,146,85 11593e09 more-light
+pop/background#3 60,85,262,111 21ad8a00 more
+pop/background#3 60,85,262,111 4652a2c9 more-light
+pop/background#3 89,85,252,111 d391959e more-menu
+pop/background#4 71,111,254,137 d99c3cd4 more more-menu
+pop/background#4 71,111,254,137 40e07e90 more-light
+pop/before#0 300,70,316,86 6136dec7 calendar messages-beside top
+pop/before#0 300,70,316,86 7a5884b8 calendar-light
+pop/clear#0 366,65,427,91 feb68d7d bell bell-flat bell-open bell-top
+pop/clear#0 366,65,427,91 006a469b bell-full
+pop/clear#0 366,65,427,91 d277da03 bell-light
+pop/clear#0 366,65,427,91 a7fb6e84 bell-mint
+pop/copied#1 60,460,464,494 8e7f0495 clip-end
+pop/copied#10 67,442,457,468 55304ef7 clip clip-keys clip-mouse clip-top
+pop/copied#10 84,553,570,584 4bd14672 clip-1.25x
+pop/copied#10 136,886,912,934 55304ef7 clip-2x
+pop/copied#10 67,74,457,100 ffaf26b9 clip-end
+pop/copied#10 67,108,456,134 dad7b836 clip-kinds
+pop/copied#10 67,442,457,468 2800c745 clip-light clip-mouse-light
+pop/copied#10 67,442,457,468 5b42b64d clip-mint
+pop/copied#11 72,406,456,432 56250c07 clip clip-keys clip-mouse clip-top
+pop/copied#11 90,508,570,539 1739497e clip-1.25x
+pop/copied#11 144,814,911,862 56250c07 clip-2x
+pop/copied#11 72,406,456,432 484bed4d clip-light clip-mouse-light
+pop/copied#11 72,406,456,432 48cc8798 clip-low
+pop/copied#11 72,406,456,432 176d6f6a clip-mint
+pop/copied#12 67,353,456,397 4127d3d6 clip clip-keys clip-low clip-mouse clip-top
+pop/copied#12 84,442,570,495 9d139040 clip-1.25x
+pop/copied#12 136,708,911,792 4127d3d6 clip-2x
+pop/copied#12 67,353,456,397 b7531765 clip-light clip-mouse-light
+pop/copied#12 67,353,456,397 0880f348 clip-mint
+pop/copied#13 67,318,456,344 69ea1c4b clip clip-keys clip-low clip-mouse clip-top
+pop/copied#13 84,398,570,429 d8e81397 clip-1.25x
+pop/copied#13 136,638,911,686 69ea1c4b clip-2x
+pop/copied#13 67,318,456,344 a2796660 clip-light clip-mouse-light
+pop/copied#13 67,318,456,344 ae8b4051 clip-mint
+pop/copied#14 67,282,456,308 93dca911 clip clip-keys clip-low clip-mouse clip-top
+pop/copied#14 84,353,570,384 5db7a8d9 clip-1.25x
+pop/copied#14 136,566,911,614 93dca911 clip-2x
+pop/copied#14 67,282,456,308 a5e1e301 clip-light clip-mouse-light
+pop/copied#14 67,282,456,308 7de39742 clip-mint
+pop/copied#15 67,246,457,272 7203ca08 clip clip-low clip-mouse clip-top
+pop/copied#15 84,308,570,339 94cae8ba clip-1.25x
+pop/copied#15 136,494,911,542 78de6456 clip-2x
+pop/copied#15 67,108,457,134 0e74671a clip-found
+pop/copied#15 60,242,464,276 2c35f71d clip-keys
+pop/copied#15 67,246,457,272 2f1c04c0 clip-light clip-mouse-light
+pop/copied#15 67,246,457,272 71265f4e clip-mint
+pop/copied#16 72,148,457,232 da767ac7 clip clip-keys clip-low clip-top
+pop/copied#16 90,185,570,290 280a755f clip-1.25x
+pop/copied#16 144,296,911,464 f7bc0c46 clip-2x
+pop/copied#16 72,148,457,232 90457c46 clip-light
+pop/copied#16 72,148,457,232 ff7d8651 clip-mint
+pop/copied#16 60,140,464,240 ca5264b5 clip-mouse
+pop/copied#16 60,140,464,240 a5cdecba clip-mouse-light
+pop/copied#17 67,108,457,134 9eff4009 clip clip-keys clip-low clip-mouse clip-top
+pop/copied#17 84,136,570,167 c47cd1cb clip-1.25x
+pop/copied#17 136,218,911,266 5b05939a clip-2x
+pop/copied#17 67,108,457,134 7e120114 clip-light clip-mouse-light
+pop/copied#17 67,108,457,134 73a7e3ea clip-mint
+pop/copied#2 67,428,457,454 ae69bce4 clip-end
+pop/copied#3 67,392,457,418 62a2b0a7 clip-end
+pop/copied#3 67,144,457,170 cd553f6d clip-found
+pop/copied#4 67,356,457,382 c8d18cdd clip-end
+pop/copied#5 67,320,457,346 28ad740e clip-end
+pop/copied#5 72,486,456,512 ea1ed893 clip-kinds
+pop/copied#6 67,284,457,310 5003c781 clip-end
+pop/copied#6 72,388,456,472 2a917c2c clip-kinds
+pop/copied#7 67,248,457,274 d213500b clip-end
+pop/copied#7 72,286,456,370 823632dc clip-kinds
+pop/copied#8 72,212,457,238 cdb36ed9 clip-end
+pop/copied#8 72,184,456,268 5fd94287 clip-kinds
+pop/copied#9 72,482,457,566 6a38f485 clip clip-keys clip-mouse clip-top
+pop/copied#9 90,603,570,708 526b8b35 clip-1.25x
+pop/copied#9 144,964,912,1132 c21e2958 clip-2x
+pop/copied#9 72,114,457,198 dfc0cf5a clip-end
+pop/copied#9 67,144,456,170 8429bab6 clip-kinds
+pop/copied#9 72,482,457,566 a97e4ea3 clip-light clip-mouse-light
+pop/copied#9 72,482,457,566 05158265 clip-mint
+pop/day#2 67,472,138,497 d7318f17 bell-flat
+pop/day#8 67,107,114,132 73b3f864 bell-flat
+pop/days#0 66,105,348,359 4a2771b9 calendar messages-beside top
+pop/days#0 66,105,348,359 189da1db calendar-light
+pop/deed 60,288,177,380 c1f01638 start-deeds
+pop/deed 194,307,280,371 63e21339 start-deeds
+pop/deed 60,288,772,326 41147aa4 start-deeds-list
+pop/deed 74,334,765,360 0c9b8fd9 start-deeds-list
+pop/device#1 64,128,154,154 60594338 glass sound
+pop/device#1 64,128,154,154 aa8044a9 glass-light sound-light
+pop/device#1 64,97,154,123 f9a2ef5b sound-small
+pop/device#2 67,160,134,186 42acf010 glass sound
+pop/device#2 67,160,134,186 177a1662 glass-light sound-light
+pop/device#2 67,129,134,155 8fa73e54 sound-small
+pop/device#3 67,192,123,218 02bb7f1e glass sound
+pop/device#3 67,192,123,218 df56331a glass-light sound-light
+pop/device#3 67,161,123,187 b6ba2a8f sound-small
+pop/device#4 64,296,128,322 31c7679a glass sound
+pop/device#4 64,296,128,322 2c5a8d0a glass-light sound-light
+pop/device#4 64,265,128,291 3c3d5996 sound-small
+pop/device#5 67,328,130,354 9c60d582 glass sound
+pop/device#5 67,328,130,354 c3e1b24c glass-light sound-light
+pop/device#5 67,297,130,323 7464a813 sound-small
+pop/dns 56,358,468,393 eb5c24c1 net wifi-failed
+pop/dns 56,358,468,393 81507020 net-light
+pop/every 72,695,170,721 6d16b6cb drag start-all-top start-menu
+pop/every 72,695,180,721 6b33b683 folder-aim folder-aim-folder folder-list folders start start-empty start-list start-me start-power
+pop/every 72,695,180,721 faf497b8 folder-growing folder-list-open folder-name folder-open
+pop/every 72,695,180,721 f922d20f folder-open-light
+pop/every 72,695,180,721 ba121468 folders-light start-light
+pop/every 90,869,224,901 b1b18db3 start-1.25x
+pop/every 64,690,768,726 139109c0 start-all
+pop/every 64,690,768,726 0f94f600 start-all-light
+pop/every 64,690,768,726 e1eeabfb start-down
+pop/every 72,515,180,541 fc707ea9 start-me-top
+pop/facts 67,202,457,288 6f7fb240 net wifi-failed
+pop/facts 67,202,457,288 e1549f7f net-light
+pop/field 64,64,460,98 145a547a clip clip-end clip-keys clip-kinds clip-mouse clip-top
+pop/field 80,80,575,123 f06e25e3 clip-1.25x
+pop/field 128,128,920,196 dc662aa6 clip-2x
+pop/field 64,64,460,98 67d94278 clip-found
+pop/field 64,64,460,98 633c1ac0 clip-light
+pop/field 64,64,460,98 8fcb4f02 clip-low
+pop/field 64,64,460,98 ed75faf0 clip-mint
+pop/field 64,64,460,98 639fd96b clip-mouse-light
+pop/field 64,64,460,98 de535da6 clip-none clip-off
+pop/field 64,64,460,98 56b0c6be clip-nothing
+pop/field 64,64,768,102 2a95719a drag start-all start-all-top start-menu
+pop/field 64,244,768,282 510ffcaa folder-aim folder-aim-folder folder-list folders start start-down start-empty start-list start-me start-power
+pop/field 64,244,768,282 286b451a folder-growing folder-list-open folder-name folder-open
+pop/field 64,244,768,282 7e87c07f folder-open-light
+pop/field 64,244,768,282 555e26e2 folders-light start-light
+pop/field 80,305,960,353 1b8b1fd5 start-1.25x
+pop/field 64,64,768,102 6fad23fe start-all-light start-me-top
+pop/field 64,244,768,282 e6d50b81 start-deeds
+pop/field 64,244,768,282 cfc20ce3 start-deeds-list
+pop/field 64,244,768,282 751b772a start-found
+pop/field 64,244,768,282 a40d0dad start-nothing
+pop/fold 357,105,420,131 ecce3075 bell
+pop/fold 357,231,420,257 2829e7bc bell
+pop/fold 357,87,420,113 9f591365 bell-full
+pop/fold 357,213,420,239 6185dbfa bell-full
+pop/fold 357,339,420,365 50c89406 bell-full
+pop/fold 357,465,420,491 72c6c488 bell-full
+pop/fold 357,591,420,617 d0aaef19 bell-full
+pop/fold 357,105,420,131 da0ccbe0 bell-light
+pop/fold 357,231,420,257 06dec10c bell-light
+pop/fold 357,105,420,131 f6a6052c bell-mint
+pop/fold 357,231,420,257 d9e6aa56 bell-mint
+pop/fold 346,105,420,131 b5542122 bell-open bell-top
+pop/fold 357,429,420,455 4da78d20 bell-open bell-top
+pop/folder 207,372,625,640 6c2ba7f1 folder-growing
+pop/folder 231,376,601,636 27c098e5 folder-list-open
+pop/folder 265,422,567,590 b218e750 folder-name
+pop/folder 207,372,625,640 c4b6e64c folder-open
+pop/folder 207,372,625,640 a30082d2 folder-open-light
+pop/folder-name 379,337,454,381 5b3c3689 folder-growing
+pop/folder-name 379,341,454,385 369d8272 folder-list-open
+pop/folder-name 373,387,488,431 5af96784 folder-name
+pop/folder-name 379,337,454,381 9a99da32 folder-open
+pop/folder-name 379,337,454,381 d54c3ada folder-open-light
+pop/foot 56,434,468,469 0db095aa bell
+pop/foot 56,607,468,642 1dbd420e bell-flat
+pop/foot 56,668,468,703 44866ea1 bell-full
+pop/foot 56,434,468,469 3c31b0a3 bell-light
+pop/foot 56,434,468,469 f3818ef9 bell-mint
+pop/foot 56,188,468,223 90fe3811 bell-none
+pop/foot 56,632,468,667 2b8b96d7 bell-open bell-top
+pop/foot 56,732,776,733 65035097 drag folder-aim folder-aim-folder folder-list folders start start-all start-all-top start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power
+pop/foot 56,732,776,733 908680d0 folder-growing folder-list-open folder-name folder-open
+pop/foot 56,732,776,733 519fdbd1 folder-open-light
+pop/foot 56,732,776,733 c525c613 folders-light start-all-light start-deeds-list start-light
+pop/foot 70,915,970,916 f005eded start-1.25x
+pop/foot 56,552,776,553 f0ec3c4b start-me-top
+pop/ground 21,28,503,520 fb0bedac bell
+pop/ground 21,28,503,693 4f7f8ecc bell-flat
+pop/ground 21,28,503,754 e47fbe5a bell-full
+pop/ground 21,28,503,520 f4b38c4e bell-light
+pop/ground 21,28,503,520 59556edc bell-mint
+pop/ground 21,28,503,274 f787fe91 bell-none
+pop/ground 21,28,503,718 c107ee2f bell-open bell-top
+pop/ground 21,28,395,414 3ed72f1b calendar messages-beside top
+pop/ground 21,28,395,414 6e008854 calendar-light
+pop/ground 21,28,503,538 1826c334 clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clip-top
+pop/ground 27,36,628,672 7ed730df clip-1.25x
+pop/ground 44,58,1004,1074 1826c334 clip-2x
+pop/ground 21,28,503,538 38b3ecc6 clip-light clip-mouse-light
+pop/ground 21,28,503,454 3771b800 clip-low
+pop/ground 21,28,503,538 3d90d828 clip-mint
+pop/ground 21,28,811,818 51a2512d drag start-all start-all-top start-menu
+pop/ground 21,208,811,818 5e1e31d5 folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders start start-deeds start-down start-empty start-found start-list start-me start-nothing start-power
+pop/ground 21,208,811,818 5b4d7594 folder-open-light folders-light start-deeds-list start-light
+pop/ground 21,28,407,501 b5f497d1 glass
+pop/ground 21,28,407,501 a5e9cfd8 glass-light
+pop/ground 21,28,463,614 a2069932 memory
+pop/ground 21,28,463,614 2c534b68 memory-light
+pop/ground 21,28,463,614 3130ea3f memory-mint
+pop/ground 21,28,301,182 c95eabf2 more more-menu
+pop/ground 21,28,301,182 a2f3208e more-light
+pop/ground 21,28,503,644 b48fbbb1 net wifi-failed
+pop/ground 21,28,503,644 f9a43852 net-light
+pop/ground 21,28,503,360 8b2ed07c net-off
+pop/ground 21,28,407,501 773b50e2 sound
+pop/ground 21,28,407,501 ec0eb00e sound-light
+pop/ground 21,28,407,194 2a0ca75e sound-off
+pop/ground 21,28,407,470 03ed688f sound-small
+pop/ground 27,261,1013,1022 e6c8ebbc start-1.25x
+pop/ground 21,28,811,818 178d1c5c start-all-light
+pop/ground 21,28,811,638 84fd03e9 start-me-top
+pop/group 60,100,464,220 77b783d9 bell
+pop/group 60,226,464,327 537422b1 bell
+pop/group 60,333,464,424 86eb5a0f bell
+pop/group 60,82,464,202 42875dd0 bell-full
+pop/group 60,208,464,328 6287e0e1 bell-full
+pop/group 60,334,464,454 f8f3cb26 bell-full
+pop/group 60,460,464,580 80a67871 bell-full
+pop/group 60,586,464,706 4dd525e4 bell-full
+pop/group 59,99,465,220 52831393 bell-light
+pop/group 59,225,465,327 b8f2fdd7 bell-light
+pop/group 59,332,465,425 c9ca38bf bell-light
+pop/group 60,100,464,220 d67ad3c2 bell-mint
+pop/group 60,226,464,327 4ff256f3 bell-mint
+pop/group 60,333,464,424 cd5e000b bell-mint
+pop/group 60,100,464,418 42b6379d bell-open bell-top
+pop/group 60,424,464,525 0b3cfd66 bell-open bell-top
+pop/group 60,531,464,622 a289063f bell-open bell-top
+pop/grouped 214,443,368,469 86915ebb bell
+pop/grouped 214,616,368,642 9d51cb75 bell-flat
+pop/grouped 214,677,368,703 62f433ad bell-full
+pop/grouped 214,443,368,469 728b0c91 bell-light
+pop/grouped 214,443,368,469 9a730a6b bell-mint
+pop/grouped 214,197,368,223 3141642e bell-none
+pop/grouped 214,641,368,667 5cd55c89 bell-open bell-top
+pop/head 67,64,169,92 1eb2f709 bell bell-flat bell-full bell-none bell-open bell-top
+pop/head 67,64,169,92 6fa42db3 bell-light
+pop/head 67,64,169,92 229c1a6c bell-mint
+pop/head 65,62,118,88 fe3104c7 glass sound sound-off
+pop/head 65,62,118,88 db0be4f4 glass-light sound-light
+pop/head 73,63,273,111 e506d526 net wifi-failed
+pop/head 73,63,273,111 10251c36 net-light
+pop/head 73,63,380,111 265c0503 net-off
+pop/head 65,62,118,88 5f994ff6 sound-small
+pop/it 37,429,795,712 74e4b86d drag
+pop/it 73,149,137,175 2940dfab drag start-all start-menu
+pop/it 73,193,267,219 73ea7f67 drag start-all start-menu
+pop/it 73,237,174,263 18cf21f2 drag start-all start-menu
+pop/it 73,281,150,307 dd6ba84e drag
+pop/it 73,325,188,351 a4b347a4 drag start-all start-menu
+pop/it 73,369,155,395 9d580193 drag start-all start-menu
+pop/it 73,413,184,439 1d3aacc6 drag start-all start-menu
+pop/it 73,457,169,483 cb51af00 drag start-all start-menu
+pop/it 73,501,169,527 9d327b07 drag start-all start-menu
+pop/it 93,599,144,665 b6ae7c4f drag
+pop/it 99,499,137,565 d38a856d drag
+pop/it 200,499,275,565 14fa1df8 drag
+pop/it 209,599,266,665 06caa072 drag
+pop/it 298,482,415,574 c1fd4b4c drag
+pop/it 311,149,418,175 aadc682e drag start-all start-menu
+pop/it 311,193,382,219 02154ab2 drag start-all start-menu
+pop/it 311,237,445,263 f65884a2 drag start-all start-menu
+pop/it 311,281,441,307 1d069c37 drag start-all start-menu
+pop/it 311,325,395,351 576383f7 drag start-all start-menu
+pop/it 311,369,455,395 7fe31fd7 drag start-all start-menu
+pop/it 311,413,467,439 5fbabe95 drag start-all start-menu
+pop/it 311,457,427,483 91973264 drag start-all start-menu
+pop/it 440,499,511,565 c11e728d drag
+pop/it 542,499,647,565 c90141d0 drag
+pop/it 549,149,627,175 daf0722f drag start-all start-menu
+pop/it 549,193,635,219 8c111aa9 drag start-all start-menu
+pop/it 549,237,641,263 4d96b70a drag start-all start-menu
+pop/it 549,281,642,307 1a5b24e4 drag start-all start-menu
+pop/it 549,325,636,351 5f5772b6 drag start-all start-menu
+pop/it 549,369,696,395 0ff68cbe drag start-all start-menu
+pop/it 549,413,668,439 af9ccc72 drag start-all start-menu
+pop/it 549,457,640,483 3f9a0eba drag start-all start-menu
+pop/it 665,499,761,565 ea71fd49 drag
+pop/it 60,421,177,513 b3451da3 folder-aim folder-aim-folder
+pop/it 99,338,137,404 e34f0028 folder-aim folder-aim-folder folders start start-down start-me start-power
+pop/it 191,438,284,504 a38d73d6 folder-aim folder-aim-folder folders
+pop/it 200,329,275,404 b935ca94 folder-aim
+pop/it 333,334,380,404 20908765 folder-aim folder-aim-folder folders
+pop/it 450,338,501,404 207796df folder-aim folder-aim-folder folders
+pop/it 566,338,623,404 b7f96449 folder-aim folder-aim-folder folders
+pop/it 692,334,734,404 170d0d35 folder-aim folders
+pop/it 200,338,275,404 3eb9878e folder-aim-folder folders start start-down start-me start-power
+pop/it 690,330,737,404 6476b585 folder-aim-folder
+pop/it 94,438,142,504 a28f4211 folder-growing folder-name folder-open
+pop/it 99,338,137,404 ee7c67dd folder-growing folder-name folder-open
+pop/it 191,438,284,504 63a5de91 folder-growing folder-name folder-open
+pop/it 200,338,275,404 ed93cc50 folder-growing folder-name folder-open
+pop/it 267,425,338,491 fefe8ec7 folder-growing
+pop/it 287,525,319,590 360fd5fb folder-growing
+pop/it 333,334,380,404 0204216a folder-growing folder-name folder-open
+pop/it 394,425,438,491 0e5c62e0 folder-growing
+pop/it 395,525,438,590 804f6600 folder-growing
+pop/it 450,338,501,404 19ebd0f8 folder-growing folder-name folder-open
+pop/it 477,425,582,491 ec3a18e7 folder-growing
+pop/it 566,338,623,404 64c3ca12 folder-growing folder-name folder-open
+pop/it 692,334,734,404 53d5364e folder-growing folder-name folder-open
+pop/it 72,407,765,433 f8dac5a3 folder-list
+pop/it 72,527,765,553 924b97f4 folder-list
+pop/it 73,327,144,353 d4345edc folder-list start-list
+pop/it 73,367,184,393 d7b776e4 folder-list start-list
+pop/it 73,447,159,473 6e0d39b8 folder-list
+pop/it 73,487,165,513 c2ac4967 folder-list
+pop/it 73,567,155,593 91d0cedd folder-list
+pop/it 73,607,203,633 09560cbd folder-list
+pop/it 72,407,765,433 1c0fdb1e folder-list-open
+pop/it 72,527,765,553 986ca333 folder-list-open
+pop/it 73,327,144,353 52bcfe13 folder-list-open
+pop/it 73,367,184,393 61574e2f folder-list-open
+pop/it 73,447,159,473 433466e0 folder-list-open
+pop/it 73,487,165,513 e6325738 folder-list-open
+pop/it 73,567,155,593 8031ede9 folder-list-open
+pop/it 73,607,203,633 8ccf1f47 folder-list-open
+pop/it 262,524,570,562 28c76d9a folder-list-open
+pop/it 275,410,382,436 3e13eb47 folder-list-open
+pop/it 275,450,353,476 34746ac1 folder-list-open
+pop/it 275,490,419,516 c40b3dd5 folder-list-open
+pop/it 275,570,352,596 39ad1a0e folder-list-open
+pop/it 318,475,401,541 3ad59d2c folder-name
+pop/it 424,475,520,541 14a877b8 folder-name
+pop/it 266,425,337,491 3db25635 folder-open
+pop/it 286,525,318,591 5715408d folder-open
+pop/it 394,425,438,491 eb450228 folder-open
+pop/it 395,525,438,591 bff12e8f folder-open
+pop/it 477,425,582,491 10d54bf1 folder-open
+pop/it 94,438,142,504 cf764d7f folder-open-light
+pop/it 99,338,137,404 37d07b78 folder-open-light
+pop/it 191,438,284,504 385b352b folder-open-light
+pop/it 200,338,275,404 84d16825 folder-open-light
+pop/it 266,425,337,491 da9f5c89 folder-open-light
+pop/it 286,525,318,591 61c07424 folder-open-light
+pop/it 333,334,380,404 a10bd46d folder-open-light
+pop/it 394,425,438,491 fa2c76b3 folder-open-light
+pop/it 395,525,438,591 8759dd62 folder-open-light
+pop/it 450,338,501,404 bdd1dbac folder-open-light
+pop/it 477,425,582,491 97ecdeba folder-open-light
+pop/it 566,338,623,404 5bf788f9 folder-open-light
+pop/it 692,334,734,404 84e086e9 folder-open-light
+pop/it 94,438,142,504 1d0596b1 folders
+pop/it 94,438,142,504 3b5d4dce folders-light
+pop/it 99,338,137,404 8723470e folders-light start-light
+pop/it 191,438,284,504 303b57d6 folders-light
+pop/it 200,338,275,404 56d947fb folders-light start-light
+pop/it 333,334,380,404 8772061c folders-light
+pop/it 450,338,501,404 808223fc folders-light
+pop/it 566,338,623,404 384b7861 folders-light
+pop/it 692,334,734,404 8a9bb288 folders-light
+pop/it 90,438,147,504 9ccfba10 start start-down start-me start-power
+pop/it 321,338,392,404 d677782a start start-down start-me start-power
+pop/it 423,338,528,404 793fade8 start start-down start-me start-power
+pop/it 546,338,642,404 7b235b51 start start-down start-me start-power
+pop/it 688,338,739,404 0343be4b start start-down start-me start-power
+pop/it 112,548,183,629 0483f200 start-1.25x
+pop/it 125,423,172,504 4c69aab9 start-1.25x
+pop/it 250,423,343,504 4d1bba82 start-1.25x
+pop/it 401,423,490,504 58bd3dc5 start-1.25x
+pop/it 529,423,660,504 1774e2fe start-1.25x
+pop/it 683,423,802,504 e8ddfc6f start-1.25x
+pop/it 860,423,924,504 850a6097 start-1.25x
+pop/it 73,281,150,307 abff93d1 start-all start-menu
+pop/it 311,501,390,527 d4f00f4d start-all start-menu
+pop/it 73,149,137,175 93999ec4 start-all-light
+pop/it 73,193,267,219 3acc51e1 start-all-light
+pop/it 73,237,174,263 71c4dcda start-all-light
+pop/it 73,281,150,307 c7608236 start-all-light
+pop/it 73,325,188,351 938630d3 start-all-light
+pop/it 73,369,155,395 f3c6c579 start-all-light
+pop/it 73,413,184,439 0f103927 start-all-light
+pop/it 73,457,169,483 f52d39cc start-all-light
+pop/it 73,501,169,527 8fb07c3e start-all-light
+pop/it 311,149,418,175 1c712e19 start-all-light
+pop/it 311,193,382,219 82ff8d8c start-all-light
+pop/it 311,237,445,263 05bbcdc3 start-all-light
+pop/it 311,281,441,307 c2e1cbda start-all-light
+pop/it 311,325,395,351 93180414 start-all-light
+pop/it 311,369,455,395 64d6d4b9 start-all-light
+pop/it 311,413,467,439 64e9101b start-all-light
+pop/it 311,457,427,483 fd28bc00 start-all-light
+pop/it 311,501,390,527 57958d81 start-all-light
+pop/it 549,149,627,175 3f89f087 start-all-light
+pop/it 549,193,635,219 0ce95444 start-all-light
+pop/it 549,237,641,263 e6dd5338 start-all-light
+pop/it 549,281,642,307 a25a78e7 start-all-light
+pop/it 549,325,636,351 44018e3a start-all-light
+pop/it 549,369,696,395 7a065f1e start-all-light
+pop/it 549,413,668,439 0875d99e start-all-light
+pop/it 549,457,640,483 e2f78275 start-all-light
+pop/it 60,501,772,539 541c1468 start-all-top
+pop/it 73,147,137,173 86c7ab1f start-all-top
+pop/it 73,187,180,213 1f325cc3 start-all-top
+pop/it 73,227,151,253 f0b04c78 start-all-top
+pop/it 73,267,267,293 0eec2b71 start-all-top
+pop/it 73,307,144,333 41ddb776 start-all-top
+pop/it 73,347,159,373 267b5321 start-all-top
+pop/it 73,387,174,413 f0ba9759 start-all-top
+pop/it 73,427,207,453 106af8ea start-all-top
+pop/it 73,467,165,493 14815776 start-all-top
+pop/it 73,547,203,573 34a2a0c1 start-all-top
+pop/it 73,587,166,613 c8fc709b start-all-top
+pop/it 73,627,188,653 0d6cafc1 start-all-top
+pop/it 73,667,157,693 73a32c43 start-all-top
+pop/it 73,707,160,733 8c20a2c4 start-all-top
+pop/it 73,747,155,773 61c236e2 start-all-top
+pop/it 298,305,408,371 cafcfb53 start-deeds
+pop/it 436,305,515,371 8e7575cf start-deeds
+pop/it 557,305,632,371 147e49e1 start-deeds
+pop/it 655,305,772,371 7ff9982b start-deeds
+pop/it 73,374,267,400 5f577d8b start-deeds-list
+pop/it 73,414,188,440 ecab4a30 start-deeds-list
+pop/it 73,454,184,480 d3a78e4c start-deeds-list
+pop/it 73,494,229,520 74e50231 start-deeds-list
+pop/it 60,288,177,380 8e23c753 start-found
+pop/it 213,305,262,371 f56740ad start-found
+pop/it 90,438,147,504 a91b64f6 start-light
+pop/it 321,338,392,404 2bd44361 start-light
+pop/it 423,338,528,404 f6374005 start-light
+pop/it 546,338,642,404 bd232a6d start-light
+pop/it 688,338,739,404 f7bce507 start-light
+pop/it 73,407,180,433 880cd409 start-list
+pop/it 73,447,217,473 e83e11b4 start-list
+pop/it 73,487,207,513 22fcba56 start-list
+pop/it 73,527,159,553 39718e16 start-list
+pop/it 73,567,165,593 0b52aba0 start-list
+pop/it 90,258,147,324 edaa2252 start-me-top
+pop/it 99,158,137,224 4ec4b1ac start-me-top
+pop/it 200,158,275,224 9ec19c59 start-me-top
+pop/it 321,158,392,224 da6ad735 start-me-top
+pop/it 423,158,528,224 7c662b42 start-me-top
+pop/it 546,158,642,224 49519f83 start-me-top
+pop/it 688,158,739,224 9c869475 start-me-top
+pop/level 96,285,326,288 83ad8573 glass sound
+pop/level 96,285,326,288 020e06b9 glass-light sound-light
+pop/level 96,254,326,257 398016ea sound-small
+pop/light 56,102,428,194 7dfe8cab memory
+pop/light 56,102,428,194 c136294e memory-light
+pop/light 56,102,428,194 40140ca4 memory-mint
+pop/light 56,118,468,194 1379cf2f net wifi-failed
+pop/light 56,118,468,194 6aebaa2c net-light
+pop/list 67,114,126,140 54a821d7 drag start-all start-all-top start-menu
+pop/list 0,0,0,0 768bebfd folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folder-open-light folders folders-light start start-1.25x start-down start-empty start-light start-list start-me start-power
+pop/list 67,114,126,140 5734b49c start-all-light
+pop/list 0,0,0,0 3f876e22 start-deeds start-deeds-list start-found
+pop/list 0,0,0,0 ee0ae5ef start-me-top
+pop/list 335,319,497,345 ec0b25a9 start-nothing
+pop/me 69,741,132,767 6f937be5 drag folder-aim folder-aim-folder folder-list folders start start-all start-all-top start-deeds start-down start-empty start-found start-list start-menu start-nothing
+pop/me 69,741,132,767 bf2a53d1 folder-growing folder-list-open folder-name folder-open
+pop/me 69,741,132,767 908fb30b folder-open-light
+pop/me 69,741,132,767 9da6bf59 folders-light start-all-light start-deeds-list start-light
+pop/me 86,926,165,959 732c969e start-1.25x
+pop/me 64,737,167,771 1b94bb09 start-me
+pop/me 64,557,167,591 060fac99 start-me-top
+pop/me 69,740,768,768 77445a1e start-power
+pop/message#1 74,552,457,599 bfc3b64e bell-flat
+pop/message#1 67,364,457,411 27d141bd bell-open bell-top
+pop/message#2 74,500,457,547 61a45ee1 bell-flat
+pop/message#3 67,370,457,417 a456fef7 bell
+pop/message#3 74,414,457,461 b26e86ab bell-flat
+pop/message#3 67,370,457,417 602ce745 bell-light
+pop/message#3 67,370,457,417 6d554f1b bell-mint
+pop/message#3 67,568,457,615 c9446c6c bell-open bell-top
+pop/message#4 74,362,457,409 976260a6 bell-flat
+pop/message#4 67,312,457,359 89285e40 bell-open bell-top
+pop/message#5 74,310,457,357 65c97f46 bell-flat
+pop/message#5 60,259,464,311 a9a92beb bell-open bell-top
+pop/message#6 67,263,457,310 c672f15f bell
+pop/message#6 74,258,457,305 81df91df bell-flat
+pop/message#6 67,263,457,310 454c8cb1 bell-light
+pop/message#6 67,263,457,310 3112a6b8 bell-mint
+pop/message#6 67,461,457,508 f1edd474 bell-open bell-top
+pop/message#7 74,206,457,253 9d562494 bell-flat
+pop/message#7 67,208,457,255 3fd1abb6 bell-open bell-top
+pop/message#8 67,137,457,203 df73cb1e bell
+pop/message#8 74,135,457,201 4ff41f08 bell-flat
+pop/message#8 67,137,457,203 63218295 bell-light
+pop/message#8 67,137,457,203 e561ca86 bell-mint
+pop/message#8 67,137,457,203 5ac18084 bell-open bell-top
+pop/message#94 67,623,457,689 4b88be99 bell-full
+pop/message#95 67,497,457,563 0d7a77bb bell-full
+pop/message#96 67,371,457,437 7bd43bb1 bell-full
+pop/message#97 67,245,457,311 27a62cae bell-full
+pop/message#98 67,119,457,185 0d25d890 bell-full
+pop/monitor#0 73,537,252,563 befefbf5 memory
+pop/monitor#0 73,537,252,563 a9b6044f memory-light
+pop/monitor#0 73,537,252,563 6c94d8ce memory-mint
+pop/month 67,64,195,92 e68cf3ea calendar messages-beside top
+pop/month 67,64,195,92 626c6699 calendar-light
+pop/most 67,240,219,266 e6a3911d memory
+pop/most 67,240,219,266 9e240f74 memory-light
+pop/most 67,240,219,266 d81b04dd memory-mint
+pop/mute#33 66,259,86,279 76052706 glass sound
+pop/mute#33 66,259,86,279 76d5988d glass-light sound-light
+pop/mute#33 66,228,86,248 ea2a35b6 sound-small
+pop/mute#50 340,395,360,415 4e9d2ddd glass sound
+pop/mute#50 340,395,360,415 df169d76 glass-light sound-light
+pop/mute#50 340,364,360,384 c20e43b7 sound-small
+pop/mute#58 340,427,360,447 d0188d24 glass sound
+pop/mute#58 340,427,360,447 3a62ba0e glass-light sound-light
+pop/mute#58 340,396,360,416 bf1a533b sound-small
+pop/mute#8 66,100,86,120 b94249d3 glass sound
+pop/mute#8 66,100,86,120 a13bbdae glass-light sound-light
+pop/mute#8 66,69,86,89 c55d1499 sound-small
+pop/none 214,131,310,157 c244a01e bell-none
+pop/none 198,134,327,160 e0858a90 clip-none
+pop/none 198,134,325,160 2c37d9a4 clip-nothing
+pop/none 187,134,337,160 b0acc0a5 clip-off
+pop/none 93,107,334,133 7eb2abfa sound-off
+pop/pair 56,463,428,528 9129184f memory
+pop/pair 56,463,428,528 9298bb06 memory-light
+pop/pair 56,463,428,528 34f3ef63 memory-mint
+pop/parts 72,198,412,234 187811b1 memory
+pop/parts 72,198,412,234 51173c1e memory-light
+pop/parts 72,198,412,234 7ac2a8c2 memory-mint
+pop/power#0 744,744,764,764 944988c7 drag folder-aim folder-aim-folder folder-list folders start start-all start-all-top start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing
+pop/power#0 744,744,764,764 a7223195 folder-growing folder-list-open folder-name folder-open
+pop/power#0 744,744,764,764 474af3ac folder-open-light
+pop/power#0 744,744,764,764 40c0e82f folders-light start-all-light start-deeds-list start-light
+pop/power#0 930,930,955,955 51e5041c start-1.25x
+pop/power#0 744,564,764,584 509ee5f4 start-me-top
+pop/power#0 744,744,764,764 695d2039 start-power
+pop/quiet 416,446,452,467 e83502b8 bell
+pop/quiet 416,619,452,640 4c7d85d7 bell-flat
+pop/quiet 416,680,452,701 c60b958f bell-full
+pop/quiet 416,446,452,467 5ab60b5b bell-light
+pop/quiet 416,446,452,467 c78b9b72 bell-mint
+pop/quiet 416,200,452,221 27e121e3 bell-none
+pop/quiet 416,644,452,665 fb9a4148 bell-open bell-top
+pop/radio 56,402,468,437 b6c22012 net wifi-failed
+pop/radio 56,402,468,437 5664536a net-light
+pop/radio 56,118,468,153 6563ba01 net-off
+pop/remove-all 438,110,454,126 10c48ab1 bell bell-open bell-top
+pop/remove-all 438,236,454,252 aadfe1ff bell
+pop/remove-all 438,343,454,359 d8742987 bell
+pop/remove-all 438,92,454,108 861def4e bell-full
+pop/remove-all 438,218,454,234 7314a2df bell-full
+pop/remove-all 438,344,454,360 d7469ed3 bell-full
+pop/remove-all 438,470,454,486 2f8eaff1 bell-full
+pop/remove-all 438,596,454,612 0e5669f0 bell-full
+pop/remove-all 438,110,454,126 ea7aadc6 bell-light
+pop/remove-all 438,236,454,252 1664e6da bell-light
+pop/remove-all 438,343,454,359 68279888 bell-light
+pop/remove-all 438,110,454,126 2727b02c bell-mint
+pop/remove-all 438,236,454,252 1891de0b bell-mint
+pop/remove-all 438,343,454,359 a8a5354d bell-mint
+pop/remove-all 438,434,454,450 7533d075 bell-open bell-top
+pop/remove-all 438,541,454,557 10633e95 bell-open bell-top
+pop/scroll-bar 462,234,466,513 0d3ac737 bell-full
+pop/scroll-bar 464,104,468,301 d1342fb1 clip clip-keys clip-mouse clip-top
+pop/scroll-bar 580,130,585,376 d1342fb1 clip-1.25x
+pop/scroll-bar 928,208,936,602 d1342fb1 clip-2x
+pop/scroll-bar 464,291,468,488 c8ce3bd0 clip-end
+pop/scroll-bar 464,104,468,357 14cc63f1 clip-kinds
+pop/scroll-bar 464,104,468,301 a8cc6a3c clip-light clip-mouse-light
+pop/scroll-bar 464,104,468,225 a8ec9323 clip-low
+pop/scroll-bar 464,104,468,301 aa46aeb0 clip-mint
+pop/scroll-bar 366,122,370,420 61b868dc sound-small
+pop/scroll-bar 772,108,776,418 42f51704 start-all-top
+pop/servers 150,365,452,395 41341077 net wifi-failed
+pop/servers 150,365,452,395 f2dc3b9b net-light
+pop/settings#0 436,68,456,88 ad4b909c bell bell-flat bell-full bell-none bell-open bell-top
+pop/settings#0 436,68,456,88 4e4f4e4f bell-light
+pop/settings#0 436,68,456,88 81074d76 bell-mint
+pop/settings#0 714,744,734,764 fd0513df drag folder-aim folder-aim-folder folder-list folders start start-all start-all-top start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power
+pop/settings#0 714,744,734,764 d73af43d folder-growing folder-list-open folder-name folder-open
+pop/settings#0 714,744,734,764 54142c01 folder-open-light
+pop/settings#0 714,744,734,764 3329b954 folders-light start-all-light start-deeds-list start-light
+pop/settings#0 340,68,360,88 77225134 glass sound sound-off sound-small
+pop/settings#0 340,68,360,88 7da0503c glass-light sound-light
+pop/settings#0 436,77,456,97 d37b1467 net net-off wifi-failed
+pop/settings#0 436,77,456,97 889d2813 net-light
+pop/settings#0 893,930,918,955 034f2b2a start-1.25x
+pop/settings#0 714,564,734,584 c93beb59 start-me-top
+pop/shelf 67,455,141,481 fc9b5436 drag
+pop/shelf 67,294,141,320 1ba0ea1d folder-aim folder-aim-folder folder-list folders start start-down start-list start-me start-power
+pop/shelf 67,294,141,320 b1b4dbeb folder-growing folder-list-open folder-name folder-open
+pop/shelf 67,294,141,320 6e9e3376 folder-open-light
+pop/shelf 67,294,141,320 3233aa56 folders-light start-light
+pop/shelf 84,368,176,399 1ba0ea1d start-1.25x
+pop/shelf 67,294,589,360 b9aaccd7 start-empty
+pop/shelf 67,114,141,140 239c0d36 start-me-top
+pop/spot 67,451,452,477 5c581913 net
+pop/spot 67,489,452,515 5ed85410 net wifi-failed
+pop/spot 67,527,452,553 4bc5122e net wifi-failed
+pop/spot 67,565,452,591 c6727185 net wifi-failed
+pop/spot 67,451,452,477 011df532 net-light
+pop/spot 67,489,452,515 f073e1a7 net-light
+pop/spot 67,527,452,553 b9aab88a net-light
+pop/spot 67,565,452,591 889df096 net-light
+pop/spot 67,167,452,193 00548d20 net-off
+pop/spot 67,205,452,231 fa943684 net-off
+pop/spot 67,243,452,269 b77ff38a net-off
+pop/spot 67,281,452,307 bcfcf7d6 net-off
+pop/spot 67,451,452,477 5144c0d5 wifi-failed
+pop/sum 65,63,417,107 95c65fc7 memory
+pop/sum 65,63,417,107 09e9ba2a memory-light
+pop/sum 65,63,417,107 d86f59e3 memory-mint
+pop/test 330,72,422,102 e269c916 net wifi-failed
+pop/test 330,72,422,102 f4c847d7 net-light
+pop/top 73,272,416,298 78982b6a memory
+pop/top 73,310,416,336 8ebce74f memory
+pop/top 73,348,416,374 6455439d memory
+pop/top 73,386,416,412 6fce47e6 memory
+pop/top 73,424,416,450 01385975 memory
+pop/top 73,272,416,298 ffd8ae74 memory-light
+pop/top 73,310,416,336 61012fc4 memory-light
+pop/top 73,348,416,374 dbe7c7e7 memory-light
+pop/top 73,386,416,412 d89e4354 memory-light
+pop/top 73,424,416,450 904b6bf0 memory-light
+pop/top 73,272,416,298 ca2b7d5b memory-mint
+pop/top 73,310,416,336 b413b5e3 memory-mint
+pop/top 73,348,416,374 9a795f04 memory-mint
+pop/top 73,386,416,412 6a237a42 memory-mint
+pop/top 73,424,416,450 f2db8d0b memory-mint
+pop/volume#33 96,256,363,282 63a6ea99 glass sound
+pop/volume#33 96,256,363,282 eef0fa7e glass-light sound-light
+pop/volume#33 96,225,363,251 69540997 sound-small
+pop/volume#50 180,392,335,418 20d129d5 glass sound
+pop/volume#50 180,392,335,418 de2c5b20 glass-light sound-light
+pop/volume#50 180,361,335,387 196f40c1 sound-small
+pop/volume#58 180,424,335,450 4b7ec014 glass sound
+pop/volume#58 180,424,335,450 0581796c glass-light sound-light
+pop/volume#58 180,393,335,419 c3b24cc0 sound-small
+pop/volume#8 96,97,363,123 5eeb013a glass sound
+pop/volume#8 96,97,363,123 7cb1b7e2 glass-light
+pop/volume#8 96,97,363,123 10b35133 sound-light
+pop/volume#8 96,66,363,92 d9178fb1 sound-small
+pop/way#0 68,686,296,722 3e2d70e2 start-me
+pop/way#0 68,506,296,542 8dcbb775 start-me-top
+pop/way#0 594,516,664,544 66c7626c start-power
+pop/way#1 582,550,764,593 decdb821 start-power
+pop/way#2 594,603,680,631 c6c20f3f start-power
+pop/way#3 590,641,756,680 931a6874 start-power
+pop/way#4 594,690,683,718 db7fde38 start-power
+pop/ways 41,595,323,752 52edaaaf start-me
+pop/ways 41,415,323,572 9b489971 start-me-top
+pop/ways 555,488,791,752 040e6cef start-power
+pop/who#50 71,392,174,418 4ef1ae70 glass sound
+pop/who#50 71,392,174,418 388bfe5f glass-light sound-light
+pop/who#50 71,361,174,387 182fefb3 sound-small
+pop/who#58 71,424,175,450 cf8c17df glass sound
+pop/who#58 71,424,175,450 1141181e glass-light sound-light
+pop/who#58 71,393,175,419 63df0ed4 sound-small
+pop/wifi 416,414,452,435 e87876d1 net wifi-failed
+pop/wifi 416,414,452,435 ecb739d9 net-light
+pop/wifi 416,130,452,151 c29acb3a net-off
+quick/ground 33,36,243,118 4961838a quick

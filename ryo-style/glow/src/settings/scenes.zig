@@ -50,6 +50,8 @@ pub const Play = struct {
         try p.s.init(gpa, .{ .block = &p.block });
         p.s.app.soft = true;
         p.s.app.time = p.h.now;
+        // The same moment each time: the lock screen's picture shows it.
+        p.s.app.now = .{ .year = 2026, .month = 12, .day = 24, .weekday = 3, .hour = 14, .minute = 32, .second = 7 };
         try pretend(&p.s);
     }
     pub fn deinit(p: *Play) void {
@@ -663,14 +665,35 @@ pub fn shots(gpa: std.mem.Allocator, io: std.Io, env: sys.Environ, args: []const
     }
 }
 
-test "every page can be drawn" {
+test "every page can be drawn, and looks as it did" {
+    if (@import("options").skip_scenes) return error.SkipZigTest;
     const t = std.testing;
+    const looks = @import("../looks.zig");
+    var all: looks.Looks = .init(t.allocator);
+    defer all.deinit();
     const p = try t.allocator.create(Play);
     defer t.allocator.destroy(p);
-    try p.init(t.allocator, 1);
-    defer p.deinit();
-    for (std.enums.values(pages.Page)) |page| {
-        p.s.go(page);
-        try p.draw();
+    for ([_]struct { []const u8, prefs.Mode, prefs.Scheme, bool }{ .{ "dark", .dark, .orange, true }, .{ "solid", .light, .mint, false } }) |l| {
+        var names: looks.Names = undefined;
+        all.listen(&names);
+        defer names.deinit();
+        try p.init(t.allocator, 1);
+        defer p.deinit();
+        var c = p.s.choices().*;
+        c.mode = l[1];
+        c.color = l[2];
+        c.windows = if (l[3]) .glass else .solid;
+        p.s.app.store.set(c);
+        p.s.dress();
+        const pages_ = std.enums.values(pages.Page).len;
+        for (0..pages_ + moments.len) |i| {
+            const word = if (i < pages_) @tagName(std.enums.values(pages.Page)[i]) else moments[i - pages_][0];
+            if (i < pages_) p.s.go(std.enums.values(pages.Page)[i]) else try moments[i - pages_][1](p);
+            defer if (i >= pages_) after(p) catch {};
+            try p.draw();
+            var b: [100]u8 = undefined;
+            try all.add(try std.fmt.bufPrint(&b, "{s}@{s}", .{ word, l[0] }), "", &p.h.ui.list, p.h.ui.info.scale);
+        }
     }
+    try all.check("settings.txt");
 }

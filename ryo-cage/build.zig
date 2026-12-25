@@ -12,8 +12,7 @@ const more = [_][]const u8{
     "idle-inhibit-unstable-v1",               "xdg-foreign-unstable-v2", "content-type-v1",
     "alpha-modifier-v1",                      "security-context-v1",
     // Our own, and the one of the X11 server.
-        "ryo-desk-v1",
-    "xwayland-shell-v1",
+    "ryo-desk-v1",                            "xwayland-shell-v1",
 };
 
 pub fn build(b: *std.Build) void {

@@ -35,6 +35,8 @@ pub const Scene = struct {
     scale: zui.draw.Scale = .one,
     screen: [2]f32 = .{ 1920, 1080 },
     choices: prefs.Prefs = .{},
+    /// The window program is there, and shows what is behind.
+    soft: bool = false,
     run: *const fn (*Play) anyerror!void = rest,
 };
 
@@ -116,6 +118,9 @@ pub const scenes = [_]Scene{
     .{ .name = "calendar-light", .choices = .{ .mode = .light }, .run = calendar },
     .{ .name = "panel-menu", .run = panelMenu },
     .{ .name = "sound", .run = soundSeen },
+    .{ .name = "glass", .soft = true, .run = soundSeen },
+    .{ .name = "glass-light", .choices = .{ .mode = .light }, .soft = true, .run = soundSeen },
+    .{ .name = "glass-dock-menu", .soft = true, .run = dockMenu },
     .{ .name = "sound-light", .choices = .{ .mode = .light, .loud = true }, .run = soundSeen },
     .{ .name = "sound-small", .screen = .{ 1280, 420 }, .run = soundSmall },
     .{ .name = "sound-off", .run = soundOff },
@@ -1099,6 +1104,7 @@ pub fn begin(p: *Play, app: *App, gpa: std.mem.Allocator, scene: Scene, fonts: *
     app.screen = scene.screen;
     app.now = .{ .year = 2026, .month = 12, .day = 24, .weekday = 3, .hour = 14, .minute = 32, .second = 7 };
     app.scale = scene.scale.factor();
+    app.soft = scene.soft;
     // Half past two in the afternoon, wherever this PC is.
     const noon: i64 = clock.number(.{ .year = 2026, .month = 12, .day = 24 }) * 86400 + 12 * 3600;
     const here = clock.local(noon);
@@ -1202,36 +1208,46 @@ const t = std.testing;
 
 /// Each scene by one of several threads: they share nothing but the list.
 const Players = struct {
+    looks: @import("looks.zig").Looks,
     next: std.atomic.Value(usize) = .init(0),
     bad: std.atomic.Value(bool) = .init(false),
 
     fn work(all: *Players) void {
         const fonts = fonts_mod.forTests();
+        const signs = @import("signs.zig");
+        signs.scratch = std.heap.page_allocator.create(zui.draw.canvas.Scratch) catch return all.bad.store(true, .monotonic);
+        defer std.heap.page_allocator.destroy(signs.scratch);
         while (!all.bad.load(.monotonic)) {
             const i = all.next.fetchAdd(1, .monotonic);
             if (i >= scenes.len) return;
-            play(scenes[i], &fonts) catch |e| {
+            all.play(scenes[i], &fonts) catch |e| {
                 std.debug.print("scene {s}: {t}\n", .{ scenes[i].name, e });
                 all.bad.store(true, .monotonic);
             };
         }
     }
-    fn play(scene: Scene, fonts: *const zui.text.Fonts) !void {
+    fn play(all: *Players, scene: Scene, fonts: *const zui.text.Fonts) !void {
+        var names: @import("looks.zig").Names = undefined;
+        all.looks.listen(&names);
+        defer names.deinit();
         var app: App = undefined;
         var p: Play = undefined;
         try begin(&p, &app, t.allocator, scene, fonts, null);
         defer finish(&p);
         try scene.run(&p);
         try p.wait(200);
+        for (std.enums.values(Kind)) |k| if (p.sheets.get(k)) |s| try all.looks.add(scene.name, @tagName(k), &s.h.ui.list, p.scale);
     }
 };
-test "every scene draws the same in pieces as whole" {
+test "every scene draws the same in pieces as whole, and looks as it did" {
     if (@import("options").skip_scenes) return error.SkipZigTest;
-    var all: Players = .{};
+    var all: Players = .{ .looks = .init(t.allocator) };
+    defer all.looks.deinit();
     var threads: [4]std.Thread = undefined;
     for (&threads) |*q| q.* = try .spawn(.{ .stack_size = 16 << 20 }, Players.work, .{&all});
     for (threads) |q| q.join();
     try t.expect(!all.bad.load(.monotonic));
+    try all.looks.check("panel.txt");
 }
 
 const Tried = struct {
