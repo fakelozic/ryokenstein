@@ -296,7 +296,7 @@ const Main = struct {
         }
         if (app.clip.step(app)) |at| loop.wakeAt(at);
         if (app.asking()) |at| loop.wakeAt(at);
-        app.end.job.wait(loop);
+        app.end.wait(loop);
         m.messages.step(app, loop, &m.slots.messages);
         if (app.notes.step(app)) |at| loop.wakeAt(at);
         notify_file.step(app, m.messages.before.slice(), false);

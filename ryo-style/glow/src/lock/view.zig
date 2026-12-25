@@ -100,10 +100,12 @@ fn drawMan(ui: *Ui, l: *Lock, at: *const Places) void {
     const seen = app.slideIn(ui, &l.moves.man, if (l.open or h.over) 1 else if (l.awake) 0.8 else Lock.rest_seen, 2.3);
     if (h.over) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.over });
     const ink = p.ink.withAlpha(seen);
-    kit.circle(ui, x + 8 + 13, at.man, 13, p.ink.withAlpha(0.17 * seen));
-    var b: [4]u8 = undefined;
-    // Ten pixels high, so as much lies over it as under it.
-    kit.letter(ui, style(.bold, 13.5), faces.first(name, &b), x + 8 + 13, at.man, ink);
+    if (!faces.picture(ui, app, &app.choices().me, x + 8 + 13, at.man, 26, seen)) {
+        kit.circle(ui, x + 8 + 13, at.man, 13, p.ink.withAlpha(0.17 * seen));
+        var b: [4]u8 = undefined;
+        // Ten pixels high, so as much lies over it as under it.
+        kit.letter(ui, style(.bold, 13.5), faces.first(name, &b), x + 8 + 13, at.man, ink);
+    }
     putName(ui, face, name, x + 8 + 26 + 9, at.man, long, ink);
     if (h.hit) l.asks();
 }
@@ -146,7 +148,7 @@ fn drawPeople(ui: *Ui, l: *Lock, at: *const Places, all: Rect) void {
             const mid = r.y + high / 2;
             if (on) kit.box(ui, .{ .x = r.x + 4, .y = mid - 8, .w = 2, .h = 16 }, .{ .radius = 1, .fill = p.hot });
             const name = question.short(one.name.slice());
-            faces.draw(ui, app, one.hue, name, r.x + 14 + face / 2, mid, face, 1);
+            faces.draw(ui, app, &.{ .hue = one.hue, .photo = one.photo.slice() }, name, r.x + 14 + face / 2, mid, face, 1);
             const ink = if (on) p.ink else p.txt;
             _ = put(ui, if (on) strong else quiet, name, r.x + before, mid, .left, r.w - before - 17, ink);
             if (h.hit) l.choose(i);
@@ -346,7 +348,8 @@ fn drawSay(ui: *Ui, l: *Lock, at: *const Places, r: Rect, seen: f32) void {
 
 // ── the corner ───────────────────────────────────────────────────────────────────────────────
 
-const ways = [_]struct { way: app_mod.Way, sign: kit.Sign, words: []const u8 }{
+/// The first one only where the computer can sleep.
+const all_ways = [_]struct { way: app_mod.Way, sign: kit.Sign, words: []const u8 }{
     .{ .way = .sleep, .sign = .moon, .words = "Sleep" },
     .{ .way = .restart, .sign = .again, .words = "Restart" },
     .{ .way = .off, .sign = .power, .words = "Shut down" },
@@ -361,6 +364,7 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     var x = all.right() - 16 - 32;
     if (sign(ui, l, "power", .power, x, mid, seen, l.menu)) {
         l.menu = !l.menu;
+        if (l.menu) app.end.sleeps.ask(app.env, app.live);
         app.stir();
     }
     x -= 34;
@@ -381,7 +385,8 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     }
     const open = app.slideIn(ui, &l.moves.menu, if (l.menu) 1 else 0, 0.8);
     if (open <= 0.004) return;
-    const high = 8 + 36 * ways.len + 2 * (ways.len - 1);
+    const ways = all_ways[@intFromBool(!app.end.sleeps.can)..];
+    const high = 8 + 38 * @as(f32, @floatFromInt(ways.len)) - 2;
     const m: Rect = .{ .x = all.right() - 16 - 190, .y = all.bottom() - foot - 8 - high + 6 * (1 - open), .w = 190, .h = high };
     _ = kit.press(ui, "ways", m);
     kit.element(ui, "ways");

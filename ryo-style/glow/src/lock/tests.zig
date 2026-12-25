@@ -238,6 +238,17 @@ test "restart and shut down ask first, and never open it" {
     try p.wait(400);
     try p.press(.escape, .{});
     try t.expect(!p.l.menu and p.l.awake);
+    // The first of three is sleep. Where the computer can't, it is Restart.
+    p.l.app.end.sleeps.can = false;
+    try p.click("power");
+    try p.wait(400);
+    const at = p.drawn("way", 0).?;
+    try p.clickAt(at.x + 70, at.y + 18);
+    try p.wait(400);
+    try t.expect(p.l.app.ask.?.what == .restart);
+    p.l.app.answer(false);
+    p.l.app.end.sleeps.can = true;
+    try p.wait(400);
     p.l.power(.off);
     try p.wait(400);
     try t.expect(p.l.app.ask != null);
@@ -283,6 +294,35 @@ test "names: with a room number, without any, and very long ones" {
         else => {},
     };
     for (lines) |line| try t.expectApproxEqAbs(lines[0].?, line orelse return error.NotDrawn, 0.51);
+}
+
+test "beside the name: their picture, or the letter if they have none" {
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    const Look = struct {
+        /// How it is beside the name, near the edge, where no letter is.
+        fn red(q: *Play) !u32 {
+            const r = q.drawn("man", null) orelse return error.NotDrawn;
+            const x: usize = @intFromFloat(r.x + 13);
+            const y: usize = @intFromFloat(r.y + r.h / 2 - 9);
+            return q.h.pixels[y * 1280 + x] >> 16 & 255;
+        }
+    };
+    p.l.moved(40, p.h.now);
+    try p.wait(1200);
+    const letter = try Look.red(&p);
+    try p.bringFace(0xff0000);
+    try p.wait(100);
+    const picture = try Look.red(&p);
+    try t.expect(picture > 170 and picture > letter + 80);
+    // The letter again: the picture stays where it is, for another day.
+    var c = p.l.app.choices().*;
+    c.me.letter = true;
+    p.l.app.store.set(c);
+    p.l.app.stir();
+    try p.wait(100);
+    try t.expectEqual(letter, try Look.red(&p));
 }
 
 test "every scene is drawn, and only what changed is drawn again" {

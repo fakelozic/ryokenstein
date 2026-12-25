@@ -70,6 +70,8 @@ pub const Rest = struct {
     seen: ?u32 = null,
     /// logind is to put the computer to sleep now. `main` does it and takes this back.
     sleep: bool = false,
+    /// This computer can't. Then it isn't tried by itself any more.
+    never: bool = false,
     /// The same for shutting it down.
     off: bool = false,
     /// `calm` when logind was asked last.
@@ -183,7 +185,7 @@ pub const Rest = struct {
             if (r.state == .awake) v.changed();
             r.state = .dimming;
         }
-        const late = @as(u64, r.wants.sleep) * 60 * second;
+        const late = r.tired();
         if (late == 0 or r.calm < late) return;
         if (r.asked) |at| if (r.calm - at < ask_again) return;
         r.asked = r.calm;
@@ -209,10 +211,15 @@ pub const Rest = struct {
                     least = @min(least, after + dimming + @as(u64, n) * 60 * second -| r.quiet);
                 },
             };
-            const late = @as(u64, r.wants.sleep) * 60 * second;
+            const late = r.tired();
             if (late > 0 and !k.computer) least = @min(least, (if (r.asked) |at| at + ask_again else late) -| r.calm);
         }
         return if (least == none) null else @intCast(@min(least, 1 << 30));
+    }
+
+    /// After so long the computer sleeps by itself. 0: never.
+    fn tired(r: *const Rest) u64 {
+        return if (r.never) 0 else @as(u64, r.wants.sleep) * 60 * second;
     }
 
     // ── sleep ────────────────────────────────────────────────────────────────────────────────

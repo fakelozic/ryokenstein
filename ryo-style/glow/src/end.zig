@@ -11,6 +11,7 @@ const App = app_mod.App;
 const Name = app_mod.Name;
 const Way = app_mod.Way;
 const Job = @import("job.zig").Job;
+const Sleeps = @import("sleeps.zig").Sleeps;
 const second = std.time.ns_per_s;
 
 /// Most windows are gone much sooner. Only then it is said what is waited for.
@@ -34,10 +35,12 @@ pub const End = struct {
     look_at: u64 = 0,
     doing: enum { nothing, look, go, sleep, lock } = .nothing,
     job: Job = .{},
+    sleeps: Sleeps = .{},
     moves: q_.Moves = .{},
 
     pub fn deinit(e: *End, gpa: std.mem.Allocator) void {
         e.job.deinit(gpa);
+        e.sleeps.deinit(gpa);
     }
 
     /// The question opens: is there something that must be done first?
@@ -60,7 +63,7 @@ pub const End = struct {
     /// Not after all.
     pub fn stop(e: *End) void {
         e.job.stop();
-        e.* = .{ .job = e.job, .busy = e.busy, .look_at = e.look_at };
+        e.* = .{ .job = e.job, .sleeps = e.sleeps, .busy = e.busy, .look_at = e.look_at };
     }
 
     /// It comes at once, without a question. If it can't be, that is said.
@@ -89,6 +92,7 @@ pub const End = struct {
 
     /// Time went by, or a window did.
     pub fn step(e: *End, app: *App) void {
+        if (e.sleeps.step(app.gpa, app.env, app.live)) app.stir();
         if (e.job.step(app.gpa)) |good| {
             const what = e.doing;
             e.doing = .nothing;
@@ -129,6 +133,11 @@ pub const End = struct {
             return;
         }
         app.desk.raise(e.front);
+    }
+    /// The loop hears when one of its programs has said something.
+    pub fn wait(e: *End, loop: *zui.surface.Loop) void {
+        e.job.wait(loop);
+        e.sleeps.job.wait(loop);
     }
     pub fn deadline(e: *const End, app: *const App) ?u64 {
         if (app.ask) |a| if (a.way() != null) return if (e.job.runs() or e.look_at == 0) null else e.look_at;

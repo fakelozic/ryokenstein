@@ -109,6 +109,17 @@ pub const Play = struct {
         try p.draw();
     }
 
+    /// A picture of their own, all in one colour.
+    pub fn bringFace(p: *Play, name: []const u8, c: u32) !void {
+        const gpa = p.s.app.gpa;
+        const file = try zui.draw.png.encode(gpa, 1, 1, &.{ @truncate(c >> 16), @truncate(c >> 8), @truncate(c), 255 });
+        defer gpa.free(file);
+        const at = try sys.Path.join(&.{ p.dir.slice(), name });
+        try zui.os.private_file.replace(at.slice(), file);
+        p.s.pictures.addFace(at);
+        try p.draw();
+    }
+
     // ── hands ────────────────────────────────────────────────────────────────────────────────
 
     /// Where something is that can be reached with the keys, brought into sight first.
@@ -391,6 +402,12 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             try p.walls(@import("book.zig").min_size);
             _ = p.keyDown(.f, .{ .ctrl = true }, .pressed);
             try p.write("teleporter");
+        }
+    }.f },
+    .{ "own-picture", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.users);
+            p.s.pictures.addFace(try sys.Path.join(&.{ photos, "ryo/wallpapers/04-landscape-Fuji at dusk.png" }));
         }
     }.f },
     .{ "password-now", struct {

@@ -270,7 +270,9 @@ pub const Real = struct {
         }
         if (r.sleep) {
             r.sleep = false;
-            if (!real.seat.sleep()) say("the computer may not sleep now", .{});
+            const good = real.seat.sleep();
+            r.never = !good and !real.seat.sleeps();
+            if (!good) say("the computer {s}", .{if (r.never) "can't sleep" else "may not sleep now"});
         }
         if (r.off) {
             r.off = false;

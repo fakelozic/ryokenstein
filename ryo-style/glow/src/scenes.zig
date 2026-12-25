@@ -1748,6 +1748,40 @@ test "the power menu: to lock the screen is asked of the login service, at once"
     try t.expect(q.app.ask == null and q.app.open == .none);
 }
 
+test "a computer that can't sleep offers it nowhere" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    try power(p);
+    const l = &q.app.launcher;
+    // The keys are on the last row when the answer comes.
+    try p.key(.up);
+    try t.expectEqual(4, l.way);
+    q.app.end.sleeps.can = false;
+    q.app.stir();
+    try p.frame();
+    try t.expectError(error.NotFound, p.sheets.get(.pop).?.h.handle("way4"));
+    try p.key(.up);
+    try t.expectEqual(3, l.way);
+    try p.click(try p.whereN(.pop, "way", 1));
+    try q.did("power restart");
+    q.app.answer(false);
+    for ([_]bool{ false, true }) |can| {
+        q.app.end.sleeps.can = can;
+        try launcher(p);
+        try p.type_("sleep");
+        try p.frame();
+        var seen = false;
+        for (0..l.found.items.len) |i| if (l.deedAt(i)) |d| {
+            seen = seen or d == .way and d.way == .sleep;
+        };
+        try t.expectEqual(can, seen);
+        q.app.close();
+        try p.frame();
+    }
+}
+
 test "what went wrong is said as it is, and only a wrong password counts" {
     var q: Tried = undefined;
     try q.init(.{});

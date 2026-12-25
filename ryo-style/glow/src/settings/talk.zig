@@ -27,6 +27,9 @@ pub const News = union(enum) {
     unable,
 };
 
+/// Wallpapers, many at once, or the one picture of the person.
+pub const What = enum { walls, face };
+
 pub const Talk = struct {
     gpa: Allocator,
     conn: ?dbus.Conn = null,
@@ -38,6 +41,8 @@ pub const Talk = struct {
     handle: Name = .{},
     picked: std.ArrayList(sys.Path) = .empty,
     choosing: bool = false,
+    /// What the pictures are for.
+    what: What = .walls,
     /// A program that does the same where the desktop has no window of its own for it.
     job: Job = .{},
     tried: usize = 0,
@@ -96,8 +101,9 @@ pub const Talk = struct {
     }
 
     /// Opens a window to choose pictures in. The answer comes with `step`.
-    pub fn choose(k: *Talk, env: sys.Environ) void {
+    pub fn choose(k: *Talk, env: sys.Environ, what: What) void {
         if (k.choosing) return;
+        k.what = what;
         k.choosing = true;
         k.picked.clearRetainingCapacity();
         k.tried = 0;
@@ -110,10 +116,10 @@ pub const Talk = struct {
         var serial: u32 = 0;
         var w = c.beginCall(portal, portal_path, chooser, "OpenFile", "ssa{sv}", &serial);
         w.string("");
-        w.string("Add images");
+        w.string(if (k.what == .walls) "Add images" else "Choose a picture");
         const options = w.beginArray(8);
         w.entry("modal", "b", true);
-        w.entry("multiple", "b", true);
+        w.entry("multiple", "b", k.what == .walls);
         w.beginStruct();
         w.string("filters");
         w.variant("a(sa(us))");
@@ -161,9 +167,12 @@ pub const Talk = struct {
         }
         // Nobody on the bus has such a window: one of the usual programs may.
         if (k.choosing and k.open == null and k.handle.len == 0 and !k.job.runs()) {
-            const programs = [_][]const [*:0]const u8{
+            const programs = if (k.what == .walls) [_][]const [*:0]const u8{
                 &.{ "kdialog", "--title", "Add images", "--multiple", "--separate-output", "--getopenfilename", ".", "image/png image/jpeg image/webp" },
                 &.{ "zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Add images", "--file-filter=Images | *.png *.jpg *.jpeg *.webp" },
+            } else [_][]const [*:0]const u8{
+                &.{ "kdialog", "--title", "Choose a picture", "--getopenfilename", ".", "image/png image/jpeg image/webp" },
+                &.{ "zenity", "--file-selection", "--title=Choose a picture", "--file-filter=Images | *.png *.jpg *.jpeg *.webp" },
             };
             while (k.tried < programs.len) {
                 k.tried += 1;
@@ -257,10 +266,14 @@ test "a message to try, and a picture that is chosen" {
     var got = try fakes.nextOfKind(&k.conn.?, .reply);
     try t.expect((try k.hear(&got)).?.sent);
 
+    // One picture of oneself, so the window for it doesn't speak of many.
+    k.what = .face;
     k.choosing = true;
     k.chooseOn();
     m = try f.receiveOther();
     try t.expect(m.is(chooser, "OpenFile"));
+    const words = m.data[m.body_start..];
+    try t.expect(std.mem.find(u8, words, "Choose a picture") != null and std.mem.find(u8, words, "Add images") == null);
     w = f.replyFrom(":1.4", &m, "o");
     w.string("/org/freedesktop/portal/desktop/request/1_9/t");
     f.send(&w);
@@ -294,7 +307,7 @@ test "without anybody who answers it says so" {
     var k: Talk = .init(t.allocator);
     defer k.deinit();
     try t.expect(!k.send(env, 0));
-    k.choose(env);
+    k.choose(env, .face);
     try t.expectEqual(News.unable, k.step(env, 0, 1).?);
     try t.expectEqual(null, k.step(env, 0, 2));
 }

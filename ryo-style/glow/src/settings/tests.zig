@@ -469,6 +469,29 @@ test "without workspaces their shortcuts are grey, and there is only one" {
     try t.expectEqual(4, grey);
 }
 
+test "where the computer can't sleep, no page speaks of it" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.power);
+    try p.draw();
+    _ = try row(p, .sleep);
+    s.set(.{ .what = .button }, .{ .pick = 1 });
+    try t.expectEqual(.off, s.choices().rest.button);
+    s.app.end.sleeps.can = false;
+    s.stir();
+    try p.draw();
+    try t.expectError(error.NoSuchRow, row(p, .sleep));
+    try t.expectEqual(0, (try row(p, .button)).kind.choice.now);
+    s.set(.{ .what = .button }, .{ .pick = 1 });
+    try t.expectEqual(.nothing, s.choices().rest.button);
+    s.set(.{ .what = .button }, .{ .pick = 0 });
+    try t.expectEqual(.off, s.choices().rest.button);
+    s.go(.lock);
+    try p.draw();
+    try t.expectError(error.NoSuchRow, row(p, .lock_sleep));
+}
+
 test "who somebody is: their sky, with the mouse and the keys, and their name" {
     const p = try play();
     defer done(p);
@@ -502,6 +525,53 @@ test "who somebody is: their sky, with the mouse and the keys, and their name" {
     s.stir();
     try p.draw();
     for (s.stops.items) |q| try t.expect(q.id.what != .me_name);
+}
+
+test "a picture of their own: kept small, a sky instead of it, back again, another one, and one that is no picture" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.users);
+    try p.draw();
+    const me = &s.app.store.now.me;
+    // The button asks for one picture, not for wallpapers.
+    try p.click(.{ .what = .face });
+    try t.expect(s.asks.face and !s.asks.choose);
+    s.asks.face = false;
+    try p.bringFace("one", 0xffc80000);
+    var first: [100]u8 = undefined;
+    const one = try std.fmt.bufPrint(&first, "{s}", .{me.photo});
+    try t.expect(one.len > 0 and !me.letter);
+    var dots: [64]u32 = undefined;
+    try pictures.faceInto(t.allocator, s.app.env, one, &dots, 8);
+    for (dots) |x| try t.expectEqual(0xffc80000, x);
+    // It isn't a wallpaper, and it stands before the skies.
+    try t.expectEqual(0, s.pictures.mine);
+    const skies = for (s.stops.items) |q| {
+        if (q.id.what == .hue) break q.r;
+    } else return error.NoSkies;
+    try p.clickAt(skies.x + 17 + 42, skies.y + 17);
+    try t.expect(me.letter and me.hue == 0 and me.shown().len == 0);
+    try t.expectEqualStrings(one, me.photo);
+    try p.press(.right, .{});
+    try t.expect(me.letter and me.hue == 1);
+    try p.press(.home, .{});
+    try t.expectEqualStrings(one, me.shown());
+    // Another one takes its place, and only that one is kept.
+    try p.bringFace("two", 0xff0000c8);
+    try t.expect(!std.mem.eql(u8, one, me.photo));
+    try t.expectError(error.NotFound, pictures.faceInto(t.allocator, s.app.env, one, &dots, 8));
+    try pictures.faceInto(t.allocator, s.app.env, me.photo, &dots, 8);
+    try t.expectEqual(0xff0000c8, dots[9]);
+    // What is no picture changes nothing.
+    const two: @TypeOf(s.app.launcher.who.name) = .of(me.photo);
+    const at = try zui.os.sys.Path.join(&.{ p.dir.slice(), "words.png" });
+    try zui.os.private_file.replace(at.slice(), "words");
+    s.pictures.addFace(at);
+    try p.draw();
+    try t.expectEqualStrings(two.slice(), me.shown());
+    // Nothing outside its folder is ever opened.
+    try t.expectError(error.NoName, pictures.faceInto(t.allocator, s.app.env, "../../words.png", &dots, 8));
 }
 
 test "words that are typed: with a caret, by hand and by key, and given up with Escape" {

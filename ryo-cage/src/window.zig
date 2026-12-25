@@ -622,9 +622,9 @@ pub const Window = struct {
         w.surface.client.server.changed();
     }
 
-    /// What counts as the window, cut to what there is now.
+    /// What counts as the window or the menu, cut to what there is now. The rest is the shadow its app draws.
     fn cutFrame(w: *Window) void {
-        if (w.kind != .window or w.surface.picture == null) return;
+        if ((w.kind != .window and w.kind != .popup) or w.surface.picture == null) return;
         if (w.leads) |page| if (page.size()) |size| {
             const wide = if (w.leads_solid[0] and page.painted.x1 > 0) @min(size[0], page.painted.x1) else size[0];
             const high = if (w.leads_solid[1] and page.painted.y1 > 0) @min(size[1], page.painted.y1) else size[1];

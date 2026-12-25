@@ -530,6 +530,44 @@ test "a menu opens where the app says, has the keys, and a click beside it close
     try testing.expectEqualStrings("", t.reason_buf[0..t.reason_len]);
 }
 
+test "a menu lies where its app was told, whatever shadow it draws around itself" {
+    var d: Desk = try .init(testing.allocator, 200, 100, 120);
+    defer d.deinit();
+    go(&d, 199, 99);
+    var k: Person = undefined;
+    try k.init(&d, 20, 10, 170, 80, 0x00ff0000);
+    defer k.deinit();
+    const h = &k.hands;
+    const c = &k.app.conn;
+    // 30 by 40 that count, with 4 around them at the left and the top, and 6 at the right and below.
+    var green: Paper = try .init(&k.app, 40, 50, t.xrgb, 0x0000ff00);
+    defer green.deinit();
+    go(&d, 35, 20);
+    click(&d);
+    try h.forget(&d);
+    // There is no room for it at the right: it moves along, until what counts of it ends where the screen does.
+    const m = try k.menu(k.win.xdg, 165, 5, 30, 40);
+    try p.xdg_popup.grab(c, m.popup, h.seat, h.press);
+    try p.wl_surface.commit(c, m.surface);
+    try k.app.sync(&d);
+    try p.xdg_surface.ack_configure(c, m.xdg, k.app.serial.fetchRemove(m.xdg).?.value);
+    try p.xdg_surface.set_window_geometry(c, m.xdg, 4, 4, 30, 40);
+    try t.present(&k.app, m.surface, &green);
+    try h.expect(&d, "nokeys{d} keys{d}:0 mods0/0 menu{d}:150,15,30x40", .{ k.win.surface, m.surface, m.popup });
+    // Its corner on the screen is 170, 25; the shadow begins 4 before that.
+    try testing.expectEqual(@as(u32, 0xff00ff00), d.at(166, 21));
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(165, 21));
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(166, 20));
+    go(&d, 175, 30);
+    try h.expect(&d, "off{d} . on{d}:9,9 .", .{ k.win.surface, m.surface });
+    // One inside of it counts from what counts, too.
+    const deeper = try k.menu(m.xdg, 0, 5, 20, 10);
+    try k.showMenu(&d, deeper, &green);
+    try h.expect(&d, "menu{d}:0,15,20x10", .{deeper.popup});
+    try testing.expectEqual([2]i32{ 170, 40 }, d.server.focus.menus.items[0].menus.items[0].origin());
+    try d.checkRedraw();
+}
+
 pub fn copy(k: *Person) !u32 {
     const c = &k.app.conn;
     const source = try p.wl_data_device_manager.create_data_source(c, k.hands.manager);

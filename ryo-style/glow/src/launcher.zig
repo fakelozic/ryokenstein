@@ -167,7 +167,7 @@ pub const Launcher = struct {
     /// Something was typed, or the apps are others now.
     pub fn search(l: *Launcher, app: *App) void {
         l.fold.shut(app);
-        rank(app.gpa, app.apps.all[0..app.apps.shown], l.field.text(), app.settings_at != null, &l.found);
+        rank(app.gpa, app.apps.all[0..app.apps.shown], l.field.text(), .{ .pages = app.settings_at != null, .sleep = app.end.sleeps.can }, &l.found);
         l.foot = .none;
         l.way = null;
         l.pick = if (l.searching() and l.found.items.len > 0) 0 else null;
@@ -240,6 +240,10 @@ pub const Launcher = struct {
     fn keyFoot(l: *Launcher, app: *App, k: Key) bool {
         const all = l.rowsOf(app);
         if (all.len == 0) return true;
+        // Sleep may have gone since.
+        if (l.way) |w| if (w >= all.len) {
+            l.way = null;
+        };
         switch (k) {
             .enter => all[l.way orelse return true].act(app),
             .up => l.way = if (l.way) |w| (w + all.len - 1) % all.len else all.len - 1,
@@ -250,7 +254,8 @@ pub const Launcher = struct {
         return true;
     }
 
-    fn turnFoot(l: *Launcher, to: @FieldType(Launcher, "foot")) void {
+    fn turnFoot(l: *Launcher, app: *App, to: @FieldType(Launcher, "foot")) void {
+        if (to == .power) app.end.sleeps.ask(app.env, app.live);
         l.foot = if (l.foot == to) .none else to;
         l.way = null;
     }
@@ -259,7 +264,7 @@ pub const Launcher = struct {
             .none => &.{},
             // Without the Settings it only says who it is.
             .me => if (app.settings_at == null) &.{} else &about_me,
-            .power => &ways,
+            .power => if (app.end.sleeps.can) &ways else &ways_awake,
         };
     }
 
@@ -330,9 +335,9 @@ fn shelfHigh(app: *const App) f32 {
 const deed_from = 0xf000;
 
 /// Which apps fit what was typed, the best first; all of them, by name, when nothing was. Typing mistakes count
-/// only when nothing fits without them. Deeds from two letters on, after apps that are as good. `pages`: those of
-/// Settings too.
-fn rank(gpa: std.mem.Allocator, apps: []const apps_mod.App, typed: []const u8, pages: bool, out: *std.ArrayList(u16)) void {
+/// only when nothing fits without them. Deeds from two letters on, after apps that are as good. `have`:
+/// whether the pages of Settings are, and sleep.
+fn rank(gpa: std.mem.Allocator, apps: []const apps_mod.App, typed: []const u8, have: struct { pages: bool = true, sleep: bool = true }, out: *std.ArrayList(u16)) void {
     const Hit = struct { score: u32, at: u16 };
     const q: zui.find.Question = .init(typed);
     // Only signs: no name has them, and nothing was left out by saying so.
@@ -345,7 +350,7 @@ fn rank(gpa: std.mem.Allocator, apps: []const apps_mod.App, typed: []const u8, p
             if (score > 0) hits.append(gpa, .{ .score = score, .at = @intCast(i) }) catch {};
         }
         if (std.mem.trim(u8, typed, " ").len >= 2) for (deeds.all, 0..) |d, i| {
-            if (d == .page and !pages) continue;
+            if (if (d == .page) !have.pages else d.way == .sleep and !have.sleep) continue;
             const score = d.score(&q, slips);
             if (score > 0) hits.append(gpa, .{ .score = score, .at = @intCast(deed_from + i) }) catch {};
         };
@@ -662,6 +667,8 @@ const ways = [_]Row{
     .{ .deed = .{ .way = .off }, .sign = .power, .words = "Shut down" },
     .{ .deed = .{ .way = .leave }, .sign = .leave, .words = "Log out", .line = true },
 };
+/// The same where the computer can't sleep.
+const ways_awake = [_]Row{ ways[0], ways[2], ways[3], ways[4] };
 /// About who is logged in. Lock and Log out are beside it, where it is turned off.
 const about_me = [_]Row{
     .{ .deed = .{ .page = "users" }, .sign = .person, .words = "User settings", .line = true },
@@ -678,7 +685,7 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     const mid = r.y + 22;
     kit.element(ui, "foot");
     kit.level(ui, r.x, r.y, r.w, p.hair);
-    const hue = app.choices().me.hue;
+    const is = &app.choices().me;
     // Who it is, as large as the name is.
     const name = l.who.name.slice();
     const room = r.w - 8 - 96;
@@ -687,11 +694,11 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     const h = kit.press(ui, "me", me);
     kit.element(ui, "me");
     if (l.foot == .me) kit.plate(ui, me, p.on) else if (h.over) kit.plate(ui, me, p.over);
-    people.draw(ui, app, hue, name, me.x + 5 + 12, mid, 24, 1);
+    people.draw(ui, app, is, name, me.x + 5 + 12, mid, 24, 1);
     _ = put(ui, style(.text, 14), name, me.x + 5 + 24 + 9, mid, .left, long + 0.5, p.ink);
-    if (h.hit) l.turnFoot(.me);
+    if (h.hit) l.turnFoot(app, .me);
     if (l.foot == .power) kit.plate(ui, .{ .x = r.right() - 8 - 28, .y = r.y + 8, .w = 28, .h = 28 }, p.on);
-    if (kit.small(ui, app, "power", .power, r.right() - 8 - 28, mid, if (l.foot == .power) p.ink else null)) l.turnFoot(.power);
+    if (kit.small(ui, app, "power", .power, r.right() - 8 - 28, mid, if (l.foot == .power) p.ink else null)) l.turnFoot(app, .power);
     if (kit.gear(ui, app, r.right() - 8 - 28 - 2 - 28, mid, "look")) return;
     if (l.foot == .none) return;
 
@@ -710,7 +717,7 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     var y = m.y + 4;
     if (about) {
         const at = y + head_high / 2;
-        people.draw(ui, app, hue, name, m.x + 14 + 18, at, 36, 1);
+        people.draw(ui, app, is, name, m.x + 14 + 18, at, 36, 1);
         const x = m.x + 14 + 36 + 12;
         _ = put(ui, style(.bold, 15), name, x, if (l.who.sudo) at - 9 else at, .left, m.right() - 14 - x, p.ink);
         if (l.who.sudo) _ = put(ui, style(.text, 13.5), "Can use sudo", x, at + 11, .left, null, p.sub);
@@ -798,7 +805,7 @@ test "apps are found by their name, by other words in any order, and with a typi
     var out: std.ArrayList(u16) = .empty;
     defer out.deinit(t.allocator);
     for ([_]struct { []const u8, []const u16 }{ .{ "", &.{ 0, 1, 2 } }, .{ "te", &.{2} }, .{ "ed", &.{ 1, 2 } }, .{ "WRI", &.{2} }, .{ "editor text", &.{2} }, .{ "frefox", &.{0} }, .{ "zzqq", &.{} }, .{ "!!", &.{} }, .{ "  ", &.{ 0, 1, 2 } } }) |c| {
-        rank(t.allocator, &apps, c[0], false, &out);
+        rank(t.allocator, &apps, c[0], .{ .pages = false }, &out);
         try t.expectEqualSlices(u16, c[1], out.items);
     }
 }

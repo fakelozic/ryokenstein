@@ -1,11 +1,14 @@
-//! A person's face: the first letter of their name on a small sky of their own. Six skies to choose from; the first one
-//! has the colours of the desktop.
+//! A person's face: a picture of theirs, or the first letter of their name on a small sky of their own. Six skies to choose
+//! from; the first one has the colours of the desktop.
 
 const std = @import("std");
 const zui = @import("zui");
 const kit = @import("kit.zig");
 const Pal = @import("look.zig").Pal;
 const Scheme = @import("prefs.zig").Scheme;
+const Me = @import("prefs.zig").Prefs.Me;
+const pictures = @import("settings/pictures.zig");
+const sys = zui.os.sys;
 const App = @import("app.zig").App;
 const newId = @import("pictures").named.newId;
 const Image = zui.draw.canvas.Image;
@@ -16,20 +19,44 @@ const Ui = zui.Ui;
 const skies = [_][2]u24{ .{ 0xff541e, 0x384bff }, .{ 0xff55a3, 0x5b45e8 }, .{ 0xffc26b, 0xd8417f }, .{ 0x5cf0b0, 0x0f7a8f }, .{ 0x7fd0ff, 0x3a3fe0 }, .{ 0xc9ccdb, 0x565b78 } };
 pub const many = skies.len;
 
-const Key = struct { sky: [2]u24, px: u32, light: bool };
+/// `photo`: which picture, or 0.
+const Key = struct { sky: [2]u24 = .{ 0, 0 }, px: u32, light: bool = false, photo: u64 = 0 };
 
 /// Those that were painted. No screen shows as many at once as there is room for.
 pub const Faces = struct {
     have: [40]?struct { key: Key, image: Image } = @splat(null),
+    /// A picture that couldn't be read. It isn't tried again with every frame.
+    lost: u64 = 0,
     next: usize = 0,
 
     pub fn deinit(f: *Faces, gpa: std.mem.Allocator) void {
         for (f.have) |one| if (one) |o| gpa.free(o.image.pixels);
     }
     fn get(f: *Faces, gpa: std.mem.Allocator, key: Key) !Image {
-        for (f.have) |one| if (one) |o| if (std.meta.eql(o.key, key)) return o.image;
+        if (f.find(key)) |image| return image;
         const pixels = try gpa.alloc(u32, @as(usize, key.px) * key.px);
         paint(pixels, key);
+        return f.keep(gpa, key, pixels);
+    }
+    /// Null: there is no such picture any more, and the letter stands for them.
+    fn photo(f: *Faces, gpa: std.mem.Allocator, env: sys.Environ, name: []const u8, px: u32) ?Image {
+        if (name.len == 0) return null;
+        const key: Key = .{ .px = px, .photo = std.hash.Wyhash.hash(4, name) | 1 };
+        if (f.find(key)) |image| return image;
+        if (f.lost == key.photo) return null;
+        const pixels = gpa.alloc(u32, @as(usize, px) * px) catch return null;
+        pictures.faceInto(gpa, env, name, pixels, px) catch {
+            gpa.free(pixels);
+            f.lost = key.photo;
+            return null;
+        };
+        return f.keep(gpa, key, pixels);
+    }
+    fn find(f: *const Faces, key: Key) ?Image {
+        for (f.have) |one| if (one) |o| if (std.meta.eql(o.key, key)) return o.image;
+        return null;
+    }
+    fn keep(f: *Faces, gpa: std.mem.Allocator, key: Key, pixels: []u32) Image {
         const at = &f.have[f.next];
         f.next = (f.next + 1) % f.have.len;
         if (at.*) |o| gpa.free(o.image.pixels);
@@ -48,14 +75,24 @@ fn skyOf(hue: u8, scheme: Scheme) [2]u24 {
 }
 
 /// One, with its middle at `x` and `y`.
-pub fn draw(ui: *Ui, app: *App, hue: u8, name: []const u8, x: f32, y: f32, size: f32, opacity: f32) void {
-    const scale = ui.info.scale.factor();
-    const px: u32 = @intFromFloat(@max(1, @round(size * scale)));
-    const side = @as(f32, @floatFromInt(px)) / scale;
-    const image = app.faces.get(app.gpa, .{ .sky = skyOf(hue, app.choices().color), .px = px, .light = app.pal.light }) catch |e| return ui.fail(e);
-    ui.list.image(.{ .rect = .{ .x = kit.onPixel(ui, x - side / 2), .y = kit.onPixel(ui, y - side / 2), .w = side, .h = side }, .radius = side / 2, .exponent = zui.draw.circle_exponent, .image = image, .opacity = opacity }) catch |e| ui.fail(e);
+pub fn draw(ui: *Ui, app: *App, who: *const Me, name: []const u8, x: f32, y: f32, size: f32, opacity: f32) void {
+    if (picture(ui, app, who, x, y, size, opacity)) return;
+    const image = app.faces.get(app.gpa, .{ .sky = skyOf(who.hue, app.choices().color), .px = pixelsOf(ui, size), .light = app.pal.light }) catch |e| return ui.fail(e);
+    lay(ui, image, x, y, opacity);
     var b: [4]u8 = undefined;
     kit.letter(ui, kit.style(.bold, size * 0.417), first(name, &b), x, y, Color.white.withAlpha(opacity));
+}
+/// Their picture, if they have one: false where something else has to stand for them.
+pub fn picture(ui: *Ui, app: *App, who: *const Me, x: f32, y: f32, size: f32, opacity: f32) bool {
+    lay(ui, app.faces.photo(app.gpa, app.env, who.shown(), pixelsOf(ui, size)) orelse return false, x, y, opacity);
+    return true;
+}
+fn pixelsOf(ui: *const Ui, size: f32) u32 {
+    return @intFromFloat(@max(1, @round(size * ui.info.scale.factor())));
+}
+fn lay(ui: *Ui, image: Image, x: f32, y: f32, opacity: f32) void {
+    const side = @as(f32, @floatFromInt(image.width)) / ui.info.scale.factor();
+    ui.list.image(.{ .rect = .{ .x = kit.onPixel(ui, x - side / 2), .y = kit.onPixel(ui, y - side / 2), .w = side, .h = side }, .radius = side / 2, .exponent = zui.draw.circle_exponent, .image = image, .opacity = opacity }) catch |e| ui.fail(e);
 }
 
 /// A name's first letter, large where that is known.

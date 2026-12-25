@@ -190,6 +190,15 @@ test "the computer sleeps later, music keeps it awake, and a no is asked again" 
     try testing.expect(!r.sleep);
     pass(&d, 1_000);
     try testing.expect(r.sleep);
+    // One that can't sleep at all isn't asked every minute until the end of days.
+    r.sleep = false;
+    r.never = true;
+    minutes(&d, 10);
+    try testing.expect(!r.sleep and r.due(v) == null);
+    // The key for it still tries: it may have become possible.
+    r.button(v, .sleep);
+    try testing.expect(r.sleep);
+    r.never = false;
     // It counts from when somebody was there last.
     r.sleep = false;
     push(&d, 20);

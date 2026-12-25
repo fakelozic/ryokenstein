@@ -173,6 +173,7 @@ pub const What = enum {
     typing,
     // Users
     hue,
+    face,
     me_name,
     password,
     no_password,
@@ -226,7 +227,7 @@ pub const Kind = union(enum) {
     monitors,
     brand,
     /// Who is logged in: their face, their name, and the skies to choose from.
-    me: struct { name: []const u8, words: []const u8, hue: u8 },
+    me: struct { name: []const u8, words: []const u8, is: prefs.Prefs.Me },
     /// Some words, as they look now.
     sample,
     note: []const u8,
@@ -245,8 +246,8 @@ pub const Row = struct {
     off: bool = false,
     gone: bool = false,
     sign: ?kit.Sign = null,
-    /// Somebody: their face does, on that sky.
-    hue: ?u8 = null,
+    /// Somebody: their face does.
+    face: ?prefs.Prefs.Me = null,
     /// An app: its picture stands before the name.
     app: ?struct { icon: []const u8, name: []const u8 } = null,
 
@@ -413,7 +414,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 now = k;
             };
             try m.row(.{ .label = "After the screen turns off", .id = .{ .what = .lock_dark }, .words = "timeout require password automatically", .kind = .{ .select = .{ .names = &.{ "Immediately", "After 1 minute", "After 5 minutes", "After 15 minutes", "Never" }, .now = now } } });
-            try m.toggle("When the computer sleeps", .lock_sleep, l.sleep, "", "suspend require password");
+            if (s.app.end.sleeps.can) try m.toggle("When the computer sleeps", .lock_sleep, l.sleep, "", "suspend require password");
             try m.group("");
             try m.button("Lock screen", .lock_now, "Try it", "");
         },
@@ -630,9 +631,13 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             }
             try m.group("When you are away");
             try minutes(m, "Turn off the screen", .dark, &darks, c.rest.dark, "The screen stays on while a video plays.", "display black idle dim timeout");
-            try minutes(m, "Sleep", .sleep, &sleeps, c.rest.sleep, "The computer stays awake while music or a video plays.", "suspend standby idle");
+            const sleep = s.app.end.sleeps.can;
+            if (sleep) try minutes(m, "Sleep", .sleep, &sleeps, c.rest.sleep, "The computer stays awake while music or a video plays.", "suspend standby idle");
             try m.group("");
-            try m.choice("Power button", .button, &.{ "Sleep", "Shut down", "Nothing" }, at(c.rest.button), "press computer off suspend");
+            // One that is to put to sleep what can't does nothing.
+            if (sleep) {
+                try m.choice("Power button", .button, &buttons, at(c.rest.button), "press computer off suspend");
+            } else try m.choice("Power button", .button, buttons[1..], if (c.rest.button == .off) 0 else 1, "press computer off");
         },
         .bell => {
             const n = &c.notify;
@@ -737,8 +742,10 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             const q = &s.accounts;
             q.start(s.app.env, s.app.live);
             const me = q.me();
-            try m.row(.{ .label = "Your picture", .id = .{ .what = .hue }, .words = "profile avatar photo picture colour color", .kind = .{ .me = .{ .name = me.name.slice(), .words = if (me.trusted) "Can use sudo" else if (me.known) "Can’t use sudo" else "", .hue = c.me.hue } } });
+            try m.row(.{ .label = "Your picture", .id = .{ .what = .hue }, .words = "profile avatar photo picture colour color", .kind = .{ .me = .{ .name = me.name.slice(), .words = if (me.trusted) "Can use sudo" else if (me.known) "Can’t use sudo" else "", .is = c.me } } });
             try m.group("");
+            try m.button("Picture", .face, "Choose…", "");
+            m.last().words = "profile avatar photo image upload own face";
             if (q.can()) {
                 try m.row(.{ .label = "Name", .id = .{ .what = .me_name }, .kind = .{ .field = .{ .words = me.name.slice(), .hint = "Your name" } }, .words = "full real user" });
             } else try m.fact("Name", me.name.slice(), "full real user");
@@ -747,7 +754,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             m.last().words = "change passwd log in sudo security";
             if (s.itself) |on| try m.toggle("Log in without a password", .no_password, on, "Only when the computer starts. The lock screen still asks.", "automatic login autologin");
             try m.group("Other users");
-            for (q.others()) |*p| try m.row(.{ .label = p.name.slice(), .id = .{ .what = .other, .n = p.uid }, .kind = .{ .value = p.login.slice() }, .hue = shared.lookOf(a, shared.place, p.uid).me.hue, .words = "account people family" });
+            for (q.others()) |*p| try m.row(.{ .label = p.name.slice(), .id = .{ .what = .other, .n = p.uid }, .kind = .{ .value = p.login.slice() }, .face = shared.lookOf(a, shared.place, p.uid).me, .words = "account people family" });
         },
         .info => {
             if (s.app.live) s.pc.look(s.app.gpa, s.app.env);
@@ -769,6 +776,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
     return m.groups.items;
 }
 
+const buttons = [_][]const u8{ "Sleep", "Shut down", "Nothing" };
 const icon_sizes = [_]u16{ 20, 24, 28 };
 const size_names = [_][]const u8{ "Small", "Default", "Large" };
 /// The font that is really used.

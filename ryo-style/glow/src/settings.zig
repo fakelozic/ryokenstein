@@ -380,6 +380,8 @@ const Main = struct {
         i.job.wait(loop);
         if (!m.window.states.suspended) loop.wakeAt(i.deadline(now, open));
 
+        if (app.end.sleeps.step(m.gpa, app.env, app.live)) s.stir();
+        app.end.sleeps.job.wait(loop);
         if (s.bus.step(came(loop, m.slots.bus), now)) s.stir();
         if (s.bus.trouble) |words| {
             s.bus.trouble = null;
@@ -432,13 +434,15 @@ const Main = struct {
             try m.show(if (m.window.states.maximized) m.room() else size);
         }
         if (a.note and !m.talk.send(m.env, now)) s.say("Nothing here shows notifications.", .{});
-        if (a.choose) m.talk.choose(m.env);
+        if (a.choose) m.talk.choose(m.env, .walls);
+        if (a.face) m.talk.choose(m.env, .face);
         const revents = came(loop, m.slots.talk);
         while (m.talk.step(m.env, if (m.talk.conn != null) revents else 0, now)) |n| switch (n) {
             .sent => |good| if (!good) s.say("Nothing here shows notifications.", .{}) else if (s.choices().notify.quiet or pages.has(s.choices().notify.muted, app_id)) s.say("Banner muted. Check Notifications on the panel.", .{}),
             .chosen => if (m.talk.picked.items.len > 0) {
-                const n_ = m.talk.picked.items.len;
-                s.pictures.add(m.talk.picked.items);
+                const face = m.talk.what == .face;
+                const n_ = if (face) 1 else m.talk.picked.items.len;
+                if (face) s.pictures.addFace(m.talk.picked.items[0]) else s.pictures.add(m.talk.picked.items);
                 m.talk.picked.clearAndFree(m.gpa);
                 // Until they are there.
                 if (n_ == 1) s.sayFor(600, "Adding the image…", .{}) else s.sayFor(600, "Adding {d} images…", .{n_});

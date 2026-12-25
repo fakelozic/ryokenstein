@@ -473,7 +473,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const lined = !r.sub and !first;
     const t: f32 = if (lined) 1 else 0;
     var high: f32 = if (r.sub) (if (next_sub) 46 else 52) else if (g.low) (if (first) 52 else 53) else 54;
-    const in: f32 = if (r.sub) 26 else if (r.app != null or r.hue != null) 34 else if (jump and r.sign != null) 32 else 0;
+    const in: f32 = if (r.sub) 26 else if (r.app != null or r.face != null) 34 else if (jump and r.sign != null) 32 else 0;
     var mid = y + if (r.sub) 23 else (high + t) / 2;
     // Words stand a little higher than what is beside them, as in the design.
     var name = mid - 0.3;
@@ -506,7 +506,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const x = v.left + in;
     const seen = v.app.seen == null or (y < v.app.seen.?.bottom() and y + high > v.app.seen.?.y);
     if (r.app) |a| if (seen) kit.icon(v.ui, v.app, a.icon, a.name, v.left + 11, mid, 22, v.dim);
-    if (r.hue) |h| people.draw(v.ui, v.app, h, r.label, v.left + 12, mid, 24, v.dim);
+    if (r.face) |*f| people.draw(v.ui, v.app, f, r.label, v.left + 12, mid, 24, v.dim);
     if (jump and !r.sub) if (r.sign) |g_| v.sign(g_, v.left + 10, mid, v.p.sub);
     const wide = v.put(faces.label, r.label, x, name, .left, if (r.kind == .value or jump) null else room, v.t.key);
     for (out[0..n], 0..) |l, i| _ = v.put(faces.help, l, x, y + t + 40.6 + 19 * @as(f32, @floatFromInt(i)), .left, null, v.p.sub);
@@ -929,7 +929,7 @@ fn monitors(v: *View, top: f32) f32 {
     return high;
 }
 
-/// Who is logged in. The sky of their letter is what they are known by, also on the login screen.
+/// Who is logged in. Their picture, or the sky of their letter, is what they are known by, also on the login screen.
 fn me(v: *View, r: *const Row, top: f32) f32 {
     const q = r.kind.me;
     const big = 72;
@@ -938,10 +938,13 @@ fn me(v: *View, r: *const Row, top: f32) f32 {
     if (v.s.found) |*f| if (f.id.eql(r.id)) {
         v.found = .{ .x = v.left, .y = top, .w = v.right - v.left, .h = big };
     };
-    people.draw(v.ui, v.app, q.hue, q.name, v.left + big / 2, mid, big, 1);
-    // In a narrow window the skies go under the name.
+    people.draw(v.ui, v.app, &q.is, q.name, v.left + big / 2, mid, big, 1);
+    // The picture, if there is one, and the skies. In a narrow window they go under the name.
+    const own: usize = @intFromBool(q.is.photo.len > 0);
+    const many = own + people.many;
+    const now = if (q.is.shown().len > 0) 0 else own + @min(q.is.hue, people.many - 1);
     const apart = 34 + 8;
-    const all: f32 = apart * people.many - 8;
+    const all: f32 = apart * @as(f32, @floatFromInt(many)) - 8;
     const x = v.left + big + 18;
     const beside = v.right - x - all - 24 > 120;
     _ = v.put(faces.me, q.name, x, if (q.words.len > 0) mid - 11 else mid, .left, if (beside) v.right - x - all - 24 else v.right - x, v.p.ink);
@@ -951,27 +954,32 @@ fn me(v: *View, r: *const Row, top: f32) f32 {
     const whole: Rect = .{ .x = from, .y = row_mid - 17, .w = all, .h = 34 };
     if (v.s.stop(r.id, whole)) |a| {
         const next = switch (a) {
-            .less, .up => q.hue -| 1,
-            .more, .down => @min(people.many - 1, q.hue + 1),
+            .less, .up => now -| 1,
+            .more, .down => @min(many - 1, now + 1),
             .first => 0,
-            .last => people.many - 1,
-            .press => q.hue,
+            .last => many - 1,
+            .press => now,
         };
-        if (next != q.hue) v.does(.{ .set = .{ .id = r.id, .v = .{ .pick = next } } });
+        if (next != now) choose(v, r.id, next, own);
     }
-    for (0..people.many) |i| {
+    for (0..many) |i| {
         const at = from + 17 + apart * @as(f32, @floatFromInt(i));
         const k = kit.pressN(v.ui, "sky", i, kit.seen(v.app, .{ .x = at - 17, .y = row_mid - 17, .w = 34, .h = 34 }));
         kit.elementN(v.ui, "sky", i);
         if (k.hit) {
             v.s.take(r.id);
-            if (i != q.hue) v.does(.{ .set = .{ .id = r.id, .v = .{ .pick = i } } });
+            if (i != now) choose(v, r.id, i, own);
         }
-        if (i == q.hue) ring(v, at, row_mid, 19, 2, v.p.hot) else if (k.over) ring(v, at, row_mid, 18, 1, v.p.dim);
-        if (i == q.hue and v.s.ringed and v.s.focused(r.id)) ring(v, at, row_mid, 22, 2, v.p.cool);
-        people.draw(v.ui, v.app, @intCast(i), q.name, at, row_mid, 30, 1);
+        if (i == now) ring(v, at, row_mid, 19, 2, v.p.hot) else if (k.over) ring(v, at, row_mid, 18, 1, v.p.dim);
+        if (i == now and v.s.ringed and v.s.focused(r.id)) ring(v, at, row_mid, 22, 2, v.p.cool);
+        const one: prefs.Prefs.Me = if (i < own) .{ .photo = q.is.photo } else .{ .hue = @intCast(i - own) };
+        people.draw(v.ui, v.app, &one, q.name, at, row_mid, 30, 1);
     }
     return row_mid + 17 - top + if (beside) @as(f32, 19) else 0;
+}
+/// The picture counts as the one after the skies.
+fn choose(v: *View, id: state.Id, i: usize, own: usize) void {
+    v.does(.{ .set = .{ .id = id, .v = .{ .pick = if (i < own) people.many else i - own } } });
 }
 fn ring(v: *View, x: f32, y: f32, radius: f32, thick: f32, color: Color) void {
     kit.box(v.ui, .{ .x = x - radius, .y = y - radius, .w = 2 * radius, .h = 2 * radius }, .{ .radius = radius, .exponent = draw.circle_exponent, .border = .{ .width = thick, .color = color } });

@@ -88,6 +88,20 @@ pub const Play = struct {
         p.l.app.stir();
     }
 
+    /// They have a picture of their own, all in one colour.
+    pub fn bringFace(p: *Play, c: u24) !void {
+        const app = &p.l.app;
+        const file = try zui.draw.png.encode(app.gpa, 1, 1, &.{ @truncate(c >> 16), @truncate(c >> 8), @truncate(c), 255 });
+        defer app.gpa.free(file);
+        const at = @import("../settings/pictures.zig").faces(app.env) orelse return error.NoFolder;
+        try sys.makePath(at.slice(), 0o700);
+        try zui.os.private_file.replace((try sys.Path.join(&.{ at.slice(), "1.png" })).slice(), file);
+        var to = app.choices().*;
+        to.me.photo = "1.png";
+        app.store.set(to);
+        app.stir();
+    }
+
     pub fn plays(p: *Play, on: bool) void {
         p.l.song.now = .{ .player = .of("Tape"), .title = .of("Night Drive"), .artist = .of("Lofi mix"), .playing = on, .can = true, .next = true };
         p.l.app.stir();
@@ -231,6 +245,7 @@ pub const scenes = [_]Scene{
     .{ .name = "photo-light", .choices = .{ .mode = .light, .lock = .{ .wall = "ryo:08-landscape-Snowfall.png" } } },
     .{ .name = "horizon", .choices = .{ .lock = .{ .wall = "horizon" } } },
     .{ .name = "awake", .run = awake },
+    .{ .name = "face", .run = face },
     .{ .name = "ask", .run = asked },
     .{ .name = "typed", .run = typed },
     .{ .name = "typed-light", .choices = .{ .mode = .light, .lock = .{ .seconds = true } }, .run = typed },
@@ -324,6 +339,10 @@ fn previews(p: *Play) !void {
 fn awake(p: *Play) !void {
     p.l.moved(40, p.h.now);
     try p.wait(1200);
+}
+fn face(p: *Play) !void {
+    try p.bringFace(0x3f8f6a);
+    try awake(p);
 }
 fn asked(p: *Play) !void {
     try awake(p);

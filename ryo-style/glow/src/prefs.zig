@@ -25,8 +25,7 @@ pub const Prefs = struct {
     spaces: struct { on: bool = true, count: u8 = 6 } = .{},
     launcher: enum { grid, list } = .grid,
     text: Text = .{},
-    /// The person: which of six skies their letter stands on (face.zig).
-    me: struct { hue: u8 = 0 } = .{},
+    me: Me = .{},
     /// The sound may go up to 150.
     loud: bool = false,
     /// What the desktop itself may be heard with.
@@ -72,6 +71,20 @@ pub const Prefs = struct {
     trial: ?Display = null,
     clip: Clip = .{},
 
+    /// What the person is known by (face.zig).
+    pub const Me = struct {
+        /// Which of six skies their letter stands on.
+        hue: u8 = 0,
+        /// A picture of theirs: its file in `~/.local/share/ryo/faces`.
+        photo: []const u8 = "",
+        /// The letter all the same: the picture can come back.
+        letter: bool = false,
+
+        /// Empty: it is the letter.
+        pub fn shown(m: *const Me) []const u8 {
+            return if (m.letter) "" else m.photo;
+        }
+    };
     pub const Folder = struct { id: []const u8, name: []const u8, apps: []const []const u8 };
 
     pub const Wall = struct {

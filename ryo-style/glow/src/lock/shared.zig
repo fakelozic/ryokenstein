@@ -10,7 +10,8 @@ const zui = @import("zui");
 const entries = @import("../entries.zig");
 const Prefs = @import("../prefs.zig").Prefs;
 const Pictures = @import("../settings/pictures.zig").Pictures;
-const own = @import("../settings/pictures.zig").own;
+const pictures = @import("../settings/pictures.zig");
+const own = pictures.own;
 const Name = @import("../app.zig").Name;
 const sys = zui.os.sys;
 const linux = std.os.linux;
@@ -29,7 +30,7 @@ fn told(p: *const Prefs) Prefs {
         .windows = p.windows,
         .motion = p.motion,
         .text = p.text,
-        .me = p.me,
+        .me = .{ .hue = p.me.hue, .photo = p.me.shown() },
         .panel = .{ .twelve = p.panel.twelve },
         // The lock screen's own, if it has one.
         .wall = .{ .name = if (p.lock.wall.len > 0) p.lock.wall else p.wall.name },
@@ -71,6 +72,7 @@ pub const Teller = struct {
         const same = if (private_file.readAlloc(a, file.z(), most_text, null)) |old| std.mem.eql(u8, old, text) else |_| false;
         if (!same) try lay(&file, text);
         q.seen = sum;
+        face(gpa, env, &at, next.me.photo) catch {};
 
         const wall = try sys.Path.join(&.{ at.slice(), "wall" });
         if (q.photo) |one| one.join();
@@ -84,6 +86,18 @@ pub const Teller = struct {
         q.photo = try std.Thread.spawn(.{ .stack_size = 1 << 20 }, Photo.write, .{ gpa, env, wall, Name.of(next.wall.name), size });
     }
 };
+
+/// Their picture, if they have one: small enough to be laid down at once.
+fn face(gpa: Allocator, env: sys.Environ, at: *const sys.Path, name: []const u8) !void {
+    const file = try sys.Path.join(&.{ at.slice(), "face" });
+    if (name.len == 0) return sys.removeIfThere(file.z());
+    if (Photo.open(&file, linux.getuid(), name)) |p| return sys.close(p.fd) else |_| {}
+    const side = pictures.face_side;
+    const all, const pixels = try Photo.room(gpa, .{ side, side });
+    defer gpa.free(all);
+    pictures.faceInto(gpa, env, name, pixels, side) catch return sys.removeIfThere(file.z());
+    try Photo.put(&file, name, .{ side, side }, all);
+}
 
 fn folder(base: []const u8, uid: u32) !sys.Path {
     var b: [16]u8 = undefined;
@@ -111,15 +125,21 @@ const Photo = struct {
     }
 
     fn write(gpa: Allocator, env: sys.Environ, to: sys.Path, name: Name, size: [2]u32) void {
-        const count = @as(usize, size[0]) * size[1];
-        const all = gpa.alloc(u32, @sizeOf(Head) / 4 + count) catch return;
+        const all, const pixels = room(gpa, size) catch return;
         defer gpa.free(all);
-        const pixels = all[@sizeOf(Head) / 4 ..];
         if (!Pictures.into(gpa, env, name.slice(), &.{}, pixels, size[0], size[1])) return sys.removeIfThere(to.z()) catch {};
-        for (pixels) |*x| x.* = std.mem.nativeToBig(u32, x.* << 8 | 0xff);
-        const head: Head = .{ .name = sumOf(name.slice()), .size = size };
+        put(&to, name.slice(), size, all) catch {};
+    }
+    /// For the whole file, and in it for the dots.
+    fn room(gpa: Allocator, size: [2]u32) !struct { []u32, []u32 } {
+        const all = try gpa.alloc(u32, @sizeOf(Head) / 4 + @as(usize, size[0]) * size[1]);
+        return .{ all, all[@sizeOf(Head) / 4 ..] };
+    }
+    fn put(to: *const sys.Path, name: []const u8, size: [2]u32, all: []u32) !void {
+        for (all[@sizeOf(Head) / 4 ..]) |*x| x.* = std.mem.nativeToBig(u32, x.* << 8 | 0xff);
+        const head: Head = .{ .name = sumOf(name), .size = size };
         @memcpy(std.mem.sliceAsBytes(all)[0..@sizeOf(Head)], std.mem.asBytes(&head));
-        lay(&to, std.mem.sliceAsBytes(all)) catch {};
+        try lay(to, std.mem.sliceAsBytes(all));
     }
 
     /// Only if it is that person's file, this photo, and as long as it says.
@@ -175,12 +195,13 @@ pub const prefix = "shared:";
 /// How it looks for that person, or as RyOS comes if they shared nothing. The words of it lie in `a`.
 pub fn lookOf(a: Allocator, base: []const u8, uid: u32) Prefs {
     var p = told(&(theirs(a, base, uid) catch .{}));
+    if (p.me.photo.len > 0) p.me.photo = photoOf(a, base, uid, "face", p.me.photo) catch "";
     if (!std.mem.startsWith(u8, p.wall.name, own)) {
         // Only the panel gives it this name.
         if (std.mem.startsWith(u8, p.wall.name, prefix)) p.wall.name = "afterglow";
         return p;
     }
-    p.wall.name = photoOf(a, base, uid, p.wall.name) catch "afterglow";
+    p.wall.name = photoOf(a, base, uid, "wall", p.wall.name) catch "afterglow";
     return p;
 }
 fn theirs(a: Allocator, base: []const u8, uid: u32) !Prefs {
@@ -192,8 +213,8 @@ fn theirs(a: Allocator, base: []const u8, uid: u32) !Prefs {
     try fill(fd, text);
     return @import("../prefs.zig").parse(a, text) orelse error.Broken;
 }
-fn photoOf(a: Allocator, base: []const u8, uid: u32, name: []const u8) ![]const u8 {
-    const at = try sys.Path.join(&.{ (try folder(base, uid)).slice(), "wall" });
+fn photoOf(a: Allocator, base: []const u8, uid: u32, file: []const u8, name: []const u8) ![]const u8 {
+    const at = try sys.Path.join(&.{ (try folder(base, uid)).slice(), file });
     const p = try Photo.open(&at, uid, name);
     sys.close(p.fd);
     return std.mem.concat(a, u8, &.{ prefix, at.slice() });
@@ -272,6 +293,28 @@ test "the login screen looks as the person chose, and takes nothing else" {
     var out: [32]u32 = undefined;
     try t.expect(Pictures.into(t.allocator, env, with.wall.name, &.{}, &out, 8, 4));
     try t.expect(out[0] == 0xffff0000 and out[7] == 0xff0000ff);
+    // A picture of themselves: its dots, without the file it came from. With a letter instead, nothing of it.
+    const mine_too = (pictures.faces(env)).?;
+    try sys.makePath(mine_too.slice(), 0o700);
+    try private_file.replace((try sys.Path.join(&.{ mine_too.slice(), "7.png" })).slice(), png);
+    var known = mine;
+    known.me = .{ .photo = "7.png" };
+    const face_at = try sys.Path.join(&.{ at.slice(), "face" });
+    var teller_: Teller = .{};
+    defer teller_.deinit();
+    teller_.tell(t.allocator, env, base, &known, .{ 8, 4 });
+    const shown = lookOf(a, base, uid).me.photo;
+    try t.expect(std.mem.startsWith(u8, shown, prefix) and std.mem.endsWith(u8, shown, "/face"));
+    var small: [16]u32 = undefined;
+    try pictures.faceInto(t.allocator, env, shown, &small, 4);
+    try t.expect(small[0] == 0xffff0000 and small[3] == 0xff0000ff);
+    known.me.letter = true;
+    teller_.tell(t.allocator, env, base, &known, .{ 8, 4 });
+    try t.expectEqualStrings("", lookOf(a, base, uid).me.photo);
+    try t.expectError(error.NotFound, sys.stat(face_at.z(), true));
+    // One that nobody laid there isn't looked for anywhere else.
+    try private_file.replace(file.slice(), ".{ .me = .{ .photo = \"shared:/etc/passwd\" } }");
+    try t.expectEqualStrings("", lookOf(a, base, uid).me.photo);
     // The same again writes nothing, also after a restart.
     const wall = try sys.Path.join(&.{ at.slice(), "wall" });
     const before = sys.versionAt(wall.z());
@@ -279,7 +322,7 @@ test "the login screen looks as the person chose, and takes nothing else" {
     teller.tell(t.allocator, env, base, &mine, .{ 8, 4 });
     try t.expect(teller.photo == null and before.same(sys.versionAt(wall.z())));
     // Another photo under the old dots, or one cut short: ours is behind it.
-    try t.expectError(error.Another, photoOf(a, base, uid, "own:other.png"));
+    try t.expectError(error.Another, photoOf(a, base, uid, "wall", "own:other.png"));
     const whole = try private_file.readAlloc(a, wall.z(), 1000, null);
     try private_file.replace(wall.slice(), whole[0 .. whole.len - 1]);
     try t.expectEqualStrings("afterglow", lookOf(a, base, uid).wall.name);

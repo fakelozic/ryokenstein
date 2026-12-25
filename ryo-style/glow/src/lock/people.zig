@@ -18,8 +18,9 @@ pub const Person = struct {
     login: Name,
     name: Name,
     uid: u32,
-    /// Their sky (face.zig).
+    /// Their sky, and their picture (face.zig).
     hue: u8 = 0,
+    photo: Name = .{},
 };
 
 /// Something that can be started for somebody who logs in.
@@ -83,7 +84,9 @@ pub const People = struct {
         var room: [96 << 10]u8 = undefined;
         for (q.all[0..q.len]) |*p| {
             var a: std.heap.FixedBufferAllocator = .init(&room);
-            p.hue = @import("shared.zig").lookOf(a.allocator(), q.looks, p.uid).me.hue;
+            const me = @import("shared.zig").lookOf(a.allocator(), q.looks, p.uid).me;
+            p.hue = me.hue;
+            p.photo = .of(me.photo);
         }
     }
     fn span(words: ?[*:0]const u8) []const u8 {

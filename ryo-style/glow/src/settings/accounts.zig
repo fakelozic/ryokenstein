@@ -190,8 +190,9 @@ pub const Accounts = struct {
                 q.trouble = "Your name couldn’t be changed.";
             },
             .picture => {
-                if (good) return false;
-                q.trouble = "Your picture couldn’t be changed.";
+                // Ours shows it all the same: only other desktops don't.
+                if (!good and !@import("builtin").is_test) std.log.warn("the accounts service didn't take the picture: {s}", .{m.error_name});
+                return false;
             },
         }
         return true;

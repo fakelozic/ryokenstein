@@ -102,6 +102,13 @@ pub const Seat = struct {
     pub fn sleep(seat: *Seat) bool {
         return seat.ask("Suspend");
     }
+    /// Whether it could at another time: some computers never can.
+    pub fn sleeps(seat: *Seat) bool {
+        const bus = if (seat.bus) |*b| b else return false;
+        var r = (bus.call(manager_path, manager, "CanSuspend", "", .{}) catch return false).body();
+        const word = r.string() catch return false;
+        return !std.mem.eql(u8, word, "na") and !std.mem.eql(u8, word, "no");
+    }
     pub fn off(seat: *Seat) bool {
         return seat.ask("PowerOff");
     }

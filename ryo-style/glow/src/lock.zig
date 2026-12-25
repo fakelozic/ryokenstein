@@ -229,7 +229,7 @@ const Main = struct {
         } else loop.wakeAt(l.next());
         for (&m.lock.slots, m.lock.used, m.screens) |*on, used, s| if (used) if (s) |x| try x.step(m, on, loop, now);
         // What a press began is to be waited for from now on.
-        app.end.job.wait(loop);
+        app.end.wait(loop);
         l.job.wait(loop);
         // Its thread begins with the first picture.
         if (m.slots.pictures == null and app.pictures.fd() >= 0) m.slots.pictures = try loop.add(app.pictures.fd(), POLL.IN);

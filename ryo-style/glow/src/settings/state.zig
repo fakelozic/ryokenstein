@@ -17,6 +17,7 @@ const search = @import("search.zig");
 const files = @import("files.zig");
 const walls = @import("walls");
 const pictures = @import("pictures.zig");
+const faces = @import("../face.zig");
 const screens = @import("screens.zig");
 const bus = @import("bus.zig");
 const Accounts = @import("accounts.zig").Accounts;
@@ -246,10 +247,11 @@ pub const Settings = struct {
         again: bool = false,
         note: bool = false,
         choose: bool = false,
+        face: bool = false,
         walls: bool = false,
 
         pub fn any(a: @This()) bool {
-            return a.close or a.minimize or a.maximize or a.move or a.again or a.note or a.choose or a.walls;
+            return a.close or a.minimize or a.maximize or a.move or a.again or a.note or a.choose or a.face or a.walls;
         }
     } = .{},
     maximized: bool = false,
@@ -347,10 +349,31 @@ pub const Settings = struct {
     /// Pictures were added. One alone is meant to be used at once; many are only put there.
     pub fn added(s: *Settings, got: *const pictures.Added) void {
         s.snack = .{};
+        if (got.face) return s.faced(got);
         if (got.good == 1 and got.bad == 0) s.useOwn(got.last.slice());
         if (got.good > 0) s.shelve(.own);
         if (got.bad == 1) s.sayFor(8, "One image couldn’t be added. Try PNG, JPEG or WebP.", .{}) else if (got.bad > 1) s.sayFor(8, "{d} images couldn’t be added. Try PNG, JPEG or WebP.", .{got.bad});
         s.stir();
+    }
+    /// The person has another picture.
+    fn faced(s: *Settings, got: *const pictures.Added) void {
+        if (got.good == 0) return s.sayFor(8, "This picture couldn’t be opened. Try PNG, JPEG or WebP.", .{});
+        var p = s.choices().*;
+        p.me.photo = got.last.slice();
+        p.me.letter = false;
+        s.knownBy(p);
+        pictures.keepFace(s.app.env, got.last.slice());
+    }
+    /// The login screens of other desktops, and theirs on this one, have it from the accounts service.
+    fn knownBy(s: *Settings, p: Prefs) void {
+        const before: Name = .of(s.choices().me.shown());
+        s.change(p);
+        const m = &s.choices().me;
+        // One that another desktop gave them stays while only a sky is chosen.
+        if (std.mem.eql(u8, before.slice(), m.shown())) return;
+        if (m.shown().len == 0) return s.accounts.picture("");
+        const at = sys.Path.join(&.{ (pictures.faces(s.app.env) orelse return).slice(), m.photo }) catch return;
+        s.accounts.picture(at.slice());
     }
     fn useOwn(s: *Settings, file: []const u8) void {
         var b: [300]u8 = undefined;
@@ -1001,7 +1024,7 @@ pub const Settings = struct {
             },
             .dark => p.rest.dark = pages.darks[v.pick],
             .sleep => p.rest.sleep = pages.sleeps[v.pick],
-            .button => p.rest.button = E.pick(@TypeOf(p.rest.button), v.pick),
+            .button => p.rest.button = E.pick(@TypeOf(p.rest.button), v.pick + @intFromBool(!s.app.end.sleeps.can)),
             .quiet => p.notify.quiet = v.on,
             .group => p.notify.group = v.on,
             .words => p.notify.words = v.on,
@@ -1037,7 +1060,17 @@ pub const Settings = struct {
             .typing => p.touchpad.typing = v.on,
             .zone => return s.ask(.zone, s.zonesNow()[v.pick]),
             .name => return s.ask(.name, v.words),
-            .hue => p.me.hue = @intCast(v.pick),
+            // After the skies comes the picture.
+            .hue => {
+                p.me.letter = v.pick < faces.many;
+                if (p.me.letter) p.me.hue = @intCast(v.pick);
+                if (p.me.photo.len == 0) p.me.letter = false;
+                return s.knownBy(p);
+            },
+            .face => {
+                s.asks.face = true;
+                return;
+            },
             .password => return s.askChange(),
             .no_password => return s.ask(.itself, if (v.on) "on" else "off"),
             .me_name => {

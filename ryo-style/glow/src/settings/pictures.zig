@@ -27,6 +27,55 @@ pub fn folder(env: sys.Environ) ?sys.Path {
     if (env.folder("XDG_DATA_HOME")) |d| return sys.Path.join(&.{ d, "ryo/walls" }) catch null;
     return sys.Path.join(&.{ env.folder("HOME") orelse return null, ".local/share/ryo/walls" }) catch null;
 }
+/// A person's picture is kept square, with so many dots each way: more than it is ever shown with, and few enough for the
+/// service that hands it on, which takes a megabyte.
+pub const face_side = 384;
+pub fn faces(env: sys.Environ) ?sys.Path {
+    if (env.folder("XDG_DATA_HOME")) |d| return sys.Path.join(&.{ d, "ryo/faces" }) catch null;
+    return sys.Path.join(&.{ env.folder("HOME") orelse return null, ".local/share/ryo/faces" }) catch null;
+}
+/// The dots of one, `side` each way: one that is kept there, or on the login screen one that was laid down for it.
+pub fn faceInto(gpa: Allocator, env: sys.Environ, name: []const u8, out: []u32, side: u32) !void {
+    if (std.mem.cutPrefix(u8, name, shared.prefix)) |path| {
+        const bytes, const size = try shared.dots(gpa, path);
+        defer gpa.free(bytes);
+        return cover(bytes, size[0], size[1], out, side, side);
+    }
+    if (std.mem.findScalar(u8, name, '/') != null) return error.NoName;
+    const at = try sys.Path.join(&.{ (faces(env) orelse return error.NoFolder).slice(), name });
+    const data = try private_file.readAlloc(gpa, at.z(), 4 << 20, null);
+    defer gpa.free(data);
+    var got = try png.decode(gpa, data);
+    defer got.deinit(gpa);
+    cover(got.rgba, got.width, got.height, out, side, side);
+}
+/// Every other one goes.
+pub fn keepFace(env: sys.Environ, name: []const u8) void {
+    clear(faces(env) orelse return, name);
+}
+/// Takes away the pictures in a folder of ours whose names begin with a number, but for `keep`. Without `keep`: those that are
+/// hidden, with a dot before it.
+fn clear(at: sys.Path, keep: ?[]const u8) void {
+    const dir = sys.open(at.z(), .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true }, 0) catch return;
+    defer sys.close(dir);
+    var buf: [4096]u8 align(8) = undefined;
+    while (true) {
+        const n = sys.check(linux.getdents64(dir, &buf, buf.len)) catch return;
+        if (n == 0) return;
+        var i: usize = 0;
+        while (i < n) {
+            const e: *align(1) linux.dirent64 = @ptrCast(&buf[i]);
+            const name = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&buf[i + @offsetOf(linux.dirent64, "name")])), 0);
+            i += e.reclen;
+            const ours_ = if (keep == null) std.mem.cutPrefix(u8, name, ".") orelse continue else name;
+            if (ours_.len < 2 or !std.ascii.isDigit(ours_[0]) or !std.mem.endsWith(u8, name, ".png")) continue;
+            if (keep) |k| if (std.mem.eql(u8, k, name)) continue;
+            const p = sys.Path.join(&.{ at.slice(), name }) catch continue;
+            sys.removeIfThere(p.z()) catch {};
+        }
+    }
+}
+
 /// Where the photos are that come with RyOS.
 pub fn shipped(env: sys.Environ) ?sys.Path {
     var dirs = std.mem.splitScalar(u8, env.get("XDG_DATA_DIRS") orelse "/usr/local/share:/usr/share", ':');
@@ -89,6 +138,8 @@ pub const Pictures = struct {
     adding: ?*Adding = null,
     /// Files that were chosen while others are still being copied.
     waiting: std.ArrayList(sys.Path) = .empty,
+    /// One that is to be the person's own picture.
+    face: ?sys.Path = null,
     making: ?*Making = null,
 
     const Key = struct { name: u64, w: u32, h: u32 };
@@ -297,14 +348,22 @@ pub const Pictures = struct {
         s.waiting.appendSlice(s.gpa, files) catch return;
         s.begin() catch {};
     }
+    /// The person's own picture. It comes with `news` too.
+    pub fn addFace(s: *Pictures, file: sys.Path) void {
+        s.face = file;
+        s.begin() catch {};
+    }
     fn begin(s: *Pictures) !void {
-        if (s.adding != null or s.waiting.items.len == 0) return;
-        const at = folder(s.env) orelse return s.waiting.clearRetainingCapacity();
+        if (s.adding != null) return;
+        const face = s.face;
+        s.face = null;
+        if (face == null and s.waiting.items.len == 0) return;
+        const at = (if (face != null) faces(s.env) else folder(s.env)) orelse return s.waiting.clearRetainingCapacity();
         const a = try s.gpa.create(Adding);
         errdefer s.gpa.destroy(a);
-        a.* = .{ .from = &.{}, .folder = at, .done = try zui.os.sync.Bell.open(), .thread = undefined };
+        a.* = .{ .from = &.{}, .folder = at, .got = .{ .face = face != null }, .done = try zui.os.sync.Bell.open(), .thread = undefined };
         errdefer a.done.close();
-        a.from = try s.waiting.toOwnedSlice(s.gpa);
+        a.from = if (face) |f| try s.gpa.dupe(sys.Path, &.{f}) else try s.waiting.toOwnedSlice(s.gpa);
         errdefer s.gpa.free(a.from);
         a.thread = try std.Thread.spawn(.{ .stack_size = 2 << 20 }, Adding.work, .{a});
         s.adding = a;
@@ -353,24 +412,8 @@ pub const Pictures = struct {
     /// What went is gone for good, and what an earlier run left behind.
     pub fn sweep(s: *Pictures) void {
         s.hidden = null;
-        const at = folder(s.env) orelse return;
-        const dir = sys.open(at.z(), .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true }, 0) catch return;
-        defer sys.close(dir);
-        var buf: [4096]u8 align(8) = undefined;
-        while (true) {
-            const n = sys.check(linux.getdents64(dir, &buf, buf.len)) catch return;
-            if (n == 0) return;
-            var i: usize = 0;
-            while (i < n) {
-                const e: *align(1) linux.dirent64 = @ptrCast(&buf[i]);
-                const name = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&buf[i + @offsetOf(linux.dirent64, "name")])), 0);
-                i += e.reclen;
-                // Only what `move` calls so.
-                if (name.len < 3 or name[0] != '.' or !std.ascii.isDigit(name[1]) or !std.mem.endsWith(u8, name, ".png")) continue;
-                const p = sys.Path.join(&.{ at.slice(), name }) catch continue;
-                sys.removeIfThere(p.z()) catch {};
-            }
-        }
+        // Only what `move` calls so.
+        clear(folder(s.env) orelse return, null);
     }
 };
 
@@ -397,8 +440,8 @@ fn title(file: []const u8) []const u8 {
 }
 
 /// What came of some that were chosen: the file of the last one, how many are there now, and how many couldn't
-/// be read.
-pub const Added = struct { last: Name = .{}, good: u32 = 0, bad: u32 = 0 };
+/// be read. `face`: it is the person's own picture, not a wallpaper.
+pub const Added = struct { last: Name = .{}, good: u32 = 0, bad: u32 = 0, face: bool = false };
 
 /// One as large as the screen, while it is made.
 const Making = struct {
@@ -442,7 +485,7 @@ const Adding = struct {
     fn work(a: *Adding) void {
         for (a.from) |f| {
             // Much memory for a moment, and all of it goes back.
-            if (copy(std.heap.page_allocator, f, a.folder)) |name| {
+            if (copy(std.heap.page_allocator, f, a.folder, a.got.face)) |name| {
                 a.got.last = name;
                 a.got.good += 1;
             } else |_| a.got.bad += 1;
@@ -451,7 +494,7 @@ const Adding = struct {
     }
 };
 
-fn copy(gpa: Allocator, from: sys.Path, to: sys.Path) !Name {
+fn copy(gpa: Allocator, from: sys.Path, to: sys.Path, face: bool) !Name {
     const data = try private_file.readAlloc(gpa, from.z(), most_file, null);
     defer gpa.free(data);
     var p = try decode(gpa, data);
@@ -462,7 +505,13 @@ fn copy(gpa: Allocator, from: sys.Path, to: sys.Path) !Name {
     var short = base[0..@min(base.len, 120)];
     while (short.len > 0 and !std.unicode.utf8ValidateSlice(short)) short = short[0 .. short.len - 1];
     // Finer than any two that come one after the other.
-    const name = try std.fmt.bufPrint(&b, "{d}-{s}", .{ sys.wallNs() / std.time.ns_per_us, short });
+    const now = sys.wallNs() / std.time.ns_per_us;
+    if (face) {
+        const name = try std.fmt.bufPrint(&b, "{d}", .{now});
+        try write(gpa, &p, .{ face_side, face_side }, to, name, ".png", true);
+        return .of(try std.fmt.bufPrint(b[100..], "{s}.png", .{name}));
+    }
+    const name = try std.fmt.bufPrint(&b, "{d}-{s}", .{ now, short });
     // The small one first: whoever finds the large one finds both.
     try write(gpa, &p, small, to, name, small_end, true);
     try write(gpa, &p, largest, to, name, ".png", false);
@@ -716,6 +765,45 @@ test "a picture is copied, seen small and large, and goes again" {
     try t_.expect(got[0].good == 2 and got[0].bad == 1 and got[1].good == 0 and got[1].bad == 1 and s.adding == null);
     try t_.expect(s.mine == 0 and s.all().len == painted + 2);
     try t_.expectEqualStrings(got[0].last.slice(), s.all()[0].slice()[own.len..]);
+}
+
+test "a person's picture: the middle of it, square, and small enough for whoever hands it on" {
+    const dirs = private_file.testing_dir;
+    const dir = try dirs.make("ryo-face");
+    defer dirs.removeTree(dir.slice()) catch {};
+    var line: [300]u8 = undefined;
+    const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&line, "XDG_DATA_HOME={s}", .{dir.slice()}, 0)).ptr};
+    const env: sys.Environ = .{ .block = &block };
+    // Noise in the middle, the hardest there is to keep small, and green to the left and right of it.
+    const h = 500;
+    const w = 700;
+    const rgba = try t_.allocator.alloc(u8, w * h * 4);
+    defer t_.allocator.free(rgba);
+    var dice: std.Random.DefaultPrng = .init(5);
+    for (0..w * h) |i| {
+        const c = dice.random().int(u24);
+        const x = i % w;
+        rgba[i * 4 ..][0..4].* = if (x < 100 or x >= 600) .{ 0, 255, 0, 255 } else .{ @truncate(c), @truncate(c >> 16), @truncate(c >> 8), 255 };
+    }
+    const file = try zui.draw.png.encode(t_.allocator, w, h, rgba);
+    defer t_.allocator.free(file);
+    const from = try sys.Path.join(&.{ dir.slice(), "big.png" });
+    try private_file.replace(from.slice(), file);
+    const at = faces(env).?;
+    try sys.makePath(at.slice(), 0o700);
+    const name = try copy(t_.allocator, from, at, true);
+    const kept = try sys.Path.join(&.{ at.slice(), name.slice() });
+    const data = try private_file.readAlloc(t_.allocator, kept.z(), 1 << 20, null);
+    defer t_.allocator.free(data);
+    var got = try png.decode(t_.allocator, data);
+    defer got.deinit(t_.allocator);
+    try t_.expect(got.width == face_side and got.height == face_side);
+    // Nothing of what is beside the middle.
+    for ([_]usize{ 3, face_side - 4 }) |x| {
+        var green: usize = 0;
+        for (0..face_side) |y| green += @intFromBool(got.rgba[(y * face_side + x) * 4 ..][0] < 20 and got.rgba[(y * face_side + x) * 4 ..][1] > 235);
+        try t_.expect(green < 20);
+    }
 }
 
 test "ours are painted once for each size and look" {
