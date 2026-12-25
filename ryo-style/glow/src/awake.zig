@@ -109,6 +109,8 @@ pub const Awake = struct {
     pub fn due(k: *Awake, s: *Bus) void {
         var now: What = .{};
         for (k.all.items) |q| now = @bitCast(@as(u32, @bitCast(now)) | @as(u32, @bitCast(q.what)));
+        // A dark screen would be a film that stands still.
+        if (s.app.shares.running() > 0) now.screen = true;
         // Wanted for a moment: its clock starts again.
         if (k.stirred) s.app.desk.keepAwake(@bitCast(What{ .screen = true }));
         if (k.stirred or now != k.told) s.app.desk.keepAwake(@bitCast(now));

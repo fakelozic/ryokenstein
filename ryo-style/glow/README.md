@@ -51,6 +51,7 @@ Settings is `settings.zig` (its window and all it hears) and the folder `setting
 | `pictures.zig` | the wallpapers: painted ones (the part `walls`), the photos that come with RyOS, and the person's own |
 | `families.zig` | the fonts there are to choose from |
 | `files.zig` | default apps, what starts at login, time zones, keyboards, what the panel and ryo-cage wrote down |
+| `share.zig`, `share_view.zig` | apps that want to show the screen in a call or record it: the portal's calls, what they may see, and "Stop sharing" |
 | `awake.zig` | apps that keep the screen on or the computer awake and say so over D-Bus (browsers, games, Flatpaks) |
 | `bus.zig`, `talk.zig` | Bluetooth and the power mode; the test message and choosing a picture |
 | `screens.zig`, `pc.zig`, `one.zig` | what the displays can do; this PC; only one Settings at a time |

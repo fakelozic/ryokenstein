@@ -33,6 +33,7 @@ const D = more.ryo_desk_v1;
 const Manager = more.ext_image_copy_capture_manager_v1;
 const Session = more.ext_image_copy_capture_session_v1;
 const Picture = more.ext_image_copy_capture_frame_v1;
+const Alone = more.ext_image_copy_capture_cursor_session_v1;
 const Screens = more.ext_output_image_capture_source_manager_v1;
 const Windows = more.ext_foreign_toplevel_image_capture_source_manager_v1;
 const Listed = more.ext_foreign_toplevel_list_v1;
@@ -67,6 +68,11 @@ const Filmer = struct {
     at: u64 = 0,
     /// What was new in the last picture.
     damage: Region = .{},
+    /// The pointer by itself, and what was said of it.
+    alone: u32 = 0,
+    spot: ?[2]i32 = null,
+    tip: ?[2]i32 = null,
+    heard: usize = 0,
 
     /// The panel lets it in. 0: to the screen.
     fn init(d: *Desk, q: *Panel, window: u32) !Filmer {
@@ -104,15 +110,28 @@ const Filmer = struct {
 
     /// Begins the film.
     fn start(f: *Filmer, pointer: bool) !void {
-        const source = if (f.client.sees.? == .screen)
+        const source = try f.sourceOf();
+        f.session = try Manager.create_session(&f.conn, try f.bind(Manager, 1), source, @intFromBool(pointer));
+        try f.sync();
+    }
+
+    /// Begins the one of the pointer alone.
+    fn startAlone(f: *Filmer) !void {
+        const source = try f.sourceOf();
+        const mouse = try p.wl_seat.get_pointer(&f.conn, try f.bind(p.wl_seat, 9));
+        f.alone = try Manager.create_pointer_cursor_session(&f.conn, try f.bind(Manager, 1), source, mouse);
+        f.session = try Alone.get_capture_session(&f.conn, f.alone);
+        try f.sync();
+    }
+
+    fn sourceOf(f: *Filmer) !u32 {
+        return if (f.client.sees.? == .screen)
             try Screens.create_source(&f.conn, try f.bind(Screens, 1), try f.bind(p.wl_output, 1))
         else from: {
             _ = try f.bind(Listed, 1);
             try f.sync();
             break :from try Windows.create_source(&f.conn, try f.bind(Windows, 1), f.window);
         };
-        f.session = try Manager.create_session(&f.conn, try f.bind(Manager, 1), source, @intFromBool(pointer));
-        try f.sync();
     }
 
     /// Asks for a picture in this buffer. `old`: where it is behind.
@@ -177,6 +196,18 @@ const Filmer = struct {
                 .closed => f.closed = true,
                 else => {},
             };
+            if (try m.as(Alone)) |e| {
+                f.heard += 1;
+                switch (e) {
+                    .enter => f.spot = .{ -1000, -1000 },
+                    .leave => f.spot = null,
+                    .position => |x| {
+                        try testing.expect(f.spot != null);
+                        f.spot = .{ x.x, x.y };
+                    },
+                    .hotspot => |x| f.tip = .{ x.x, x.y },
+                }
+            }
             if (try m.as(Session)) |e| switch (e) {
                 .buffer_size => |x| f.size = .{ x.width, x.height },
                 .dmabuf_format => |x| f.kinds = x.modifiers.bytes.len / 8,
@@ -241,11 +272,11 @@ test "only a program that was let in is offered films, and nothing beside them" 
     defer q.deinit();
     var screen: Filmer = try .init(&d, &q, 0);
     defer screen.deinit();
-    try testing.expectEqual(4, @popCount(screen.offered));
+    try testing.expectEqual(5, @popCount(screen.offered));
     try testing.expect(screen.offers(p.wl_shm) and screen.offers(p.wl_output) and screen.offers(Manager) and screen.offers(Screens));
     var window: Filmer = try .init(&d, &q, wt.windowOf(&a).number);
     defer window.deinit();
-    try testing.expectEqual(4, @popCount(window.offered));
+    try testing.expectEqual(5, @popCount(window.offered));
     try testing.expect(window.offers(p.wl_shm) and window.offers(Listed) and window.offers(Manager) and window.offers(Windows));
     // Asked for all the same, it isn't there.
     _ = try window.bind(Screens, 1);
@@ -498,6 +529,83 @@ test "the mouse pointer is in a film that wants it, and leaves no trace" {
 }
 test "the mouse pointer in a film, with the card" {
     try withPointer(try Shop.card());
+}
+
+fn pointerAlone(card: ?*Card) !void {
+    var d: Desk = try .initWith(testing.allocator, 300, 200, 120, card);
+    defer d.deinit();
+    const v = &d.server;
+    var a: Person = undefined;
+    try a.init(&d, 50, 50, 100, 80, red);
+    defer a.deinit();
+    var q: Panel = undefined;
+    try q.initAs(&d, 6);
+    defer q.deinit();
+    go(&d, 250, 150);
+    var whole: Filmer = try .init(&d, &q, 0);
+    defer whole.deinit();
+    try whole.startAlone();
+    var window: Filmer = try .init(&d, &q, wt.windowOf(&a).number);
+    defer window.deinit();
+    try window.startAlone();
+    try testing.expectEqual([2]i32{ 250, 150 }, whole.spot.?);
+    try testing.expectEqual(null, window.spot);
+    // What it looks like, just as the monitor has it.
+    const image = (try v.cursorImage()).?;
+    try testing.expectEqual([2]u32{ image.width, image.height }, whole.size);
+    try testing.expectEqual(0, whole.kinds);
+    var paper = try whole.paperOf();
+    defer paper.deinit();
+    try whole.get(&paper, .{});
+    try testing.expectEqualSlices(u32, image.pixels, paper.pixels());
+    try testing.expectEqual(image.tip, whole.tip.?);
+    // It moves: that is told, once for each picture of the screen, and it looks as before.
+    try whole.ask(paper.buffer, .{});
+    try whole.sync();
+    whole.heard = 0;
+    go(&d, 120, 100);
+    try whole.sync();
+    try window.sync();
+    try testing.expectEqual([2]i32{ 120, 100 }, whole.spot.?);
+    try testing.expectEqual([2]i32{ 70, 50 }, window.spot.?);
+    try testing.expectEqual(1, whole.heard);
+    try testing.expectEqual(1, whole.ready);
+    try whole.sync();
+    try testing.expectEqual(1, whole.heard);
+    // Another look: only then there is another picture.
+    v.focus.setCursor(v, .{ .kind = .text });
+    d.turn();
+    for (0..3) |_| try whole.sync();
+    try testing.expectEqual(2, whole.ready);
+    const other = (try v.cursorImage()).?;
+    try testing.expectEqualSlices(u32, other.pixels, paper.pixels());
+    try testing.expectEqual(other.tip, whole.tip.?);
+    // It is hidden, and comes back. Off the window it is only over the screen.
+    v.focus.setCursor(v, .hidden);
+    d.turn();
+    try whole.sync();
+    try testing.expectEqual(null, whole.spot);
+    v.focus.setCursor(v, .{ .kind = .text });
+    go(&d, 10, 12);
+    d.turn();
+    try whole.sync();
+    try window.sync();
+    try testing.expectEqual([2]i32{ 10, 12 }, whole.spot.?);
+    try testing.expectEqual(null, window.spot);
+    // A second film of it is a mistake. One whose pointer goes stops.
+    try Alone.destroy(&window.conn, window.alone);
+    try window.sync();
+    try testing.expect(window.stopped);
+    _ = try Alone.get_capture_session(&whole.conn, whole.alone);
+    try whole.sync();
+    try testing.expect(std.mem.find(u8, t.reason_buf[0..t.reason_len], "its film already") != null);
+}
+
+test "the mouse pointer by itself: where it is, and what it looks like" {
+    try pointerAlone(null);
+}
+test "the mouse pointer by itself, with the card" {
+    try pointerAlone(try Shop.card());
 }
 
 test "a film follows the size of its window, and ends with it" {

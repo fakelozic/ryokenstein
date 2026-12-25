@@ -9,6 +9,8 @@
 #include <spa/pod/dynamic.h>
 
 #define MOST_NEWS 16
+// How much a pointer of so many pixels needs. The largest is the largest that Chrome takes.
+#define ARROW(side) ((int)(sizeof(struct spa_meta_cursor) + sizeof(struct spa_meta_bitmap) + (side) * (side) * 4))
 
 struct slot {
 	struct pw_buffer *buffer;
@@ -276,12 +278,12 @@ bool ryo_pipe_offer(struct ryo_pipe *q, uint32_t w, uint32_t h, uint32_t mhz, co
 	return res >= 0;
 }
 
-bool ryo_pipe_agree(struct ryo_pipe *q, uint32_t w, uint32_t h, uint32_t planes)
+bool ryo_pipe_agree(struct ryo_pipe *q, uint32_t w, uint32_t h, uint32_t planes, bool arrow)
 {
 	uint8_t space[2048];
 	struct spa_pod_builder b = SPA_POD_BUILDER_INIT(space, sizeof(space));
 	struct spa_pod_frame f;
-	const struct spa_pod *params[3];
+	const struct spa_pod *params[4];
 
 	spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_ParamBuffers, SPA_PARAM_Buffers);
 	// Whoever packs the pictures into a film keeps some of them for a while.
@@ -302,7 +304,11 @@ bool ryo_pipe_agree(struct ryo_pipe *q, uint32_t w, uint32_t h, uint32_t planes)
 					       SPA_PARAM_META_size, SPA_POD_CHOICE_RANGE_Int(
 						       sizeof(struct spa_meta_region) * MOST_NEWS, sizeof(struct spa_meta_region),
 						       sizeof(struct spa_meta_region) * MOST_NEWS));
-	return pw_stream_update_params(q->stream, params, 3) >= 0;
+	if (arrow)
+		params[3] = spa_pod_builder_add_object(&b, SPA_TYPE_OBJECT_ParamMeta, SPA_PARAM_Meta,
+						       SPA_PARAM_META_type, SPA_POD_Id(SPA_META_Cursor),
+						       SPA_PARAM_META_size, SPA_POD_CHOICE_RANGE_Int(ARROW(256), ARROW(1), ARROW(384)));
+	return pw_stream_update_params(q->stream, params, arrow ? 4 : 3) >= 0;
 }
 
 static struct slot *slot_of(struct ryo_pipe *q, void *its)
@@ -329,7 +335,44 @@ void *ryo_pipe_take(struct ryo_pipe *q)
 	return slot->its;
 }
 
-void ryo_pipe_show(struct ryo_pipe *q, void *its, uint64_t at, const struct ryo_rect *news, uint32_t count)
+// Always with its picture. Whoever watches may skip buffers when they come fast, and would miss the one with the new
+// picture in it. A pointer that isn't there is a clear pixel: for "none", some leave it where it was.
+static bool point(struct spa_buffer *b, const struct ryo_arrow *a)
+{
+	struct spa_meta *meta = spa_buffer_find_meta(b, SPA_META_Cursor);
+	struct spa_meta_cursor *c;
+	struct spa_meta_bitmap *look;
+	uint32_t *to, times = 1;
+
+	if (!meta || meta->size < (uint32_t)ARROW(1))
+		return false;
+	// One that is too large gets smaller.
+	while (a->over && ARROW(0) + (uint64_t)(a->w / times) * (a->h / times) * 4 > meta->size)
+		times++;
+	c = meta->data;
+	*c = (struct spa_meta_cursor){
+		.id = 1,
+		.position = SPA_POINT(a->x, a->y),
+		.hotspot = SPA_POINT(a->over ? a->tip_x / (int32_t)times : 0, a->over ? a->tip_y / (int32_t)times : 0),
+		.bitmap_offset = sizeof(*c),
+	};
+	look = SPA_PTROFF(c, c->bitmap_offset, struct spa_meta_bitmap);
+	*look = (struct spa_meta_bitmap){
+		.format = SPA_VIDEO_FORMAT_BGRA,
+		.size = SPA_RECTANGLE(a->over ? SPA_MAX(a->w / times, 1u) : 1, a->over ? SPA_MAX(a->h / times, 1u) : 1),
+		.offset = sizeof(*look),
+	};
+	look->stride = (int32_t)look->size.width * 4;
+	to = SPA_PTROFF(look, look->offset, uint32_t);
+	to[0] = 0;
+	if (a->over)
+		for (uint32_t y = 0; y < look->size.height; y++)
+			for (uint32_t x = 0; x < look->size.width; x++)
+				to[y * look->size.width + x] = a->pixels[y * times * a->w + x * times];
+	return true;
+}
+
+void ryo_pipe_show(struct ryo_pipe *q, void *its, uint64_t at, const struct ryo_rect *news, uint32_t count, const struct ryo_arrow *arrow)
 {
 	struct slot *slot = slot_of(q, its);
 	struct spa_buffer *b;
@@ -341,6 +384,10 @@ void ryo_pipe_show(struct ryo_pipe *q, void *its, uint64_t at, const struct ryo_
 	if (!slot)
 		return;
 	b = slot->buffer->buffer;
+	if (!(arrow && point(b, arrow)) && !news) {
+		ryo_pipe_put_back(q, its);
+		return;
+	}
 	header = spa_buffer_find_meta_data(b, SPA_META_Header, sizeof(*header));
 	if (header)
 		*header = (struct spa_meta_header){ .pts = (int64_t)at, .seq = q->count };
@@ -371,8 +418,9 @@ void ryo_pipe_show(struct ryo_pipe *q, void *its, uint64_t at, const struct ryo_
 				break;
 		}
 	}
-	b->datas[0].chunk->flags = SPA_CHUNK_FLAG_NONE;
-	b->datas[0].chunk->size = b->datas[0].maxsize;
+	// "Corrupted" is how one says that only what comes with it is to be looked at.
+	b->datas[0].chunk->flags = news ? SPA_CHUNK_FLAG_NONE : SPA_CHUNK_FLAG_CORRUPTED;
+	b->datas[0].chunk->size = news ? b->datas[0].maxsize : 0;
 	slot->taken = false;
 	pw_stream_queue_buffer(q->stream, slot->buffer);
 }

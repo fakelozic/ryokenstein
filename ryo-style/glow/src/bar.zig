@@ -93,6 +93,7 @@ pub const Bar = struct {
     net: f32 = 0,
     bell: f32 = 0,
     more: f32 = 0,
+    share: f32 = 0,
     clip: f32 = 0,
     /// Where the first of the background apps begins.
     kept: f32 = 0,
@@ -378,7 +379,7 @@ fn rightWidth(ui: *Ui, app: *App) f32 {
 /// So many of the signs beside the clock are there. Without a microphone there is nothing to turn off.
 fn signs(app: *App) f32 {
     const more = @intFromBool(app.tray.count(app, false) > 0);
-    return 4 + @as(f32, @floatFromInt(@intFromBool(app.sound.now.many(.in) > 0) + app.tray.count(app, true) + more));
+    return 4 + @as(f32, @floatFromInt(@intFromBool(app.shares.running() > 0) + @as(usize, @intFromBool(app.sound.now.many(.in) > 0)) + app.tray.count(app, true) + more));
 }
 
 /// Something waits here.
@@ -401,6 +402,17 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
     {
         const s = &app.sound;
         var at = x - 4 - signs(app) * d.step;
+        // Somebody sees the screen: nothing else in the panel is as loud.
+        if (app.shares.running() > 0) {
+            const r = d.sign(at);
+            app.bar.share = at + half;
+            const h = kit.press(ui, "sharing", .{ .x = r.x, .y = 0, .w = d.step, .h = d.high });
+            if (h.hit) app.toggle(.sharing, app.bar.share);
+            kit.element(ui, "sharing");
+            kit.plate(ui, r, if (h.over or app.open == .sharing) p.hot.mix(p.ink, 0.12) else p.hot);
+            kit.signAt(ui, app, .screen, at + half, mid, 20, p.hot_ink, p.hot_ink);
+            at += d.step;
+        }
         app.bar.kept = at;
         for (app.tray.items.items) |i| {
             if (!tray.Tray.kept(app, i)) continue;

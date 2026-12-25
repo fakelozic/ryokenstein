@@ -32,13 +32,17 @@ pub const Job = struct {
 
     /// The program is looked for where programs are, unless it is a whole path. `input`: what it is told, a password for example. False: it can't be started.
     pub fn start(j: *Job, env: sys.Environ, argv: []const [*:0]const u8, input: []const u8) bool {
+        return j.startWith(env, argv, input, &.{}, &.{});
+    }
+    /// The same, with these in its environment too, and files it gets from us at the same numbers.
+    pub fn startWith(j: *Job, env: sys.Environ, argv: []const [*:0]const u8, input: []const u8, set: []const spawn.Var, keep: []const sys.fd_t) bool {
         std.debug.assert(!j.runs());
         j.said.clearRetainingCapacity();
         const name = std.mem.span(argv[0]);
         const path = if (std.mem.findScalar(u8, name, '/') != null) sys.Path.from(name) catch return false else spawn.onPath(env, name) orelse return false;
         const pair = sys.socketPair() catch return false;
         defer sys.close(pair[1]);
-        j.pid = spawn.spawn(path.z(), argv, .{ .environ = env, .stdin = pair[1], .stdout = pair[1], .own_session = true }) catch {
+        j.pid = spawn.spawn(path.z(), argv, .{ .environ = env, .stdin = pair[1], .stdout = pair[1], .own_session = true, .set = set, .keep = keep }) catch {
             sys.close(pair[0]);
             return false;
         };

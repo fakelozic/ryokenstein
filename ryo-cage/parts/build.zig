@@ -22,6 +22,8 @@ const Part = struct {
     c: []const []const u8 = &.{},
     /// What it speaks with the window program beside zui's own set, from ../protocols. It is called `capture`.
     protocols: []const []const u8 = &.{},
+    /// Others only read what it says: they get its words.zig as NAME_words, and none of what it needs.
+    apart: bool = false,
 };
 
 /// Whoever is used comes before.
@@ -42,7 +44,7 @@ const parts = [_]Part{
     .{ .name = "password", .needs = &.{"pam"}, .bench = false },
     .{ .name = "greet", .uses = &.{"password"}, .bench = false },
     .{ .name = "passwd", .uses = &.{"password"}, .bench = false },
-    .{ .name = "cast", .uses = &.{"line"}, .needs = &.{ "libpipewire-0.3", "gbm" }, .bench = false, .c = &.{"pipe.c"}, .protocols = &.{ "linux-dmabuf-v1", "ext-foreign-toplevel-list-v1", "ext-image-capture-source-v1", "ext-image-copy-capture-v1" } },
+    .{ .name = "cast", .uses = &.{"line"}, .needs = &.{ "libpipewire-0.3", "gbm" }, .bench = false, .c = &.{"pipe.c"}, .protocols = &.{ "linux-dmabuf-v1", "ext-foreign-toplevel-list-v1", "ext-image-capture-source-v1", "ext-image-copy-capture-v1" }, .apart = true },
 };
 
 pub fn build(b: *std.Build) void {
@@ -84,6 +86,7 @@ pub fn build(b: *std.Build) void {
         others.strip = null;
         module.* = Make.from(b, main, true, others, zui, part, capture, made);
         b.modules.put(b.allocator, part.name, module.*) catch @panic("OOM");
+        if (part.apart) _ = b.addModule(b.fmt("{s}_words", .{part.name}), .{ .root_source_file = b.path(b.fmt("{s}/words.zig", .{part.name})), .target = target, .optimize = optimize });
 
         const tests = b.addTest(.{ .name = b.fmt("test-{s}", .{part.name}), .root_module = Make.from(b, main, true, .{ .target = target, .optimize = optimize, .link_libc = true }, zui, part, capture, made), .filters = filters });
         const run = b.addRunArtifact(tests);

@@ -5,6 +5,7 @@ const zui = @import("zui");
 const capture = @import("capture");
 const pipe = @import("pipe.zig");
 const Behind = @import("behind.zig").Behind;
+const copyOf = @import("arrow.zig").copyOf;
 const sys = zui.os.sys;
 const wl = zui.wl;
 const p = wl.protocol;
@@ -146,9 +147,3 @@ pub const Picture = struct {
         }
     }
 };
-
-/// What is sent is closed after that.
-fn copyOf(fd: sys.fd_t) Error!wl.Fd {
-    const rc = linux.fcntl(fd, linux.F.DUPFD_CLOEXEC, 3);
-    return @fromBackingInt(@as(i32, @intCast(sys.check(rc) catch return error.NoMemory)));
-}

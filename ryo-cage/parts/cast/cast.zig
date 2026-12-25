@@ -18,6 +18,7 @@ const line = @import("line");
 const pipe_mod = @import("pipe.zig");
 const picture_mod = @import("picture.zig");
 const Behind = @import("behind.zig").Behind;
+const Arrow = @import("arrow.zig").Arrow;
 const Pipe = pipe_mod.Pipe;
 const Picture = picture_mod.Picture;
 const Card = picture_mod.Card;
@@ -38,25 +39,12 @@ const Handle = capture.ext_foreign_toplevel_handle_v1;
 const Dmabuf = capture.zwp_linux_dmabuf_v1;
 const Params = capture.zwp_linux_buffer_params_v1;
 
-/// What it says.
-pub const Say = union(enum) {
-    /// Apps can find it in PipeWire. `node` may be used again for something else one day, `serial` never.
-    ready: struct { node: u32, serial: u64, width: u32, height: u32 },
-    /// The last word.
-    over: struct { why: Why },
-};
-pub const Why = enum {
-    /// The window was closed.
-    gone,
-    /// There is no PipeWire, or it ended.
-    pipewire,
-    /// The window program doesn't let us in, or it ended.
-    desktop,
-};
+pub const Say = @import("words.zig").Say;
+pub const Why = @import("words.zig").Why;
 
 pub const Options = struct {
-    /// The mouse pointer is to be in it.
-    pointer: bool = false,
+    /// The mouse pointer isn't there, is in the picture, or comes with it for those who watch to draw.
+    pointer: enum { out, in, apart } = .out,
     /// How often the screen can show something new, in thousandths of a second's beat.
     mhz: u32 = 60_000,
 
@@ -64,7 +52,7 @@ pub const Options = struct {
         var o: Options = .{};
         var i: usize = 0;
         while (i < args.len) : (i += 1) {
-            if (std.mem.eql(u8, args[i], "--pointer")) o.pointer = true else if (std.mem.eql(u8, args[i], "--mhz") and i + 1 < args.len) {
+            if (std.mem.eql(u8, args[i], "--pointer")) o.pointer = .in else if (std.mem.eql(u8, args[i], "--pointer-apart")) o.pointer = .apart else if (std.mem.eql(u8, args[i], "--mhz") and i + 1 < args.len) {
                 i += 1;
                 o.mhz = std.fmt.parseInt(u32, args[i], 10) catch return null;
                 if (o.mhz == 0 or o.mhz > 1_000_000) return null;
@@ -76,7 +64,7 @@ pub const Options = struct {
 
 pub const Error = wl.Error || error{NoMemory};
 
-/// What PipeWire and whoever watches have agreed on, until we have looked at it.
+/// What PipeWire and whoever watches have agreed on.
 const Wish = struct {
     w: u32,
     h: u32,
@@ -104,6 +92,8 @@ pub const Cast = struct {
     manager: u32 = 0,
     screens: u32 = 0,
     windows: u32 = 0,
+    seat: u32 = 0,
+    mouse: u32 = 0,
     /// The window, on the list.
     window: u32 = 0,
     /// The one thing to film.
@@ -128,7 +118,6 @@ pub const Cast = struct {
     tried: ?Kind = null,
     /// What the buffers are now: memory in the card, or plain.
     settled: ?union(enum) { card: Kind, plain } = null,
-    wish: ?Wish = null,
     watched: bool = false,
     /// Between two pictures, if whoever watches wants fewer than there are.
     rest: u64 = 0,
@@ -142,6 +131,10 @@ pub const Cast = struct {
     seen: u64 = 0,
     next: u64 = 0,
     failures: u32 = 0,
+    arrow: Arrow = .{},
+    /// When the pointer may be told again.
+    pointed: u64 = 0,
+    said_of_arrow: pipe_mod.Arrow = undefined,
     count: u64 = 0,
 
     /// Takes the connection. Don't move it afterwards.
@@ -160,6 +153,7 @@ pub const Cast = struct {
         } else if (c.windows != 0 and c.window != 0) {
             c.source = try Windows.create_source(&c.conn, c.windows, c.window);
         } else return c.end(if (c.windows != 0) .gone else .desktop);
+        if (c.options.pointer == .apart and c.seat != 0) c.mouse = try p.wl_seat.get_pointer(&c.conn, c.seat);
         try c.begin();
     }
 
@@ -171,6 +165,7 @@ pub const Cast = struct {
         c.pictures.deinit(c.gpa);
         if (c.card) |*card| card.close();
         c.modifiers.deinit(c.gpa);
+        c.arrow.deinit(c.gpa);
         c.said.deinit(c.gpa);
         c.conn.deinit();
     }
@@ -179,6 +174,13 @@ pub const Cast = struct {
         if (c.over != null) return;
         c.over = why;
         c.say(.{ .over = .{ .why = why } });
+    }
+
+    /// The window program is gone, or doesn't understand us.
+    fn lost(c: *Cast, err: Error) void {
+        const words = c.conn.problemText();
+        std.debug.print("ryo-cast: {s}\n", .{if (words.len > 0) words else sys.describe(err)});
+        c.end(.desktop);
     }
 
     fn say(c: *Cast, words: Say) void {
@@ -193,6 +195,7 @@ pub const Cast = struct {
     pub const HandleError = Error;
 
     pub fn handle(c: *Cast, m: wl.Message) Error!void {
+        if (try c.arrow.handle(m)) return;
         if (try m.as(p.wl_registry)) |e| switch (e) {
             .global => |g| try c.found(g.name, g.interface, g.version),
             .global_remove => {},
@@ -236,7 +239,7 @@ pub const Cast = struct {
     }
 
     fn found(c: *Cast, name: u32, interface: []const u8, version: u32) Error!void {
-        inline for (.{ p.wl_shm, Dmabuf, p.wl_output, Listed, Manager, Screens, Windows }, .{ "shm", "dmabuf", "output", "list", "manager", "screens", "windows" }, .{ 1, 4, 1, 1, 1, 1, 1 }) |I, field, most| {
+        inline for (.{ p.wl_shm, Dmabuf, p.wl_output, Listed, Manager, Screens, Windows, p.wl_seat }, .{ "shm", "dmabuf", "output", "list", "manager", "screens", "windows", "seat" }, .{ 1, 4, 1, 1, 1, 1, 1, 1 }) |I, field, most| {
             if (@field(c, field) == 0 and std.mem.eql(u8, interface, I.name)) {
                 // Without kinds of memory that come with it; the film says its own.
                 if (I == Dmabuf and version < 4) return;
@@ -246,7 +249,8 @@ pub const Cast = struct {
     }
 
     fn begin(c: *Cast) Error!void {
-        c.session = try Manager.create_session(&c.conn, c.manager, c.source, @intFromBool(c.options.pointer));
+        c.session = try Manager.create_session(&c.conn, c.manager, c.source, @intFromBool(c.options.pointer == .in));
+        if (c.mouse != 0) try c.arrow.begin(&c.conn, c.manager, c.source, c.mouse);
         c.told = false;
         c.next = 0;
         // What happened in between isn't said by this one.
@@ -256,6 +260,7 @@ pub const Cast = struct {
     fn stop(c: *Cast) Error!void {
         if (c.session == 0) return;
         try c.drop();
+        try c.arrow.stop(&c.conn);
         try Session.destroy(&c.conn, c.session);
         c.session = 0;
         c.told = false;
@@ -288,16 +293,19 @@ pub const Cast = struct {
     fn watches(who: ?*anyopaque, on: bool) callconv(.c) void {
         of(who).watched = on;
     }
+    /// The answer has to be on its way when this returns: PipeWire then tells the other side that we are done, and
+    /// memory is handed out for whatever counts by then. For a choice that is still open that fails, and nobody would
+    /// ever see a film. (A quick one like Firefox showed it.)
     fn agreed(who: ?*anyopaque, w: u32, h: u32, modifiers: ?[*]const u64, count: u32, settled: bool, num: u32, denom: u32) callconv(.c) void {
         const c = of(who);
-        c.wish = .{ .w = w, .h = h, .settled = settled };
-        const wish = &c.wish.?;
+        var wish: Wish = .{ .w = w, .h = h, .settled = settled };
         for (if (modifiers) |m| m[0..count] else &.{}) |one| {
             if (std.mem.findScalar(u64, wish.modifiers[0..wish.count], one) != null or wish.count == wish.modifiers.len) continue;
             wish.modifiers[wish.count] = one;
             wish.count += 1;
         }
         c.rest = restOf(num, denom, c.options.mhz);
+        c.settle(&wish) catch |err| c.lost(err);
     }
     fn make(who: ?*anyopaque, card: bool, memory: *pipe_mod.Memory) callconv(.c) ?*anyopaque {
         const c = of(who);
@@ -350,7 +358,6 @@ pub const Cast = struct {
     fn offer(c: *Cast) void {
         c.offered = c.size;
         c.settled = null;
-        c.wish = null;
         if (c.card == null and !c.no_card and c.dmabuf != 0 and c.modifiers.items.len > 0) c.card = .open(c.number);
         const list: []const u64 = if (c.card != null and !c.no_card) c.modifiers.items else &.{};
         const one: ?*const u64 = if (list.len > 0) if (c.tried) |*kind| &kind.modifier else null else null;
@@ -364,12 +371,12 @@ pub const Cast = struct {
         const list = wish.modifiers[0..wish.count];
         if (list.len == 0) {
             c.settled = .plain;
-            if (!c.pipe.?.agree(wish.w, wish.h, 0)) c.end(.pipewire);
+            if (!c.pipe.?.agree(wish.w, wish.h, 0, c.mouse != 0)) c.end(.pipewire);
             return;
         }
         if (wish.settled and list.len == 1) if (c.tried) |kind| if (kind.modifier == list[0]) {
             c.settled = .{ .card = kind };
-            if (!c.pipe.?.agree(wish.w, wish.h, kind.planes)) c.end(.pipewire);
+            if (!c.pipe.?.agree(wish.w, wish.h, kind.planes, c.mouse != 0)) c.end(.pipewire);
             return;
         };
         // One of these. Which ones really work only shows when they are tried.
@@ -405,14 +412,10 @@ pub const Cast = struct {
             }
             if (!std.meta.eql(c.size, c.offered)) c.offer();
         }
-        if (c.wish) |wish| {
-            c.wish = null;
-            try c.settle(&wish);
-        }
-        if (c.over != null) return now;
         // Nobody films a window for nobody.
         if (!c.watched and c.pipe != null) try c.stop() else if (c.session == 0) try c.begin();
-        const until = try c.film(now);
+        try c.arrow.step(&c.conn, c.gpa, c.shm);
+        const until = @min(try c.film(now), c.point(now));
         if (c.pipe) |q| q.turn();
         c.conn.flush() catch |err| if (err != error.WouldBlock) return err;
         return if (c.over != null) now else until;
@@ -428,7 +431,7 @@ pub const Cast = struct {
                 for (c.pictures.items) |other| if (other != x) other.behind.addAll(&c.news);
                 x.behind.clear();
                 c.taken = null;
-                c.pipe.?.show(x, if (c.seen > 0) c.seen else now, c.news.rects().ptr, @intCast(c.news.len));
+                c.pipe.?.show(x, if (c.seen > 0) c.seen else now, c.news.rects().ptr, @intCast(c.news.len), c.pointing());
                 c.failures = 0;
                 c.count += 1;
                 try c.drop();
@@ -440,7 +443,7 @@ pub const Cast = struct {
                 c.next = now + 10 * std.time.ns_per_ms;
             },
         }
-        if (!c.watched or !c.told or c.settled == null or c.wish != null or !std.meta.eql(c.size, c.offered)) return never;
+        if (!c.watched or !c.told or c.settled == null or !std.meta.eql(c.size, c.offered)) return never;
         if (now < c.next) return c.next;
         // They come back to us when whoever watches is done with one.
         const x: *Picture = @ptrCast(@alignCast(c.pipe.?.take() orelse return now + @max(c.rest, 4 * std.time.ns_per_ms)));
@@ -459,13 +462,31 @@ pub const Cast = struct {
         return never;
     }
 
+    /// The pointer, as it goes with a buffer now.
+    fn pointing(c: *Cast) ?*const pipe_mod.Arrow {
+        if (c.mouse == 0) return null;
+        c.arrow.news = false;
+        c.said_of_arrow = c.arrow.words();
+        return &c.said_of_arrow;
+    }
+
+    /// Tells of the pointer alone while the picture stays as it is.
+    fn point(c: *Cast, now: u64) u64 {
+        const never = std.math.maxInt(u64);
+        if (!c.arrow.news or c.mouse == 0 or !c.watched or c.settled == null or c.count == 0 or !std.meta.eql(c.size, c.offered)) return never;
+        if (now < c.pointed) return c.pointed;
+        const q = c.pipe.?;
+        const x: *Picture = @ptrCast(@alignCast(q.take() orelse return now + 4 * std.time.ns_per_ms));
+        c.pointed = now + c.rest;
+        if (x.w == c.size[0] and x.h == c.size[1]) q.show(x, now, null, 0, c.pointing()) else q.putBack(x);
+        return never;
+    }
+
     /// Until it is over. `leave`: whoever started us goes when this hangs up.
     pub fn run(c: *Cast, leave: sys.fd_t, out: sys.fd_t) void {
         while (true) {
             const until = c.step(sys.monoNs()) catch |err| last: {
-                const words = c.conn.problemText();
-                std.debug.print("ryo-cast: {s}\n", .{if (words.len > 0) words else sys.describe(err)});
-                c.end(.desktop);
+                c.lost(err);
                 break :last 0;
             };
             if (c.said.items.len > 0) {
@@ -493,6 +514,7 @@ fn restOf(num: u32, denom: u32, mhz: u32) u64 {
 
 test {
     _ = @import("behind.zig");
+    _ = @import("arrow.zig");
 }
 
 test "how long it rests" {
@@ -508,7 +530,8 @@ test "how long it rests" {
 test "what it is told" {
     const t = std.testing;
     try t.expectEqual(Options{}, Options.parse(&.{}).?);
-    try t.expectEqual(Options{ .pointer = true, .mhz = 143_998 }, Options.parse(&.{ "--mhz", "143998", "--pointer" }).?);
+    try t.expectEqual(Options{ .pointer = .in, .mhz = 143_998 }, Options.parse(&.{ "--mhz", "143998", "--pointer" }).?);
+    try t.expectEqual(Options{ .pointer = .apart }, Options.parse(&.{"--pointer-apart"}).?);
     try t.expectEqual(null, Options.parse(&.{"--mhz"}));
     try t.expectEqual(null, Options.parse(&.{ "--mhz", "0" }));
     try t.expectEqual(null, Options.parse(&.{"screen"}));

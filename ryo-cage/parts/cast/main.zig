@@ -1,4 +1,4 @@
-//! ryo-cast: passes the film of the screen, or of one window, on to PipeWire. `ryo-cast [--pointer] [--mhz 60000]`
+//! ryo-cast: passes the film of the screen, or of one window, on to PipeWire. `ryo-cast [--pointer | --pointer-apart] [--mhz 60000]`
 
 const std = @import("std");
 const zui = @import("zui");
@@ -12,7 +12,7 @@ pub fn main(init: std.process.Init) u8 {
     const words = init.arena.allocator().alloc([]const u8, args.len -| 1) catch return 2;
     for (words, args[1..]) |*to, from| to.* = from;
     const options = cast.Options.parse(words) orelse {
-        std.debug.print("ryo-cast [--pointer] [--mhz 60000]\n", .{});
+        std.debug.print("ryo-cast [--pointer | --pointer-apart] [--mhz 60000]\n", .{});
         return 2;
     };
     zui.os.signals.ignorePipe();

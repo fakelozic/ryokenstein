@@ -10,6 +10,9 @@
 //! what changed out of the picture it made for the monitor. A window is drawn by itself, so nobody sees what lies
 //! over it, and it may be on another workspace or put away.
 //!
+//! The mouse pointer is drawn into a film, or the filmer gets it by itself (`Pointer`): where it is, and a small film of
+//! what it looks like. Browsers want it like that in a call.
+//!
 //! The picture for the monitor always goes first, and nobody ever waits for the card here: a picture is handed over
 //! when its fence is done.
 
@@ -39,6 +42,7 @@ const sync = @import("sync.zig");
 const Manager = more.ext_image_copy_capture_manager_v1;
 const Session = more.ext_image_copy_capture_session_v1;
 const Picture = more.ext_image_copy_capture_frame_v1;
+const Alone = more.ext_image_copy_capture_cursor_session_v1;
 const Screens = more.ext_output_image_capture_source_manager_v1;
 const Windows = more.ext_foreign_toplevel_image_capture_source_manager_v1;
 const Listed = more.ext_foreign_toplevel_list_v1;
@@ -64,7 +68,7 @@ pub fn offers(sees: ?Sight, interface: *const wl.Interface) ?bool {
         for ([_]*const wl.Interface{ &Manager.interface, &Screens.interface, &Windows.interface, &Listed.interface }) |i| if (interface == i) return false;
         return null;
     };
-    for ([_]*const wl.Interface{ &Manager.interface, &p.wl_shm.interface, &more.zwp_linux_dmabuf_v1.interface }) |i| if (interface == i) return true;
+    for ([_]*const wl.Interface{ &Manager.interface, &p.wl_shm.interface, &p.wl_seat.interface, &more.zwp_linux_dmabuf_v1.interface }) |i| if (interface == i) return true;
     return switch (sight) {
         .screen => interface == &p.wl_output.interface or interface == &Screens.interface,
         .window => interface == &Listed.interface or interface == &Windows.interface,
@@ -73,12 +77,15 @@ pub fn offers(sees: ?Sight, interface: *const wl.Interface) ?bool {
 
 pub const Films = struct {
     all: std.ArrayList(*Film) = .empty,
+    pointers: std.ArrayList(*Pointer) = .empty,
     /// Let in with the next turn: while the apps have theirs, no other may come.
     coming: std.ArrayList(struct { fd: sys.fd_t, sight: Sight }) = .empty,
 
     pub fn deinit(q: *Films, gpa: Allocator) void {
         std.debug.assert(q.all.items.len == 0);
+        std.debug.assert(q.pointers.items.len == 0);
         q.all.deinit(gpa);
+        q.pointers.deinit(gpa);
         for (q.coming.items) |x| sys.close(x.fd);
         q.coming.deinit(gpa);
     }
@@ -93,7 +100,7 @@ pub const Films = struct {
 
     /// Whether somebody films this window.
     pub fn shows(q: *const Films, w: *const Window) bool {
-        for (q.all.items) |f| if (!f.stopped and f.sight == .window and f.sight.window == w.number) return true;
+        for (q.all.items) |f| if (!f.stopped and f.pointer != .alone and f.sight == .window and f.sight.window == w.number) return true;
         return false;
     }
 
@@ -117,6 +124,7 @@ pub const Films = struct {
 
     /// The screen was drawn: what is new in it is new in the films too.
     pub fn look(q: *Films, v: *Server) void {
+        for (q.pointers.items) |x| x.look(v) catch return x.client.conn.outOfMemory();
         for (q.all.items) |f| f.look(v, true) catch |err| f.trouble(v, err);
     }
 
@@ -147,13 +155,73 @@ fn windowOf(v: *Server, sight: Sight) ?*Window {
     return null;
 }
 
+/// The pointer as it is over this. Null: it is somewhere else, hidden, or in the picture already.
+fn pointerOver(v: *Server, sight: Sight) Allocator.Error!?card_mod.Cursor {
+    var at = [2]i32{ @intFromFloat(v.pointer[0]), @intFromFloat(v.pointer[1]) };
+    switch (sight) {
+        // A monitor without a layer for the pointer has it in its picture, and so in every film.
+        .screen => if (v.screen.card) |card| if (card.cursor != null) return null,
+        .window => {
+            const w = windowOf(v, sight) orelse return null;
+            const units = v.pointerUnits();
+            const on = switch (v.under(units[0], units[1]) orelse return null) {
+                .app => |hit| hit.surface.topWindow() orelse return null,
+                .ours => |o| o.window,
+            };
+            if (on != w) return null;
+            const area = Scene.areaOf(v, w);
+            at = .{ at[0] - area.x0, at[1] - area.y0 };
+        },
+    }
+    const image = try v.cursorImage() orelse return null;
+    return .{ .image = image, .version = v.focus.cursor_version, .x = at[0], .y = at[1] };
+}
+
+/// The mouse pointer for filmers that draw it themselves: a `ext_image_copy_capture_cursor_session_v1`.
+pub const Pointer = struct {
+    client: *Client,
+    id: u32,
+    sight: Sight,
+    /// Where the filmer thinks it is. Null: not over what is filmed.
+    at: ?[2]i32 = null,
+    /// What it looks like.
+    film: ?*Film = null,
+    asked: bool = false,
+
+    pub fn destroy(x: *Pointer) void {
+        const v = x.client.server;
+        if (x.film) |f| {
+            f.by = null;
+            f.stop();
+        }
+        if (std.mem.findScalar(*Pointer, v.films.pointers.items, x)) |i| _ = v.films.pointers.orderedRemove(i);
+        v.gpa.destroy(x);
+    }
+
+    fn look(x: *Pointer, v: *Server) Allocator.Error!void {
+        const conn = &x.client.conn;
+        const c = try pointerOver(v, x.sight) orelse {
+            if (x.at != null) conn.send(Alone, x.id, .{ .leave = .{} });
+            x.at = null;
+            return;
+        };
+        const at = [2]i32{ c.x, c.y };
+        if (x.at == null) conn.send(Alone, x.id, .{ .enter = .{} });
+        if (x.at == null or !std.meta.eql(x.at.?, at)) conn.send(Alone, x.id, .{ .position = .{ .x = at[0], .y = at[1] } });
+        x.at = at;
+    }
+};
+
 /// One film: a `ext_image_copy_capture_session_v1`.
 pub const Film = struct {
     client: *Client,
     id: u32,
     sight: Sight,
-    /// The mouse pointer is in it.
-    pointer: bool,
+    /// The mouse pointer isn't in it, is drawn into it, or is all there is in it.
+    pointer: enum { out, in, alone },
+    /// Whose looks these are, if it is alone.
+    by: ?*Pointer = null,
+    tip: [2]i32 = .{ 0, 0 },
     /// The window is gone.
     stopped: bool = false,
     /// Its size, and for a window what is in it. Null while there is nothing to see yet.
@@ -162,7 +230,7 @@ pub const Film = struct {
     behind: Region = .{},
     /// Where the pointer is in it, and which one that is.
     arrow: Rect = .{},
-    arrow_version: u64 = 0,
+    arrow_version: ?u64 = null,
     /// For filmers that can't use pictures in the card: what they have, and how it gets from there into memory.
     shot: ?card_mod.Shot = null,
     print: card_mod.Print = .{},
@@ -171,6 +239,7 @@ pub const Film = struct {
     pub fn destroy(f: *Film) void {
         const v = f.client.server;
         const gpa = v.gpa;
+        if (f.by) |x| x.film = null;
         if (f.frame) |x| {
             if (x.state != .done) x.fail(Picture.FailureReason.stopped);
             x.film = null;
@@ -212,16 +281,18 @@ pub const Film = struct {
     /// It has this size from now on. The filmer is told, and makes other buffers.
     fn fit(f: *Film, v: *Server, size: [2]u32) Allocator.Error!void {
         if (f.painter) |*it| if (it.width == size[0] and it.height == size[1] and it.list.scale == v.screen.scale) return;
-        const painter: Painter = try .init(v.gpa, size[0], size[1], v.screen.scale, v.screen.painter.background, v.screen.card == null);
+        const painter: Painter = try .init(v.gpa, size[0], size[1], v.screen.scale, v.screen.painter.background, f.ofCard(v) == null);
         if (f.painter) |*it| it.deinit();
         f.painter = painter;
         f.dropShot(v);
         f.arrow = .{};
+        f.arrow_version = null;
         f.behind.clear();
         try f.renew();
         const conn = &f.client.conn;
-        conn.send(Session, f.id, .{ .shm_format = .{ .format = p.wl_shm.Format.xrgb8888 } });
-        if (v.formats >= 0) {
+        const alone = f.pointer == .alone;
+        conn.send(Session, f.id, .{ .shm_format = .{ .format = if (alone) p.wl_shm.Format.argb8888 else p.wl_shm.Format.xrgb8888 } });
+        if (v.formats >= 0 and !alone) {
             const card = v.screen.card.?;
             conn.send(Session, f.id, .{ .dmabuf_device = .{ .device = .{ .bytes = std.mem.asBytes(&card.number) } } });
             var modifiers: [most_modifiers]u64 = undefined;
@@ -240,6 +311,15 @@ pub const Film = struct {
     fn look(f: *Film, v: *Server, drew: bool) card_mod.Error!void {
         if (f.stopped) return;
         const gpa = v.gpa;
+        if (f.pointer == .alone) {
+            const c = try pointerOver(v, f.sight) orelse return;
+            try f.fit(v, .{ c.image.width, c.image.height });
+            if (f.arrow_version == c.version) return;
+            f.arrow_version = c.version;
+            f.tip = c.image.tip;
+            @memcpy(f.painter.?.pixels, c.image.pixels);
+            return f.renew();
+        }
         switch (f.sight) {
             .screen => {
                 try f.fit(v, .{ v.screen.width, v.screen.height });
@@ -268,40 +348,24 @@ pub const Film = struct {
     fn follow(f: *Film, v: *Server) Allocator.Error!void {
         const all = f.painter.?.bounds();
         const now: Rect = if (try f.pointerIn(v)) |*c| c.rect().intersect(all) else .{};
-        if (std.meta.eql(now, f.arrow) and v.focus.cursor_version == f.arrow_version) return;
+        if (std.meta.eql(now, f.arrow) and f.arrow_version == v.focus.cursor_version) return;
         try f.behind.add(v.gpa, f.arrow);
         try f.behind.add(v.gpa, now);
         f.arrow = now;
         f.arrow_version = v.focus.cursor_version;
     }
 
-    /// The pointer as it is to be drawn over the film. Null: it isn't in it, or it is there already.
+    /// The pointer as it is to be drawn over the film.
     fn pointerIn(f: *const Film, v: *Server) Allocator.Error!?card_mod.Cursor {
-        if (!f.pointer) return null;
-        var at = [2]i32{ @intFromFloat(v.pointer[0]), @intFromFloat(v.pointer[1]) };
-        switch (f.sight) {
-            // A monitor without a layer for the pointer has it in its picture, and so in every film.
-            .screen => if (v.screen.card) |card| if (card.cursor != null) return null,
-            .window => {
-                const w = windowOf(v, f.sight) orelse return null;
-                const units = v.pointerUnits();
-                const on = switch (v.under(units[0], units[1]) orelse return null) {
-                    .app => |hit| hit.surface.topWindow() orelse return null,
-                    .ours => |o| o.window,
-                };
-                if (on != w) return null;
-                const area = Scene.areaOf(v, w);
-                at = .{ at[0] - area.x0, at[1] - area.y0 };
-            },
-        }
-        const image = try v.cursorImage() orelse return null;
-        return .{ .image = image, .version = v.focus.cursor_version, .x = at[0], .y = at[1] };
+        return if (f.pointer == .in) pointerOver(v, f.sight) else null;
     }
 
     fn work(f: *Film, v: *Server) card_mod.Error!void {
         const x = f.frame orelse return;
         if (x.state != .asked) return;
         if (f.stopped) return x.fail(Picture.FailureReason.stopped);
+        // Nobody hears where it clicks while it is somewhere else.
+        if (f.by) |by| if (by.at == null) return;
         if (f.painter == null or f.behind.empty() or (f.sight == .window and v.lock.on)) return;
         if (f.sight == .screen) if (v.screen.card) |card| if (!card.shows()) return;
         // Something may have come after the screen was drawn. It is in this picture whole, or not at all.
@@ -309,14 +373,14 @@ pub const Film = struct {
         if (f.stopped) return;
         const painter = &f.painter.?;
         const b = x.buffer.?;
-        if (b.width != painter.width or b.height != painter.height) return x.fail(Picture.FailureReason.buffer_constraints);
+        if (b.width != painter.width or b.height != painter.height or f.pointer == .alone and b.from != .memory) return x.fail(Picture.FailureReason.buffer_constraints);
         const cursor = try f.pointerIn(v);
         // The pointer is drawn whole, or not at all.
         if (touches(&f.behind, f.arrow) or touches(&x.old, f.arrow)) try f.behind.add(v.gpa, f.arrow);
         for (f.behind.rects()) |r| try x.old.add(v.gpa, r);
         const over = if (cursor) |*c| (if (touches(&f.behind, f.arrow)) c else null) else null;
-        x.fence = if (v.screen.card) |card| try f.draw(v, card, x, over) else by: {
-            if (f.sight == .screen) painter.copyFrom(&v.screen.painter, &f.behind) else try painter.redraw(&f.behind);
+        x.fence = if (f.ofCard(v)) |card| try f.draw(v, card, x, over) else by: {
+            if (f.pointer == .alone) {} else if (f.sight == .screen) painter.copyFrom(&v.screen.painter, &f.behind) else try painter.redraw(&f.behind);
             if (over) |c| painter.stamp(c.image, c.rect());
             try write(b, x.rows(), painter.pixels[@as(usize, @intCast(x.rows().y0)) * painter.width ..], true);
             break :by null;
@@ -327,6 +391,11 @@ pub const Film = struct {
         std.mem.swap(Region, &x.new, &f.behind);
         f.behind.clear();
         if (x.fence == null) x.handBack(v);
+    }
+
+    /// The card that draws it. What the pointer looks like is in memory already.
+    fn ofCard(f: *const Film, v: *Server) ?*Card {
+        return if (f.pointer == .alone) null else v.screen.card;
     }
 
     /// Lets the card draw it.
@@ -443,7 +512,7 @@ pub const Frame = struct {
         if (x.fence) |fd| sys.close(fd);
         x.fence = null;
         const b = x.buffer.?;
-        if (v.screen.card) |card| if (b.from == .memory) {
+        if (f.ofCard(v)) |card| if (b.from == .memory) {
             const r = x.rows();
             const good = if (card.printed(&f.print, r.area())) |pixels| good: {
                 defer card.putAway();
@@ -457,6 +526,8 @@ pub const Frame = struct {
         };
         x.state = .done;
         const conn = &x.client.conn;
+        // Where it clicks counts from this picture on.
+        if (f.by) |by| if (by.at != null) conn.send(Alone, by.id, .{ .hotspot = .{ .x = f.tip[0], .y = f.tip[1] } });
         conn.send(Picture, x.id, .{ .transform = .{ .transform = p.wl_output.Transform.normal } });
         for (x.new.rects()) |r| conn.send(Picture, x.id, .{ .damage = .{ .x = r.x0, .y = r.y0, .width = r.width(), .height = r.height() } });
         const seconds = x.at / std.time.ns_per_s;
@@ -485,23 +556,54 @@ pub fn onList(c: *Client, r: *Request) Allocator.Error!void {
 }
 
 pub fn onManager(c: *Client, r: *Request) Allocator.Error!void {
-    // The pointer as a film of its own needs a `wl_pointer`, which no filmer has.
+    if (r.opcode == op(Manager, "create_pointer_cursor_session")) return newPointer(c, r);
     if (r.opcode != op(Manager, "create_session")) return;
     if (r.uint(2) & ~@as(u32, Manager.Options.paint_cursors) != 0) return c.conn.fail(r.id, Manager.Error.invalid_option, "options {x}", .{r.uint(2)});
     const v = c.server;
-    if (v.films.all.items.len == most) return c.conn.outOfMemory();
-    try v.films.all.ensureUnusedCapacity(v.gpa, 1);
-    const f = try v.gpa.create(Film);
     // Whatever the source is called, there is only one.
-    f.* = .{ .client = c, .id = r.newId(0), .sight = c.sees.?, .pointer = r.uint(2) & Manager.Options.paint_cursors != 0 };
-    v.films.all.appendAssumeCapacity(f);
-    c.conn.setData(f.id, .{ .film = f });
+    const f = try begin(.{ .client = c, .id = r.newId(0), .sight = c.sees.?, .pointer = if (r.uint(2) & Manager.Options.paint_cursors != 0) .in else .out }) orelse return;
     if (windowOf(v, f.sight)) |w| if (!v.visible(w)) {
         // It draws again, though nobody sees it here.
         w.tell();
         v.changed();
     };
     f.look(v, false) catch |err| f.trouble(v, err);
+}
+
+fn begin(film: Film) Allocator.Error!?*Film {
+    const c = film.client;
+    const v = c.server;
+    if (v.films.all.items.len == most) {
+        c.conn.outOfMemory();
+        return null;
+    }
+    try v.films.all.ensureUnusedCapacity(v.gpa, 1);
+    const f = try v.gpa.create(Film);
+    f.* = film;
+    v.films.all.appendAssumeCapacity(f);
+    c.conn.setData(f.id, .{ .film = f });
+    return f;
+}
+
+/// Its `wl_pointer` only says which mouse, and there is one.
+fn newPointer(c: *Client, r: *Request) Allocator.Error!void {
+    const v = c.server;
+    if (v.films.pointers.items.len == most) return c.conn.outOfMemory();
+    try v.films.pointers.ensureUnusedCapacity(v.gpa, 1);
+    const x = try v.gpa.create(Pointer);
+    x.* = .{ .client = c, .id = r.newId(0), .sight = c.sees.? };
+    v.films.pointers.appendAssumeCapacity(x);
+    c.conn.setData(x.id, .{ .pointer = x });
+    try x.look(v);
+}
+
+pub fn onPointer(c: *Client, r: *Request) Allocator.Error!void {
+    const x = r.data.pointer;
+    if (r.opcode == op(Alone, "destroy")) return x.destroy();
+    if (x.asked) return c.conn.fail(r.id, Alone.Error.duplicate_session, "it has its film already", .{});
+    x.asked = true;
+    x.film = try begin(.{ .client = c, .id = r.newId(0), .sight = x.sight, .pointer = .alone, .by = x }) orelse return;
+    x.film.?.look(c.server, false) catch |err| x.film.?.trouble(c.server, err);
 }
 
 pub fn onFilm(c: *Client, r: *Request) Allocator.Error!void {

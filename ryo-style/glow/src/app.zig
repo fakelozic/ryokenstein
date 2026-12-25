@@ -25,6 +25,8 @@ const tray_mod = @import("tray.zig");
 const Clip = @import("clip.zig").Clip;
 const Shots = @import("shot.zig").Shots;
 const End = @import("end.zig").End;
+const Shares = @import("share.zig").Shares;
+const Choose = @import("share_view.zig").Choose;
 const starts = @import("starts.zig");
 const fault_mod = @import("fault.zig");
 const question = @import("question.zig");
@@ -37,7 +39,7 @@ const sys = zui.os.sys;
 const Allocator = std.mem.Allocator;
 
 /// What hangs at the panel. One at a time.
-pub const Open = enum { none, launcher, memory, calendar, sound, internet, bell, more, clipboard };
+pub const Open = enum { none, launcher, memory, calendar, sound, internet, bell, more, clipboard, sharing };
 
 /// Names that are kept for a moment: of an app, mostly.
 pub const Name = @import("line").Name;
@@ -67,9 +69,9 @@ pub const Menu = struct {
     }
 };
 
-/// "Open it with sudo?", a network's password, or whether the computer should be turned off.
+/// "Open it with sudo?", a network's password, what an app may see, or whether the computer should be turned off.
 pub const Ask = struct {
-    what: enum { admin, wifi, root, restart, off, leave } = .admin,
+    what: enum { admin, wifi, root, share, restart, off, leave } = .admin,
     /// The app, or the network.
     app: Name = .{},
     /// What a program wants root for (polkit_words.zig), which of those that wait it is, and whose password it takes:
@@ -94,18 +96,23 @@ pub const Ask = struct {
     /// What Tab went to.
     on: question.On = .nothing,
     moves: question.Moves = .{},
+    choose: Choose = .{},
 
     pub fn way(a: *const Ask) ?Way {
         return switch (a.what) {
             .restart => .restart,
             .off => .off,
             .leave => .leave,
-            .admin, .wifi, .root => null,
+            .admin, .wifi, .root, .share => null,
         };
+    }
+    /// It wants something typed.
+    pub fn typed(a: *const Ask) bool {
+        return a.way() == null and a.what != .share;
     }
     /// Letters go in, in place of those that are picked.
     pub fn add(a: *Ask, words: []const u8) void {
-        if (a.way() != null or a.state == .trying or a.until != 0 or words.len == 0) return;
+        if (!a.typed() or a.state == .trying or a.until != 0 or words.len == 0) return;
         const before = a.secret.len;
         if (a.all) a.secret.wipe();
         a.secret.add(words);
@@ -130,11 +137,12 @@ pub const Ask = struct {
     }
     /// It can be tried.
     pub fn can(a: *const Ask) bool {
+        if (a.what == .share) return a.choose.pick != null and a.state != .trying;
         return a.secret.len > 0 and a.state != .trying and a.until == 0;
     }
     /// The last letter goes, or all.
     pub fn back(a: *Ask, every: bool) void {
-        if (a.way() != null or a.state == .trying or a.until != 0 or a.secret.len == 0) return;
+        if (!a.typed() or a.state == .trying or a.until != 0 or a.secret.len == 0) return;
         if (every or a.all) a.secret.wipe() else a.secret.back();
         if (a.secret.len == 0) a.shown = false;
         a.all = false;
@@ -276,6 +284,7 @@ pub const App = struct {
     tray: tray_mod.Tray,
     clip: Clip,
     shots: Shots,
+    shares: Shares = .{},
     /// Pictures that apps name in a message, or for their icon beside the clock.
     pictures: Pictures,
     faces: @import("face.zig").Faces = .{},
@@ -328,6 +337,7 @@ pub const App = struct {
         s.internet.deinit(s.gpa);
         s.end.deinit(s.gpa);
         s.shots.deinit();
+        s.shares.deinit(s.gpa);
         s.notes.deinit();
         s.tray.deinit();
         s.clip.deinit();
@@ -617,6 +627,7 @@ pub const App = struct {
             .internet => s.internet.opened(s.live),
             .bell => s.notes.opened(s),
             .more => s.tray.scroll = .{},
+            .sharing => s.shares.scroll = .{},
             .clipboard => s.clip.opened(s),
             .none => {},
         }
@@ -645,6 +656,7 @@ pub const App = struct {
             .internet => @import("internet.zig").sizeOf(s),
             .bell => @import("notify_view.zig").sizeOf(s),
             .more => tray_mod.sizeOf(s),
+            .sharing => @import("share_view.zig").sizeOf(s),
             .clipboard => @import("clip_view.zig").sizeOf(s),
             .none => .{ 0, 0 },
         };
@@ -923,6 +935,7 @@ pub const App = struct {
         var at: u64 = s.end.deadline(s) orelse std.math.maxInt(u64);
         if (s.ask) |a| {
             if (a.waited(s.time)) s.stir();
+            if (a.what == .share and a.choose.settle(s)) s.stir();
             if (a.next(s.time)) |t| at = @min(at, t);
         }
         return if (at == std.math.maxInt(u64)) null else at;

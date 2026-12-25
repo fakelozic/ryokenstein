@@ -232,12 +232,14 @@ pub const Notes = struct {
         }
     }
 
-    /// Do not disturb: because somebody chose it, or because an app asked for it.
+    /// Do not disturb: because somebody chose it, or because an app asked for it. And what everybody in a call
+    /// can see is no place for messages.
     pub fn hushed(s: *const Notes, app: *const App) bool {
-        return app.choices().notify.quiet or s.hushes.items.len > 0;
+        return app.choices().notify.quiet or s.hushes.items.len > 0 or app.shares.wholeScreen() and !app.shares.loud;
     }
     pub fn setQuiet(s: *Notes, app: *App, on: bool) void {
         if (!on) s.hushes.clearRetainingCapacity();
+        app.shares.loud = !on;
         var next = app.choices().*;
         next.notify.quiet = on;
         app.store.set(next);

@@ -53,6 +53,7 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
         .dock => return if (app.dock.seen(app)) .{ .what = 0, .place = .{ .size = .{ 0, @intFromFloat(app.dock.high(app)) }, .at = .{ 0, 0 } } } else null,
         .pop => {
             if (app.open == .more and app.tray.count(app, false) == 0) app.close();
+            if (app.open == .sharing and app.shares.running() == 0) app.close();
             if (app.open == .none) return null;
             const r = app.popRect();
             app.pop = .{ r.x - look.margin, r.y - look.margin };
@@ -118,6 +119,7 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
             .internet => @import("internet.zig").view(ui, app, r),
             .bell => notify_view.list(ui, app, r),
             .more => @import("tray.zig").view(ui, app, r),
+            .sharing => @import("share_view.zig").view(ui, app, r),
             .clipboard => @import("clip_view.zig").view(ui, app, r),
             .none => {},
         },

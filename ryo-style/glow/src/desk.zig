@@ -71,7 +71,7 @@ pub const Desk = struct {
     dock: Dock = .{},
     dock_is: ?struct { covered: bool, near: bool } = null,
     /// What was asked for last, for the tests.
-    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, leave, paste, paste_terminal, capture, pointer, take, keep_awake } = .none, value: u32 = 0, all: u32 = 0 } = .{},
+    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
 
     pub fn deinit(d: *Desk) void {
         for (d.windows.items) |*w| d.free(w);
@@ -241,6 +241,15 @@ pub const Desk = struct {
         d.asked = .{ .what = .keep_awake, .value = what, .all = d.asked.all | what };
         const c = d.conn orelse return;
         if (c.version(d.id) >= 4) line.keep_awake(c, d.id, what) catch {};
+    }
+    /// Lets whoever is at the other end of this socket film the screen (0) or one window, and nothing else. False: an
+    /// older window program can't, and the socket is still ours.
+    pub fn film(d: *Desk, fd: zui.os.sys.fd_t, window: u32) bool {
+        d.asked = .{ .what = .film, .value = window };
+        const c = d.conn orelse return false;
+        if (c.version(d.id) < 6) return false;
+        line.film(c, d.id, @fromBackingInt(fd), window) catch return false;
+        return true;
     }
     /// Ends the session.
     pub fn leave(d: *Desk) void {

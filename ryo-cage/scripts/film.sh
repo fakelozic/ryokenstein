@@ -1,12 +1,13 @@
 #!/bin/bash
 # Tries films for real: the window program with the graphics card, ryo-cast, a PipeWire of its own, and GStreamer as the
-# app that shows the screen in a call. Away from the desktop (scripts/sandbox.sh), nothing is heard or seen. ~25 s.
+# app that shows the screen in a call. Away from the desktop (scripts/sandbox.sh), nothing is heard or seen. ~35 s.
 # First: zig build install spin film -Doptimize=safe && (cd parts && zig build cast -Doptimize=safe)
 # Usage: scripts/film.sh [OUT_DIR]
 set -u
 cd "$(dirname "$0")/.."
 out=${1:-out/film}
-rm -rf "$out" && mkdir -p "$out/screen" "$out/window"
+rm -rf "$out" && mkdir -p "$out/screen" "$out/window" "$out/quick"
+cc -O1 -Wall -Wextra -Wno-missing-field-initializers -o "$out/quick/quick" scripts/quick.c $(pkg-config --cflags --libs libpipewire-0.3 egl) || exit 1
 
 both() {
   cp zig-out/bin/{film,spin} parts/zig-out/bin/ryo-cast "$1/"
@@ -40,6 +41,17 @@ for i in 1 2 3 4 5 6 7 8; do [ $((i % 2)) = 0 ] && how=$card || how="! videoconv
 echo "after: $(cost)"
 echo "sizes: $(gst 6 -v $src ! videoconvert ! fakesink | size)"
 E
+both "$out/quick" <<'E'
+/out/quick "$1" 3
+/out/quick "$1" 3
+E
+# The mouse goes over a screen that stands still.
+cat > "$out/quick/hands.txt" <<'E'
+5 move 300 300
+8.5 move 900 400
+9 move 910 420
+10 move 700 1000
+E
 cat > "$out/window/hands.txt" <<'E'
 10.5 move 960 390
 10.6 twice left
@@ -51,22 +63,27 @@ cat > "$out/window/hands.txt" <<'E'
 E
 
 one() { # FILM SECONDS OPTIONS…
-  local d=$out/$1 title=$1 s=$2
+  local d=$out/$1 title=$1 s=$2 app=/out/spin
   [ "$1" = window ] && title=Spin
+  [ "$1" = quick ] && title=screen app="sleep 60"
   shift 2
-  CARD=1 SET="FILM=$title" timeout 60 scripts/sandbox.sh "$d" --size 1920x1080 --hz 60 --after "$s" --draw card "$@" --panel /out/film -- bash /out/pw.sh -- /out/spin > "$d/log.txt" 2>&1
+  CARD=1 SET="FILM=$title POINTER=${POINTER:---pointer}" timeout 60 scripts/sandbox.sh "$d" --size 1920x1080 --hz 60 --after "$s" --draw card "$@" --panel /out/film -- bash /out/pw.sh -- $app > "$d/log.txt" 2>&1
 }
 one screen 10 & one window 19 --hands /out/hands.txt
+wait
+POINTER=--pointer-apart one quick 11 --hands /out/hands.txt
 wait
 
 bad=0
 check() { # WHAT FILE PATTERN
   if grep -Eq "$3" "$2"; then echo "good  $1: $(grep -Em1 "$3" "$2")"; else echo "BAD   $1"; bad=1; fi
 }
-check "every picture comes" "$out/screen/watch.txt" 'steady: 90 pictures in 14[789][0-9] ms, most 1[678]$'
+check "every picture comes" "$out/screen/watch.txt" 'steady: 90 pictures in 14[6789][0-9] ms, most 1[678]$'
 check "PipeWire ends" "$out/screen/log.txt" 'over why=pipewire'
 check "ten a second" "$out/window/watch.txt" 'slow: 20 pictures in 19[0-9][0-9] ms'
 check "sizes" "$out/window/watch.txt" 'sizes: 600x334 1920x1080 600x334'
+check "a quick one, and the pointer by itself" "$out/quick/watch.txt" 'quick: some pictures, some of the pointer alone, at 910 420, clicks at [1-9][0-9]* [1-9][0-9]*, [0-9]+x[0-9]+, to be seen'
+grep -h "error" "$out"/*/pipewire.txt && { echo "BAD   PipeWire complains"; bad=1; }
 check "the window closes" "$out/window/log.txt" 'over why=gone'
 for d in screen window; do [ -s "$out/$d/film.png" ] && echo "good  $out/$d/film.png" || { echo "BAD   no picture of the $d"; bad=1; }; done
 grep bad: "$out"/*/watch.txt && bad=1

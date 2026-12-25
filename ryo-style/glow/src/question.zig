@@ -9,6 +9,7 @@ const look = @import("look.zig");
 const polkit_words = @import("polkit_words.zig");
 const App = @import("app.zig").App;
 const Secret = @import("admin.zig").Secret;
+const Choose = @import("share_view.zig").Choose;
 const Ui = zui.Ui;
 const Rect = zui.draw.Rect;
 const Track = zui.motion.Track;
@@ -83,6 +84,8 @@ pub const Question = struct {
     title: []const u8,
     words: []const u8 = "",
     apps: Shown = .{},
+    /// What an app may see.
+    choose: ?*Choose = null,
     /// `words` are keys that were pressed, or something about keys, which gets as much room.
     keys: enum { no, said, pressed } = .no,
     /// The head says this instead: what went wrong, and what now.
@@ -144,7 +147,8 @@ fn upper(q: *const Question, l: *const Lines) f32 {
 pub fn height(fonts: *const zui.text.Fonts, q: *const Question) f32 {
     const l = linesOf(fonts, q);
     const apps: f32 = if (q.apps.len > 0) 14 + 32 else 0;
-    return upper(q, &l) + apps + @as(f32, if (q.password != null) apart + field else 0) + apart + high + side;
+    const choose: f32 = if (q.choose) |c| if (c.high() > 0) apart - 4 + c.high() else 0 else 0;
+    return upper(q, &l) + apps + choose + @as(f32, if (q.password != null) apart + field else 0) + apart + high + side;
 }
 
 /// `r` is its card, as high as `height` says.
@@ -186,6 +190,11 @@ pub fn view(ui: *Ui, app: *App, r: Rect, q: *const Question, m: *Moves) Said {
         if (q.apps.more > 0) _ = put(ui, style(.medium, 14.5), std.fmt.bufPrint(&b, "+{d}", .{q.apps.more}) catch "", at - 12, y + 16, .left, null, p.sub);
         y += 32;
     }
+    if (q.choose) |c| if (c.high() > 0) {
+        y += apart - 4;
+        c.view(ui, app, .{ .x = x, .y = y, .w = w, .h = c.high() });
+        y += c.high();
+    };
     // The warm part ends well above what is typed in, so that neither lies on the other.
     drawWrong(ui, app, r, y + apart / 2 - 2, l.large, q, m);
 
@@ -365,6 +374,20 @@ pub fn now(app: *App, b: *[600]u8) ?Question {
             .art = .{ .sign = .wifi },
             .title = std.fmt.bufPrint(b, "{s} to {s}{s}", if (a.state == .trying) .{ "Connecting", name, "…" } else .{ "Connect", name, "?" }) catch "Connect?",
             .yes = "Connect",
+        },
+        .share => {
+            const c = &a.choose;
+            const known = app.apps.find(a.app.slice());
+            const called = if (known) |k| short(k.name) else "";
+            return .{
+                .art = if (known) |k| .{ .app = .{ .icon = k.icon, .name = called } } else .{ .sign = .screen },
+                .title = if (known == null) "Share your screen?" else (if (c.listed()) std.fmt.bufPrint(b, "Share with {s}?", .{called}) else std.fmt.bufPrint(b, "Share your screen with {s}?", .{called})) catch "Share your screen?",
+                .words = if (known == null) (if (c.listed()) "An app without a name asks. Choose what it can see." else "An app without a name asks. It can see everything on it.") else if (c.listed()) "Choose what it can see." else "It can see everything on it.",
+                .choose = c,
+                .yes = "Share",
+                .ready = a.can(),
+                .on = a.on,
+            };
         },
         // For a program that has no app, the padlock.
         .root => blk: {

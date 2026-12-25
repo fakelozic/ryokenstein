@@ -45,6 +45,7 @@ pub const Data = union(enum) {
     door: *@import("door.zig").Door,
     /// A film, and one picture of it (film.zig).
     film: *@import("film.zig").Film,
+    pointer: *@import("film.zig").Pointer,
     frame: *@import("film.zig").Frame,
 };
 

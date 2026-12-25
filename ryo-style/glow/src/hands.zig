@@ -98,9 +98,11 @@ pub fn wheel(app: *App, kind: Kind, x: f32, steps: i32, far: f32) void {
             .internet => app.internet.scroll.wheel(app, by),
             .bell => app.notes.scroll.wheel(app, by),
             .more => app.tray.scroll.wheel(app, by),
+            .sharing => app.shares.scroll.wheel(app, by),
             .clipboard => app.clip.scroll.wheel(app, by),
             else => {},
         },
+        .ask => if (app.ask) |a| if (a.what == .share) a.choose.scroll.wheel(app, by),
         .menu => if (app.menu) |*m| if (m.tray != 0) app.tray.menu_scroll.wheel(app, by),
         else => {},
     }
@@ -129,7 +131,11 @@ pub fn key(app: *App, k: *const zui.input.KeyEvent) Wants {
             if (!again) app.answer(a.on != .no);
             return .nothing;
         }
-        const asks = a.way() == null;
+        const asks = a.typed();
+        if (a.what == .share and (k.key == .up or k.key == .down)) {
+            a.choose.step(app, if (k.key == .up) .up else .down);
+            return .nothing;
+        }
         if (k.key == .tab or !asks and (k.key == .left or k.key == .right)) {
             // The one that is meant has them anyway, so the other one is next.
             const back_ = k.key == .left or k.key == .tab and k.mods.shift;

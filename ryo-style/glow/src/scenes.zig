@@ -109,6 +109,12 @@ pub const scenes = [_]Scene{
     .{ .name = "ask-busy", .run = askBusy },
     .{ .name = "ask-keys", .run = askKeys },
     .{ .name = "ask-none", .choices = .{ .mode = .light }, .run = askNone },
+    .{ .name = "share", .run = shareAsk },
+    .{ .name = "share-light", .choices = .{ .mode = .light }, .run = shareLong },
+    .{ .name = "share-screen", .run = shareScreen },
+    .{ .name = "share-nobody", .choices = .{ .mode = .light }, .run = shareNobody },
+    .{ .name = "sharing", .run = sharing },
+    .{ .name = "sharing-light", .choices = .{ .mode = .light, .panel = .{ .side = .bottom } }, .run = sharing },
     .{ .name = "end", .run = ends },
     .{ .name = "end-failed", .choices = .{ .panel = .{ .side = .bottom } }, .run = endFailed },
     .{ .name = "memory", .run = memorySeen },
@@ -893,6 +899,61 @@ fn wants(p: *Play, app: []const u8, action: []const u8, words: []const u8, line:
     p.app.ask = a;
     p.app.stir();
     try p.wait(400);
+}
+/// An app wants to show something.
+fn mayI(p: *Play, app: []const u8, types: @import("share.zig").Types, keep: ?bool) !void {
+    const a = try p.app.gpa.create(app_mod.Ask);
+    a.* = .{ .what = .share, .app = .of(app) };
+    a.choose.types = types;
+    a.choose.keep = keep;
+    p.app.ask = a;
+    p.app.stir();
+    try p.wait(300);
+}
+fn titles(p: *Play) !void {
+    for ([_][]const u8{ "Photos of the lake – Mozilla Firefox", "Shopping.md", "Watch Later", "lake.xcf-1.0 (RGB color 8-bit gamma integer, GIMP built-in sRGB, 1 layer) 4000x3000 – GIMP", "Steam" }, 1..) |title, i| {
+        const w = p.app.desk.windows.items[i - 1];
+        try p.app.desk.take(@intCast(i), w.desk, w.state, p.app.desk.windows.items[i - 1].app, title);
+    }
+}
+fn shareAsk(p: *Play) !void {
+    try titles(p);
+    try mayI(p, "slack", .{ .screen = true, .window = true }, null);
+    const c = try p.whereN(.ask, "see", 2);
+    try p.click(c);
+    try p.move(c[0], c[1] + 64);
+    try p.wait(200);
+}
+fn shareLong(p: *Play) !void {
+    try titles(p);
+    for ([_][]const u8{ "tally", "noon", "nobody-knows", "vlc", "watchtower" }, 20..) |id, i| try p.app.desk.take(@intCast(i), 0, .{}, id, if (i == 22) "" else id);
+    try mayI(p, "com.obsproject.Studio", .{ .screen = true, .window = true }, false);
+    try p.click(try p.whereN(.ask, "see", 0));
+    try p.click(try p.where(.ask, "keep"));
+    try p.move(20, 300);
+    try p.wait(300);
+}
+fn shareScreen(p: *Play) !void {
+    try mayI(p, "com.obsproject.Studio", .{ .screen = true }, false);
+}
+fn shareNobody(p: *Play) !void {
+    while (p.app.desk.windows.items.len > 0) p.app.desk.drop(p.app.desk.windows.items[0].number);
+    try mayI(p, "", .{ .window = true }, null);
+}
+fn sharing(p: *Play) !void {
+    try titles(p);
+    const k = &p.app.shares;
+    for ([_]struct { []const u8, u32 }{ .{ "slack", 0 }, .{ "com.obsproject.Studio", 4 } }) |q| {
+        const s = try k.new(p.app.gpa);
+        s.app = .of(q[0]);
+        s.window = q[1];
+        s.state = .runs;
+    }
+    p.app.stir();
+    try p.wait(100);
+    try p.click(try p.where(.bar, "sharing"));
+    try p.move(20, 300);
+    try p.wait(300);
 }
 fn root(p: *Play) !void {
     try wants(p, "ryo-settings", "org.freedesktop.timedate1.set-timezone", "Authentication is required to set the system timezone.", "", "");

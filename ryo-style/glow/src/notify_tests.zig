@@ -21,7 +21,7 @@ const second = std.time.ns_per_s;
 const t = std.testing;
 const eql = std.mem.eql;
 
-const Stage = struct {
+pub const Stage = struct {
     fonts: zui.text.Fonts,
     app: App,
     p: scenes.Play,
@@ -36,7 +36,7 @@ const Stage = struct {
     /// Only every so many turns are drawn, in a flood.
     draws: u32,
 
-    fn init(choices: prefs.Prefs) !*Stage {
+    pub fn init(choices: prefs.Prefs) !*Stage {
         const s = try t.allocator.create(Stage);
         errdefer t.allocator.destroy(s);
         s.fonts = fonts_mod.forTests();
@@ -57,7 +57,7 @@ const Stage = struct {
         try s.turn();
         return s;
     }
-    fn deinit(s: *Stage) void {
+    pub fn deinit(s: *Stage) void {
         s.fake.stop(&s.bus.conn);
         s.bus.works = false;
         s.bus.deinit();
@@ -67,7 +67,7 @@ const Stage = struct {
     }
 
     /// Everybody does what there is to do, until all are still.
-    fn turn(s: *Stage) !void {
+    pub fn turn(s: *Stage) !void {
         s.turns += 1;
         s.app.time = s.p.now;
         for (0..20) |_| {
@@ -96,7 +96,7 @@ const Stage = struct {
         }
         try s.p.wait(200);
     }
-    fn wait(s: *Stage, ms: u64) !void {
+    pub fn wait(s: *Stage, ms: u64) !void {
         try s.p.wait(ms);
         try s.turn();
     }
@@ -131,11 +131,11 @@ const Stage = struct {
             s.fake.send(&w);
         }
     }
-    fn expect(s: *Stage, words: []const u8) !void {
+    pub fn expect(s: *Stage, words: []const u8) !void {
         try t.expectEqualStrings(words, s.told.items);
         s.told.clearRetainingCapacity();
     }
-    fn reply(s: *Stage) !wire.Message {
+    pub fn reply(s: *Stage) !wire.Message {
         return wire.parse(s.answer[0..s.answer_len]);
     }
 
@@ -204,7 +204,7 @@ const Stage = struct {
         w.int32(q.expire);
         s.fake.send(&w);
     }
-    fn call(s: *Stage, from: []const u8, path: []const u8, interface: []const u8, member: []const u8, comptime signature: []const u8, args: anytype) !wire.Message {
+    pub fn call(s: *Stage, from: []const u8, path: []const u8, interface: []const u8, member: []const u8, comptime signature: []const u8, args: anytype) !wire.Message {
         var serial: u32 = 0;
         var w = s.fake.callFrom(from, path, interface, member, signature, &serial);
         inline for (0..args.len) |k| w.value(signature[k .. k + 1], args[k]);
@@ -215,7 +215,7 @@ const Stage = struct {
         try s.turn();
         return s.reply();
     }
-    fn leaves(s: *Stage, unique: []const u8) !void {
+    pub fn leaves(s: *Stage, unique: []const u8) !void {
         var w = s.fake.signal("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged", "sss");
         w.string(unique);
         w.string(unique);
@@ -227,7 +227,7 @@ const Stage = struct {
         const i = s.app.notes.deckOf(id) orelse return error.NotShown;
         return s.p.whereN(kinds[i], "card", id);
     }
-    fn click(s: *Stage, c: [2]f32) !void {
+    pub fn click(s: *Stage, c: [2]f32) !void {
         try s.p.click(c);
         try s.turn();
     }

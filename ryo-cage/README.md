@@ -119,6 +119,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `x11_share.zig` | copy and paste between older apps and all others |
 | `share.zig` | copy and paste, and the panel's line to the clipboard |
 | `capture.zig` | pictures of the screen: freezing it, choosing, and handing the picture to the panel |
+| `film.zig` | films of the screen, or of one window, for a program the panel let in |
 | `cursor.zig` | Flick, our mouse pointer, painted at the size the screen needs |
 | `cursor_shapes.zig` | its pictures: the arrow, the hand and the others, as plain shapes |
 | `flick.zig` | writes them as a cursor theme, for apps that draw the pointer themselves |
@@ -172,6 +173,24 @@ The key freezes everything as it is, a playing video too, and nothing is lost by
 
 ryo-cage freezes and cuts; the bar, the file, the clipboard and the message are the panel's work. Without a panel that knows how, the keys do nothing.
 Only the panel gets a picture. No other app can take one, and none can put anything over the frozen screen.
+
+## Sharing the screen
+
+Calls and recorders ask the desktop portal, as everywhere on Linux. The panel asks the person, who picks the whole screen or one
+window. Then three programs work together, and each does one thing:
+
+    app ── portal ──> ryo-panel ── "let this line film window 7" ──> ryo-cage
+                          └── starts ──> ryo-cast ── that line ──> ryo-cage
+                                             └── PipeWire ──> app
+
+- **A line that was let in sees one thing.** All it is offered is that film (`ext-image-copy-capture-v1`): no other window, no keys, no
+  clipboard. Any other app that asks for such a film isn't offered it at all.
+- **Only what changed is drawn again**, into the app's own buffer, on the card. While nobody looks at the film nothing is drawn for it.
+- **A window is filmed alone**, also where another one covers it. When it is closed the film ends. While the screen is locked a film of
+  the screen shows the lock, and one of a window stands still.
+- **The mouse pointer** is drawn into the film, or goes beside it for apps that draw it themselves, as browsers do in a call. Then it
+  moves without a new picture of the screen.
+- **A fault costs that one film.** PipeWire is spoken to in `ryo-cast` only, never in the window program.
 
 ## Older apps (X11)
 
@@ -233,6 +252,7 @@ and writes pictures and logs to `out/vm`:
     scripts/vm/vm.py sleep                          # real sleep from a small disk of its own: the power button, `systemctl suspend`, the key for sleep
     PART=clock scripts/vm/vm.py sleep               # nobody is there: the monitor goes off after a minute, the computer sleeps after two
     scripts/vm/faults.sh                            # broken copies and both cursors; every line must say "ok"
+    scripts/film.sh                                 # a film from ryo-cage to PipeWire and back out, in a sandbox: pace, sizes, a closed window, a watcher as quick as a browser
     scripts/check-headers.sh                        # our numbers against the system's headers
 
 ## Apps in a sandbox
@@ -271,7 +291,7 @@ opens is between it and [`ryo-greet`](parts/greet). How RyOS sets it up: [os/fil
 - Two people logged in at once, and going from one to the other.
 - Sleep that is written to the disk (hibernation).
 - If the panel starts anew, it no longer knows which apps wanted the screen to stay on.
-- Recording the screen or sharing it in a call, and screenshots by other apps: only RyOS's own way works.
+- Screenshots by other apps: only RyOS's own way works. A film they get, if the person says yes.
 - A message that is still on the screen, also that of the last screenshot, is in the next one.
 - All windows at a glance (Meta+W in KDE) and the menu of a title bar (Alt+F3).
 - Dragging a file or a text from one app to another is called off at once. So is pasting with the middle button.

@@ -20,6 +20,10 @@ ask/go 246,188,408,224 1df8dd5e root-light
 ask/go 246,226,408,262 94c4607d root-long
 ask/go 246,226,408,262 1db08687 root-none
 ask/go 246,188,408,224 d2d6baa5 root-wrong
+ask/go 246,352,408,388 e15c1711 share
+ask/go 246,422,408,458 7d40c021 share-light
+ask/go 246,212,408,248 192931f9 share-nobody
+ask/go 246,212,408,248 c4ba2dc9 share-screen
 ask/ground 21,28,463,306 11534981 ask ask-broken ask-wrong
 ask/ground 21,28,463,244 85510e39 ask-busy end end-failed
 ask/ground 21,28,463,290 a53fbdfa ask-keys ask-off
@@ -31,6 +35,14 @@ ask/ground 21,28,463,286 39bc2601 net-ask root root-app root-wrong
 ask/ground 21,28,463,286 a97a2184 root-light
 ask/ground 21,28,463,324 dc388a52 root-long
 ask/ground 21,28,463,324 ab0cb5b2 root-none
+ask/ground 21,28,463,450 989b7bce share
+ask/ground 21,28,463,520 84d15238 share-light
+ask/ground 21,28,463,310 ad7853c6 share-nobody
+ask/ground 21,28,463,310 b305b05e share-screen
+ask/keep 372,380,408,401 3d0ca990 share-light
+ask/keep 372,170,408,191 e930bbfe share-screen
+ask/keep-words 71,376,185,404 1fa08f36 share-light
+ask/keep-words 71,166,185,194 167e38ad share-screen
 ask/no 76,208,238,244 d1ab06b5 ask ask-broken ask-wrong
 ask/no 76,146,238,182 4a4068fd ask-busy end
 ask/no 73,189,241,231 caa2b724 ask-keys
@@ -44,6 +56,11 @@ ask/no 76,188,238,224 0625f144 net-ask root root-app root-wrong
 ask/no 76,188,238,224 fd406d33 root-light
 ask/no 76,226,238,262 f9620e56 root-long
 ask/no 76,226,238,262 fcb6adb7 root-none
+ask/no 76,352,238,388 34f83a2f share
+ask/no 76,422,238,458 84678297 share-light
+ask/no 76,212,238,248 d169d839 share-nobody
+ask/no 76,212,238,248 dffc9796 share-screen
+ask/no-windows 71,164,222,190 5ad44354 share-nobody
 ask/password 76,148,408,188 bf003182 ask
 ask/password 76,148,408,188 86e8c5a4 ask-broken
 ask/password 76,148,408,188 15547334 ask-light
@@ -74,6 +91,24 @@ ask/question 76,73,266,111 39739ae0 root-app
 ask/question 70,73,335,111 1228f28e root-light
 ask/question 76,70,374,150 f6a72ad7 root-long
 ask/question 69,70,359,150 3f17f4c0 root-none
+ask/question 76,70,302,130 5af52c8d share
+ask/question 76,70,358,130 e52272ec share-light
+ask/question 72,70,413,150 c536c51c share-nobody
+ask/question 76,70,400,156 f8f1b2f4 share-screen
+ask/scroll-bar 404,142,408,278 ecebee3a share-light
+ask/see#0 90,144,212,170 70b6784b share
+ask/see#0 76,142,398,172 38a60d9d share-light
+ask/see#1 91,176,344,202 f68b415c share
+ask/see#1 91,336,344,362 5dbcfcf1 share-light
+ask/see#2 76,302,408,332 1de66462 share
+ask/see#20 91,304,151,330 41dc046e share-light
+ask/see#21 91,272,157,298 ba499002 share-light
+ask/see#22 91,240,219,266 83df2a20 share-light
+ask/see#23 91,208,143,234 274ad2e0 share-light
+ask/see#24 91,176,199,202 ef12015a share-light
+ask/see#3 91,272,201,298 02b9dc40 share
+ask/see#4 91,240,395,266 755dfdfa share
+ask/see#5 91,208,165,234 9ca49a67 share
 ask/wrong 56,56,428,264 9bd9bf1d ask-broken
 ask/wrong 56,56,428,262 a0220751 ask-locked
 ask/wrong 56,56,428,264 d22db879 ask-wait
@@ -121,18 +156,23 @@ bar/app 807,9,828,40 182467c1 bottom-crowded
 bar/app 833,9,854,40 3989c6b2 bottom-crowded
 bar/app 859,9,880,40 5b02ef16 bottom-crowded
 bar/app 989,9,1010,31 fa622428 end-failed
-bar/app 789,9,810,31 f2bb78bc start-me-top
+bar/app 789,9,810,31 f2bb78bc sharing-light start-me-top
+bar/app 829,9,850,40 14c85957 sharing-light
+bar/app 869,9,890,31 4ef0a7ab sharing-light start-me-top
+bar/app 909,9,930,31 efb007f6 sharing-light start-me-top
+bar/app 949,9,970,31 8b6bd998 sharing-light start-me-top
+bar/app 982,4,1018,40 1a6fd810 sharing-light
+bar/app 1029,9,1050,31 c89e598b sharing-light start-me-top
+bar/app 1069,9,1090,40 e0350a2f sharing-light
+bar/app 1109,9,1130,40 7bc82d08 sharing-light
+bar/app 1149,9,1170,40 1188a6b5 sharing-light
 bar/app 829,0,850,31 234cfaac start-me-top
-bar/app 869,9,890,31 4ef0a7ab start-me-top
-bar/app 909,9,930,31 efb007f6 start-me-top
-bar/app 949,9,970,31 8b6bd998 start-me-top
 bar/app 982,0,1018,36 fc93105b start-me-top
-bar/app 1029,9,1050,31 c89e598b start-me-top
 bar/app 1069,0,1090,31 4a1530c7 start-me-top
 bar/app 1109,0,1130,31 63349da4 start-me-top
 bar/app 1149,0,1170,31 b044fdfa start-me-top
-bar/bell 1699,6,1719,26 2921000a ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass memory more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/bell 1699,6,1719,26 526dd04d ask-light ask-none ask-wait calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/bell 1699,6,1719,26 2921000a ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass memory more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/bell 1699,6,1719,26 526dd04d ask-light ask-none ask-wait calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/bell 1699,6,1719,26 48ae2e86 ask-off-light net-light
 bar/bell 1810,6,1830,26 f54cb0dd bare
 bar/bell 1694,2,1724,29 3ac66b33 bell bell-open
@@ -159,9 +199,11 @@ bar/bell 1059,2,1082,26 76eb90e8 messages-low
 bar/bell 1699,2,1722,26 82515761 messages-mint
 bar/bell 1677,6,1701,30 8ad9de84 messages-top
 bar/bell 1478,12,1518,52 e596b18c rest-2x shot-2x
+bar/bell 1699,6,1719,26 d1011d57 sharing
+bar/bell 1677,10,1697,30 41f22f9c sharing-light
 bar/bell 1677,10,1697,30 8ce113da start-me-top
-bar/clip 1571,6,1591,26 372b9b2f ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/clip 1571,6,1591,26 868a4f81 ask-light ask-none ask-wait bell-light calendar-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/clip 1571,6,1591,26 372b9b2f ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/clip 1571,6,1591,26 868a4f81 ask-light ask-none ask-wait bell-light calendar-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/clip 1571,6,1591,26 8030688b ask-off-light net-light
 bar/clip 1682,6,1702,26 fd912ee9 bare
 bar/clip 1550,6,1570,26 cffa1e2a bell-flat graph
@@ -181,10 +223,10 @@ bar/clip 1484,8,1509,33 e33651ba dock-grown-1.25x
 bar/clip 1484,8,1509,33 ef765747 messages-1.25x rest-1.25x shot-1.25x start-1.25x
 bar/clip 1702,12,1742,52 34425ba8 messages-2x
 bar/clip 1222,12,1262,52 c9eb7056 rest-2x shot-2x
+bar/clip 1541,10,1561,30 a227bc02 sharing-light start-me-top
 bar/clip 1603,6,1623,26 f22831ec sound-off
-bar/clip 1541,10,1561,30 a227bc02 start-me-top
-bar/clock 1734,2,1900,30 871e5380 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/clock 1734,2,1900,30 bb71a2c1 ask-light ask-none ask-wait bell-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/clock 1734,2,1900,30 871e5380 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/clock 1734,2,1900,30 bb71a2c1 ask-light ask-none ask-wait bell-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/clock 1734,2,1900,30 1720e7a0 ask-off-light net-light
 bar/clock 1845,2,1900,30 01e4a555 bare
 bar/clock 1713,2,1901,30 2bbdd945 bell-flat graph
@@ -199,10 +241,10 @@ bar/clock 2029,5,2359,59 fe77b885 clip-2x messages-2x
 bar/clock 1735,2,1901,30 437eaf27 clock-font
 bar/clock 1688,2,1895,38 9280ed48 dock-grown-1.25x
 bar/clock 1549,5,1879,59 3e0d9df6 rest-2x shot-2x
-bar/clock 1712,4,1901,36 4b4706c6 start-me-top
+bar/clock 1712,4,1901,36 4b4706c6 sharing-light start-me-top
 bar/clock 1709,4,1904,36 c66eee1b top
-bar/desktop 1908,0,1909,32 a0153a91 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-mint bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mint clip-mouse clip-none clip-nothing clip-off clock-font didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory memory-mint message message-answer message-rich messages messages-beside messages-mint messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest rest-mint root root-app root-long root-wrong shot shot-mint shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/desktop 1908,0,1909,32 33a2b4b3 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/desktop 1908,0,1909,32 a0153a91 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-mint bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mint clip-mouse clip-none clip-nothing clip-off clock-font didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory memory-mint message message-answer message-rich messages messages-beside messages-mint messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest rest-mint root root-app root-long root-wrong share share-screen sharing shot shot-mint shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/desktop 1908,0,1909,32 33a2b4b3 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/desktop 1908,0,1909,32 dd4cd7fb ask-off-light net-light
 bar/desktop 1268,0,1269,32 1b8524df bell-full clip-low crowded messages-low sound-small
 bar/desktop 1908,0,1909,40 3f483a87 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
@@ -211,9 +253,9 @@ bar/desktop 1905,0,1906,40 940e1112 clip-1.25x messages-1.25x rest-1.25x shot-1.
 bar/desktop 2376,0,2378,64 cd28aa90 clip-2x messages-2x
 bar/desktop 1905,0,1906,40 c8c646f0 dock-grown-1.25x
 bar/desktop 1896,0,1898,64 a14e691c rest-2x shot-2x
-bar/desktop 1908,0,1909,40 055ed7a3 start-me-top
-bar/ground 0,0,1920,32 220e00d6 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/ground 0,0,1920,32 01efb016 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/desktop 1908,0,1909,40 055ed7a3 sharing-light start-me-top
+bar/ground 0,0,1920,32 220e00d6 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/ground 0,0,1920,32 01efb016 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/ground 0,0,1920,32 455108bc ask-off-light net-light
 bar/ground 0,0,1280,32 72ba7e21 bell-full clip-low crowded messages-low sound-small
 bar/ground 0,0,1920,32 c9b03a1d bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
@@ -226,11 +268,12 @@ bar/ground 0,0,1920,40 8ca72e3f dock-grown-1.25x
 bar/ground 0,0,1920,32 dcc61d10 glass glass-dock-menu
 bar/ground 0,0,1920,32 ecbaef82 glass-light
 bar/ground 0,0,1920,64 820bde31 rest-2x shot-2x
+bar/ground 0,0,1920,40 b57ab0ac sharing-light
 bar/ground 0,0,1920,40 031ee6bf start-me-top
 bar/kept#1 1519,2,1530,13 7de7da0f more
 bar/kept#1 1519,2,1530,13 b07f3b0f more-light
-bar/memory 191,3,374,29 fcd48d16 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/memory 191,3,374,29 d6ab9573 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/memory 191,3,374,29 fcd48d16 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/memory 191,3,374,29 d6ab9573 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/memory 191,3,374,29 79ebbc9d ask-off-light net-light
 bar/memory 191,3,374,29 e3bded41 bell-mint clip-mint messages-mint rest-mint shot-mint
 bar/memory 203,6,393,34 0a5529a3 bell-top bottom clip-top end-failed messages-top shot-top start-all-top top
@@ -241,9 +284,9 @@ bar/memory 191,3,410,29 9c60835a graph
 bar/memory 182,3,389,29 3688166a memory
 bar/memory 182,3,389,29 d499357c memory-light
 bar/memory 182,3,389,29 95be034c memory-mint
-bar/memory 203,6,393,34 7449b18a start-me-top
-bar/mic 1603,6,1623,26 608cc2bf ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/mic 1603,6,1623,26 fbdd073a ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/memory 203,6,393,34 7449b18a sharing-light start-me-top
+bar/mic 1603,6,1623,26 608cc2bf ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/mic 1603,6,1623,26 fbdd073a ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/mic 1603,6,1623,26 25b5a764 ask-off-light net-light
 bar/mic 1714,6,1734,26 65855a74 bare
 bar/mic 1582,6,1602,26 3c22a6e1 bell-flat graph
@@ -256,12 +299,12 @@ bar/mic 1766,12,1806,52 d4b6e05d clip-2x messages-2x
 bar/mic 1604,6,1624,26 cdce993d clock-font
 bar/mic 1524,8,1549,33 b8128aa1 dock-grown-1.25x
 bar/mic 1286,12,1326,52 138ab1fb rest-2x shot-2x
-bar/mic 1575,10,1595,30 60d7e230 start-me-top
+bar/mic 1575,10,1595,30 60d7e230 sharing-light start-me-top
 bar/more 1534,3,1564,29 5a7dce73 more more-menu
 bar/more 1534,3,1564,29 c71a64d3 more-light
 bar/more 1541,8,1557,24 f44d0c37 tray-menu tray-under
-bar/net 1667,6,1687,26 f506a24d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net-ask net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under
-bar/net 1667,6,1687,26 e209dad4 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/net 1667,6,1687,26 f506a24d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net-ask net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under
+bar/net 1667,6,1687,26 e209dad4 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/net 1667,6,1687,26 37a50708 ask-off-light
 bar/net 1778,6,1798,26 8fe97792 bare
 bar/net 1646,6,1666,26 eb61dd96 bell-flat graph
@@ -277,9 +320,11 @@ bar/net 1662,3,1692,29 cd997385 net wifi-failed
 bar/net 1662,3,1692,29 4fbc82a2 net-light
 bar/net 1662,3,1692,29 91b1e43a net-off
 bar/net 1414,12,1454,52 3ec4f706 rest-2x shot-2x
-bar/net 1643,10,1663,30 8de3db14 start-me-top
-bar/sound 1635,6,1655,26 247c7836 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/sound 1635,6,1655,26 75a904ac ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light start-all-light start-deeds-list start-light
+bar/net 1643,10,1663,30 8de3db14 sharing-light start-me-top
+bar/sharing 1534,3,1564,29 6693408b sharing
+bar/sharing 1501,4,1533,36 72fb01f8 sharing-light
+bar/sound 1635,6,1655,26 247c7836 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass-dock-menu memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/sound 1635,6,1655,26 75a904ac ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light start-all-light start-deeds-list start-light
 bar/sound 1635,6,1655,26 a21528dd ask-off-light net-light
 bar/sound 1746,6,1766,26 d9066e31 bare
 bar/sound 1614,6,1634,26 60876088 bell-flat graph
@@ -294,67 +339,68 @@ bar/sound 1564,8,1589,33 07214cf6 dock-grown-1.25x
 bar/sound 1630,3,1660,29 5d810e31 glass sound
 bar/sound 1630,3,1660,29 d927633e glass-light sound-light
 bar/sound 1350,12,1390,52 5fab5036 rest-2x shot-2x
+bar/sound 1609,10,1629,30 c31d4a92 sharing-light start-me-top
 bar/sound 1630,3,1660,29 ef8affdb sound-off
 bar/sound 990,3,1020,29 099c0609 sound-small
-bar/sound 1609,10,1629,30 c31d4a92 start-me-top
-bar/space#0 8,3,34,29 4ce6ee8f ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/space#0 8,3,34,29 961b42e4 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#0 8,3,34,29 4ce6ee8f ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#0 8,3,34,29 961b42e4 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/space#0 8,3,34,29 9f631551 ask-off-light net-light
 bar/space#0 8,3,34,29 641d27d0 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
 bar/space#0 8,4,36,36 19f5c7e1 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
 bar/space#0 10,4,43,36 4ce6ee8f clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
 bar/space#0 16,6,68,58 fbc2916f clip-2x messages-2x rest-2x shot-2x
 bar/space#0 10,4,43,36 961b42e4 dock-grown-1.25x
-bar/space#0 8,4,36,36 e2756eff start-me-top
-bar/space#1 40,3,59,29 fb04bb8a ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/space#1 40,3,59,29 21df37ba ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
-bar/space#1 40,3,59,29 d4b55c20 ask-none
+bar/space#0 8,4,36,36 e2756eff sharing-light start-me-top
+bar/space#1 40,3,59,29 fb04bb8a ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#1 40,3,59,29 21df37ba ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#1 40,3,59,29 d4b55c20 ask-none share-nobody
 bar/space#1 40,3,59,29 36122f22 ask-off-light net-light
 bar/space#1 40,3,59,29 be23fbf5 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
 bar/space#1 42,6,62,34 9d704401 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
 bar/space#1 50,4,73,36 5ca1ec59 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
 bar/space#1 81,7,115,57 091c36db clip-2x messages-2x rest-2x shot-2x
 bar/space#1 50,4,73,36 8989c83e dock-grown-1.25x
-bar/space#1 42,6,62,34 a25beb93 start-me-top
-bar/space#2 68,3,87,29 40841007 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/space#2 68,3,87,29 f1e1f2bf ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#1 42,6,62,34 a25beb93 sharing-light start-me-top
+bar/space#2 68,3,87,29 40841007 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#2 68,3,87,29 f1e1f2bf ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/space#2 68,3,87,29 7dc403d5 ask-off-light net-light
 bar/space#2 68,3,87,29 276c6213 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
 bar/space#2 72,6,92,34 e64cd229 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
 bar/space#2 85,4,108,36 439183ab clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
 bar/space#2 137,7,171,57 64b5e746 clip-2x messages-2x rest-2x shot-2x
 bar/space#2 85,4,108,36 47e23bf6 dock-grown-1.25x
-bar/space#2 72,6,92,34 012c3173 start-me-top
-bar/space#3 96,3,115,29 7930e1a5 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/space#3 96,3,115,29 c702c419 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
-bar/space#3 96,3,115,29 5069ba52 ask-none
+bar/space#2 72,6,92,34 012c3173 sharing-light start-me-top
+bar/space#3 96,3,115,29 7930e1a5 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#3 96,3,115,29 c702c419 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#3 96,3,115,29 5069ba52 ask-none share-nobody
 bar/space#3 96,3,115,29 50787a29 ask-off-light net-light
 bar/space#3 96,3,115,29 56f42970 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
 bar/space#3 102,6,122,34 84cde92f bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
 bar/space#3 120,4,143,36 ace6986f clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
 bar/space#3 193,7,227,57 e1a90fa2 clip-2x messages-2x rest-2x shot-2x
 bar/space#3 120,4,143,36 0e12da77 dock-grown-1.25x
-bar/space#3 102,6,122,34 64378570 start-me-top
-bar/space#4 124,3,143,29 251d8d55 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/space#4 124,3,143,29 70fdf6f1 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#3 102,6,122,34 64378570 sharing-light start-me-top
+bar/space#4 124,3,143,29 251d8d55 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#4 124,3,143,29 70fdf6f1 ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/space#4 124,3,143,29 214c6d35 ask-off-light net-light
 bar/space#4 124,3,143,29 2034917e bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
 bar/space#4 132,6,152,34 f1c4e9d1 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
 bar/space#4 155,4,178,36 748c99ce clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
 bar/space#4 249,7,283,57 9f3f6455 clip-2x messages-2x rest-2x shot-2x
 bar/space#4 155,4,178,36 76359bc5 dock-grown-1.25x
-bar/space#4 132,6,152,34 7071ad40 start-me-top
-bar/space#5 152,3,171,29 8d46a10d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-bar/space#5 152,3,171,29 e3d7a6fc ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
+bar/space#4 132,6,152,34 7071ad40 sharing-light start-me-top
+bar/space#5 152,3,171,29 8d46a10d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bell bell-flat bell-full bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-low clip-mouse clip-none clip-nothing clip-off clock-font crowded didnt dock-grown dock-largest dock-menu dock-smallest drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass glass-dock-menu graph memory message message-answer message-rich messages messages-beside messages-low messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off sound-small start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+bar/space#5 152,3,171,29 e3d7a6fc ask-light ask-none ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none share-light share-nobody shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 bar/space#5 152,3,171,29 e6422371 ask-off-light net-light
 bar/space#5 152,3,171,29 acf3e6e2 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
 bar/space#5 162,6,182,34 ab4c2de8 bell-top bottom bottom-crowded clip-top end-failed messages-top shot-top start-all-top top
 bar/space#5 190,4,213,36 5b896701 clip-1.25x messages-1.25x rest-1.25x shot-1.25x start-1.25x
 bar/space#5 305,7,339,57 ee50480f clip-2x messages-2x rest-2x shot-2x
 bar/space#5 190,4,213,36 74692042 dock-grown-1.25x
-bar/space#5 162,6,182,34 323a6412 start-me-top
+bar/space#5 162,6,182,34 323a6412 sharing-light start-me-top
 bar/start 750,10,771,31 86f528a7 bell-top bottom clip-top end-failed messages-top shot-top top
 bar/start 229,10,250,31 5acf1a8a bottom-crowded
+bar/start 750,10,771,31 fc59e157 sharing-light
 bar/start 744,4,776,36 9021931b start-all-top
 bar/start 744,4,776,36 14e0efef start-me-top
 capture/close#0 625,72,641,88 8cbb44b6 shot shot-top
@@ -496,16 +542,16 @@ deck_b/send#0 369,131,424,161 d9cf8348 messages-secret
 deck_c/bye 411,66,427,82 cb223639 message-rich
 deck_c/card#3 70,61,237,106 f23ac847 message-rich
 deck_c/ground 33,36,459,139 0e4d0ef3 message-rich
-dock/app 734,38,769,74 53f9ea3e ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 786,38,821,86 39152560 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 838,38,873,74 4c0f6ece ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 890,38,925,74 315bc25e ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 942,38,977,74 ec9260aa ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 988,30,1036,86 7bd639c9 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 1046,38,1081,74 a90385ed ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 1098,38,1133,86 3719fad1 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 1150,38,1185,86 443fa502 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
-dock/app 1202,38,1237,86 377fc952 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 734,38,769,74 53f9ea3e ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 786,38,821,86 39152560 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 838,38,873,74 4c0f6ece ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 890,38,925,74 315bc25e ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 942,38,977,74 ec9260aa ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 988,30,1036,86 7bd639c9 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1046,38,1081,74 a90385ed ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1098,38,1133,86 3719fad1 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1150,38,1185,86 443fa502 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 1202,38,1237,86 377fc952 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
 dock/app 734,38,769,74 6df26b49 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 dock/app 786,38,821,86 f397b528 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 dock/app 838,38,873,74 6e4a07ce ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
@@ -516,13 +562,13 @@ dock/app 1046,38,1081,74 5c1e8a93 ask-light ask-wait bell-light calendar-light c
 dock/app 1098,38,1133,86 403372fe ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 dock/app 1150,38,1185,86 42eae2a6 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
 dock/app 1202,38,1237,86 f36635d8 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
-dock/app 812,38,847,74 d77b9c56 ask-none
-dock/app 864,38,899,74 c4840295 ask-none
-dock/app 916,38,951,74 4da5825b ask-none
-dock/app 968,38,1003,74 917d6d2a ask-none
-dock/app 1020,38,1055,74 c4ceb59a ask-none
-dock/app 1072,38,1107,74 dabf9622 ask-none
-dock/app 1124,38,1159,74 a0863496 ask-none
+dock/app 812,38,847,74 d77b9c56 ask-none share-nobody
+dock/app 864,38,899,74 c4840295 ask-none share-nobody
+dock/app 916,38,951,74 4da5825b ask-none share-nobody
+dock/app 968,38,1003,74 917d6d2a ask-none share-nobody
+dock/app 1020,38,1055,74 c4ceb59a ask-none share-nobody
+dock/app 1072,38,1107,74 dabf9622 ask-none share-nobody
+dock/app 1124,38,1159,74 a0863496 ask-none share-nobody
 dock/app 734,38,769,74 d9b1a3e2 ask-off-light net-light
 dock/app 786,38,821,86 d89cd78e ask-off-light net-light
 dock/app 838,38,873,74 bc6433cf ask-off-light net-light
@@ -654,9 +700,22 @@ dock/app 1133,77,1203,147 c55e0b03 rest-2x shot-2x
 dock/app 1237,77,1307,172 b2d7b4f8 rest-2x shot-2x
 dock/app 1341,77,1411,172 dc2c8768 rest-2x shot-2x
 dock/app 1445,77,1515,172 2b321b71 rest-2x shot-2x
-dock/ground 645,4,1275,114 879a269d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
+dock/app 656,38,691,74 8b9ea5c8 share-light
+dock/app 708,38,743,86 566549c1 share-light
+dock/app 760,38,795,86 b7b310c1 share-light
+dock/app 812,38,847,86 4343ce1a share-light
+dock/app 864,38,899,74 0a52efc2 share-light
+dock/app 910,30,958,86 919611d3 share-light
+dock/app 968,38,1003,74 b29f0a2f share-light
+dock/app 1020,38,1055,86 ad5cd96b share-light
+dock/app 1072,38,1107,86 9f436c86 share-light
+dock/app 1124,38,1159,86 77960e5d share-light
+dock/app 1176,38,1211,86 31f205f4 share-light
+dock/app 1228,37,1263,86 3e4dc282 share-light
+dock/app 1280,38,1315,86 17ae809a share-light
+dock/ground 645,4,1275,114 879a269d ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt drag end folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power tray-menu tray-under wifi-failed
 dock/ground 645,4,1275,114 90932d53 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light folder-open-light folders-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light start-all-light start-deeds-list start-light
-dock/ground 723,4,1197,114 3ed8de9d ask-none
+dock/ground 723,4,1197,114 3ed8de9d ask-none share-nobody
 dock/ground 645,4,1275,114 26160896 ask-off-light net-light
 dock/ground 325,4,955,114 6fb8b5ed bell-full clip-low messages-low sound-small
 dock/ground 645,4,1275,114 2caa972f bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
@@ -671,9 +730,10 @@ dock/ground 645,4,1275,114 832faf50 glass
 dock/ground 611,4,1309,114 75404eb4 glass-dock-menu
 dock/ground 645,4,1275,114 4fc57b45 glass-light
 dock/ground 332,10,1588,226 093266ce rest-2x shot-2x
-dock/start 680,36,720,76 cb8735d1 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt end glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong shot shot-taken shot-window sound sound-off tray-menu tray-under wifi-failed
+dock/ground 567,4,1353,114 f3f7c100 share-light
+dock/start 680,36,720,76 cb8735d1 ask ask-broken ask-busy ask-keys ask-locked ask-off ask-wrong bare bell bell-flat bell-none bell-open calendar clip clip-end clip-found clip-keys clip-kinds clip-mouse clip-none clip-nothing clip-off clock-font didnt end glass graph memory message message-answer message-rich messages messages-beside messages-open messages-secret messages-top-right more more-menu net net-ask net-off net-silent panel-menu quick rest root root-app root-long root-wrong share share-screen sharing shot shot-taken shot-window sound sound-off tray-menu tray-under wifi-failed
 dock/start 680,36,720,76 ddb18ca4 ask-light ask-wait bell-light calendar-light clip-light clip-mouse-light glass-light memory-light messages-light more-light rest-light root-light root-none shot-light shot-taken-light sound-light
-dock/start 758,36,798,76 f15d8c41 ask-none
+dock/start 758,36,798,76 f15d8c41 ask-none share-nobody
 dock/start 680,36,720,76 8a5629d8 ask-off-light net-light
 dock/start 360,36,400,76 c68790cd bell-full clip-low messages-low sound-small
 dock/start 680,36,720,76 1fcc3046 bell-mint clip-mint memory-mint messages-mint rest-mint shot-mint
@@ -687,6 +747,7 @@ dock/start 746,36,774,64 5d5d24da dock-smallest
 dock/start 676,32,724,80 5001f0a6 drag folder-aim folder-aim-folder folder-growing folder-list folder-list-open folder-name folder-open folders start start-all start-deeds start-down start-empty start-found start-list start-me start-menu start-nothing start-power
 dock/start 676,32,724,80 68efce54 folder-open-light folders-light start-all-light start-deeds-list start-light
 dock/start 400,72,480,152 04d9ea85 rest-2x shot-2x
+dock/start 602,36,642,76 b37eb270 share-light
 dock/start 605,40,665,100 d9b3f6d8 start-1.25x
 held/held 22,22,66,66 1ef62032 drag
 held/held 22,22,66,66 5915b8fe folder-aim folder-aim-folder
@@ -931,6 +992,8 @@ pop/ground 21,28,301,182 a2f3208e more-light
 pop/ground 21,28,503,644 b48fbbb1 net wifi-failed
 pop/ground 21,28,503,644 f9a43852 net-light
 pop/ground 21,28,503,360 8b2ed07c net-off
+pop/ground 21,28,431,218 53e148ee sharing
+pop/ground 21,28,431,218 d0dd4c6e sharing-light
 pop/ground 21,28,407,501 773b50e2 sound
 pop/ground 21,28,407,501 ec0eb00e sound-light
 pop/ground 21,28,407,194 2a0ca75e sound-off
@@ -1310,6 +1373,10 @@ pop/shelf 67,294,141,320 3233aa56 folders-light start-light
 pop/shelf 84,368,176,399 1ba0ea1d start-1.25x
 pop/shelf 67,294,589,360 b9aaccd7 start-empty
 pop/shelf 67,114,141,140 239c0d36 start-me-top
+pop/shown#1 74,67,204,112 409e78a8 sharing
+pop/shown#1 74,67,204,112 2beb100c sharing-light
+pop/shown#2 74,119,269,164 9458d45d sharing
+pop/shown#2 74,119,269,164 49a7861c sharing-light
 pop/spot 67,451,452,477 5c581913 net
 pop/spot 67,489,452,515 5ed85410 net wifi-failed
 pop/spot 67,527,452,553 4bc5122e net wifi-failed
@@ -1323,6 +1390,10 @@ pop/spot 67,205,452,231 fa943684 net-off
 pop/spot 67,243,452,269 b77ff38a net-off
 pop/spot 67,281,452,307 bcfcf7d6 net-off
 pop/spot 67,451,452,477 5144c0d5 wifi-failed
+pop/stop#1 280,76,382,104 c43f2995 sharing
+pop/stop#1 280,76,382,104 1f10c458 sharing-light
+pop/stop#2 280,128,382,156 7ebecda1 sharing
+pop/stop#2 280,128,382,156 3b565b45 sharing-light
 pop/sum 65,63,417,107 95c65fc7 memory
 pop/sum 65,63,417,107 09e9ba2a memory-light
 pop/sum 65,63,417,107 d86f59e3 memory-mint

@@ -576,7 +576,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .cache = &cache,
     };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 5)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 6)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -595,6 +595,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     } else |_| {}
     m.helpers = @intCast(try sys.check(std.os.linux.epoll_create1(std.os.linux.EPOLL.CLOEXEC)));
     m.slots.helpers = try loop.add(m.helpers, POLL.IN);
+    app.shares.helpers = m.helpers;
     m.moved = .init("/etc");
     if (m.moved.fd >= 0) try m.hear(m.moved.fd);
     try app.shots.start();
@@ -630,6 +631,7 @@ test {
     _ = @import("notify_ticket.zig");
     _ = @import("notify_bus.zig");
     _ = @import("notify_tests.zig");
+    _ = @import("share_tests.zig");
     _ = @import("clip.zig");
     _ = @import("clip_file.zig");
     _ = @import("clip_picture.zig");

@@ -215,6 +215,7 @@ pub const Client = struct {
                 .lent => |e| e.destroy(),
                 .door => |d| d.destroy(g),
                 .film => |f| f.destroy(),
+                .pointer => |q| q.destroy(),
                 .frame => |x| x.destroy(),
                 .taken => |i| i.destroy(),
                 .hold => |h| {
@@ -308,6 +309,7 @@ pub const Client = struct {
             .{ more.wp_security_context_v1, door.onDoor },
             .{ more.ext_image_copy_capture_manager_v1, film.onManager },
             .{ more.ext_image_copy_capture_session_v1, film.onFilm },
+            .{ more.ext_image_copy_capture_cursor_session_v1, film.onPointer },
             .{ more.ext_image_copy_capture_frame_v1, film.onFrame },
             .{ more.ext_foreign_toplevel_list_v1, film.onList },
             .{ more.ryo_frost_manager_v1, onFrostManager },

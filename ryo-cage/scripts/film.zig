@@ -1,5 +1,6 @@
 //! Stands in for the panel, as far as films go: nobody is asked, ryo-cast is started, and once apps can find the film
-//! `/out/watch.sh SERIAL` is run. For scripts/film.sh. `FILM` is `screen`, or the title of a window.
+//! `/out/watch.sh SERIAL` is run. For scripts/film.sh. `FILM` is `screen`, or the title of a window,
+//! `POINTER` how the mouse pointer is to be in it.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -51,7 +52,9 @@ pub fn main(init: std.process.Init) !void {
     const cast = env.get("CAST") orelse "/out/ryo-cast";
     var path: [256]u8 = undefined;
     const program = try std.fmt.bufPrintSentinel(&path, "{s}", .{cast}, 0);
-    _ = try spawn.spawn(program.ptr, &.{ "ryo-cast", "--pointer", "--mhz", "144000" }, .{
+    var how: [32]u8 = undefined;
+    const pointer = try std.fmt.bufPrintSentinel(&how, "{s}", .{env.get("POINTER") orelse "--pointer"}, 0);
+    _ = try spawn.spawn(program.ptr, &.{ "ryo-cast", pointer, "--mhz", "144000" }, .{
         .environ = env,
         .stdin = talk[1],
         .stdout = talk[1],
