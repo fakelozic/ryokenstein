@@ -33,6 +33,7 @@ pub const Panel = struct {
     running: ?struct { pid: spawn.pid_t, fd: sys.fd_t, since: u64 } = null,
     /// When to start it.
     due: ?u64 = 0,
+    /// How often it ended early, one time after the other.
     fails: usize = 0,
     /// The person has just come: the first panel opens what they want open from the start.
     first: bool = true,
@@ -77,9 +78,14 @@ pub const Panel = struct {
     /// `line`: its own to us.
     fn launch(q: *Panel, now: u64, line: ?sys.fd_t) !void {
         var buf: [16]u8 = undefined;
-        var own: [6]spawn.Var = undefined;
-        own[0..2].* = .{ session, .{ .name = "RYO_JUST_BEGAN", .value = if (q.first) "1" else "0" } };
-        var n: usize = 2;
+        var own: [7]spawn.Var = undefined;
+        own[0..3].* = .{
+            session,
+            .{ .name = "RYO_JUST_BEGAN", .value = if (q.first) "1" else "0" },
+            // The lock then does without all that isn't needed to get in.
+            .{ .name = "RYO_BROKE", .value = if (q.fails > 0) "1" else "0" },
+        };
+        var n: usize = 3;
         // The parts aren't told where windows go: libpulse would look for the older apps' server, and so start it.
         if (line) |fd| {
             own[n..][0..2].* = .{
@@ -174,6 +180,15 @@ test "a panel that ends is started again, later each time" {
     const told = try files.readAlloc(t.allocator, (try sys.Path.join(&.{ dir.slice(), "start.env" })).z(), 4096, null);
     defer t.allocator.free(told);
     try t.expect(std.mem.find(u8, told, "DISPLAY") == null and std.mem.find(u8, told, "XDG_RUNTIME_DIR=/x") != null);
+    // The next one hears that this one ended early.
+    try t.expect(std.mem.find(u8, told, "RYO_BROKE=0\n") != null);
+    try t.expectEqual(null, parts.work(&server, parts.due.?));
+    fds[0].fd = parts.running.?.fd;
+    try sys.poll(&fds, 5 * std.time.ns_per_s);
+    try t.expect(parts.ended(now).?.success());
+    const then = try files.readAlloc(t.allocator, (try sys.Path.join(&.{ dir.slice(), "start.env" })).z(), 4096, null);
+    defer t.allocator.free(then);
+    try t.expect(std.mem.find(u8, then, "RYO_BROKE=1\n") != null);
     q.path = "/nothing/here";
     try t.expect(q.work(&server, now) != null);
     try t.expect(q.due.? > now);

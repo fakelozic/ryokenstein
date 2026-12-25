@@ -695,6 +695,15 @@ test "the lock screen: what is chosen there, and a wallpaper of its own" {
     try p.click(.{ .what = .lock_seconds });
     try p.click(.{ .what = .lock_sleep });
     try t.expect(s.choices().lock.seconds and !s.choices().lock.sleep);
+    // The words of messages only on their word, and only if there are messages.
+    try t.expect(s.choices().lock.messages and !s.choices().lock.previews and !(try row(p, .lock_previews)).off);
+    try p.click(.{ .what = .lock_previews });
+    try t.expect(s.choices().lock.previews);
+    try p.click(.{ .what = .lock_messages });
+    try t.expect(!s.choices().lock.messages and (try row(p, .lock_previews)).off);
+    try t.expect(s.choices().lock.music);
+    try p.click(.{ .what = .lock_music });
+    try t.expect(!s.choices().lock.music);
     for (pages.locks, 0..) |q, i| {
         s.set(.{ .what = .lock_dark }, .{ .pick = i });
         try t.expectEqual(q, s.choices().lock.dark);

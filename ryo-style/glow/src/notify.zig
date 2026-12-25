@@ -89,6 +89,8 @@ pub const Note = struct {
     answers: bool = false,
     /// It wants to be in the list only.
     listed: bool = false,
+    /// What of it the lock screen may show, as its app wishes: all of it, only that there is one, or nothing.
+    on_lock: enum { all, count, nothing } = .all,
     /// The app wasn't looked at since.
     unread: bool = true,
     /// Where its lines are: title and words, at the edge of the screen and in the list.
@@ -251,7 +253,7 @@ pub const Notes = struct {
     /// The window in use is another one: what its app sent was seen.
     pub fn looked(s: *Notes, app: *const App) void {
         const w = app.desk.active() orelse return;
-        if (s.all.items.len == 0) return;
+        if (s.all.items.len == 0 or app.away) return;
         const id = app.ownerOf(w);
         for (s.all.items) |n| if (n.unread and std.mem.eql(u8, n.app, id)) {
             n.unread = false;
@@ -305,7 +307,7 @@ pub const Notes = struct {
         try s.dead.ensureUnusedCapacity(s.gpa, 2 + s.all.items.len);
         if (!n.answers) try s.hear(n.app);
         const p = &app.choices().notify;
-        const at_work = if (app.desk.active()) |w| std.mem.eql(u8, app.ownerOf(w), n.app) else false;
+        const at_work = if (app.away) false else if (app.desk.active()) |w| std.mem.eql(u8, app.ownerOf(w), n.app) else false;
         n.unread = !at_work;
         const old: ?usize = for (s.all.items, 0..) |q, i| {
             if (q.id == n.id) break i;
@@ -330,7 +332,7 @@ pub const Notes = struct {
             return;
         }
         const muted = app_mod.holds(p.muted, n.app);
-        const covered = app.desk.covered() and n.urgency != .critical;
+        const covered = app.desk.covered() and !app.away and n.urgency != .critical;
         const quiet = (s.hushed(app) or muted or covered) and !n.answers;
         if (quiet or app.open == .bell or n.listed or !again) {
             if (n.transient) s.remove(app, n, .expired);

@@ -311,3 +311,142 @@ test "at rest nothing is drawn, and only the light is waited for" {
     try p.wait(100);
     try t.expect(p.l.brighter(p.h.now) == null);
 }
+
+test "what waits has its room, and never lies over anything else" {
+    const Layout = @FieldType(@import("../prefs.zig").Prefs.Lock, "layout");
+    const Rect = zui.draw.Rect;
+    var told: usize = 0;
+    var counted: usize = 0;
+    var sung: usize = 0;
+    for ([_][2]u32{ .{ 1920, 1080 }, .{ 2560, 1440 }, .{ 1280, 720 }, .{ 1024, 600 }, .{ 1024, 420 }, .{ 800, 1280 }, .{ 640, 360 } }) |size| for (std.enums.values(Layout)) |layout| for ([_]bool{ false, true }) |words| {
+        var p: Play = undefined;
+        try p.init(t.allocator, size, .one, .{ .lock = .{ .layout = layout, .seconds = true } });
+        defer p.deinit();
+        p.waits(words);
+        // Longer than there is room for.
+        p.plays(true);
+        p.l.song.now.?.title = .of("A song with a name that is much longer than there ever is room for");
+        // Awake, with the field for the password open: all of it is there.
+        try p.write("x");
+        try p.wait(1200);
+        var all: [16]Rect = undefined;
+        var n: usize = 0;
+        for ([_][]const u8{ "time", "seconds", "date", "man", "field" }) |name| {
+            all[n] = p.drawn(name, null) orelse return error.NotFound;
+            n += 1;
+        }
+        // Digits this large may paint far over and under what is seen of them.
+        const at: @import("places.zig").Places = .of(layout, @floatFromInt(size[0]), @floatFromInt(size[1]));
+        for (all[0..2]) |*r| {
+            r.y = at.time;
+            r.h = 0.8 * at.big;
+        }
+        const fixed = n;
+        for (0..3) |i| {
+            if (p.drawn("message", i)) |r| {
+                all[n] = r;
+                n += 1;
+                told += 1;
+            }
+            if (p.drawn("waits", i)) |r| {
+                all[n] = r;
+                n += 1;
+                counted += 1;
+            }
+        }
+        for ([_][]const u8{ "song", "toggle song", "next song" }) |name| if (p.drawn(name, null)) |r| {
+            all[n] = r;
+            n += 1;
+            sung += 1;
+        };
+        if (p.drawn("more messages", null)) |r| {
+            all[n] = r;
+            n += 1;
+        }
+        const screen: Rect = .{ .x = 0, .y = 0, .w = @floatFromInt(size[0]), .h = @floatFromInt(size[1]) };
+        errdefer std.debug.print("{any}, {t}, words {}: {any}\n", .{ size, layout, words, all[0..n] });
+        for (all[fixed..n], fixed..) |a, i| {
+            try t.expect(a.x >= screen.x and a.y >= screen.y and a.right() <= screen.right() and a.bottom() <= screen.bottom());
+            for (all[0..i]) |b| try t.expect(a.right() <= b.x or b.right() <= a.x or a.bottom() <= b.y or b.bottom() <= a.y);
+        }
+        // The usual screens have room for all of it.
+        if (size[0] >= 1920) try t.expectEqual(@as(usize, if (words) 4 else 3) + 3, n - fixed);
+    };
+    try t.expect(told > 20 and counted > 20 and sung > 40);
+}
+
+test "what waits comes, and goes when it is gone" {
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    try p.wait(100);
+    try t.expect(p.drawn("waits", 0) == null);
+    p.waits(false);
+    try p.wait(400);
+    try t.expect(p.drawn("waits", 2) != null);
+    // More than a hundred, and a long name without a picture.
+    p.l.waits.now.apps[0].count = 100;
+    p.l.app.stir();
+    try p.wait(100);
+    const hundred = p.drawn("waits", 0).?.w;
+    p.l.waits.now.apps[0].count = 4000;
+    p.l.app.stir();
+    try p.wait(100);
+    try t.expectEqual(hundred, p.drawn("waits", 0).?.w);
+    p.l.waits.now = .{};
+    p.l.app.stir();
+    try p.wait(400);
+    try t.expect(p.drawn("waits", 0) == null);
+}
+
+test "the song: its buttons, one without a name, one that can't be stopped, and none" {
+    const music = @import("music");
+    const talk = @import("line");
+    var room: talk.place.Room = undefined;
+    try room.init();
+    defer room.deinit();
+    var server: talk.Server(music.Asked, struct {}) = try .init(t.allocator, room.env(), music.name);
+    defer server.deinit();
+    var client: music.Client = try .init(t.allocator, room.env(), music.name);
+    defer client.deinit();
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    p.l.song.line = &client;
+    _ = p.l.song.take(0);
+    const guest = server.next().?.came;
+    guest.say(music.Said{ .song = .{ .player = .of("Tape"), .title = .of("Night Drive"), .playing = true, .can = true, .next = true } });
+    guest.say(@as(music.Said, .done));
+    server.flush();
+    try t.expect(p.l.song.take(0));
+    p.l.app.stir();
+    try p.wait(800);
+    // Without anybody there are no buttons, and it stands at the edge.
+    const at_rest = p.drawn("song", null).?;
+    try t.expect(p.drawn("toggle song", null) == null);
+    try p.clickAt(5, 5);
+    try p.wait(800);
+    try t.expect(p.drawn("song", null).?.x < at_rest.x - 50);
+    try p.click("toggle song");
+    try p.click("next song");
+    var asked: [2]music.Asked = undefined;
+    var n: usize = 0;
+    while (server.next()) |e| if (e == .asked) {
+        asked[n] = e.asked.what;
+        n += 1;
+    };
+    try t.expect(n == 2 and asked[0] == .toggle and asked[1] == .next);
+    // Pressing them isn't asking for the password.
+    try t.expect(!p.l.open);
+    p.l.song.now = .{ .player = .of("Film"), .playing = true };
+    p.l.app.stir();
+    try p.wait(200);
+    try t.expect(p.drawn("song", null) != null and p.drawn("toggle song", null) == null and p.drawn("next song", null) == null);
+    // Whoever said it ended.
+    guest.wire.close();
+    server.flush();
+    try t.expect(p.l.song.take(1) and p.l.song.now == null);
+    p.l.app.stir();
+    try p.wait(200);
+    try t.expect(p.drawn("song", null) == null);
+}

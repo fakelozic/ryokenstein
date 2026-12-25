@@ -9,6 +9,7 @@ const sky = @import("sky.zig");
 const state = @import("state.zig");
 const app_mod = @import("../app.zig");
 const Lock = state.Lock;
+const Icons = @import("pictures").icons.Icons;
 const Harness = zui.ui.testing.Harness;
 const sys = zui.os.sys;
 const dirs = zui.os.private_file.testing_dir;
@@ -64,6 +65,31 @@ pub const Play = struct {
         p.l.asker = at;
     }
 
+    pub fn plays(p: *Play, on: bool) void {
+        p.l.song.now = .{ .player = .of("Tape"), .title = .of("Night Drive"), .artist = .of("Lofi mix"), .playing = on, .can = true, .next = true };
+        p.l.app.stir();
+    }
+    /// Messages: which apps, or also their words.
+    pub fn waits(p: *Play, words: bool) void {
+        const now = &p.l.waits.now;
+        p.l.app.wall = 1_800_000_000;
+        now.* = .{ .few = 3, .all = 5 };
+        now.apps[0..3].* = .{
+            .{ .name = .of("Telegram"), .icon = .of("org.telegram.desktop"), .count = 1 },
+            .{ .name = .of("Slack"), .icon = .of("com.slack.Slack"), .count = 3 },
+            .{ .name = .of("Discord"), .icon = .of("com.discordapp.Discord"), .count = 1 },
+        };
+        if (words) {
+            now.ones = 3;
+            now.words[0..3].* = .{
+                .{ .name = .of("Telegram"), .icon = .of("org.telegram.desktop"), .title = .of("Papa"), .words = .of("Call me when you are free"), .at = p.l.app.wall },
+                .{ .name = .of("Slack"), .icon = .of("com.slack.Slack"), .title = .of("Ana"), .words = .of("The new build is up, can you have a look at it before the others do?"), .at = p.l.app.wall - 240 },
+                .{ .name = .of("Slack"), .icon = .of("com.slack.Slack"), .title = .of("Design"), .words = .of("Leo: I like the second one"), .at = p.l.app.wall - 720 },
+            };
+        }
+        p.l.app.stir();
+    }
+
     pub fn frame(p: *Play) !void {
         if (p.l.step(p.h.now)) p.open = true;
         if (p.l.app.version != p.seen) p.h.ui.refresh();
@@ -88,6 +114,24 @@ pub const Play = struct {
             try p.frame();
         }
         return error.NoAnswer;
+    }
+
+    /// Where an element of the last picture lies. Null: it isn't in it.
+    pub fn drawn(p: *Play, name: []const u8, n: ?u64) ?zui.draw.Rect {
+        const ui = &p.h.ui;
+        const id = zui.ui.id.of(ui.scopeId(), name);
+        const key = if (n) |i| zui.ui.id.ofValue(id, i) else id;
+        const scale = ui.info.scale;
+        var out: zui.draw.DeviceRect = .{};
+        var groups = ui.list.groups();
+        while (groups.next()) |g| if (g.key == key) {
+            for (ui.list.commands.items[g.first..g.end]) |*c| out = out.join(zui.draw.list.paintBounds(c, scale));
+        };
+        if (out.isEmpty()) return null;
+        const f = scale.factor();
+        const x: f32 = @floatFromInt(out.x0);
+        const y: f32 = @floatFromInt(out.y0);
+        return .{ .x = x / f, .y = y / f, .w = @as(f32, @floatFromInt(out.x1)) / f - x / f, .h = @as(f32, @floatFromInt(out.y1)) / f - y / f };
     }
 
     pub fn press(p: *Play, k: zui.input.Key, mods: zui.input.Mods) !void {
@@ -177,10 +221,52 @@ pub const scenes = [_]Scene{
     .{ .name = "off", .run = off },
     .{ .name = "low", .size = .{ 1024, 420 }, .run = locked },
     .{ .name = "1.25x", .size = .{ 1536, 864 }, .scale = .{ .per120 = 150 }, .choices = .{ .panel = .{ .twelve = true }, .lock = .{ .seconds = true } }, .run = typed },
+    .{ .name = "messages", .run = messages },
+    .{ .name = "messages-light", .choices = .{ .mode = .light }, .run = messages },
+    .{ .name = "messages-large", .choices = .{ .lock = .{ .layout = .large } }, .run = messages },
+    .{ .name = "messages-small", .choices = .{ .lock = .{ .layout = .small, .wall = "ryo:03-landscape-Ridgeline.png" } }, .run = messages },
+    .{ .name = "song", .run = playing },
+    .{ .name = "song-awake", .run = playingAwake },
+    .{ .name = "song-previews", .run = playingWords },
+    .{ .name = "song-previews-awake", .run = playingWordsAwake },
+    .{ .name = "song-large", .choices = .{ .mode = .light, .lock = .{ .layout = .large } }, .run = playingAwake },
+    .{ .name = "previews", .run = previews },
+    .{ .name = "previews-light", .choices = .{ .mode = .light, .lock = .{ .seconds = true } }, .run = previews },
+    .{ .name = "previews-large", .choices = .{ .lock = .{ .layout = .large } }, .run = previews },
+    .{ .name = "previews-photo", .choices = .{ .lock = .{ .layout = .small, .wall = "ryo:02-landscape-Blue hour.png" } }, .run = previews },
+    .{ .name = "previews-low", .size = .{ 1024, 500 }, .choices = .{ .lock = .{ .seconds = true } }, .run = previews },
+    .{ .name = "previews-1.25x", .size = .{ 1536, 864 }, .scale = .{ .per120 = 150 }, .run = previews },
     .{ .name = "2x", .size = .{ 1280, 720 }, .scale = .{ .per120 = 240 }, .run = typed },
 };
 
 fn rest(p: *Play) !void {
+    try p.wait(1200);
+}
+fn playing(p: *Play) !void {
+    p.waits(false);
+    p.plays(true);
+    try p.wait(1200);
+}
+fn playingWords(p: *Play) !void {
+    p.waits(true);
+    p.plays(true);
+    try p.wait(1200);
+}
+fn playingAwake(p: *Play) !void {
+    try playing(p);
+    try awake(p);
+}
+fn playingWordsAwake(p: *Play) !void {
+    try playingWords(p);
+    try awake(p);
+}
+/// What waits in the design: five messages of three apps.
+fn messages(p: *Play) !void {
+    p.waits(false);
+    try p.wait(1200);
+}
+fn previews(p: *Play) !void {
+    p.waits(true);
     try p.wait(1200);
 }
 fn awake(p: *Play) !void {
@@ -259,7 +345,16 @@ pub fn shots(gpa: std.mem.Allocator, io: std.Io, env: sys.Environ, args: []const
         defer p.deinit();
         // The fonts of this PC, as the real one has them.
         if (fonts_mod.desktop(&p.fonts, env, &p.l.app.choices().text)) |_| {} else |_| {}
+        // The apps' own pictures, as the real one has them. They come one after the other.
+        var icons: ?Icons = Icons.init(gpa, env) catch null;
+        defer if (icons) |*i| i.deinit();
+        if (icons) |*i| p.l.app.icons = i;
         try s.run(p);
+        if (icons) |*i| for (0..20) |_| {
+            sys.sleepNs(20 * ms);
+            if (i.take()) p.l.app.stir();
+            try p.wait(16);
+        };
         const png = try p.picture(gpa, .{ .block = &block });
         defer gpa.free(png);
         var to: [400]u8 = undefined;

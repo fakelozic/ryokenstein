@@ -17,6 +17,9 @@ const Behind = @import("lock/behind.zig").Behind;
 const Needs = @import("lock/behind.zig").Needs;
 const Minute = @import("lock/minute.zig").Minute;
 const sound = @import("sound");
+const waiting = @import("waiting.zig");
+const music = @import("music");
+const Icons = @import("pictures").icons.Icons;
 
 const surface = zui.surface;
 const input = zui.input;
@@ -103,8 +106,9 @@ const Main = struct {
     fonts: *text.Fonts,
     renderer: text.Renderer,
     screens: [max_outputs]?*Screen = @splat(null),
-    slots: struct { end: ?usize = null, net: ?usize = null, store: ?usize = null, moved: ?usize = null, minute: ?usize = null } = .{},
+    slots: struct { end: ?usize = null, net: ?usize = null, store: ?usize = null, moved: ?usize = null, minute: ?usize = null, icons: ?usize = null, pictures: ?usize = null } = .{},
     links: sys.fd_t = -1,
+    waits: ?*waiting.Client = null,
     moved: clock.Moved = .{},
     minute: Minute = .{},
     cursor: ?input.cursor.Shape = null,
@@ -179,6 +183,27 @@ const Main = struct {
             if (app.sound.take(now)) app.stir();
             loop.wakeAt(line.deadline());
         }
+        // Nothing is being drawn here, so what was in the last pictures can go.
+        app.pictures.bury();
+        if (app.pictures.went) {
+            app.pictures.went = false;
+            app.stir();
+        }
+        if (l.song.line) |line| {
+            const was = if (l.song.now) |*s| s.title else null;
+            if (l.song.take(now)) {
+                app.stir();
+                // Players write one cover over the other.
+                if (l.song.now) |*s| if (was == null or !std.mem.eql(u8, was.?.slice(), s.title.slice())) app.pictures.renew(s.art.slice());
+            }
+            loop.wakeAt(line.deadline());
+        }
+        if (came(loop, m.slots.pictures) and app.pictures.take()) app.stir();
+        if (m.waits) |line| {
+            if (l.waits.take(line, now)) app.stir();
+            loop.wakeAt(line.deadline());
+        }
+        if (came(loop, m.slots.icons) and app.icons.?.take()) app.stir();
         if (came(loop, m.slots.net)) {
             net.drain(m.links);
             if (app.internet.net.look()) app.stir();
@@ -205,6 +230,8 @@ const Main = struct {
         // What a press began is to be waited for from now on.
         app.end.job.wait(loop);
         l.job.wait(loop);
+        // Its thread begins with the first picture.
+        if (m.slots.pictures == null and app.pictures.fd() >= 0) m.slots.pictures = try loop.add(app.pictures.fd(), POLL.IN);
         loop.wakeAt(l.next());
         app.reap();
         const want: input.cursor.Shape = if (l.awake) .default else .hidden;
@@ -276,14 +303,28 @@ pub fn main(init: std.process.Init.Minimal) !void {
     var loud: ?sound.Client = sound.Client.init(gpa, env, "sound") catch null;
     defer if (loud) |*c| c.deinit();
     if (loud) |*c| l.app.sound.line = c;
+    // It broke soon after it began the last time. Whatever that was, the person has to get in: only what that needs.
+    const plain = std.mem.eql(u8, env.get("RYO_BROKE") orelse "", "1");
+    l.plain = plain;
+    var songs: ?music.Client = if (plain or !l.app.choices().lock.music) null else music.Client.init(gpa, env, music.name) catch null;
+    defer if (songs) |*c| c.deinit();
+    if (songs) |*c| l.song.line = c;
+    var news: ?waiting.Client = if (plain) null else waiting.Client.init(gpa, env, waiting.name) catch null;
+    defer if (news) |*c| c.deinit();
+    var icons: ?Icons = if (plain) null else Icons.init(gpa, env) catch null;
+    defer if (icons) |*i| i.deinit();
+    if (icons) |*i| l.app.icons = i;
 
-    var m: Main = .{ .gpa = gpa, .display = &display, .needs = needs, .lock = &lock, .seat = &seat, .l = l, .fonts = &fonts, .renderer = .{ .fonts = &fonts, .cache = &cache } };
+    var m: Main = .{ .gpa = gpa, .display = &display, .needs = needs, .lock = &lock, .seat = &seat, .l = l, .waits = if (news) |*c| c else null, .fonts = &fonts, .renderer = .{ .fonts = &fonts, .cache = &cache } };
     defer m.deinit();
     for (0..m.screens.len) |i| if (lock.get(i) != null) try m.add(i);
     _ = l.app.internet.net.look();
     var loop: surface.Loop = .init(&display.conn);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     if (loud) |*c| _ = try loop.add(c.fd, POLL.IN);
+    if (news) |*c| _ = try loop.add(c.fd, POLL.IN);
+    if (songs) |*c| _ = try loop.add(c.fd, POLL.IN);
+    if (icons) |*i| m.slots.icons = try loop.add(i.fd(), POLL.IN);
     if (net.watch()) |fd| {
         m.links = fd;
         m.slots.net = try loop.add(fd, POLL.IN);

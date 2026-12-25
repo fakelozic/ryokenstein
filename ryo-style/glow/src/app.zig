@@ -286,6 +286,8 @@ pub const App = struct {
     /// Words for the clipboard (main.zig).
     copy: ?Name = null,
     chimes: @import("chimes.zig").Chimes = .{},
+    /// The screen is locked, and somebody else shows what waits (waiting.zig): nobody looks at an app.
+    away: bool = false,
     /// How loud it is now, shown for a moment.
     quick: struct { until: u64 = 0, mic: bool = false } = .{},
     /// In a list that moves: the part that is seen (kit.zig).

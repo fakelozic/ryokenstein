@@ -26,6 +26,7 @@ happens; a ryo-style shows it. This one is called Glow. `ryo-panel`, `ryo-settin
 | `clip_line.zig`, `clip_work.zig` | what ryo-cage says is copied; a thread that reads it from the apps, keeps it and hands it out again |
 | `clip_file.zig`, `clip_picture.zig` | the files in `~/.local/state/ryo/clipboard`, for this account only; the small picture of a large one |
 | `notify.zig`, `notify_view.zig` | messages from apps: which are shown, which are kept; drawing them |
+| `waiting.zig` | the line on which the panel tells the lock screen which messages wait: with previews off never their words |
 | `shot.zig`, `shot_view.zig` | pictures of the screen: onto the clipboard, into `Pictures/Screenshots`, and the message; the bar on the frozen screen |
 | `fonts.zig`, `outside.zig` | the chosen fonts for our own words; the same choice for programs that aren't ours |
 | `desk.zig`, `prefs.zig` | talks to ryo-cage; the settings in `~/.config/ryo/settings.zon` |
@@ -56,6 +57,7 @@ right: `ryo-password` of [ryo-cage](../../ryo-cage/parts/password) asks PAM, wit
 | File | What it does |
 | --- | --- |
 | `state.zig` | resting, asked, tried, wrong, too many tries; the password, which is wiped after each try |
+| `waits.zig`, `song.zig` | the messages that wait; what is playing, with its buttons |
 | `view.zig`, `places.zig` | drawing it; where clock, date, person and field stand in the three layouts |
 | `sky.zig`, `behind.zig` | the slow light, or the chosen wallpaper with its shade; painted once, then only faded |
 | `minute.zig`, `fonts.zig` | when the clock changes next; the fonts |

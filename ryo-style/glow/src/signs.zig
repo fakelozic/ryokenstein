@@ -163,6 +163,10 @@ const steps = .{
     .padlock = .{ usual, .{ Step{ .how = .line, .d = "M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9", .w = 2 }, Step{ .how = .blue, .d = rect(4, 9, 12, 8.5, 1.8) } } },
     .lockscreen = .{ usual, .{ Step{ .how = .line, .d = rect(2.8, 3.8, 14.4, 12.4, 1.8) }, Step{ .how = .blue_line, .d = "M8 9.8V8.5a2 2 0 0 1 4 0v1.3" }, Step{ .how = .blue, .d = rect(6.4, 9.4, 7.2, 4.4, 1) } } },
     // A bin: its lid is the part that moves.
+    .play = .{ usual, .{Step{ .how = .ink, .d = "M6 4.5v11a1 1 0 0 0 1.5 .9l9-5.5a1 1 0 0 0 0-1.7l-9-5.6A1 1 0 0 0 6 4.5Z" }} },
+    .pause = .{ usual, .{ Step{ .how = .ink, .d = rect(5, 4, 3.5, 12, 1) }, Step{ .how = .ink, .d = rect(11.5, 4, 3.5, 12, 1) } } },
+    .next = .{ usual, .{ Step{ .how = .ink, .d = "M4 5v10a.8 .8 0 0 0 1.2 .7l7.5-5a.8 .8 0 0 0 0-1.4l-7.5-5A.8 .8 0 0 0 4 5Z" }, Step{ .how = .ink, .d = rect(14, 4, 2.5, 12, 1) } } },
+    .note = .{ usual, .{ Step{ .how = .line, .d = "M7.5 14.5V5l8-1.5v9.5" }, Step{ .how = .ink, .d = circle(5.5, 14.5, 2.4) }, Step{ .how = .ink, .d = circle(13.5, 13, 2.4) } } },
     .trash = .{ usual, .{
         Step{ .how = .ink, .d = "M4 7.5h12l-.9 8.7A2 2 0 0 1 13.1 18H6.9a2 2 0 0 1-2-1.8Z" },
         Step{ .how = .cut_line, .d = "m8 10.5.25 4.5M12 10.5l-.25 4.5", .w = 1.5 },

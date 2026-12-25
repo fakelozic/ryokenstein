@@ -6,11 +6,12 @@ const Text = @import("../prefs.zig").Prefs.Text;
 const Families = @import("../fonts.zig").Families;
 const text = zui.text;
 
-const weights = [_]u16{ 400, 500, 600, 500, 400, 600, 400, 430, 300, 480 };
+const weights = [_]u16{ 400, 500, 600, 500, 400, 600, 400, 430, 300, 480, 560 };
 /// Those past the panel's own seven.
 pub const time: text.FaceId = 7;
 pub const seconds: text.FaceId = 8;
 pub const words: text.FaceId = 9;
+pub const strong: text.FaceId = 10;
 
 fn large(i: usize) bool {
     return i == 3;

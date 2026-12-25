@@ -275,6 +275,7 @@ pub const Play = struct {
         p.app.notes.bury();
         p.app.tray.bury();
         p.app.clip.bury();
+        p.app.pictures.bury();
         if (p.app.pictures.went) {
             p.app.pictures.went = false;
             p.app.stir();

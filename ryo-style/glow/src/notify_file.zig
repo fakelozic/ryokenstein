@@ -47,6 +47,7 @@ const Kept = struct {
         actions: []const Act = &.{},
         reply: ?[2][]const u8 = null,
         resident: bool = false,
+        on_lock: @FieldType(Note, "on_lock") = .all,
         critical: bool = false,
         /// It was at the edge of the screen until somebody does something, and nobody did.
         waits: bool = false,
@@ -117,6 +118,7 @@ fn save(app: *App, bus: []const u8) !void {
             .actions = acts.items,
             .reply = if (n.reply) |r| .{ r.hint, r.send } else null,
             .resident = n.resident,
+            .on_lock = n.on_lock,
             .critical = n.urgency == .critical,
             .waits = n.waits() and s.deckOf(n.id) != null,
             .sign = if (n.sign) |g| @tagName(g) else "",
@@ -209,6 +211,7 @@ fn fill(n: *Note, o: Kept.One, known_bus: bool) !void {
         n.reply = .{ .hint = try a.dupe(u8, r[0]), .send = try a.dupe(u8, r[1]) };
     }
     n.resident = o.resident;
+    n.on_lock = o.on_lock;
     n.sign = std.meta.stringToEnum(@TypeOf(n.sign.?), o.sign);
     if (o.critical) n.urgency = .critical;
     n.back = o.waits;

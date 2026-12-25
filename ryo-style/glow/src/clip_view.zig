@@ -152,7 +152,7 @@ fn row(ui: *Ui, app: *App, i: *Item, k: usize, r: Rect) bool {
 }
 
 /// How long ago that is, in one word or two.
-fn short(now: i64, at: i64, b: *[16]u8) []const u8 {
+pub fn short(now: i64, at: i64, b: *[16]u8) []const u8 {
     const minutes = @divFloor(@max(0, now -| at) + 30, 60);
     if (minutes < 1) return "Now";
     if (minutes < 60) return std.fmt.bufPrint(b, "{d} min", .{minutes}) catch "";

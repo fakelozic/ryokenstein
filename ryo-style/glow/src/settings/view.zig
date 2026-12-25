@@ -821,6 +821,29 @@ fn locked(v: *View, c: Rect, layout: @FieldType(prefs.Prefs.Lock, "layout")) voi
     const mid = c.y + at.man * k;
     kit.box(v.ui, .{ .x = left, .y = mid - man / 2, .w = man, .h = man }, .{ .radius = man / 2, .fill = v.p.hot });
     kit.box(v.ui, .{ .x = left + man + 2, .y = kit.onPixel(v.ui, mid), .w = name_w, .h = 1 }, .{ .fill = ink.withAlpha(0.6) });
+    const show = &s.choices().lock;
+    if (show.messages) hints(v, c, &at, k, show.previews, ink);
+    // What plays: its picture, and a line.
+    if (show.music) {
+        const y = c.bottom() - lock.song_up * k;
+        const end = c.x + at.song * k;
+        kit.box(v.ui, .{ .x = end - name_w - 2 - man, .y = y - man / 2, .w = man, .h = man }, .{ .radius = 1, .fill = v.p.cool });
+        kit.box(v.ui, .{ .x = end - name_w, .y = kit.onPixel(v.ui, y), .w = name_w, .h = 1 }, .{ .fill = ink.withAlpha(0.6) });
+    }
+}
+/// What waits, very small: three apps beside each other, or three messages with their words.
+fn hints(v: *View, c: Rect, at: *const lock.Places, k: f32, previews: bool, ink: Color) void {
+    const app: f32 = 3;
+    const apart: f32 = 6;
+    const wide = if (previews) app + 2 + 24 else 2 * apart + app;
+    const x = c.x + at.right * k - if (at.middle) (c.w + wide) / 2 else wide;
+    const y = c.y + at.side * k + 1;
+    for (0..3) |i| {
+        const on = apart * @as(f32, @floatFromInt(i));
+        const box: Rect = if (previews) .{ .x = x, .y = y + on, .w = app, .h = app } else .{ .x = x + on, .y = y, .w = app, .h = app };
+        kit.box(v.ui, box, .{ .radius = 1, .fill = ink.withAlpha(0.85) });
+        if (previews) kit.box(v.ui, .{ .x = x + app + 2, .y = kit.onPixel(v.ui, box.y + 1), .w = ([_]f32{ 24, 17, 21 })[i], .h = 1 }, .{ .fill = ink.withAlpha(0.6) });
+    }
 }
 fn desktop(v: *View, c: Rect, aside: bool, side: prefs.Side) void {
     painted(v, v.s.choices().wall.name, c, pal.card, 1);

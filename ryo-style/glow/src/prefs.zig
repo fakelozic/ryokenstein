@@ -156,6 +156,11 @@ pub const Prefs = struct {
         /// The time at the left edge, or in the middle: large, or small above the picture.
         layout: enum { beside, large, small } = .beside,
         seconds: bool = false,
+        /// What waits: which apps, and how many messages. `previews`: with their words.
+        messages: bool = true,
+        previews: bool = false,
+        /// The song, while something plays.
+        music: bool = true,
         /// Its picture. Empty: the desktop's.
         wall: []const u8 = "",
         /// So many minutes after the screen went dark. Null: never.

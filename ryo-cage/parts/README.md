@@ -22,6 +22,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`bus`](bus) | A line to the session bus that comes back when it broke, and says who asks too much. | none |
 | [`sound`](sound) | How loud everything is, through which device, and what is playing. | `ryo-sound` (PipeWire, PulseAudio), `ryo-sound.alsa` (no sound server) |
 | [`chime`](chime) | Plays one short sound. It ends when nobody asks for one any more. | `ryo-chime` (libcanberra) |
+| [`music`](music) | Which song is playing, and stops it or goes on. It ends when nobody listens. | `ryo-music` (MPRIS) |
 | [`tray`](tray) | Which apps go on in the background, their icons and their menus. | `ryo-tray` |
 
 ## How they fit together

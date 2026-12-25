@@ -119,6 +119,8 @@ fn read(s: *Bus, n: *Note, r: *wire.Reader, app: []const u8, id: []const u8) !vo
             while (r.pos < last) {
                 const h = try r.string();
                 if (eql(u8, h, "transient")) n.transient = true else if (eql(u8, h, "tray")) n.listed = true else if (eql(u8, h, "persistent")) n.resident = true;
+                // Whichever comes first: the one that shows less counts.
+                if (eql(u8, h, "hide-on-lockscreen")) n.on_lock = .nothing else if (eql(u8, h, "hide-content-on-lockscreen") and n.on_lock == .all) n.on_lock = .count;
             }
         } else try r.skip(sig);
     }

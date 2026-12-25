@@ -27,6 +27,7 @@ const Tickets = @import("notify_ticket.zig").Tickets;
 const notify_file = @import("notify_file.zig");
 const clip_file = @import("clip_file.zig");
 const ClipLine = @import("clip_line.zig").Line;
+const Teller = @import("waiting.zig").Teller;
 
 const App = app_mod.App;
 const Sheet = sheet_mod.Sheet;
@@ -63,6 +64,7 @@ const Main = struct {
     dressed: ?outside.Dress = null,
     scopes: *Scopes,
     messages: *Bus,
+    waiting: *Teller,
     tickets: *Tickets,
     slots: struct { store: ?usize = null, apps: ?usize = null, icons: ?usize = null, clipboard: usize = 0, stats: usize = 0, admin: ?usize = null, agent: [2]?usize = .{ null, null }, bus: ?usize = null, net: ?usize = null, ping: ?usize = null, messages: ?usize = null, helpers: ?usize = null, end: ?usize = null } = .{},
     /// The threads for pictures and for the clipboard, and the parts, in one place: the loop has only so many.
@@ -245,6 +247,7 @@ const Main = struct {
         app.notes.bury();
         app.tray.bury();
         app.clip.bury();
+        app.pictures.bury();
         if (app.pictures.went) {
             app.pictures.went = false;
             app.stir();
@@ -294,6 +297,7 @@ const Main = struct {
         m.messages.step(app, loop, &m.slots.messages);
         if (app.notes.step(app)) |at| loop.wakeAt(at);
         notify_file.step(app, m.messages.before.slice(), false);
+        if (app.away or came(loop, m.slots.helpers)) m.waiting.step(app);
         if (came(loop, m.slots.stats)) {
             app.memory.more = m.stats.take();
             app.stir();
@@ -522,6 +526,8 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer behind.deinit();
     app.tray.line = &behind;
     app.tray.tickets = &tickets;
+    var waiting: Teller = .init(gpa, env);
+    defer waiting.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     const before = notify_file.load(&app, arena.allocator());
     var messages: Bus = undefined;
@@ -547,6 +553,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .agent = &agent,
         .scopes = &scopes,
         .messages = &messages,
+        .waiting = &waiting,
         .tickets = &tickets,
         .late_fonts = loaded.late,
         .fonts = &fonts,
@@ -582,7 +589,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         app.clip.start(clip_file.folderOf(env), line) catch {};
         if (app.clip.work) |w| try m.hear(w.done.fd);
     }
-    for ([_]sys.fd_t{ loud.fd, behind.fd }) |fd| try m.hear(fd);
+    for ([_]sys.fd_t{ loud.fd, behind.fd, waiting.fd() }) |fd| if (fd >= 0) try m.hear(fd);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     // Not again when only the panel had to be started anew.
     if (std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1")) _ = @import("apps").begin(gpa, env, &app);

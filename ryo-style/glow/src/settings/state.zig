@@ -801,6 +801,9 @@ pub const Settings = struct {
             // Its own begins as what is there now.
             .lock_same => p.lock.wall = if (v.on) "" else p.wall.name,
             .lock_seconds => p.lock.seconds = v.on,
+            .lock_messages => p.lock.messages = v.on,
+            .lock_previews => p.lock.previews = v.on,
+            .lock_music => p.lock.music = v.on,
             .lock_dark => p.lock.dark = pages.locks[v.pick],
             .lock_sleep => p.lock.sleep = v.on,
             .lock_now => {

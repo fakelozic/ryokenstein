@@ -77,6 +77,9 @@ pub const What = enum {
     lock_layout,
     lock_same,
     lock_seconds,
+    lock_messages,
+    lock_previews,
+    lock_music,
     lock_dark,
     lock_sleep,
     lock_now,
@@ -384,6 +387,10 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             }
             try m.group("Show");
             try m.toggle("Seconds", .lock_seconds, l.seconds, "", "clock time");
+            try m.toggle("Messages", .lock_messages, l.messages, "", "notifications");
+            try m.toggle("Message previews", .lock_previews, l.previews, "When off, only the app and how many.", "notifications text words privacy");
+            m.sub(l.messages, null);
+            try m.toggle("Music", .lock_music, l.music, "While something plays.", "player song");
             try m.group("Lock by itself");
             var now: ?usize = null;
             for (locks, 0..) |q, k| if (std.meta.eql(q, l.dark)) {

@@ -10,6 +10,8 @@ const question = @import("../question.zig");
 const internet = @import("../internet.zig");
 const app_mod = @import("../app.zig");
 const fonts = @import("fonts.zig");
+const waits = @import("waits.zig");
+const song = @import("song.zig");
 const Places = @import("places.zig").Places;
 const Lock = @import("state.zig").Lock;
 const Ui = zui.Ui;
@@ -37,20 +39,22 @@ pub fn build(ui: *Ui, l: *Lock) void {
         app.stir();
     }
     const at: Places = .of(app.choices().lock.layout, r.w, r.h);
-    drawTime(ui, l, &at);
-    drawDate(ui, l, &at);
+    const end = @max(drawTime(ui, l, &at), drawDate(ui, l, &at), at.x + field_size[0]);
+    waits.draw(ui, l, &at, end, if (at.middle) at.man - 30 else if (l.song.now != null) r.h - song.foot - song.high - 14 else r.h - foot - 14);
+    song.draw(ui, l, &at, if (at.middle) at.x + field_size[0] / 2 else end, r);
     drawMan(ui, l, &at);
     drawAsk(ui, l, &at);
     drawSigns(ui, l, r);
     drawQuestion(ui, l);
 }
 
-fn drawTime(ui: *Ui, l: *Lock, at: *const Places) void {
+/// Gives back where it ends.
+fn drawTime(ui: *Ui, l: *Lock, at: *const Places) f32 {
     const c = l.app.choices();
     const now = &l.app.now;
     var b: [16]u8 = undefined;
     const hour = if (c.panel.twelve) (now.hour + 11) % 12 + 1 else now.hour;
-    const words = (if (c.panel.twelve) std.fmt.bufPrint(&b, "{d}:{d:0>2}", .{ hour, now.minute }) else std.fmt.bufPrint(&b, "{d:0>2}:{d:0>2}", .{ hour, now.minute })) catch return;
+    const words = (if (c.panel.twelve) std.fmt.bufPrint(&b, "{d}:{d:0>2}", .{ hour, now.minute }) else std.fmt.bufPrint(&b, "{d:0>2}:{d:0>2}", .{ hour, now.minute })) catch return 0;
     const big = @round(at.big);
     const face: zui.text.Style = .{ .face = fonts.time, .size = big, .spacing = -0.055 * big };
     const quiet: zui.text.Style = .{ .face = fonts.seconds, .size = big, .spacing = -0.055 * big, .tabular = true };
@@ -58,24 +62,25 @@ fn drawTime(ui: *Ui, l: *Lock, at: *const Places) void {
     const more = if (c.lock.seconds) std.fmt.bufPrint(&s, ":{d:0>2}", .{now.second}) catch "" else "";
     const main = kit.wide(ui, face, words);
     // What is seen of it counts, not the room it takes: digits this large have much air beside them.
-    const ink = zui.text.ink(ui.fonts, kit.sized(face), words) orelse return;
+    const ink = zui.text.ink(ui.fonts, kit.sized(face), words) orelse return 0;
     // The same for every second, or all of it would shake.
-    const right = if (more.len > 0) main + (zui.text.ink(ui.fonts, kit.sized(quiet), ":00") orelse return).right else ink.right;
+    const right = if (more.len > 0) main + (zui.text.ink(ui.fonts, kit.sized(quiet), ":00") orelse return 0).right else ink.right;
     const x = if (at.middle) at.x - (ink.left + right) / 2 else at.x - ink.left;
     const mid = at.time + 0.4 * big;
     kit.element(ui, "time");
     const w = put(ui, face, words, x, mid, .left, null, l.app.pal.ink);
-    if (more.len == 0) return;
+    if (more.len == 0) return x + right;
     kit.element(ui, "seconds");
     _ = put(ui, quiet, more, x + w, mid, .left, null, l.app.pal.ink.withAlpha(0.42));
+    return x + right;
 }
 
-fn drawDate(ui: *Ui, l: *Lock, at: *const Places) void {
+fn drawDate(ui: *Ui, l: *Lock, at: *const Places) f32 {
     const now = &l.app.now;
     var b: [64]u8 = undefined;
-    const words = std.fmt.bufPrint(&b, "{s} {d} {s}", .{ clock.long_weekdays[now.weekday], now.day, clock.months[now.month - 1] }) catch return;
+    const words = std.fmt.bufPrint(&b, "{s} {d} {s}", .{ clock.long_weekdays[now.weekday], now.day, clock.months[now.month - 1] }) catch return 0;
     kit.element(ui, "date");
-    _ = put(ui, .{ .face = fonts.words, .size = at.date_size, .spacing = -0.015 * at.date_size, .tabular = true }, words, at.x, at.date, if (at.middle) .middle else .left, null, l.app.pal.ink);
+    return at.x + put(ui, .{ .face = fonts.words, .size = at.date_size, .spacing = -0.015 * at.date_size, .tabular = true }, words, at.x, at.date, if (at.middle) .middle else .left, null, l.app.pal.ink);
 }
 
 /// You are not news to yourself: small and quiet, until you come.

@@ -63,6 +63,12 @@ pub const Lock = struct {
     wish: sky.Wish = undefined,
     minute: u8 = 99,
 
+    /// What waits for the person.
+    waits: @import("../waiting.zig").Heard = .{},
+    song: @import("song.zig").Heard = .{},
+    /// It broke the last time: only what is needed to get in.
+    plain: bool = false,
+
     moves: Moves = .{},
 
     /// What moves in its picture (view.zig).
@@ -72,6 +78,8 @@ pub const Lock = struct {
         bad: Track = .{},
         signs: Track = .{},
         menu: Track = .{},
+        waits: Track = .{},
+        song: Track = .{},
         /// The letters that were typed last light up, each on its own.
         letters: [6]Track = @splat(.{ .from = 1, .target = 1 }),
         count: usize = 0,

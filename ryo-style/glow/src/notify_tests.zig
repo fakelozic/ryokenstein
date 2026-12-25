@@ -626,6 +626,68 @@ test "messages through the portal" {
     }
 }
 
+test "an app says what of its message the locked screen may show, and that is still known after a crash" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const dirs = zui.os.private_file.testing_dir;
+    const dir = try dirs.make("ryo-notes");
+    defer dirs.removeTree(dir.slice()) catch {};
+    var b: [4200]u8 = undefined;
+    const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&b, "XDG_STATE_HOME={s}", .{dir.slice()}, 0)).ptr};
+    s.app.env = .{ .block = &block };
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const n = &s.app.notes;
+    s.app.store.now.lock.previews = true;
+    for ([_]struct { []const []const u8, @FieldType(notify.Note, "on_lock"), [2]usize }{
+        .{ &.{}, .all, .{ 1, 1 } },
+        .{ &.{"hide-content-on-lockscreen"}, .count, .{ 1, 0 } },
+        .{ &.{"hide-on-lockscreen"}, .nothing, .{ 0, 0 } },
+        .{ &.{ "hide-on-lockscreen", "hide-content-on-lockscreen" }, .nothing, .{ 0, 0 } },
+        // Only for the list: nobody is to be stopped by it, here neither.
+        .{ &.{"tray"}, .all, .{ 0, 0 } },
+    }) |c| {
+        var serial: u32 = 0;
+        var w = s.fake.callFrom(":1.50", portal.path, "org.freedesktop.impl.portal.Notification", "AddNotification", "ssa{sv}", &serial);
+        w.string("slack");
+        w.string("mine");
+        const a = w.beginArray(8);
+        w.entry("title", "s", @as([]const u8, "Hello"));
+        w.beginStruct();
+        w.string("display-hint");
+        w.variant("as");
+        const hints = w.beginArray(4);
+        for (c[0]) |h| w.string(h);
+        w.endArray(hints);
+        w.endArray(a);
+        s.fake.send(&w);
+        try s.turn();
+        try t.expectEqual(1, n.all.items.len);
+        try t.expectEqual(c[1], n.all.items[0].on_lock);
+        var count: Counts = .{};
+        @import("waiting.zig").say(&s.app, &count);
+        try t.expectEqual(c[2], .{ count.all, count.ones });
+        file.step(&s.app, ":1.1", true);
+        n.clear(&s.app);
+        _ = file.load(&s.app, arena.allocator());
+        try t.expectEqual(1, n.all.items.len);
+        try t.expectEqual(c[1], n.all.items[0].on_lock);
+        _ = try s.call(":1.50", portal.path, "org.freedesktop.impl.portal.Notification", "RemoveNotification", "ss", .{ @as([]const u8, "slack"), @as([]const u8, "mine") });
+    }
+}
+const Counts = struct {
+    all: usize = 0,
+    apps: usize = 0,
+    ones: usize = 0,
+    pub fn say(c: *Counts, what: @import("waiting.zig").Said) void {
+        switch (what) {
+            .app => c.apps += 1,
+            .one => c.ones += 1,
+            .done => |d| c.all = d.all,
+        }
+    }
+};
+
 test "apps hear whether it is dark or light" {
     const s = try Stage.init(.{});
     defer s.deinit();
@@ -1047,4 +1109,133 @@ test "an accident: what waited at the edge of the screen waits there again, with
         try s.turn();
         try t.expect(std.mem.find(u8, s.told.items, "ActionInvoked 1 sleep") != null);
     }
+}
+
+test "the locked screen is told what waits, and no more than may be read there" {
+    const talk = @import("line");
+    const waiting = @import("waiting.zig");
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    var room: talk.place.Room = undefined;
+    try room.init();
+    defer room.deinit();
+    var teller: waiting.Teller = .init(t.allocator, room.env());
+    defer teller.deinit();
+    var heard: waiting.Heard = .{};
+    const lock = &s.app.store.now.lock;
+
+    // Firefox is in front: what it sends is seen, and doesn't wait.
+    _ = try s.send(.{ .hint = "firefox", .title = "Seen", .body = "at once" });
+    _ = try s.send(.{ .hint = "slack", .title = "Ana", .body = "The new build is up\nHave a look" });
+    teller.step(&s.app);
+    try t.expect(!s.app.away);
+    {
+        var line: waiting.Client = try .init(t.allocator, room.env(), waiting.name);
+        defer line.deinit();
+        const Turn = struct {
+            fn of(q: *Stage, te: *waiting.Teller, h: *waiting.Heard, l: *waiting.Client) bool {
+                te.step(&q.app);
+                const one = h.take(l, 0);
+                te.step(&q.app);
+                return h.take(l, 0) or one;
+            }
+        };
+        try t.expect(Turn.of(s, &teller, &heard, &line));
+        try t.expect(s.app.away and heard.now.all == 1 and heard.now.few == 1 and heard.now.ones == 0);
+        try t.expectEqualStrings("Slack", heard.now.apps[0].name.slice());
+        try t.expect(heard.now.apps[0].icon.len > 0);
+        // Nothing is new: nothing is said, also when something else of the panel is.
+        s.app.stir();
+        try t.expect(!Turn.of(s, &teller, &heard, &line));
+        // Nobody looks at Firefox now. Its message waits, and makes a sound.
+        s.app.chimes.count = 0;
+        const page = try s.send(.{ .hint = "firefox", .title = "Page", .body = "is ready" });
+        try t.expectEqual(1, s.app.chimes.count);
+        s.app.notes.looked(&s.app);
+        try t.expect(Turn.of(s, &teller, &heard, &line));
+        try t.expect(heard.now.all == 2 and heard.now.few == 2 and heard.now.apps[0].count == 1);
+        // What is only for a moment, how far something is, and an app that may not don't wait.
+        _ = try s.send(.{ .name = "A", .transient = true });
+        _ = try s.send(.{ .name = "B", .value = 30 });
+        s.app.store.now.notify.muted = &.{"C"};
+        _ = try s.send(.{ .name = "C" });
+        try s.app.notes.answer(&s.app, .power, "Done", "");
+        try t.expect(!Turn.of(s, &teller, &heard, &line));
+        // A picture somebody only names isn't looked at here.
+        _ = try s.send(.{ .name = "Stranger", .icon = "/tmp/strange.png" });
+        try t.expect(Turn.of(s, &teller, &heard, &line));
+        try t.expectEqualStrings("Stranger", heard.now.apps[0].name.slice());
+        try t.expectEqual(0, heard.now.apps[0].icon.len);
+
+        // The words, only when that was chosen: the first line of each, the newest first, and not more than three.
+        const Spy = struct {
+            all: [16 << 10]u8 = undefined,
+            len: usize = 0,
+            fn hear(q: *@This(), at: zui.os.sys.Environ, app: *App, te: *waiting.Teller) ![]const u8 {
+                const fd = try talk.place.call(at, waiting.name);
+                defer sys.close(fd);
+                te.step(app);
+                q.len = try sys.read(fd, &q.all);
+                return q.all[0..q.len];
+            }
+        };
+        var spy: Spy = .{};
+        for ([_][]const u8{ "Ana", "build", "ready", "Page" }) |w| try t.expect(std.mem.find(u8, try spy.hear(room.env(), &s.app, &teller), w) == null);
+        lock.previews = true;
+        s.app.stir();
+        try t.expect(std.mem.find(u8, try spy.hear(room.env(), &s.app, &teller), "Ana") != null);
+        try t.expect(Turn.of(s, &teller, &heard, &line));
+        try t.expect(heard.now.ones == 3 and heard.now.all == 3);
+        try t.expectEqualStrings("Ana", heard.now.words[2].title.slice());
+        try t.expectEqualStrings("The new build is up", heard.now.words[2].words.slice());
+        for (0..waiting.most_apps + 3) |i| {
+            var b: [8]u8 = undefined;
+            _ = try s.send(.{ .name = try std.fmt.bufPrint(&b, "App {d}", .{i}), .title = again(900, "x"), .body = again(900, "\u{1f600}") });
+        }
+        try t.expect(Turn.of(s, &teller, &heard, &line));
+        try t.expect(heard.now.ones == 3 and heard.now.few == waiting.most_apps and heard.now.all == 12);
+        var told: Counts = .{};
+        waiting.say(&s.app, &told);
+        try t.expectEqual(Counts{ .all = 12, .apps = waiting.most_apps, .ones = waiting.most_words }, told);
+        try t.expect(std.unicode.utf8ValidateSlice(heard.now.words[0].words.slice()));
+        // One is taken back by its app.
+        s.app.notes.remove(&s.app, s.app.notes.find(page).?, .closed);
+        try t.expect(Turn.of(s, &teller, &heard, &line) and heard.now.all == 11);
+        // None at all.
+        lock.messages = false;
+        s.app.stir();
+        try t.expect(Turn.of(s, &teller, &heard, &line));
+        try t.expect(heard.now.all == 0 and heard.now.few == 0 and heard.now.ones == 0);
+        lock.messages = true;
+        _ = try s.send(.{ .hint = "firefox", .title = "Another", .body = "page" });
+    }
+    // It is open again: what is in front is seen, and the rest still waits.
+    const unread = s.app.notes.unreadOf("firefox");
+    teller.step(&s.app);
+    try t.expect(!s.app.away and unread == 1 and s.app.notes.unreadOf("firefox") == 0);
+    try t.expect(s.app.notes.unreadOf("slack") == 1);
+}
+
+test "a new picture is looked for however many there were before" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const many = @import("pictures").named.most + 10;
+    var b: [40]u8 = undefined;
+    for (0..many) |i| {
+        _ = try s.send(.{ .name = "Faces", .icon = try std.fmt.bufPrint(&b, "/nowhere/{d}.png", .{i}) });
+        for (0..500) |_| {
+            if (!s.app.pictures.waits()) break;
+            sys.sleepNs(std.time.ns_per_ms);
+            _ = s.app.pictures.take();
+        }
+        try s.rest(20_000);
+    }
+    const last = std.fmt.comptimePrint("/nowhere/{d}.png", .{many - 1});
+    for (s.app.pictures.list.items) |e| {
+        if (std.mem.eql(u8, e.ask.name, last)) break;
+    } else return error.NotFound;
+}
+
+fn again(comptime n: usize, comptime what: []const u8) []const u8 {
+    return std.mem.asBytes(comptime &@as([n][what.len]u8, @splat(what[0..what.len].*)));
 }
