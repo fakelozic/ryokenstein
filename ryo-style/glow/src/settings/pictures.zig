@@ -5,6 +5,7 @@ const std = @import("std");
 const zui = @import("zui");
 const png = @import("pictures").png;
 const walls = @import("walls");
+const shared = @import("../lock/shared.zig");
 const Name = @import("../app.zig").Name;
 const sys = zui.os.sys;
 const linux = std.os.linux;
@@ -223,6 +224,11 @@ pub const Pictures = struct {
         const mine = std.mem.startsWith(u8, name, own);
         if (mine or std.mem.startsWith(u8, name, ours)) {
             fileInto(gpa, if (mine) folder(env) else shipped(env), name[own.len..], w > small[0] or h > small[1], pixels, w, h) catch return false;
+        } else if (std.mem.cutPrefix(u8, name, shared.prefix)) |path| {
+            // On the login screen: one of somebody's own, laid down for it.
+            const bytes, const size = shared.dots(gpa, path) catch return false;
+            defer gpa.free(bytes);
+            cover(bytes, size[0], size[1], pixels, w, h);
         } else walls.paint(pixels, w, h, walls.Name.of(name) orelse .afterglow, look);
         for (pixels) |*p| p.* |= 0xff000000;
         return true;

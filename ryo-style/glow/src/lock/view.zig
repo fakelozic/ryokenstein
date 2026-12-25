@@ -6,12 +6,14 @@ const zui = @import("zui");
 const kit = @import("../kit.zig");
 const look = @import("../look.zig");
 const clock = @import("../clock.zig");
+const faces = @import("../face.zig");
 const question = @import("../question.zig");
 const internet = @import("../internet.zig");
 const app_mod = @import("../app.zig");
 const fonts = @import("fonts.zig");
 const waits = @import("waits.zig");
 const song = @import("song.zig");
+const people = @import("people.zig");
 const Places = @import("places.zig").Places;
 const Lock = @import("state.zig").Lock;
 const Ui = zui.Ui;
@@ -42,7 +44,7 @@ pub fn build(ui: *Ui, l: *Lock) void {
     const end = @max(drawTime(ui, l, &at), drawDate(ui, l, &at), at.x + field_size[0]);
     waits.draw(ui, l, &at, end, if (at.middle) at.man - 30 else if (l.song.now != null) r.h - song.foot - song.high - 14 else r.h - foot - 14);
     song.draw(ui, l, &at, if (at.middle) at.x + field_size[0] / 2 else end, r);
-    drawMan(ui, l, &at);
+    if (l.chooses()) drawPeople(ui, l, &at, r) else drawMan(ui, l, &at);
     drawAsk(ui, l, &at);
     drawSigns(ui, l, r);
     drawQuestion(ui, l);
@@ -101,9 +103,99 @@ fn drawMan(ui: *Ui, l: *Lock, at: *const Places) void {
     kit.circle(ui, x + 8 + 13, at.man, 13, p.ink.withAlpha(0.17 * seen));
     var b: [4]u8 = undefined;
     // Ten pixels high, so as much lies over it as under it.
-    kit.letter(ui, style(.bold, 13.5), first(name, &b), x + 8 + 13, at.man, ink);
+    kit.letter(ui, style(.bold, 13.5), faces.first(name, &b), x + 8 + 13, at.man, ink);
     putName(ui, face, name, x + 8 + 26 + 9, at.man, long, ink);
     if (h.hit) l.asks();
+}
+/// Everybody who can log in, beside each other, and below when there are many. The one the keys are on has a line before it.
+fn drawPeople(ui: *Ui, l: *Lock, at: *const Places, all: Rect) void {
+    const app = &l.app;
+    const p = &app.pal;
+    const q = l.people.?;
+    const high = 56;
+    const gap = 6;
+    const face = 36;
+    const before = 14 + face + 13;
+    const strong: zui.text.Style = .{ .face = fonts.strong, .size = 18, .spacing = -0.015 * 18 };
+    const quiet: zui.text.Style = .{ .face = fonts.words, .size = 18, .spacing = -0.015 * 18 };
+    // Their widths are those of the strong ones, so nothing moves when the line goes on.
+    var wide: [people.most]f32 = undefined;
+    for (q.all[0..q.len], wide[0..q.len]) |*one, *w| w.* = before + @min(260, @ceil(kit.wide(ui, strong, question.short(one.name.slice())))) + 18;
+    const left = if (at.middle) 26 else at.x - 14;
+    const room = all.w - 26 - left;
+    var y = at.man - 20;
+    // In the middle they lie over the lower edge, and grow upwards.
+    if (at.middle) {
+        var from: usize = 0;
+        var lines: f32 = 0;
+        while (from < q.len) : (lines += 1) from = lineEnd(wide[0..q.len], from, room, gap).to;
+        y = @min(y, all.h - foot - 14 - lines * (high + gap) + gap);
+    }
+    var from: usize = 0;
+    while (from < q.len) {
+        const line = lineEnd(wide[0..q.len], from, room, gap);
+        var x = if (at.middle) @round(at.x - line.wide / 2) else left;
+        for (from..line.to) |i| {
+            const one = &q.all[i];
+            const r: Rect = .{ .x = x, .y = @round(y), .w = wide[i], .h = high };
+            x += wide[i] + gap;
+            const h = kit.pressN(ui, "person", i, r);
+            kit.elementN(ui, "person", i);
+            const on = i == q.at;
+            if (on or h.over) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = if (on) p.on else p.over });
+            const mid = r.y + high / 2;
+            if (on) kit.box(ui, .{ .x = r.x + 4, .y = mid - 8, .w = 2, .h = 16 }, .{ .radius = 1, .fill = p.hot });
+            const name = question.short(one.name.slice());
+            faces.draw(ui, app, one.hue, name, r.x + 14 + face / 2, mid, face, 1);
+            const ink = if (on) p.ink else p.txt;
+            _ = put(ui, if (on) strong else quiet, name, r.x + before, mid, .left, r.w - before - 17, ink);
+            if (h.hit) l.choose(i);
+        }
+        from = line.to;
+        y += high + gap;
+    }
+}
+/// How many of them fit beside each other, one at least.
+fn lineEnd(wide: []const f32, from: usize, room: f32, gap: f32) struct { to: usize, wide: f32 } {
+    var long = wide[from];
+    var to = from + 1;
+    while (to < wide.len and long + gap + wide[to] <= room) : (to += 1) long += gap + wide[to];
+    return .{ .to = to, .wide = long };
+}
+
+/// Under the password: somebody else, and with which desktop.
+fn drawAlso(ui: *Ui, l: *Lock, at: *const Places, r: Rect, seen: f32) void {
+    const q = l.people orelse return;
+    const p = &l.app.pal;
+    const face = style(.text, 15);
+    var b: [300]u8 = undefined;
+    const Way = enum { who, desktop };
+    const all = [_]struct { Way, []const u8 }{
+        .{ .who, "Switch user" },
+        .{ .desktop, std.fmt.bufPrint(&b, "Session: {s}", .{question.short(q.desktops[q.desktop].title.slice())}) catch return },
+    };
+    const some = all[@intFromBool(q.len < 2)..];
+    var long: f32 = -4;
+    for (some) |one| long += kit.wide(ui, face, one[1]) + 20 + 4;
+    var x = @round(if (at.middle) at.x - long / 2 else r.x - 10);
+    const mid = r.bottom() + 54;
+    for (some) |one| {
+        const w = kit.wide(ui, face, one[1]) + 20;
+        const plate: Rect = .{ .x = x, .y = mid - 16, .w = w, .h = 32 };
+        const name = @tagName(one[0]);
+        const h = kit.press(ui, name, plate);
+        kit.element(ui, name);
+        if (h.over) kit.plate(ui, plate, p.over);
+        _ = put(ui, face, one[1], x + 10, mid, .left, null, (if (h.over) p.ink else p.txt).withAlpha(seen));
+        x += w + 4;
+        if (h.hit and l.open and l.ask.state != .trying and l.until == null) switch (one[0]) {
+            .who => l.list(),
+            .desktop => {
+                q.another();
+                l.app.stir();
+            },
+        };
+    }
 }
 /// A name to log in with is often small letters and a digit, and digits are as high as capitals: beside small letters they
 /// look too large. So they are a little smaller there, and a little stronger to look the same.
@@ -153,15 +245,6 @@ fn base(f: *const zui.text.layout.Face, size: f32) f32 {
     return f.ascent(size) - f.lineHeight(size) / 2;
 }
 /// The first letter, large.
-fn first(name: []const u8, b: *[4]u8) []const u8 {
-    if (name.len == 0) return "";
-    const n = std.unicode.utf8ByteSequenceLength(name[0]) catch return "";
-    if (n > name.len) return "";
-    @memcpy(b[0..n], name[0..n]);
-    b[0] = if (n == 1) std.ascii.toUpper(b[0]) else b[0];
-    return b[0..n];
-}
-
 fn drawAsk(ui: *Ui, l: *Lock, at: *const Places) void {
     const app = &l.app;
     const p = &app.pal;
@@ -201,6 +284,7 @@ fn drawAsk(ui: *Ui, l: *Lock, at: *const Places) void {
         }
     }
     drawSay(ui, l, at, r, seen);
+    drawAlso(ui, l, at, r, seen);
 }
 
 /// A sign on a plate of 34 that lights up under the mouse. True: it was pressed.
@@ -271,7 +355,7 @@ const ways = [_]struct { way: app_mod.Way, sign: kit.Sign, words: []const u8 }{
 fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     const app = &l.app;
     const p = &app.pal;
-    const seen = app.slideIn(ui, &l.moves.signs, if (l.awake) 1 else 0, 1.7);
+    const seen = app.slideIn(ui, &l.moves.signs, if (l.awake or l.people != null) 1 else 0, 1.7);
     if (seen <= 0.004) return;
     const mid = all.bottom() - foot / 2;
     var x = all.right() - 16 - 32;

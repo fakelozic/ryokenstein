@@ -15,6 +15,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`ask`](ask) | Talks with a part by hand, to look into it. | `ryo-ask` |
 | [`part`](part) | Which program does which job, and changing that. | `ryo-part` |
 | [`password`](password) | Whether one password is right, by PAM. The lock screen starts it for each try; it is not kept running. | `ryo-password` |
+| [`greet`](greet) | Logs one person in through [greetd](https://git.sr.ht/~kennylevinsen/greetd), and has it start their desktop. The login screen starts it for each try. | `ryo-greet` |
 | [`apps`](apps) | Which apps are installed, how one is started, and which one a process is. | none |
 | [`pictures`](pictures) | Finding, reading and writing pictures, without showing them. | none |
 | [`walls`](walls) | The wallpapers that are ours, painted. | none |

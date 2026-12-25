@@ -184,6 +184,7 @@ fn run(init: std.process.Init) !void {
         }, .path = path.z(), .environ = env, .display = socket.name(), .older = display };
     }
     server.lock.own_program = own[2] != null;
+    if (o.login) server.lock.beginLogin(&server);
     // The parts last: the panel asks them until its end.
     defer for ([_]usize{ 2, 1, 0 }) |i| if (own[i]) |q| if (q.running) |r| endApps(&.{.{ .pid = r.pid, .fd = r.fd }});
 
@@ -216,6 +217,8 @@ fn run(init: std.process.Init) !void {
             late = .{ .period = server.screen.period };
             last_seen = 0;
         }
+        // Somebody was let in. What they asked for begins once we are gone.
+        if (server.lock.let_in) break;
         if (hands) |*h| while (h.work(&server, began - start)) |name| try h.keep(gpa, &server, name);
         const due = late.start(began);
         const drew = server.settle(!away and began >= due);

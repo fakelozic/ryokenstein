@@ -54,9 +54,14 @@ Settings is `settings.zig` (its window and all it hears) and the folder `setting
 The lock screen is `lock.zig` (its surfaces and all it hears) and the folder `lock/`. It never sees whether a password is
 right: `ryo-password` of [ryo-cage](../../ryo-cage/parts/password) asks PAM, with the rules in `/etc/pam.d/ryo-lock`.
 
+It is the login screen too, when [greetd](https://git.sr.ht/~kennylevinsen/greetd) starts it: then somebody chooses who they are
+and which desktop, and [`ryo-greet`](../../ryo-cage/parts/greet) logs them in.
+
 | File | What it does |
 | --- | --- |
 | `state.zig` | resting, asked, tried, wrong, too many tries; the password, which is wiped after each try |
+| `people.zig` | who can log in, who did the last time, and the desktops that are installed |
+| `shared.zig` | how the login screen should look for each person: the panel lays that where it can read it, `/var/lib/ryo/people` |
 | `waits.zig`, `song.zig` | the messages that wait; what is playing, with its buttons |
 | `view.zig`, `places.zig` | drawing it; where clock, date, person and field stand in the three layouts |
 | `sky.zig`, `behind.zig` | the slow light, or the chosen wallpaper with its shade; painted once, then only faded |

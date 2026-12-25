@@ -278,6 +278,7 @@ pub const App = struct {
     shots: Shots,
     /// Pictures that apps name in a message, or for their icon beside the clock.
     pictures: Pictures,
+    faces: @import("face.zig").Faces = .{},
     /// So many pixels a unit has.
     scale: f32 = 1,
     fonts: ?*const zui.text.Fonts = null,
@@ -331,6 +332,7 @@ pub const App = struct {
         s.tray.deinit();
         s.clip.deinit();
         s.pictures.deinit();
+        s.faces.deinit(s.gpa);
         s.new.deinit(s.gpa);
         s.running.deinit(s.gpa);
         s.desk.deinit();

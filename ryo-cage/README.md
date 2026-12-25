@@ -253,10 +253,17 @@ painted again.
 `ryo-password` is what a lock screen asks whether a password is right, and nothing else: [`parts/password`](parts/password). It
 reads one password, asks PAM, and answers with a word. A fault in PAM can't take the lock screen with it.
 
+## Login
+
+`--login PROGRAM` is the same before anybody is in: the screen is locked from its first picture, nothing else is started, and
+ryo-cage ends once the program opened it. So one program can be both, as RyOS's is. [greetd](https://git.sr.ht/~kennylevinsen/greetd)
+starts it (`--screen --login ryo-lock`, as a user who can do nothing else) and then whatever was chosen there; what the password
+opens is between it and [`ryo-greet`](parts/greet). How RyOS sets it up: [os/files](https://github.com/fakelozic/ryos/tree/main/os/files/usr/lib/ryo).
+
 ## Not there yet
 
 - One monitor, chosen at the start. Plugging and unplugging isn't followed yet.
-- A login screen.
+- Two people logged in at once, and going from one to the other.
 - Sleep that is written to the disk (hibernation).
 - If the panel starts anew, it no longer knows which apps wanted the screen to stay on.
 - Recording the screen or sharing it in a call, and screenshots by other apps: only RyOS's own way works.

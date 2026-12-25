@@ -50,6 +50,10 @@ pub const Lock = struct {
     /// A program of our own is started when nobody holds the lock. Then no other may take over from one that died: an
     /// app could wait for that, and open it.
     own_program: bool = false,
+    /// There is no desktop behind it: this is the login screen, which begins locked and ends for good.
+    login: bool = false,
+    /// And that end has come.
+    let_in: bool = false,
     /// When it locks by itself.
     wants: Choices.Lock = .{},
     /// Who may open it.
@@ -83,6 +87,13 @@ pub const Lock = struct {
         return true;
     }
 
+    /// The login screen, from the first picture on.
+    pub fn beginLogin(l: *Lock, v: *Server) void {
+        l.login = true;
+        l.covered = true;
+        _ = l.want(v);
+    }
+
     fn begin(l: *Lock, v: *Server) void {
         if (l.on) return;
         l.on = true;
@@ -95,6 +106,11 @@ pub const Lock = struct {
 
     /// All is open again.
     fn end(l: *Lock, v: *Server) void {
+        if (l.login) {
+            // Nothing is drawn any more: its last picture stays as long as we are there.
+            l.let_in = true;
+            return;
+        }
         if (l.window != null and l.drawn and !v.rest.dark() and !v.rest.elsewhere) v.scene.unlock(v);
         l.* = .{ .own_program = l.own_program, .wants = l.wants, .plate = l.plate, .plate_is = l.plate_is, .plate_key = l.plate_key };
         // Whoever was in use may have ended meanwhile.
@@ -115,7 +131,7 @@ pub const Lock = struct {
 
     /// Nobody holds it, so our own program is to be started.
     pub fn alone(l: *const Lock) bool {
-        return l.on and l.own_program and l.holder == null;
+        return l.on and l.own_program and l.holder == null and !l.let_in;
     }
 
     /// The holder's program ended without a word.

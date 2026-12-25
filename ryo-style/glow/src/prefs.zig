@@ -25,6 +25,8 @@ pub const Prefs = struct {
     spaces: struct { on: bool = true, count: u8 = 6 } = .{},
     launcher: enum { grid, list } = .grid,
     text: Text = .{},
+    /// The person: which of six skies their letter stands on (face.zig).
+    me: struct { hue: u8 = 0 } = .{},
     /// The sound may go up to 150.
     loud: bool = false,
     /// What the desktop itself may be heard with.
@@ -412,7 +414,7 @@ pub fn copy(T: type, a: std.mem.Allocator, v: T) !T {
     }
 }
 
-fn parse(a: std.mem.Allocator, text: []const u8) ?Prefs {
+pub fn parse(a: std.mem.Allocator, text: []const u8) ?Prefs {
     const source = a.dupeSentinel(u8, text, 0) catch return null;
     var p = entries.read(Prefs, a, source) catch return null;
     p.sane();

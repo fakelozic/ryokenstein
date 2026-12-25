@@ -825,6 +825,40 @@ test "our own program is started only while it is locked, killed when it hangs, 
     try testing.expect(q.running == null);
 }
 
+test "the login screen: locked from the first picture, and its end is the end of all" {
+    var d: Desk = try .initWith(testing.allocator, 200, 100, 120, null);
+    defer d.deinit();
+    const l = &d.server.lock;
+    l.own_program = true;
+    l.beginLogin(&d.server);
+    d.turn();
+    try expectAll(&d, ground);
+    try testing.expect(l.alone() and !l.let_in);
+    // Another program can't have it, and one that dies lets nobody in.
+    {
+        var other: Guard = undefined;
+        try other.init(&d, false);
+        defer other.deinit();
+        try other.ask(&d);
+        try testing.expectEqual([2]usize{ 0, 1 }, other.app.locks);
+    }
+    var g: Guard = undefined;
+    try g.init(&d, true);
+    try g.lock(&d, blue);
+    try expectAll(&d, blue);
+    g.die(&d);
+    try testing.expect(l.alone() and !l.let_in);
+    try expectAll(&d, ground);
+    try g.init(&d, true);
+    defer g.deinit();
+    try g.lock(&d, blue);
+    try g.open(&d);
+    try testing.expect(l.let_in and l.on and !l.alone());
+    // Whatever is still drawn, there is no desktop.
+    pass(&d, 1000);
+    try expectAll(&d, ground);
+}
+
 test "it locks by itself: before sleep, and some minutes after it went dark" {
     var r: Room = undefined;
     try r.init(null);

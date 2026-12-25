@@ -10,6 +10,8 @@ const look = @import("../look.zig");
 const walls = @import("walls");
 const sky = @import("sky.zig");
 const Job = @import("../job.zig").Job;
+const People = @import("people.zig").People;
+const shared = @import("shared.zig");
 const App = app_mod.App;
 const Ask = app_mod.Ask;
 const Name = app_mod.Name;
@@ -20,6 +22,8 @@ const second = std.time.ns_per_s;
 
 /// Nobody touches anything for so long: it rests again.
 const patience = 15 * second;
+/// And on the login screen, where nothing else goes on.
+const patience_login = 60 * second;
 /// The mouse goes so far, in units, before it counts as somebody.
 const nudge = 12;
 /// A wrong password darkens the light for so long.
@@ -38,6 +42,9 @@ pub const Lock = struct {
     /// The program that asks PAM. Null: there is none, and nothing typed here can open it.
     asker: ?sys.Path = null,
     name: Name = .{},
+
+    /// This is the login screen, and these can log in. The one who asks PAM is then `ryo-greet`.
+    people: ?*People = null,
 
     /// Somebody is there.
     awake: bool = false,
@@ -74,6 +81,7 @@ pub const Lock = struct {
     /// What moves in its picture (view.zig).
     pub const Moves = struct {
         man: Track = .{ .from = rest_seen, .target = rest_seen },
+        also: Track = .{},
         ask: Track = .{},
         bad: Track = .{},
         signs: Track = .{},
@@ -132,7 +140,7 @@ pub const Lock = struct {
         if (l.wrong_at) |at| if (now >= at + sorry) {
             l.wrong_at = null;
         };
-        if (l.awake and !l.busy() and now >= l.touched +| patience) l.rest();
+        if (l.awake and !l.busy() and now >= l.touched +| l.patient()) l.rest();
         l.shine(now);
         return false;
     }
@@ -143,10 +151,13 @@ pub const Lock = struct {
         if (l.job.runs()) at = @min(at, l.since +| longest);
         if (l.ask.next(l.app.time)) |n| at = @min(at, n);
         if (l.wrong_at) |w| at = @min(at, w + sorry);
-        if (l.awake and !l.busy()) at = @min(at, l.touched +| patience);
+        if (l.awake and !l.busy()) at = @min(at, l.touched +| l.patient());
         return if (at == std.math.maxInt(u64)) null else at;
     }
 
+    fn patient(l: *const Lock) u64 {
+        return if (l.people != null) patience_login else patience;
+    }
     /// Something is going on that nobody has to touch anything for.
     fn busy(l: *const Lock) bool {
         return l.ask.state == .trying or l.app.ask != null or l.app.end.way != null;
@@ -207,6 +218,7 @@ pub const Lock = struct {
             l.ask.shown = false;
             l.ask.all = false;
             if (l.ask.until == 0) l.ask.state = .waits;
+            if (l.people) |q| if (q.listed) l.list();
         }
         l.app.stir();
     }
@@ -218,7 +230,58 @@ pub const Lock = struct {
         if (l.awake or l.way > nudge) l.wake(now);
     }
 
+    // ── who logs in ──────────────────────────────────────────────────────────────────────────
+
+    /// All of them, to choose from.
+    pub fn list(l: *Lock) void {
+        const q = l.people orelse return;
+        if (l.ask.state == .trying or l.until != null) return;
+        if (q.who) |i| q.at = i;
+        q.who = null;
+        q.listed = true;
+        l.open = false;
+        l.menu = false;
+        l.fresh();
+        l.app.stir();
+    }
+    /// This one, and what they type is their password.
+    pub fn choose(l: *Lock, i: usize) void {
+        const q = l.people orelse return;
+        if (i >= q.len) return;
+        q.who = i;
+        q.at = i;
+        l.name = q.all[i].name;
+        l.fresh();
+        l.wear(false);
+        l.asks();
+    }
+    /// It looks as it does for them, and the keys are where they have them: the window program reads our choices too.
+    /// `screens`: also how large and fast each screen is. That isn't changed under somebody's eyes.
+    pub fn wear(l: *Lock, screens: bool) void {
+        const q = l.people orelse return;
+        const p = q.person() orelse return;
+        const store = &l.app.store;
+        var arena: std.heap.ArenaAllocator = .init(l.app.gpa);
+        defer arena.deinit();
+        var c = shared.lookOf(arena.allocator(), q.looks, p.uid);
+        if (!screens) c.displays = store.now.displays;
+        if (@import("../prefs.zig").same(@TypeOf(c), c, store.now)) return;
+        store.set(c);
+        l.dress();
+        l.app.stir();
+    }
+    /// What was typed, and what was said of it, was for somebody else.
+    fn fresh(l: *Lock) void {
+        l.ask.secret.wipe();
+        l.ask = .{};
+        l.wrong_at = null;
+    }
+    pub fn chooses(l: *const Lock) bool {
+        return if (l.people) |q| q.who == null else false;
+    }
+
     pub fn asks(l: *Lock) void {
+        if (l.chooses()) return l.choose(l.people.?.at);
         if (l.open) return;
         l.open = true;
         l.app.stir();
@@ -247,6 +310,18 @@ pub const Lock = struct {
             return l.app.stir();
         }
         l.menu = false;
+        if (l.chooses()) {
+            const q = l.people.?;
+            switch (k.key) {
+                .left, .up => q.at = if (q.at == 0) q.len -| 1 else q.at - 1,
+                .right, .down, .tab => q.at = if (q.at + 1 >= q.len) 0 else q.at + 1,
+                else => {},
+            }
+            switch (k.key) {
+                .left, .up, .right, .down, .tab => return l.app.stir(),
+                else => {},
+            }
+        }
         switch (k.key) {
             .enter, .kp_enter => {
                 if (held) return;
@@ -316,8 +391,31 @@ pub const Lock = struct {
         l.app.stir();
         // It ends with a zero: the byte behind the last letter always is one.
         std.debug.assert(a.secret.buf[a.secret.len] == 0);
-        const begun = if (l.asker) |*at| l.job.start(l.env, &.{at.z()}, a.secret.buf[0 .. a.secret.len + 1]) else false;
+        const begun = if (l.asker) |*at| l.begin(at, a.secret.buf[0 .. a.secret.len + 1]) else false;
         if (!begun) l.failed(.{ .fault = .unchecked }, now);
+    }
+
+    fn begin(l: *Lock, asker: *const sys.Path, typed: []const u8) bool {
+        const q = l.people orelse return l.job.start(l.env, &.{asker.z()}, typed);
+        const who = q.person() orelse return false;
+        const d = &q.desktops[q.desktop];
+        var room: [4096]u8 = undefined;
+        var w: std.Io.Writer = .fixed(&room);
+        var argv: [6][*:0]const u8 = undefined;
+        argv[0] = asker.z();
+        const text = d.id.len == 0;
+        inline for (.{
+            .{ "{s}", .{who.login.slice()} },
+            .{ "{s}", .{d.command.slice()} },
+            .{ "XDG_SESSION_TYPE={s}", .{if (text) "tty" else "wayland"} },
+            .{ "XDG_SESSION_DESKTOP={s}", .{d.id.slice()} },
+            .{ "XDG_CURRENT_DESKTOP={s}", .{d.known_as.slice()} },
+        }, argv[1..]) |one, *arg| {
+            const from = w.end;
+            w.print(one[0] ++ "\x00", one[1]) catch return false;
+            arg.* = room[from .. w.end - 1 :0].ptr;
+        }
+        return l.job.start(l.env, argv[0..if (text) 4 else argv.len], typed);
     }
 
     /// The program that asked has ended. `good`: without a complaint.
@@ -328,6 +426,7 @@ pub const Lock = struct {
         if (good and std.mem.eql(u8, word, "right")) {
             l.typed = l.ask.secret.count();
             l.ask.secret.wipe();
+            if (l.people) |q| q.keep();
             l.until = if (l.app.choices().motion == 0) now else now + rising;
             l.shine(now);
             return l.app.stir();

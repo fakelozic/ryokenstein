@@ -7,6 +7,7 @@ const state = @import("state.zig");
 const sky = @import("sky.zig");
 const Play = scenes.Play;
 const t = std.testing;
+const sys = zui.os.sys;
 const second = std.time.ns_per_s;
 
 fn play(p: *Play) !void {
@@ -450,3 +451,130 @@ test "the song: its buttons, one without a name, one that can't be stopped, and 
     try p.wait(200);
     try t.expect(p.drawn("song", null) == null);
 }
+
+test "logging in: who, with what, and only a yes ends it" {
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    // It writes down what it is told, and lets "yes" in.
+    try p.asker("#!/bin/sh\nd=$(dirname \"$0\"); for a; do printf '%s|' \"$a\"; done > \"$d/told\"\nw=$(tr -d '\\000')\n[ \"$w\" = yes ] && { echo right; exit 0; }\necho wrong; exit 1\n");
+    p.login(3);
+    const l = &p.l;
+    const q = &p.people;
+    const told = struct {
+        fn told(s: *Play, b: []u8) ![]const u8 {
+            const at = try sys.Path.join(&.{ s.dir.slice(), "told" });
+            const fd = try sys.open(at.z(), .{}, 0);
+            defer sys.close(fd);
+            return b[0..try sys.read(fd, b)];
+        }
+    }.told;
+    var b: [600]u8 = undefined;
+    try p.wait(50);
+    // The one who was there last: letters are the password at once.
+    try p.write("no");
+    try p.press(.enter, .{});
+    try p.answered();
+    try t.expect(!p.open and l.ask.state == .wrong);
+    try t.expectEqualStrings("ann|/usr/lib/ryo/session|XDG_SESSION_TYPE=wayland|XDG_SESSION_DESKTOP=ryokenstein|XDG_CURRENT_DESKTOP=Ryokenstein|", try told(&p, &b));
+    // Somebody else: nothing of the first one's is left.
+    try p.write("ye");
+    try p.click("who");
+    try t.expect(l.chooses() and l.ask.secret.len == 0 and !l.open and l.ask.state == .waits);
+    try p.wait(600);
+    try t.expect(p.drawn("man", null) == null and p.drawn("person", 2) != null);
+    try p.press(.left, .{});
+    try t.expectEqual(2, q.at);
+    try p.press(.right, .{});
+    try p.press(.right, .{});
+    try p.press(.enter, .{});
+    try t.expect(q.who == 1 and l.open);
+    try t.expectEqualStrings("Ben", l.name.slice());
+    try p.wait(400);
+    // Escape is back to all of them, and a click is another way.
+    try p.press(.escape, .{});
+    try t.expect(l.chooses());
+    l.wake(p.h.now);
+    try p.wait(400);
+    const at = p.drawn("person", 2).?;
+    try p.clickAt(at.x + 20, at.y + 20);
+    try t.expectEqualStrings("guest", l.name.slice());
+    try p.wait(400);
+    // With only a text screen.
+    try p.click("desktop");
+    try p.write("yes");
+    try p.press(.enter, .{});
+    // While it is tried nobody else can be chosen.
+    l.list();
+    try t.expect(!l.chooses());
+    try p.answered();
+    try t.expectEqualStrings("guest|exec \"${SHELL:-/bin/sh}\" -l|XDG_SESSION_TYPE=tty|", try told(&p, &b));
+    try p.wait(400);
+    try t.expect(p.open);
+    // And next time it is them.
+    q.who = 0;
+    q.remember();
+    try t.expect(q.who == 2 and q.desktop == 0);
+}
+
+test "the login screen looks as it does for whoever is chosen" {
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    p.login(2);
+    const l = &p.l;
+    var b: [16]u8 = undefined;
+    const at = try sys.Path.join(&.{ p.dir.slice(), try std.fmt.bufPrint(&b, "{d}", .{std.os.linux.getuid()}) });
+    try sys.makePath(at.slice(), 0o755);
+    try zui.os.private_file.replace((try sys.Path.join(&.{ at.slice(), "settings.zon" })).slice(), ".{ .mode = .light, .color = .mint, .keyboard = .{ .layout = \"de\" }, .displays = .{ .{ .name = \"DP-1\", .scale = 150 } } }");
+    l.wear(true);
+    const c = @TypeOf(l.app).choices;
+    try t.expect(l.app.pal.light and c(&l.app).color == .mint and c(&l.app).displays.len == 1);
+    // The window program reads the keyboard from our own choices.
+    const text = try zui.os.private_file.readAlloc(t.allocator, (try sys.Path.join(&.{ p.dir.slice(), ".config/ryo/settings.zon" })).z(), 10_000, null);
+    defer t.allocator.free(text);
+    try t.expect(std.mem.find(u8, text, "\"de\"") != null);
+    // Ben shared nothing. The screens stay as they are while somebody looks at them.
+    l.choose(1);
+    try t.expect(!l.app.pal.light and c(&l.app).color == .orange and c(&l.app).displays.len == 1);
+    try t.expectEqualStrings("us", c(&l.app).keyboard.layout);
+    l.choose(0);
+    try t.expect(l.app.pal.light);
+}
+
+test "the people have their room, however many there are, and nobody at all is no way in" {
+    const Rect = zui.draw.Rect;
+    const Layout = @FieldType(@import("../prefs.zig").Prefs.Lock, "layout");
+    for ([_][2]u32{ .{ 1920, 1080 }, .{ 1280, 720 }, .{ 1024, 600 } }) |size| for (std.enums.values(Layout)) |layout| for ([_]usize{ 1, 2, 6, 9 }) |many| {
+        var p: Play = undefined;
+        try p.init(t.allocator, size, .one, .{ .lock = .{ .layout = layout } });
+        defer p.deinit();
+        p.login(many);
+        p.l.list();
+        try p.wait(600);
+        var all: [people_most]Rect = undefined;
+        for (0..many) |i| {
+            const r = p.drawn("person", i) orelse return error.NotFound;
+            errdefer std.debug.print("{any}, {t}, {d} of {d}: {any}\n", .{ size, layout, i, many, r });
+            try t.expect(r.x >= 0 and r.y >= 0 and r.right() <= @as(f32, @floatFromInt(size[0])) and r.bottom() <= @as(f32, @floatFromInt(size[1])) - 32);
+            for (all[0..i]) |o| try t.expect(r.x >= o.right() or o.x >= r.right() or r.y >= o.bottom() or o.y >= r.bottom());
+            all[i] = r;
+        }
+        // One alone has nobody to change with.
+        p.l.choose(0);
+        try p.wait(400);
+        try t.expectEqual(many > 1, p.drawn("who", null) != null);
+        try t.expect(p.drawn("desktop", null) != null);
+    };
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    try p.asker("#!/bin/sh\necho right\n");
+    p.login(0);
+    for ([_]zui.input.Key{ .enter, .left, .right, .tab, .enter }) |k| try p.press(k, .{});
+    try p.write("abc");
+    try p.press(.enter, .{});
+    try p.wait(400);
+    try t.expect(!p.open and !p.l.job.runs());
+}
+const people_most = @import("people.zig").most;

@@ -250,7 +250,7 @@ test "KDE's keys do what they do in KDE, and nothing else is taken from apps" {
     }) |x| try t.expectEqual(null, find(x[0], x[1], 6));
     // Without workspaces none of their keys is ours.
     for ([_]struct { Mods, u32 }{
-        .{ meta, '1' },                          .{ .{ .meta = true, .shift = true }, '1' },         .{ .{ .ctrl = true }, sym.f1 },
+        .{ meta, '1' },                                 .{ .{ .meta = true, .shift = true }, '1' },                     .{ .{ .ctrl = true }, sym.f1 },
         .{ .{ .meta = true, .ctrl = true }, sym.left }, .{ .{ .meta = true, .ctrl = true, .shift = true }, sym.right }, .{ meta, sym.f1 },
     }) |x| {
         try t.expect(find(x[0], x[1], 2) != null);

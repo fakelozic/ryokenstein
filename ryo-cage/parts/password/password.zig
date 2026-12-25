@@ -31,7 +31,7 @@ pub const Said = struct {
     pub fn text(s: *const Said) []const u8 {
         return s.buf[0..s.len];
     }
-    fn add(s: *Said, words: []const u8) void {
+    pub fn add(s: *Said, words: []const u8) void {
         const more = std.mem.trim(u8, words, " \t\r\n");
         if (more.len == 0) return;
         if (s.len > 0 and s.len < s.buf.len) {
@@ -78,7 +78,7 @@ pub fn check(where: Where, user: [*:0]const u8, password: [:0]const u8, said: *S
     };
 }
 
-fn isLocked(said: []const u8) bool {
+pub fn isLocked(said: []const u8) bool {
     return std.mem.find(u8, said, "account is locked") != null;
 }
 

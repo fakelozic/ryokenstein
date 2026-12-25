@@ -9,6 +9,7 @@ const sky = @import("sky.zig");
 const state = @import("state.zig");
 const app_mod = @import("../app.zig");
 const Lock = state.Lock;
+const People = @import("people.zig").People;
 const Icons = @import("pictures").icons.Icons;
 const Harness = zui.ui.testing.Harness;
 const sys = zui.os.sys;
@@ -27,6 +28,7 @@ pub const Play = struct {
     block: [6:null]?[*:0]const u8 = undefined,
     seen: u64 = 0,
     open: bool = false,
+    people: People = undefined,
 
     /// In place: its addresses are kept.
     pub fn init(p: *Play, gpa: std.mem.Allocator, size: [2]u32, scale: zui.draw.Scale, choices: prefs.Prefs) !void {
@@ -63,6 +65,27 @@ pub const Play = struct {
         try zui.os.private_file.replace(at.slice(), script);
         _ = try sys.check(std.os.linux.chmod(at.z(), 0o700));
         p.l.asker = at;
+    }
+
+    /// Before anybody is in: this many can log in, and the first one did the last time.
+    pub fn login(p: *Play, many: usize) void {
+        const q = &p.people;
+        q.init(.{ .block = &p.block }, &.{});
+        q.looks = p.dir.slice();
+        q.offer("ryokenstein", "[Desktop Entry]\nName=RyOS\nExec=/usr/lib/ryo/session\nDesktopNames=Ryokenstein\n");
+        std.mem.swap(@import("people.zig").Desktop, &q.desktops[0], &q.desktops[1]);
+        const names = [_][2][]const u8{ .{ "ann", "Ann Lee" }, .{ "ben", "Ben" }, .{ "guest", "" }, .{ "maximilian", "Maximilian Alexander von der Hohenstaufen-Weissenburg" }, .{ "zoe", "Zoë" }, .{ "li", "李小龍" } };
+        for (0..many) |i| {
+            const one = &names[i % names.len];
+            var b: [40]u8 = undefined;
+            // The first one is who tries this: their files count as that person's.
+            q.add(if (i == 0) std.os.linux.getuid() else @intCast(70_000 + i), if (i < names.len) one[0] else std.fmt.bufPrint(&b, "{s}{d}", .{ one[0], i }) catch unreachable, one[1], "/bin/bash");
+        }
+        for (q.all[0..q.len], 0..) |*one, i| one.hue = @intCast(i % 6);
+        q.remember();
+        p.l.people = q;
+        if (q.person()) |one| p.l.name = one.name;
+        p.l.app.stir();
     }
 
     pub fn plays(p: *Play, on: bool) void {
@@ -236,6 +259,13 @@ pub const scenes = [_]Scene{
     .{ .name = "previews-photo", .choices = .{ .lock = .{ .layout = .small, .wall = "ryo:02-landscape-Blue hour.png" } }, .run = previews },
     .{ .name = "previews-low", .size = .{ 1024, 500 }, .choices = .{ .lock = .{ .seconds = true } }, .run = previews },
     .{ .name = "previews-1.25x", .size = .{ 1536, 864 }, .scale = .{ .per120 = 150 }, .run = previews },
+    .{ .name = "login", .run = logins },
+    .{ .name = "login-open", .run = loginOpen },
+    .{ .name = "login-open-large", .choices = .{ .mode = .light, .lock = .{ .layout = .large } }, .run = loginOpen },
+    .{ .name = "login-list", .run = loginList },
+    .{ .name = "login-list-light", .choices = .{ .mode = .light }, .run = loginList },
+    .{ .name = "login-list-large", .choices = .{ .lock = .{ .layout = .large } }, .run = loginList },
+    .{ .name = "login-many", .choices = .{ .lock = .{ .layout = .small, .wall = "ryo:02-landscape-Blue hour.png" } }, .run = loginMany },
     .{ .name = "2x", .size = .{ 1280, 720 }, .scale = .{ .per120 = 240 }, .run = typed },
 };
 
@@ -261,6 +291,28 @@ fn playingWordsAwake(p: *Play) !void {
     try awake(p);
 }
 /// What waits in the design: five messages of three apps.
+fn logins(p: *Play) anyerror!void {
+    p.login(3);
+    try p.wait(600);
+}
+fn loginOpen(p: *Play) anyerror!void {
+    p.login(3);
+    try p.press(.enter, .{});
+    try p.wait(600);
+}
+fn loginList(p: *Play) anyerror!void {
+    p.login(3);
+    p.l.wake(p.h.now);
+    p.l.list();
+    try p.press(.right, .{});
+    try p.wait(600);
+}
+fn loginMany(p: *Play) anyerror!void {
+    p.login(14);
+    p.l.wake(p.h.now);
+    p.l.list();
+    try p.wait(600);
+}
 fn messages(p: *Play) !void {
     p.waits(false);
     try p.wait(1200);

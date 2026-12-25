@@ -28,6 +28,7 @@ const notify_file = @import("notify_file.zig");
 const clip_file = @import("clip_file.zig");
 const ClipLine = @import("clip_line.zig").Line;
 const Teller = @import("waiting.zig").Teller;
+const shared = @import("lock/shared.zig");
 
 const App = app_mod.App;
 const Sheet = sheet_mod.Sheet;
@@ -65,6 +66,7 @@ const Main = struct {
     scopes: *Scopes,
     messages: *Bus,
     waiting: *Teller,
+    shared: shared.Teller = .{},
     tickets: *Tickets,
     slots: struct { store: ?usize = null, apps: ?usize = null, icons: ?usize = null, clipboard: usize = 0, stats: usize = 0, admin: ?usize = null, agent: [2]?usize = .{ null, null }, bus: ?usize = null, net: ?usize = null, ping: ?usize = null, messages: ?usize = null, helpers: ?usize = null, end: ?usize = null } = .{},
     /// The threads for pictures and for the clipboard, and the parts, in one place: the loop has only so many.
@@ -380,6 +382,16 @@ const Main = struct {
             for (std.enums.values(Kind)) |k| if (m.sheets.get(k)) |s| s.ui.invalidate();
         }
         m.tellOthers();
+        m.share();
+    }
+    /// The login screen.
+    fn share(m: *Main) void {
+        var size: [2]u32 = .{ 0, 0 };
+        for (m.display.outputs()) |*o| {
+            const s: [2]u32 = .{ @intCast(@max(0, o.mode[0])), @intCast(@max(0, o.mode[1])) };
+            if (@as(u64, s[0]) * s[1] > @as(u64, size[0]) * size[1]) size = s;
+        }
+        if (size[0] > 0 and size[0] <= 8192 and size[1] <= 8192) m.shared.tell(m.gpa, m.app.env, shared.place, m.app.choices(), size);
     }
     /// Programs that aren't ours.
     fn tellOthers(m: *Main) void {
@@ -434,6 +446,7 @@ const Main = struct {
             if (!std.meta.eql(size, app.screen)) {
                 app.screen = size;
                 app.close();
+                m.share();
             }
             break;
         };
@@ -478,6 +491,7 @@ const Main = struct {
         if (m.links >= 0) sys.close(m.links);
         if (m.helpers >= 0) sys.close(m.helpers);
         m.moved.deinit();
+        m.shared.deinit();
     }
 };
 
@@ -570,6 +584,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     _ = app.internet.net.look();
     m.ticked(app.time);
     m.tellOthers();
+    m.share();
     var loop: surface.Loop = .init(&display.conn);
     m.slots.clipboard = try loop.add(m.clipboard.fd, POLL.IN);
     m.slots.stats = try loop.add(stats.done.fd, POLL.IN);
@@ -635,6 +650,7 @@ test {
     _ = @import("awake.zig");
     _ = @import("signs.zig");
     _ = @import("look.zig");
+    _ = @import("face.zig");
     _ = @import("prefs.zig");
     _ = @import("desk.zig");
     _ = @import("clock.zig");

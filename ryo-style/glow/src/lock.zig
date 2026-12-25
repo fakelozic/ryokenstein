@@ -18,6 +18,7 @@ const Needs = @import("lock/behind.zig").Needs;
 const Minute = @import("lock/minute.zig").Minute;
 const sound = @import("sound");
 const waiting = @import("waiting.zig");
+const people = @import("lock/people.zig");
 const music = @import("music");
 const Icons = @import("pictures").icons.Icons;
 
@@ -290,8 +291,18 @@ pub fn main(init: std.process.Init.Minimal) !void {
     l.app.live = true;
     l.app.time = sys.monoNs();
     l.born = l.app.time;
-    l.name = who();
-    l.asker = beside(env, "ryo-password");
+    // greetd starts us before anybody is in, and says where it listens. Then this is the login screen.
+    const login = env.get("GREETD_SOCK") != null;
+    var all: people.People = undefined;
+    if (login) {
+        var room: [16][]const u8 = undefined;
+        all.init(env, dataFolders(env, &room));
+        all.load();
+        l.people = &all;
+        l.name = if (all.person()) |p| p.name else .of("Nobody can log in");
+        l.wear(true);
+    } else l.name = who();
+    l.asker = beside(env, if (login) "ryo-greet" else "ryo-password");
     var fonts: text.Fonts = .{};
     // Without the person's fonts there are zui's own: it must never be a reason not to get in.
     if (fonts_mod.desktop(&fonts, env, &l.app.choices().text)) |_| {} else |_| fonts = fonts_mod.own();
@@ -304,7 +315,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer if (loud) |*c| c.deinit();
     if (loud) |*c| l.app.sound.line = c;
     // It broke soon after it began the last time. Whatever that was, the person has to get in: only what that needs.
-    const plain = std.mem.eql(u8, env.get("RYO_BROKE") orelse "", "1");
+    const plain = login or std.mem.eql(u8, env.get("RYO_BROKE") orelse "", "1");
     l.plain = plain;
     var songs: ?music.Client = if (plain or !l.app.choices().lock.music) null else music.Client.init(gpa, env, music.name) catch null;
     defer if (songs) |*c| c.deinit();
@@ -338,6 +349,18 @@ pub fn main(init: std.process.Init.Minimal) !void {
     try loop.run(&m);
 }
 
+/// Where the desktops are written down.
+fn dataFolders(env: sys.Environ, room: *[16][]const u8) []const []const u8 {
+    const words = env.get("XDG_DATA_DIRS") orelse "";
+    var it = std.mem.tokenizeScalar(u8, if (words.len > 0) words else "/usr/local/share:/usr/share", ':');
+    var n: usize = 0;
+    while (it.next()) |one| if (n < room.len and one[0] == '/') {
+        room[n] = one;
+        n += 1;
+    };
+    return room[0..n];
+}
+
 fn who() app_mod.Name {
     const one = std.c.getpwuid(linux.getuid()) orelse return .of("You");
     return state.nameOf(if (one.gecos) |g| std.mem.span(g) else "", if (one.name) |n| std.mem.span(n) else "You");
@@ -354,8 +377,10 @@ fn beside(env: sys.Environ, name: [:0]const u8) ?sys.Path {
 }
 
 test {
+    _ = people;
     _ = @import("lock/sky.zig");
     _ = @import("lock/minute.zig");
+    _ = @import("lock/shared.zig");
     _ = @import("lock/behind.zig");
     _ = @import("lock/tests.zig");
 }
