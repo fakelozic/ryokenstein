@@ -405,8 +405,8 @@ test "a window appears in the middle, with its own pixels, and goes away" {
     try testing.expectEqual(@as(u32, 0xff880808), d.at(31, 30));
     try testing.expectEqual(@as(u32, background), d.at(29, 30));
     try testing.expectEqual(@as(u32, background), d.at(70, 30));
-    // It is the active one, and leaves its four sides to us.
-    try testing.expectEqual(@as(usize, 5), a.last_states);
+    // It is the active one, and nothing lies beside it.
+    try testing.expectEqual(@as(usize, 1), a.last_states);
     try testing.expectEqual([2]i32{ 40, 20 }, a.last_size);
     try testing.expect(d.server.screen.pace.resting());
 

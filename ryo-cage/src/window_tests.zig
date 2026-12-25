@@ -129,7 +129,8 @@ test "the keys of KDE send a window to halves, quarters, everything and back" {
     press(&d, &.{ key.meta, key.backspace });
     try follow(&k, &d);
     try expectPlace(&k, 100, 90, 300, 200);
-    try testing.expectEqual(bit(S.activated) | square, k.app.states);
+    // Free again. An app that still thinks something lies beside it can't choose its own size.
+    try testing.expectEqual(bit(S.activated), k.app.states);
     // The app heard of the modifiers, and of nothing else.
     try testing.expect(std.mem.find(u8, k.hands.buf[0..k.hands.len], "down33") == null);
     try testing.expect(std.mem.find(u8, k.hands.buf[0..k.hands.len], "up33") == null);
@@ -276,7 +277,7 @@ test "the edge of a free window is ours, and what its app draws around it isn't 
     var k: Person = undefined;
     try k.init(&d, 200, 100, 300, 200, 0xff0000);
     defer k.deinit();
-    try testing.expectEqual(square, k.app.states & square);
+    try testing.expectEqual(0, k.app.states & square);
     // 20 around it are a shadow that the app still draws.
     try k.win.ack(&k.app);
     try p.xdg_surface.set_window_geometry(&k.app.conn, k.win.xdg, 20, 20, 260, 160);

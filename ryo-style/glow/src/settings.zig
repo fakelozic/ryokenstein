@@ -346,6 +346,7 @@ const Main = struct {
         if (m.apps_at) |at| if (now >= at) {
             m.apps_at = null;
             app.apps.load();
+            if (m.icons) |icons| icons.renew();
             s.defaults.stale();
             s.starts.ready = false;
             s.stir();

@@ -204,6 +204,15 @@ pub const Icons = struct {
         return .coming;
     }
 
+    /// Apps came or went: what had no icon is looked for again. What has one keeps it.
+    pub fn renew(s: *Icons) void {
+        var it = s.have.iterator();
+        while (it.next()) |e| if (e.value_ptr.done and e.value_ptr.image == null) {
+            s.have.removeByPtr(e.key_ptr);
+        };
+        @atomicStore(bool, &s.maker.stale, true, .release);
+    }
+
     /// Takes in what is done. True when something is.
     pub fn take(s: *Icons) bool {
         _ = s.maker.done.take();
@@ -225,6 +234,8 @@ const Maker = struct {
     wanted: std.ArrayList(Wanted) = .empty,
     made: std.ArrayList(Made) = .empty,
     quit: bool = false,
+    /// The folders may hold more than when they were read.
+    stale: bool = false,
     more: zui.os.sync.Bell,
     done: zui.os.sync.Bell,
 
@@ -233,7 +244,7 @@ const Maker = struct {
     own: theme.Own,
     cache: ?sys.Path,
     /// By the icon's own name: many files have the same.
-    known: std.StringHashMapUnmanaged(?Image) = .empty,
+    known: std.StringHashMapUnmanaged(Image) = .empty,
     count: u64 = 0,
 
     const Wanted = struct { key: []const u8, name: []const u8, px: u32, range: ?Range, turn: u32 };
@@ -265,6 +276,11 @@ const Maker = struct {
             while (true) {
                 if (@atomicLoad(bool, &m.quit, .acquire)) return;
                 const w = m.next() orelse break;
+                if (@atomicRmw(bool, &m.stale, .Xchg, false, .acq_rel)) {
+                    const bases = m.own.bases;
+                    m.own.deinit();
+                    m.own = .init(m.gpa, bases);
+                }
                 const image = m.named(w.name, w.px, w.range);
                 m.lock.lock();
                 m.made.append(m.gpa, .{ .key = w.key, .image = image }) catch {};
@@ -289,7 +305,7 @@ const Maker = struct {
         var buf: [4200]u8 = undefined;
         const key = keyOf(&buf, name, px, range) orelse return null;
         if (m.known.get(key)) |i| return i;
-        const i = m.make(name, px, range);
+        const i = m.make(name, px, range) orelse return null;
         const kept = m.arena.allocator().dupe(u8, key) catch return i;
         m.known.put(m.gpa, kept, i) catch {};
         return i;
@@ -405,4 +421,36 @@ test "an icon that grows is one drawing at all its sizes" {
     // Elsewhere each size has its own.
     try t.expect(std.mem.endsWith(u8, m.choose("lines", 128, null).?.path.slice(), "/128/apps/lines.svg"));
     try t.expectEqual(null, m.choose("gone", 48, range));
+}
+
+test "an app that comes later gets its icon, and one that has one keeps it" {
+    const t = std.testing;
+    var fx = try theme.Fixture.create("later");
+    defer fx.destroy();
+    var line: [2][300]u8 = undefined;
+    const block = [_:null]?[*:0]const u8{
+        (try std.fmt.bufPrintSentinel(&line[0], "XDG_DATA_HOME={s}", .{fx.root.slice()}, 0)).ptr,
+        (try std.fmt.bufPrintSentinel(&line[1], "XDG_DATA_DIRS={s}/none", .{fx.root.slice()}, 0)).ptr,
+    };
+    var s: Icons = try .init(t.allocator, .{ .block = &block });
+    defer s.deinit();
+    const wait = struct {
+        fn wait(i: *Icons, name: []const u8) Icons.Answer {
+            while (i.get(name, 48) == .coming) {
+                i.maker.done.wait() catch unreachable;
+                _ = i.take();
+            }
+            return i.get(name, 48);
+        }
+    }.wait;
+    try t.expect(wait(&s, "late") == .none);
+    try fx.file("icons/hicolor/index.theme", "[Icon Theme]\nName=Hicolor\nDirectories=48/apps\n[48/apps]\nSize=48\nType=Threshold\n");
+    try fx.file("icons/hicolor/48/apps/late.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\"><path fill=\"#f00\" d=\"M0 0h48v48H0z\"/></svg>");
+    // Nobody looks on their own.
+    try t.expect(wait(&s, "late") == .none);
+    s.renew();
+    const first = wait(&s, "late").image;
+    try t.expectEqual(0xffff0000, first.pixels[0]);
+    s.renew();
+    try t.expectEqual(first.id, s.get("late", 48).image.id);
 }

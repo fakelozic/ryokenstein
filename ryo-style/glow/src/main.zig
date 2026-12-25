@@ -280,6 +280,7 @@ const Main = struct {
         if (m.apps_at) |at| if (now >= at) {
             m.apps_at = null;
             app.apps.load();
+            if (app.icons) |icons| icons.renew();
             app.launcher.search(app);
         } else loop.wakeAt(at);
         if (came(loop, m.slots.icons) and app.icons.?.take()) app.stir();

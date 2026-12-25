@@ -40,6 +40,8 @@ pub const Apps = struct {
     gpa: std.mem.Allocator,
     arena: std.heap.ArenaAllocator,
     folders: []const []const u8,
+    /// Each folder's watch; -1 for one that isn't there. The system makes Flatpak's with the first app from there.
+    watches: []i32 = &.{},
     /// By name, for people. What isn't meant for a menu is at the end, after `shown`.
     all: []const App = &.{},
     shown: usize = 0,
@@ -49,15 +51,46 @@ pub const Apps = struct {
         var s: Apps = .{ .gpa = gpa, .arena = .init(gpa), .folders = &.{} };
         const folders = try foldersOf(gpa, env);
         s.folders = folders;
+        errdefer s.deinit();
+        s.watches = try gpa.alloc(i32, folders.len);
+        @memset(s.watches, -1);
         if (sys.check(linux.inotify_init1(linux.IN.NONBLOCK | linux.IN.CLOEXEC))) |fd| {
             s.fd = @intCast(fd);
-            for (folders) |f| {
-                const p = sys.Path.from(f) catch continue;
-                _ = linux.inotify_add_watch(s.fd, p.z(), linux.IN.MOVED_TO | linux.IN.MOVED_FROM | linux.IN.CLOSE_WRITE | linux.IN.DELETE | linux.IN.CREATE | linux.IN.ONLYDIR);
-            }
+            _ = s.follow();
         } else |_| {}
         s.load();
         return s;
+    }
+
+    fn watch(s: *const Apps, path: []const u8) i32 {
+        const in = linux.IN;
+        const at = sys.Path.from(path) catch return -1;
+        const w = sys.check(linux.inotify_add_watch(s.fd, at.z(), in.MOVED_TO | in.MOVED_FROM | in.CLOSE_WRITE | in.DELETE | in.CREATE | in.MOVE_SELF | in.ONLYDIR)) catch return -1;
+        return @intCast(w);
+    }
+
+    /// Watches every folder. For one that isn't there, the nearest above it that is, until it comes.
+    /// True: there is one that wasn't there before.
+    fn follow(s: *Apps) bool {
+        var new = false;
+        for (s.folders, s.watches) |f, *w| {
+            const had = w.*;
+            w.* = s.watch(f);
+            var nearest = f;
+            // Again after each step: the next one below may have come while we looked above it.
+            while (w.* < 0) {
+                var up = f;
+                while (std.fs.path.dirname(up)) |above| {
+                    up = above;
+                    if (s.watch(up) >= 0) break;
+                }
+                w.* = s.watch(f);
+                if (up.len == nearest.len) break;
+                nearest = up;
+            }
+            if (w.* >= 0 and w.* != had) new = true;
+        }
+        return new;
     }
 
     pub fn deinit(s: *Apps) void {
@@ -65,14 +98,30 @@ pub const Apps = struct {
         s.arena.deinit();
         for (s.folders) |f| s.gpa.free(f);
         s.gpa.free(s.folders);
+        s.gpa.free(s.watches);
     }
 
     /// Whether anything in the folders changed since the last time.
     pub fn stirred(s: *Apps) bool {
         var buf: [4096]u8 align(8) = undefined;
         var any = false;
-        while ((sys.read(s.fd, &buf) catch 0) > 0) any = true;
-        return any;
+        var heard = false;
+        while (true) {
+            const n = sys.read(s.fd, &buf) catch 0;
+            if (n == 0) break;
+            heard = true;
+            var i: usize = 0;
+            while (i < n) {
+                const e: *align(1) const linux.inotify_event = @ptrCast(&buf[i]);
+                i += @sizeOf(linux.inotify_event) + e.len;
+                // What happens above a missing folder is no news.
+                for (s.watches) |*w| if (w.* == e.wd or e.mask & linux.IN.Q_OVERFLOW != 0) {
+                    any = true;
+                    if (e.mask & linux.IN.IGNORED != 0) w.* = -1;
+                };
+            }
+        }
+        return heard and s.follow() or any;
     }
 
     /// Reads them all. What was handed out before is gone.
@@ -576,6 +625,40 @@ test "apps are read from their files, and windows find their app" {
     try testing.expect(s.stirred());
     s.load();
     try testing.expectEqualStrings("Other", s.find("b").?.name);
+}
+
+test "an app is found also when its folder comes later, as Flatpak's does" {
+    const dirs = zui.os.private_file.testing_dir;
+    const dir = try dirs.make("ryo-apps-later");
+    defer dirs.removeTree(dir.slice()) catch {};
+    const deep = try sys.Path.join(&.{ dir.slice(), "flatpak", "exports", "share", "applications" });
+    var line: [2][300]u8 = undefined;
+    const block = [_:null]?[*:0]const u8{
+        (try std.fmt.bufPrintSentinel(&line[0], "XDG_DATA_HOME={s}/own", .{dir.slice()}, 0)).ptr,
+        (try std.fmt.bufPrintSentinel(&line[1], "XDG_DATA_DIRS={s}/flatpak/exports/share", .{dir.slice()}, 0)).ptr,
+    };
+    var s: Apps = try .init(testing.allocator, .{ .block = &block });
+    defer s.deinit();
+    for (0..2) |_| {
+        // Something else beside it is no news.
+        try zui.os.private_file.replace((try sys.Path.join(&.{ dir.slice(), "other" })).slice(), "x");
+        try testing.expect(!s.stirred());
+        // Step by step, and then all at once.
+        try sys.makePath((try sys.Path.join(&.{ dir.slice(), "flatpak" })).slice(), 0o700);
+        try testing.expect(!s.stirred());
+        try sys.makePath(deep.slice(), 0o700);
+        try testing.expect(s.stirred());
+        try zui.os.private_file.replace((try sys.Path.join(&.{ deep.slice(), "org.x.Late.desktop" })).slice(), "[Desktop Entry]\nName=Late\nExec=l\n");
+        try testing.expect(s.stirred());
+        s.load();
+        try testing.expectEqualStrings("Late", s.find("org.x.Late").?.name);
+        // It goes with its last app, and may come back.
+        try dirs.removeTree((try sys.Path.join(&.{ dir.slice(), "flatpak" })).slice());
+        try testing.expect(s.stirred());
+        s.load();
+        try testing.expect(s.find("org.x.Late") == null);
+        _ = s.stirred();
+    }
 }
 
 test "a command that asks for its name again and again is refused" {

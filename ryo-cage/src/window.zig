@@ -421,7 +421,7 @@ pub const Window = struct {
         return w.surface.pick(x - @as(f64, @floatFromInt(at[0])), y - @as(f64, @floatFromInt(at[1])));
     }
 
-    /// Whether it has no frame of ours, but its edge is ours: the app was told to draw nothing around itself (`configure`).
+    /// Whether it has no frame of ours, but its edge is ours: what the app draws around itself isn't seen.
     fn bareEdge(w: *const Window) bool {
         if (w.kind != .window or w.bar() > 0) return false;
         return w.goal.mode == .tiled or (w.goal.mode == .normal and w.xwin == null);
@@ -484,11 +484,10 @@ pub const Window = struct {
 
         const S = p.xdg_toplevel.State;
         const version = if (conn.get(w.toplevel_id)) |o| o.version else 1;
-        // Round corners and shadows are ours. An app that rounds its own leaves holes in them: GNOME's are rounder than
-        // ours, and Firefox sometimes leaves a corner out. There is no word for that, but one that is told that
-        // something lies at all four sides of it draws none of its own. We see to it that the sides can be pulled then
-        // (`pickOurs`).
-        const square = mode == .tiled or (mode == .normal and !w.wants_frame);
+        // Only one that lies at something hears so. An app that hears it draws no shadow and square corners, but it also
+        // keeps the size it was told: GTK's then can't grow or shrink by themselves. A free one draws what it likes around
+        // itself, and we cut that off (`Scene`).
+        const square = mode == .tiled;
         const all = [_]struct { bool, u32, u32 }{
             .{ w.active, S.activated, 1 },
             .{ w.want.maximized, S.maximized, 1 },
