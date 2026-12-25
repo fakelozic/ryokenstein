@@ -188,26 +188,26 @@ fn known(id: []const u8, name: []const u8, icon: []const u8) Known {
 }
 pub const installed = [_]Known{
     known("org.kde.ark", "Ark", "ark"),
-    known("buzz", "Buzz", "buzz"),
+    known("tally", "Calculator", "tally"),
+    known("noon", "Clock", "noon"),
     known("org.kde.kate", "Editor with a long name", "kate"),
+    known("buzz", "Files", "buzz"),
     known("firefox", "Firefox", "firefox"),
     known("flat", "Flat Pack", "no-such-icon"),
-    known("folio", "Folio", "folio"),
+    known("lull", "Focus Sounds", "lull"),
     known("com.mitchellh.ghostty", "Ghostty", "com.mitchellh.ghostty"),
     known("gimp", "GIMP", "gimp"),
-    known("glance", "Glance", "glance"),
+    known("glance", "Image Viewer", "glance"),
     known("org.kde.konsole", "Konsole", "utilities-terminal"),
-    known("lull", "Lull", "lull"),
-    known("noon", "Noon", "noon"),
-    known("org.kde.okular", "Okular", "okular"),
     known("com.obsproject.Studio", "OBS Studio", "com.obsproject.Studio"),
-    known("scout", "Scout", "scout"),
+    known("org.kde.okular", "Okular", "okular"),
+    known("scout", "Search", "scout"),
     known("steam", "Steam", "steam"),
+    known("watchtower", "System Monitor", "watchtower"),
     known("systemsettings", "System Settings", "systemsettings"),
-    known("tally", "Tally", "tally"),
-    known("tape", "Tape", "tape"),
+    known("folio", "Text Editor", "folio"),
     known("vlc", "VLC media player", "vlc"),
-    known("watchtower", "Watchtower", "watchtower"),
+    known("tape", "Watch Later", "tape"),
     known("a1", "Weather", "weather-clear"),
     known("a2", "Work notes", "knotes"),
     known("a3", "Xournal", "xournalpp"),
@@ -1505,10 +1505,17 @@ test "the launcher: finding, keys, and closing one thing at a time" {
     try p.type_("st");
     try t.expectEqualStrings("steam", q.app.apps.all[l.found.items[0]].id);
     try t.expectEqualStrings("com.obsproject.Studio", q.app.apps.all[l.found.items[1]].id);
-    try t.expectEqual(5, l.found.items.len);
+    try t.expectEqual(6, l.found.items.len);
     // Then those that begin so by another word ("stone"), and last who has the letters only inside of one.
     try t.expectEqualStrings("folio", q.app.apps.all[l.found.items[2]].id);
-    try t.expectEqualStrings("systemsettings", q.app.apps.all[l.found.items[4]].id);
+    try t.expectEqualStrings("watchtower", q.app.apps.all[l.found.items[4]].id);
+    try t.expectEqualStrings("systemsettings", q.app.apps.all[l.found.items[5]].id);
+    // One of ours is found by the name that is seen and by its code name.
+    for ([_][]const u8{ "text ed", "folio", "st" }) |w| {
+        for (0..7) |_| try p.key(.backspace);
+        try p.type_(w);
+        try t.expectEqualStrings(if (w.len > 2) "folio" else "steam", q.app.apps.all[l.found.items[0]].id);
+    }
     try p.key(.enter);
     try q.asked(.raise, 5);
     try t.expectEqual(.none, q.app.open);
