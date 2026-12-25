@@ -435,8 +435,7 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
         }
         app.bar.sound = at + half;
         _ = opener(ui, app, "sound", d.sign(at), .sound);
-        const sign = s.sign();
-        kit.sign(ui, app, sign, at + half, mid, if (sign == .sound_off) p.dim else p.txt);
+        s.draw(ui, app, at + half, mid, p.txt, p.dim);
         at += d.step;
         _ = opener(ui, app, "net", d.sign(at), .internet);
         app.bar.net = at;

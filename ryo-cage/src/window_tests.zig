@@ -698,7 +698,8 @@ test "the keys follow the mouse after a moment, and a click on the window beside
     var d: Desk = try .init(testing.allocator, 400, 300, 120);
     defer d.deinit();
     const v = &d.server;
-    v.focus.follow_after = 300;
+    v.focus.follow_after = 240;
+    v.focus.follow_rest = 80;
     var a: Person = undefined;
     try a.init(&d, 0, 0, 100, 100, 0xff0000);
     defer a.deinit();
@@ -708,7 +709,7 @@ test "the keys follow the mouse after a moment, and a click on the window beside
     go(&d, 10, 50);
     d.turn();
     try testing.expect(v.in_use == windowOf(&b));
-    v.time += 299;
+    v.time += 79;
     d.turn();
     try testing.expect(v.in_use == windowOf(&b));
     try testing.expectEqual(@as(u32, 1), v.focus.due(v.time).?);
@@ -722,10 +723,13 @@ test "the keys follow the mouse after a moment, and a click on the window beside
     v.time += 1000;
     d.turn();
     try testing.expect(v.in_use == windowOf(&a));
-    // Only passing by is nothing.
-    go(&d, 120, 50);
-    v.time += 100;
-    d.turn();
+    // Only passing by is nothing: the mouse never rests there.
+    for (0..3) |i| {
+        go(&d, 110 + 10 * @as(f64, @floatFromInt(i)), 50);
+        v.time += 70;
+        d.turn();
+        try testing.expect(v.in_use == windowOf(&a));
+    }
     go(&d, 10, 50);
     v.time += 1000;
     d.turn();
@@ -734,6 +738,16 @@ test "the keys follow the mouse after a moment, and a click on the window beside
     up(&d, left);
     d.turn();
     try testing.expectEqual(@as(u32, 0xffff0000), d.at(75, 50));
+    // A hand that never rests gets there too, a little later.
+    const from = v.time;
+    var x: f64 = 110;
+    while (v.in_use == windowOf(&a)) : (v.time += 10) {
+        x = if (x == 110) 112 else 110;
+        go(&d, x, 50);
+        d.turn();
+        try testing.expect(v.time - from <= 250);
+    }
+    try testing.expect(v.time - from >= 240);
 }
 
 test "an app that hangs can be ended with a click" {

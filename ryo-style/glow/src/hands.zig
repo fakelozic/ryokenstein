@@ -41,7 +41,7 @@ pub fn secondary(app: *App, kind: Kind, x: f32, y: f32) void {
                 const on = app.toScreen(x, y);
                 return tray.menuOf(app, i, on[0], on[1]);
             };
-            if (app.open != .launcher or app.launcher.power) return;
+            if (app.open != .launcher or app.launcher.foot != .none) return;
             const name: Name = .of(app.launcher.under(app, x, y) orelse return);
             const at = app.toScreen(x, y);
             app.menuInLauncher(name.slice(), at[0], at[1]);
@@ -212,8 +212,8 @@ fn back(app: *App) void {
             return;
         };
         app.menu = null;
-    } else if (app.launcher.power) {
-        app.launcher.power = false;
+    } else if (app.launcher.foot != .none) {
+        app.launcher.foot = .none;
     } else if (app.open == .launcher and app.launcher.fold.open()) {
         app.launcher.fold.shut(app);
     } else app.close();

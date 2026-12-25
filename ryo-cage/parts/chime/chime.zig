@@ -1,7 +1,8 @@
 //! Plays one short sound: that a message came, how loud it is now. `ask` is how others ask for one, and they don't wait.
 //!
 //! It is started when somebody asks, and ends by itself when nobody did for a while. So without sounds nothing runs.
-//! The same sound never plays over itself: one asked for meanwhile plays once more after it. And none plays late.
+//! The same sound never plays over itself: one asked for meanwhile plays once more after it, or in its place when it is to
+//! be louder or quieter than the one that plays. And none plays late.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -39,7 +40,7 @@ pub fn ask(env: sys.Environ, what: Play) bool {
 }
 
 /// Between those who ask and what can play. `Player`: `play(n, what)` begins number n and says whether it did, `stop(n)`
-/// ends it, `over()` tells which ones ended, `fd` is readable when one did.
+/// ends it at once and says no more of it, `over()` tells which ones ended by themselves, `fd` is readable when one did.
 pub fn Part(comptime Player: type) type {
     return struct {
         const Self = @This();
@@ -88,27 +89,32 @@ pub fn Part(comptime Player: type) type {
             // A time that hasn't come yet is nobody's.
             if (at > now +| fresh or now -| at > fresh or !allowed(what)) return;
             const key = std.hash.Wyhash.hash(what.file.len, if (what.file.len > 0) what.file.slice() else what.name.slice());
-            for (&p.now) |*slot| if (slot.*) |*s| if (s.key == key) {
-                s.again = at;
-                return;
+            for (&p.now, 0..) |*slot, n| if (slot.*) |*s| if (s.key == key) {
+                if (s.what.loud == what.loud) {
+                    s.again = at;
+                    return;
+                }
+                p.player.stop(n);
+                return p.begin(n, key, what, now);
             };
-            for (&p.now, 0..) |*slot, n| if (slot.* == null) return p.begin(n, .{ .key = key, .what = what.*, .until = now + longest });
+            for (&p.now, 0..) |*slot, n| if (slot.* == null) return p.begin(n, key, what, now);
         }
-        fn begin(p: *Self, n: usize, it: Now) void {
+        fn begin(p: *Self, n: usize, key: u64, what: *const Play, now: u64) void {
+            const it: Now = .{ .key = key, .what = what.*, .until = now + if (what.long > 0) @min(longest, what.long * @as(u64, ms)) else longest };
             p.now[n] = if (p.player.play(n, &it.what)) it else null;
         }
         fn ended(p: *Self, n: usize, now: u64) void {
             const s = if (n < most) p.now[n] orelse return else return;
             p.now[n] = null;
             const at = s.again orelse return;
-            if (now -| at <= fresh) p.begin(n, .{ .key = s.key, .what = s.what, .until = now + longest });
+            if (now -| at <= fresh) p.begin(n, s.key, &s.what, now);
         }
     };
 }
 
 /// Apps send these: a name is no way to a file, and a file is one that lies on the disk.
 fn allowed(what: *const Play) bool {
-    if (std.mem.findScalar(u8, what.theme.slice(), '/') != null) return false;
+    if (what.loud == 0 or std.mem.findScalar(u8, what.theme.slice(), '/') != null) return false;
     if (what.file.len == 0) return what.name.len > 0 and std.mem.findScalar(u8, what.name.slice(), '/') == null;
     if (!std.fs.path.isAbsolute(what.file.slice())) return false;
     const path = sys.Path.from(what.file.slice()) catch return false;

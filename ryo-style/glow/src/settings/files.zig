@@ -365,6 +365,34 @@ pub fn zoneNow() Name {
     return .of(nameNow(buf[at + "zoneinfo/".len .. n]));
 }
 
+/// The program that turns it on and off, with sudo.
+pub const no_password = "/usr/lib/ryo/no-password";
+
+/// Whether the computer logs this person in by itself when it starts. Null: it has no login screen of ours.
+pub fn loginsItself(login: []const u8) ?bool {
+    if (linux.errno(linux.access(no_password, linux.X_OK)) != .SUCCESS) return null;
+    var buf: [4096]u8 = undefined;
+    return itself(zui.os.private_file.read("/etc/ryo/greetd.toml", &buf) catch return null, login);
+}
+fn itself(text: []const u8, login: []const u8) bool {
+    var ours = false;
+    var lines = std.mem.tokenizeScalar(u8, text, '\n');
+    while (lines.next()) |l| {
+        if (l[0] == '[') ours = std.mem.eql(u8, l, "[initial_session]");
+        if (!ours or !std.mem.startsWith(u8, l, "user = ")) continue;
+        return std.mem.eql(u8, std.mem.trim(u8, l["user = ".len..], "\" "), login);
+    }
+    return false;
+}
+
+test "who is logged in by the computer itself" {
+    const t = std.testing;
+    const before = "# ours\n[default_session]\ncommand = \"x\"\nuser = \"greeter\"\n";
+    try t.expect(!itself(before, "ann") and !itself(before, "greeter"));
+    const on = before ++ "\n[initial_session]\ncommand = \"/usr/lib/ryo/session\"\nuser = \"ann\"\n";
+    try t.expect(itself(on, "ann") and !itself(on, "sam") and !itself(on, "greeter") and !itself(on, "an"));
+}
+
 /// Towns that have another name now. The old ones are still found on many PCs, and in no list to choose from.
 const renamed = [_][2][]const u8{
     .{ "America/Godthab", "America/Nuuk" },

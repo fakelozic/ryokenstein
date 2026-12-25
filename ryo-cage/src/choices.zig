@@ -56,8 +56,8 @@ pub const Choices = struct {
     pub const Wall = struct {
         /// One we paint, or a file: "ryo:" and its name for a photo that comes with RyOS, "own:" for
         /// one of the person's own.
+        /// "#336698": that colour.
         name: []const u8 = "afterglow",
-        plain: u24 = 0x222634,
     };
 
     pub const Mouse = struct {
@@ -105,6 +105,10 @@ pub const Choices = struct {
         clipboard: []const u8 = "Super + V",
         lock: []const u8 = "Super + L",
         capture: []const u8 = "Super + Shift + S",
+        close: []const u8 = "Super + Shift + Q",
+        fullscreen: []const u8 = "Super + Shift + F",
+        maximize: []const u8 = "Super + F",
+        minimize: []const u8 = "Super + Page Down",
     };
 
     /// In minutes that nobody was there. 0: never.
@@ -210,7 +214,7 @@ pub const Choices = struct {
             .scheme = switch (c.color) {
                 inline else => |s| @field(@FieldType(walls.Look, "scheme"), @tagName(s)),
             },
-            .plain = c.wall.plain,
+            .plain = walls.solid(c.wall.name) orelse 0,
         } };
         for ([_]struct { []const u8, Folder }{ .{ "own:", .own }, .{ "ryo:", .ours } }) |m| {
             if (std.mem.startsWith(u8, c.wall.name, m[0])) w.fileNamed(m[1], c.wall.name[m[0].len..]);
@@ -323,6 +327,7 @@ test "a wallpaper is painted, a photo of ours, or the person's own" {
     for ([_]struct { []const u8, walls.Name, Folder, []const u8 }{
         .{ "dawn", .dawn, .own, "" },
         .{ "gone", .afterglow, .own, "" },
+        .{ "#336698", .plain, .own, "" },
         .{ "own:a.png", .afterglow, .own, "a.png" },
         .{ "ryo:02-landscape-Blue hour.png", .afterglow, .ours, "02-landscape-Blue hour.png" },
         .{ "ryo:../a.png", .afterglow, .ours, "" },
@@ -332,5 +337,6 @@ test "a wallpaper is painted, a photo of ours, or the person's own" {
         try t.expectEqual(x[2], w.from);
         try t.expectEqualStrings(x[3], std.mem.sliceTo(&w.file, 0));
         try t.expect(w.look.light and w.look.scheme == .mint);
+        try t.expectEqual(@as(u24, if (w.name == .plain) 0x336698 else 0), w.look.plain);
     }
 }

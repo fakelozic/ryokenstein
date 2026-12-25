@@ -147,6 +147,36 @@ pub fn signWith(ui: *Ui, app: *App, name: Sign, x: f32, y: f32, ink: Color, blue
     const side = @as(f32, @floatFromInt(image.width)) / ui.info.scale.factor();
     ui.list.image(.{ .rect = .{ .x = onPixel(ui, x - side / 2), .y = onPixel(ui, y - side / 2), .w = side, .h = side }, .image = image }) catch |e| ui.fail(e);
 }
+/// How loud a speaker is, in the waves of its sign: none, and a cross, when nothing is heard.
+pub fn wavesOf(volume: u16, muted: bool) u2 {
+    return if (muted or volume == 0) 0 else if (volume <= 33) 1 else if (volume <= 66) 2 else 3;
+}
+/// A speaker that changes softly from one loudness to the next: how much is seen of its cross and of each wave.
+pub const Speaker = struct {
+    /// Which one it is of.
+    of: u64 = 0,
+    seen: [4]Track = @splat(.{}),
+};
+/// `s`: null for one that changes at once. `off`: its ink while nothing is heard.
+pub fn speaker(ui: *Ui, app: *App, s: ?*Speaker, of: u64, waves: u2, x: f32, y: f32, ink: Color, off: Color) void {
+    const now = if (s) |q| q.of == of +% 1 else false;
+    if (s) |q| q.of = of +% 1;
+    var shares: [4]f32 = undefined;
+    for (&shares, 0..) |*a, i| {
+        const target: f32 = @floatFromInt(@intFromBool(if (i == 0) waves == 0 else waves >= i));
+        if (s) |q| {
+            if (!now) q.seen[i].jump(target) catch {};
+            a.* = app.slideIn(ui, &q.seen[i], target, 1);
+        } else a.* = target;
+    }
+    const gone = shares[0];
+    signAt(ui, app, .speaker, x, y, usual, ink.fade(1 - gone), app.pal.cool);
+    signAt(ui, app, .speaker, x, y, usual, off.fade(gone), app.pal.cool);
+    signAt(ui, app, .silent, x, y, usual, off.fade(gone), app.pal.cool);
+    // Those it is too quiet for stay faint, so it is as large at any volume.
+    for ([_]Sign{ .wave_near, .wave_middle, .wave_far }, shares[1..]) |n, a| signAt(ui, app, n, x, y, usual, ink.fade((0.28 + 0.72 * a) * (1 - gone)), app.pal.cool);
+}
+const usual = 20;
 pub fn sign(ui: *Ui, app: *App, name: Sign, x: f32, y: f32, ink: Color) void {
     signWith(ui, app, name, x, y, ink, app.pal.cool);
 }
@@ -165,10 +195,14 @@ pub fn icon(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y
 }
 /// The picture made for `made`, drawn as large as `size`: while it grows or shrinks, one picture does for all of it.
 pub fn iconAs(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y: f32, made: f32, size: f32, opacity: f32) void {
+    iconOf(ui, app, picture, name, x, y, made, size, opacity, null);
+}
+/// The same drawing at every size in this range.
+pub fn iconOf(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y: f32, made: f32, size: f32, opacity: f32, range: ?@import("pictures").icons.Range) void {
     if (size < 0.5) return;
     const scale = ui.info.scale.factor();
     const px: u32 = @intFromFloat(@round(made * scale));
-    if (app.icons) |icons| switch (icons.get(picture, px)) {
+    if (app.icons) |icons| switch (icons.getOf(picture, px, range)) {
         // It comes with one of the next pictures.
         .coming => return,
         .none => {},
@@ -232,12 +266,17 @@ pub fn small(ui: *Ui, app: *App, name: []const u8, which: Sign, x: f32, mid: f32
     return smallN(ui, app, name, 0, which, x, mid, ink);
 }
 pub fn smallN(ui: *Ui, app: *App, name: []const u8, n: u64, which: Sign, x: f32, mid: f32, ink: ?Color) bool {
+    const p = spot(ui, app, name, n, x, mid);
+    sign(ui, app, which, x + 14, mid, ink orelse if (p.over) app.pal.ink else app.pal.sub);
+    return p.hit;
+}
+/// The place of a small button, without its sign.
+pub fn spot(ui: *Ui, app: *App, name: []const u8, n: u64, x: f32, mid: f32) @typeInfo(@TypeOf(press)).@"fn".return_type.? {
     const r: Rect = .{ .x = x, .y = mid - 14, .w = 28, .h = 28 };
     const p = if (n == 0) press(ui, name, r) else pressN(ui, name, n, seen(app, r));
     elementN(ui, name, n);
     if (p.over or p.down) plate(ui, r, app.pal.on);
-    sign(ui, app, which, x + 14, mid, ink orelse if (p.over) app.pal.ink else app.pal.sub);
-    return p.hit;
+    return p;
 }
 
 /// Leads to a page of the Settings, if there are Settings.

@@ -36,6 +36,7 @@ const parts = [_]Part{
     .{ .name = "part", .uses = &.{ "line", "start" }, .bench = false },
     .{ .name = "password", .needs = &.{"pam"}, .bench = false },
     .{ .name = "greet", .uses = &.{"password"}, .bench = false },
+    .{ .name = "passwd", .uses = &.{"password"}, .bench = false },
 };
 
 pub fn build(b: *std.Build) void {

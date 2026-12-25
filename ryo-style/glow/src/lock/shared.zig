@@ -32,7 +32,7 @@ fn told(p: *const Prefs) Prefs {
         .me = p.me,
         .panel = .{ .twelve = p.panel.twelve },
         // The lock screen's own, if it has one.
-        .wall = .{ .name = if (p.lock.wall.len > 0) p.lock.wall else p.wall.name, .plain = p.wall.plain },
+        .wall = .{ .name = if (p.lock.wall.len > 0) p.lock.wall else p.wall.name },
         .mouse = p.mouse,
         .touchpad = p.touchpad,
         .keyboard = p.keyboard,

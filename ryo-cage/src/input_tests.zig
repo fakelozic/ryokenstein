@@ -36,6 +36,9 @@ pub const Hands = struct {
     press: u32 = 0,
     /// What can be pasted, or 0.
     offer: u32 = 0,
+    /// What is dragged over it.
+    dragged: u32 = 0,
+    dragged_at: u32 = 0,
     /// The same for the marked text.
     marked: u32 = 0,
     keymap: ?struct { fd: sys.fd_t, size: u32 } = null,
@@ -109,14 +112,25 @@ pub const Hands = struct {
             .repeat_info => |x| h.say("repeat{d}/{d}", .{ x.rate, x.delay }),
         };
         if (try m.as(p.wl_data_device)) |e| switch (e) {
-            .data_offer => |x| h.offer = x.id,
+            .data_offer => {},
             .selection => |x| {
                 h.offer = x.id;
                 h.say("paste{s}", .{if (x.id == 0) "-nothing" else ""});
             },
-            else => h.say("drag", .{}),
+            .enter => |x| {
+                h.dragged = x.id;
+                h.dragged_at = x.serial;
+                h.say("over{d}:{d},{d}{s}", .{ x.surface, x.x.toFloat(), x.y.toFloat(), if (x.id == 0) "-alone" else "" });
+            },
+            .leave => h.say("gone", .{}),
+            .motion => |x| h.say("at:{d},{d}", .{ x.x.toFloat(), x.y.toFloat() }),
+            .drop => h.say("drop", .{}),
         };
-        if (try m.as(p.wl_data_offer)) |e| if (e == .offer) h.say("{s}", .{e.offer.mime_type});
+        if (try m.as(p.wl_data_offer)) |e| switch (e) {
+            .offer => |x| h.say("{s}", .{x.mime_type}),
+            .source_actions => |x| h.say("can{d}", .{x.source_actions}),
+            .action => |x| h.say("does{d}", .{x.dnd_action}),
+        };
         if (try m.as(p.wl_data_source)) |e| switch (e) {
             .send => |x| {
                 h.say("send-{s}", .{x.mime_type});
@@ -124,7 +138,10 @@ pub const Hands = struct {
                 sys.close(@backingInt(x.fd));
             },
             .cancelled => h.say("cancelled", .{}),
-            else => {},
+            .target => |x| h.say("target-{s}", .{x.mime_type}),
+            .dnd_drop_performed => h.say("dropped", .{}),
+            .dnd_finished => h.say("finished", .{}),
+            .action => |x| h.say("will{d}", .{x.dnd_action}),
         };
         if (try m.as(more.zwp_primary_selection_device_v1)) |e| switch (e) {
             .data_offer => |x| h.marked = x.offer,
@@ -523,14 +540,14 @@ pub fn copy(k: *Person) !u32 {
 }
 
 /// Asks for what can be pasted. The other end of the pipe.
-fn paste(k: *Person, offer: u32, kind: []const u8) !sys.fd_t {
+pub fn paste(k: *Person, offer: u32, kind: []const u8) !sys.fd_t {
     var ends: [2]sys.fd_t = undefined;
     _ = try sys.check(std.os.linux.pipe2(&ends, .{ .CLOEXEC = true, .NONBLOCK = true }));
     try p.wl_data_offer.receive(&k.app.conn, offer, kind, @fromBackingInt(ends[1]));
     return ends[0];
 }
 
-fn expectRead(fd: sys.fd_t, want: []const u8) !void {
+pub fn expectRead(fd: sys.fd_t, want: []const u8) !void {
     defer sys.close(fd);
     var buf: [64]u8 = undefined;
     try testing.expectEqualStrings(want, buf[0..try sys.read(fd, &buf)]);
@@ -582,7 +599,7 @@ test "copy in one app, paste in another, and only in the one in use" {
     try expectRead(unknown, "");
     try expectRead(behind, "");
     try p.wl_data_offer.destroy(&b.app.conn, stale);
-    // Dragging to other apps isn't there yet: called off at once.
+    // Nobody drags with a button that is up again.
     const drag = try p.wl_data_device_manager.create_data_source(&a.app.conn, a.hands.manager);
     try p.wl_data_device.start_drag(&a.app.conn, a.hands.device, drag, a.win.surface, 0, a.hands.press);
     try a.hands.expect(&d, "cancelled", .{});

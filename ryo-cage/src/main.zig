@@ -622,6 +622,7 @@ test {
     _ = @import("x11.zig");
     _ = @import("x11_wm.zig");
     _ = @import("x11_share.zig");
+    _ = @import("haul_tests.zig");
     _ = @import("x11_host.zig");
     _ = @import("x11_tests.zig");
     _ = @import("last_test.zig");

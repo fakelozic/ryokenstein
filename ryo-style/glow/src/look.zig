@@ -151,7 +151,7 @@ pub const Pal = struct {
             .edge = over(0xffffff, 0x1f),
             .glass = .rgba(31, 34, 47, 0.64),
             .film = .{ .blur = 110, .saturation = 2, .brightness = 0.75, .most = 0.25 },
-            .bar_tint = 0.58,
+            .bar_tint = 0.7,
             .light_blue = .rgba(56, 75, 255, 1),
             .light_deep = .rgba(18, 13, 70, 1),
             .light_warm = .rgba(255, 84, 30, 1),

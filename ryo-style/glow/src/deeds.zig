@@ -62,6 +62,7 @@ pub const Deed = union(enum) {
                 .keys => "layout",
                 .shortcuts => "hotkeys keybindings",
                 .mouse => "pointer scroll",
+                .users => "account password picture person login",
                 .time => "date clock timezone",
                 .info => "version system device name",
             },

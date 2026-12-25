@@ -32,6 +32,7 @@ const Rect = @import("region.zig").Rect;
 const shortcuts = @import("shortcuts.zig");
 const Ours = server_mod.Ours;
 const trim = @import("trim.zig");
+const Haul = @import("haul.zig").Haul;
 
 /// A surface under the mouse, and where on it, in its units.
 pub const Hit = struct { surface: *Surface, x: f64, y: f64 };
@@ -96,8 +97,12 @@ const Walk = struct {
     /// Nothing is shown before then: a quick change of windows needs no picture.
     show_at: u32,
     shown: bool = false,
+    /// Where the mouse was when a key moved on. It chooses once a hand moves it from there.
+    rest: [2]f64 = .{ 0, 0 },
 
     const most = 64;
+    /// A hand that only lies on the mouse moves it less than this.
+    const still = 3;
 };
 
 /// The keys for pasting that a window is to get.
@@ -177,9 +182,13 @@ pub const Focus = struct {
     /// Open menus that asked to be alone, the newest last.
     menus: std.ArrayList(*Window) = .empty,
     drag: ?Drag = null,
+    /// Something an app gives to another one, in the hand.
+    haul: ?Haul = null,
     walking: ?Walk = null,
     /// The keys follow the mouse from window to window, a little later. Null: only a click counts.
-    follow_after: ?u32 = 300,
+    follow_after: ?u32 = 240,
+    /// Sooner when the mouse rests that long: then it isn't only on its way across.
+    follow_rest: u32 = 80,
     /// A second click within so many milliseconds is a double one.
     double_after: u32 = 400,
     /// A key that is held repeats so many times a second, after so many milliseconds.
@@ -189,7 +198,7 @@ pub const Focus = struct {
     /// The keys that are ours.
     own: shortcuts.Own = .{},
     /// The window that gets the keys if the mouse is still on it then, in milliseconds.
-    follow: ?struct { window: *Window, at: u32 } = null,
+    follow: ?struct { window: *Window, at: u32, last: u32 } = null,
     /// A window that is pulled is asked for its next size then, if its app stays silent.
     ask_again: ?u32 = null,
     /// The next click ends an app.
@@ -198,6 +207,8 @@ pub const Focus = struct {
     pasting: ?Pasting = null,
     /// The last press an app heard of: what it may answer with a menu or a copy.
     press: struct { serial: u32 = 0, client: ?*Client = null } = .{},
+    /// The last button an app heard go down: what it may start to drag something with.
+    click: struct { serial: u32 = 0, client: ?*Client = null, code: u32 = 0 } = .{},
 
     const max_down = 32;
 
@@ -219,9 +230,12 @@ pub const Focus = struct {
     pub fn aim(f: *Focus, v: *Server, time: u32) void {
         const at = v.pointerUnits();
         if (f.drag != null) return f.dragTo(v);
+        if (f.haul) |*h| return h.aim(v, time);
         if (f.killing or f.walking != null) {
             f.setOurs(v, null);
-            return f.leave(v);
+            f.leave(v);
+            if (f.choosing() != null) f.setCursor(v, .{ .kind = if (v.scene.cards.pick(at[0], at[1]) != null) .hand else .arrow });
+            return;
         }
         if (v.capture.dragging()) return v.capture.moved(v, false);
         if (f.pressing != null) return f.setOurs(v, f.oursAt(v, at));
@@ -282,6 +296,7 @@ pub const Focus = struct {
 
     /// The hand moved the mouse: the window under it may get the keys soon.
     pub fn hover(f: *Focus, v: *Server) void {
+        if (f.walking) |*w| if (w.shown) pointed(v, w);
         const after = f.follow_after orelse return;
         const w = f.window() orelse {
             f.follow = null;
@@ -291,8 +306,9 @@ pub const Focus = struct {
             f.follow = null;
             return;
         }
-        if (f.follow) |to| if (to.window == w) return;
-        f.follow = .{ .window = w, .at = v.time +% after };
+        const last = if (f.follow) |to| if (to.window == w) to.last else null else null;
+        const end = last orelse v.time +% after;
+        f.follow = .{ .window = w, .at = v.time +% @min(f.follow_rest, until(end, v.time)), .last = end };
     }
 
     /// How long until something is due that nobody will tell us about, in milliseconds.
@@ -319,6 +335,8 @@ pub const Focus = struct {
         f.ask_again = null;
         if (f.walking) |*w| if (!w.shown and until(w.show_at, v.time) == 0) {
             w.shown = true;
+            // What the mouse showed belongs to the window below.
+            f.setCursor(v, .{ .kind = .arrow });
             v.changed();
         };
         const to = f.follow orelse return;
@@ -411,6 +429,25 @@ pub const Focus = struct {
         return h;
     }
 
+    /// Which button went down on this app then, if it still is, and nothing else hangs at the mouse.
+    pub fn pressedOn(f: *const Focus, c: *const Client, serial: u32) ?u32 {
+        if (f.haul != null or f.drag != null or f.click.client != c or f.click.serial != serial) return null;
+        for (f.buttons[0..f.button_count]) |b| if (b.code == f.click.code and b.sent) return b.code;
+        return null;
+    }
+
+    /// The mouse is ours: what is under it hears no more of it, nor of the button that is down.
+    pub fn takeMouse(f: *Focus, v: *Server) void {
+        f.leave(v);
+        f.setOurs(v, null);
+        f.follow = null;
+    }
+
+    /// What an app dragged, or copied, is gone.
+    pub fn sourceGone(f: *Focus, v: *Server, s: *const @import("share.zig").Source) void {
+        if (f.haul) |h| if (h.source == s) Haul.end(v);
+    }
+
     fn stay(f: *Focus, x: f64, y: f64, time: u32) void {
         if (x == f.spot[0] and y == f.spot[1]) return;
         f.spot = .{ x, y };
@@ -442,6 +479,7 @@ pub const Focus = struct {
             f.button_count -= 1;
             f.buttons[i] = f.buttons[f.button_count];
             if (sent) f.sendButton(v, time, code, p.wl_pointer.ButtonState.released);
+            if (f.haul) |h| if (h.button == code) Haul.drop(v);
             if (f.button_count == 0) {
                 v.capture.release(v);
                 f.endDrag(v);
@@ -540,7 +578,10 @@ pub const Focus = struct {
     fn sendButton(f: *Focus, v: *Server, time: u32, code: u32, state: u32) void {
         const s = f.under orelse return;
         const serial = v.nextSerial();
-        if (state == p.wl_pointer.ButtonState.pressed) f.press = .{ .serial = serial, .client = s.client };
+        if (state == p.wl_pointer.ButtonState.pressed) {
+            f.press = .{ .serial = serial, .client = s.client };
+            f.click = .{ .serial = serial, .client = s.client, .code = code };
+        }
         f.toPointers(.{ .button = .{ .serial = serial, .time = time, .button = code, .state = state } });
         f.frame();
     }
@@ -710,6 +751,7 @@ pub const Focus = struct {
         };
         if (!changed) return;
         f.mods = f.keyboard.mods();
+        if (f.haul) |*h| h.press(v, f.heldMods());
         // Shift may still be down from the keys that began it: only a new press counts.
         if (v.capture.on) if (!f.heldMods().shift) v.capture.look(v, false) else if (pressed and (plain == shift_left or plain == shift_right)) v.capture.look(v, true);
         if (f.keys_on) |s| for (s.client.keyboards.items) |id| f.sendMods(v, s.client, id);
@@ -734,6 +776,10 @@ pub const Focus = struct {
             return true;
         }
         if (s == shortcuts.escape) {
+            if (f.haul != null) {
+                Haul.end(v);
+                return true;
+            }
             if (f.drag != null) {
                 f.cancelDrag(v);
                 return true;
@@ -778,7 +824,7 @@ pub const Focus = struct {
         return if (f.keys_on) |s| s.all_keys_id != 0 else false;
     }
 
-    fn heldMods(f: *const Focus) shortcuts.Mods {
+    pub fn heldMods(f: *const Focus) shortcuts.Mods {
         const bits = f.mods.down | f.mods.latched;
         return .{ .shift = bits & 1 != 0, .ctrl = bits & 4 != 0, .alt = bits & 8 != 0, .meta = bits & 64 != 0 };
     }
@@ -869,7 +915,19 @@ pub const Focus = struct {
         }
         const w = &f.walking.?;
         w.at = if (back) (w.at + w.count - 1) % w.count else (w.at + 1) % w.count;
+        w.rest = v.pointerUnits();
         f.walked(v);
+    }
+    /// The one under the mouse is the one now, and the keys go on from there.
+    fn pointed(v: *Server, w: *Walk) void {
+        const at = v.pointerUnits();
+        if (@abs(at[0] - w.rest[0]) + @abs(at[1] - w.rest[1]) < Walk.still) return;
+        // From here on every step counts.
+        w.rest = .{ -1e6, -1e6 };
+        const i = v.scene.cards.pick(at[0], at[1]) orelse return;
+        if (i == w.at or i >= w.count) return;
+        w.at = i;
+        v.changed();
     }
 
     /// The windows to choose from, once they are to be seen.
@@ -892,6 +950,7 @@ pub const Focus = struct {
     fn endWalk(f: *Focus, v: *Server, take: bool) void {
         const w = f.walking orelse return;
         f.walking = null;
+        if (w.shown) f.setCursor(v, .{ .kind = .arrow });
         v.changed();
         if (take) v.raise(w.windows[w.at]);
     }
@@ -1014,6 +1073,7 @@ pub const Focus = struct {
         v.capture.end(v);
         v.capture.drop();
         f.cancelDrag(v);
+        Haul.end(v);
         f.endWalk(v, false);
         f.killing = false;
         f.ask_again = null;
@@ -1027,6 +1087,7 @@ pub const Focus = struct {
 
     /// Everything is in the picture now, so open menus can go. The apps lose the mouse and the keys.
     pub fn captureBegan(f: *Focus, v: *Server) void {
+        Haul.end(v);
         f.closeMenus(v);
         f.tap = null;
         f.follow = null;
@@ -1238,6 +1299,7 @@ pub const Focus = struct {
             for (f.buttons[0..f.button_count]) |*b| b.sent = false;
         }
         if (f.keys_on == s) f.keys_on = null;
+        if (f.haul) |*h| h.forget(v, s);
         if (f.cursor == .surface and f.cursor.surface.surface == s) f.setCursor(v, .{ .kind = .arrow });
     }
 
@@ -1263,8 +1325,10 @@ pub const Focus = struct {
         if (f.walking != null) f.walkWithout(w);
     }
 
-    pub fn forgetClient(f: *Focus, c: *const Client) void {
+    pub fn forgetClient(f: *Focus, v: *Server, c: *const Client) void {
         if (f.press.client == c) f.press.client = null;
+        if (f.click.client == c) f.click.client = null;
+        if (f.haul) |h| if (h.from == c) Haul.end(v);
     }
 
     /// Another text screen is shown: nobody tells us when keys and buttons go up.

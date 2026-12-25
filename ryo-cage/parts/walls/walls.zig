@@ -28,10 +28,37 @@ pub const Name = enum {
             .plain => "Solid colour",
         };
     }
+    /// Null: a file. A colour is `plain`, and which one `solid` tells.
     pub fn of(words: []const u8) ?Name {
-        return std.meta.stringToEnum(Name, words);
+        if (solid(words) != null) return .plain;
+        const name = std.meta.stringToEnum(Name, words) orelse return null;
+        return if (name == .plain) null else name;
     }
 };
+
+/// The solid colours that Settings shows, as they are called in the choices. Any other can be chosen too.
+pub const solids = [_]struct { []const u8, []const u8 }{
+    .{ "#336698", "Haiku blue" },
+    .{ "#222634", "Ink" },
+    .{ "#0c0d13", "Night" },
+    .{ "#2b3a67", "Navy" },
+    .{ "#1f4d43", "Forest" },
+    .{ "#5a2a3c", "Wine" },
+    .{ "#6b4a2b", "Walnut" },
+    .{ "#8d93a6", "Slate" },
+    .{ "#e4e7f0", "Mist" },
+};
+/// "#336698": that colour.
+pub fn solid(words: []const u8) ?u24 {
+    if (words.len != 7 or words[0] != '#') return null;
+    for (words[1..]) |c| if (!std.ascii.isHex(c)) return null;
+    return std.fmt.parseInt(u24, words[1..], 16) catch null;
+}
+/// What a colour is called for people.
+pub fn solidTitle(words: []const u8) []const u8 {
+    for (solids) |one| if (std.ascii.eqlIgnoreCase(one[0], words)) return one[1];
+    return words;
+}
 
 pub const Look = struct {
     light: bool = false,
@@ -430,6 +457,16 @@ test "every one is solid at any width, and each design has its own" {
             if (name != .deep) try t.expect(seen[0] != seen[3]);
         }
     };
+}
+
+test "a colour is called by its number" {
+    for (solids) |one| {
+        try t.expectEqual(Name.plain, Name.of(one[0]).?);
+        try t.expectEqualStrings(one[1], solidTitle(one[0]));
+    }
+    try t.expectEqual(@as(u24, 0x336698), solid("#336698").?);
+    try t.expectEqualStrings("#12ab9F", solidTitle("#12ab9F"));
+    for ([_][]const u8{ "plain", "#12345", "#1234567", "#12_456", "#+12345", "336698x", "" }) |no| try t.expectEqual(null, Name.of(no));
 }
 
 test "colours lie where the design has them" {

@@ -302,7 +302,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         l.name = if (all.person()) |p| p.name else .of("Nobody can log in");
         l.wear(true);
     } else l.name = who();
-    l.asker = beside(env, if (login) "ryo-greet" else "ryo-password");
+    l.asker = @import("job.zig").ours(env, if (login) "ryo-greet" else "ryo-password");
     var fonts: text.Fonts = .{};
     // Without the person's fonts there are zui's own: it must never be a reason not to get in.
     if (fonts_mod.desktop(&fonts, env, &l.app.choices().text)) |_| {} else |_| fonts = fonts_mod.own();
@@ -364,16 +364,6 @@ fn dataFolders(env: sys.Environ, room: *[16][]const u8) []const []const u8 {
 fn who() app_mod.Name {
     const one = std.c.getpwuid(linux.getuid()) orelse return .of("You");
     return state.nameOf(if (one.gecos) |g| std.mem.span(g) else "", if (one.name) |n| std.mem.span(n) else "You");
-}
-
-/// Another program of ours: beside this one, or where programs are.
-fn beside(env: sys.Environ, name: [:0]const u8) ?sys.Path {
-    var buf: [4096]u8 = undefined;
-    const got = linux.readlink("/proc/self/exe", &buf, buf.len);
-    if (linux.errno(got) == .SUCCESS) if (std.fs.path.dirname(buf[0..got])) |dir| if (sys.Path.join(&.{ dir, name })) |p| {
-        if (linux.errno(linux.access(p.z(), linux.X_OK)) == .SUCCESS) return p;
-    } else |_| {};
-    return zui.os.spawn.onPath(env, name);
 }
 
 test {

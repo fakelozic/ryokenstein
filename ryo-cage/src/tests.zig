@@ -1113,6 +1113,11 @@ fn sensible(c: *Client, o: @import("wire.zig").Object, name: []const u8, body: [
         if (is(name, "add")) return o.data.params.planes.count == 0 and !o.data.params.used;
         if (!is(name, "destroy")) return o.data.params.planes.count == 1 and !o.data.params.used;
     }
+    if (is(name, "set_actions")) return std.mem.readInt(u32, body[0..4], .little) & ~@as(u32, 7) == 0;
+    if (is(name, "start_drag")) {
+        const s = Of.surface(c, body, 2) orelse return true;
+        return s.xdg_id == 0 and s.window == null and (s.role == .none or s.role == .icon);
+    }
     if (o.interface == &more.ext_data_control_source_v1.interface and is(name, "offer")) return !o.data.source.used;
     if (o.interface == &more.ext_data_control_device_v1.interface and is(name, "set_selection")) return !(c.conn.get(std.mem.readInt(u32, body[0..4], .little)) orelse return true).data.source.used;
     if (is(name, "export_toplevel") or is(name, "set_parent_of")) {

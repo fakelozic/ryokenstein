@@ -11,7 +11,9 @@ const Rect = zui.draw.Rect;
 const put = kit.put;
 const style = kit.style;
 
-const row = 32;
+/// Small and calm: there is little to read, and the hand is already here.
+pub const row = 24;
+pub const words = 13;
 
 /// So wide at most, when an app names its rows.
 const widest = 420;
@@ -52,24 +54,24 @@ fn rowOf(app: *const App, m: *const app_mod.Menu, i: usize) ?Row {
 fn indent(app: *const App, m: *const app_mod.Menu) f32 {
     if (m.tray == 0) return 0;
     var i: usize = 0;
-    while (rowOf(app, m, i)) |q| : (i += 1) if (q.picture != null or q.icon.len > 0 or q.back) return 26;
+    while (rowOf(app, m, i)) |q| : (i += 1) if (q.picture != null or q.icon.len > 0 or q.back) return 24;
     return 0;
 }
 
-/// 4 around, 2 between, and 9 for a line. A long one of an app is cut at the screen's height, and moves.
+/// 4 around, 2 between, and 7 for a line. A long one of an app is cut at the screen's height, and moves.
 pub fn sizeOf(app: *const App, fonts: *const zui.text.Fonts, m: *const app_mod.Menu) [2]f32 {
-    var w: f32 = 160;
+    var w: f32 = 128;
     const in = indent(app, m);
     var i: usize = 0;
     while (rowOf(app, m, i)) |q| : (i += 1) {
-        w = @max(w, @min(widest, @ceil(kit.measure(fonts, style(if (q.back) .medium else .text, 14), q.words)) + 24 + 8 + in + if (q.more) @as(f32, 24) else 0));
+        w = @max(w, @min(widest, @ceil(kit.measure(fonts, style(if (q.back) .medium else .text, words), q.words)) + 24 + 8 + in + if (q.more) @as(f32, 20) else 0));
     }
     return .{ w, @min(app.screen[1] - app.high() - 16, high(app, m)) };
 }
 fn high(app: *const App, m: *const app_mod.Menu) f32 {
     var h: f32 = 8 - 2;
     var i: usize = 0;
-    while (rowOf(app, m, i)) |q| : (i += 1) h += row + 2 + if (q.line) @as(f32, 9) else 0;
+    while (rowOf(app, m, i)) |q| : (i += 1) h += row + 2 + if (q.line) @as(f32, 7) else 0;
     return h;
 }
 
@@ -100,8 +102,8 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     var n: usize = 0;
     while (rowOf(app, m, n)) |i| : (n += 1) {
         if (i.line) {
-            kit.level(ui, r.x + 16, y + 3, r.w - 32, p.hair);
-            y += 9;
+            kit.level(ui, r.x + 16, y + 2, r.w - 32, p.hair);
+            y += 7;
         }
         const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = row };
         y += row + 2;
@@ -115,7 +117,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         if (i.back) kit.sign(ui, app, .before, q.x + 12 + 7, mid, p.sub);
         if (i.picture) |image| kit.shown(ui, image, q.x + 12 + 8, mid, 16, 0) else if (i.icon.len > 0) drawNamed(ui, app, i.icon, q.x + 12 + 8, mid);
         if (i.more) kit.sign(ui, app, .after, q.right() - 14, mid, p.sub);
-        _ = put(ui, style(if (i.back) .medium else .text, 14), i.words, q.x + 12 + in, mid, .left, if (m.tray == 0) null else q.w - 24 - in - if (i.more) @as(f32, 16) else 0, ink);
+        _ = put(ui, style(if (i.back) .medium else .text, words), i.words, q.x + 12 + in, mid, .left, if (m.tray == 0) null else q.w - 24 - in - if (i.more) @as(f32, 16) else 0, ink);
         if (h.hit and !i.off) hit = i;
     }
     if (m.tray != 0) s.end(ui, app);

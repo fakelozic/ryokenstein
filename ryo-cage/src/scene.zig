@@ -648,6 +648,7 @@ pub const Scene = struct {
         try s.addLayers(v, .overlay, list);
         for (&s.panes) |*u| if (!u.used) u.deinit(s.gpa);
         try s.addChooser(v, list);
+        if (v.focus.haul) |*h| try h.collect(v, list);
         if (v.capture.going != null or v.capture.flash != null) try v.capture.collectRest(v, list);
         try v.rest.collect(v, list);
     }
@@ -1248,12 +1249,11 @@ pub const Scene = struct {
         // Under the picture of the one it would be now.
         const card = floats(s.cards.at[walk.at].moved(panel.x0, panel.y0));
         if (!s.mark_on) s.mark.jump(card);
-        s.mark.go(card, spring(160), s.now);
+        s.mark.go(card, spring(90), s.now);
         s.mark_on = true;
         if (!s.style.motion.on) for (&s.mark.parts) |*t| t.finish();
         if (!s.mark.resting(s.now)) s.moving = true;
-        const radius = s.style.corner.radius;
-        try s.addPane(list, s.mark.at(s.now), radius, 1, .{ s.key(v, .mark), s.key(v, .mark_edge) }, .{ 0.18, 0.55 });
+        try s.addPane(list, s.mark.at(s.now), trim.Cards.roundOf(&s.style), 1, .{ s.key(v, .mark), s.key(v, .mark_edge) }, .{ 0.18, 0.55 });
         try s.addFaces(v, windows, list);
     }
 
@@ -1272,7 +1272,7 @@ pub const Scene = struct {
             const size = [2]f32{ from[2] * fit * per, from[3] * fit * per };
             const x = @round(box[0] * per + (box[2] * per - size[0]) / 2);
             const y = @round(box[1] * per + (box[3] * per - size[1]) / 2);
-            const clip: paint.Clip = .{ .x0 = x, .y0 = y, .x1 = x + size[0], .y1 = y + size[1], .radius = @max(2, s.style.corner.radius - trim.Cards.edge) * per, .exponent = s.style.corner.exponent };
+            const clip: paint.Clip = .{ .x0 = x, .y0 = y, .x1 = x + size[0], .y1 = y + size[1], .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent };
             for (own.items.items) |*e| try list.addSmall(e, .{ from[0] * per, from[1] * per }, .{ x, y }, fit, clip);
         }
     }
@@ -1311,7 +1311,7 @@ pub const Scene = struct {
             try list.addShot(&f.shot, .{
                 .key = f.key,
                 .pose = .{ x, y, wide, high },
-                .clip = .{ .x0 = x, .y0 = y, .x1 = x + wide, .y1 = y + high, .radius = @max(2, s.style.corner.radius - trim.Cards.edge) * per, .exponent = s.style.corner.exponent },
+                .clip = .{ .x0 = x, .y0 = y, .x1 = x + wide, .y1 = y + high, .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent },
             });
         };
     }

@@ -78,6 +78,8 @@ pub const Changes = struct {
     input: ?Input = null,
     /// The box around what the app calls solid, in surface units.
     solid: ?Rect = null,
+    /// So far its corner moves, for a picture that hangs at the mouse.
+    shift: [2]i32 = .{ 0, 0 },
     callbacks: std.ArrayList(u32) = .empty,
     /// Asked to be told when exactly this picture was shown.
     feedbacks: std.ArrayList(u32) = .empty,
@@ -135,6 +137,7 @@ pub const Changes = struct {
         for (newer.damage_units.rects()) |r| try ch.damage_units.add(gpa, r);
         ch.damage.roughen(damage_parts);
         ch.damage_units.roughen(damage_parts);
+        for (&ch.shift, newer.shift) |*to, by| to.* +|= by;
         try ch.callbacks.appendSlice(gpa, newer.callbacks.items);
         newer.callbacks.clearRetainingCapacity();
         for (newer.places.items) |place| {
@@ -238,7 +241,7 @@ pub const Input = union(enum) {
     }
 };
 
-pub const Role = enum { none, window, popup, layer, lock, part, cursor, x11 };
+pub const Role = enum { none, window, popup, layer, lock, part, cursor, icon, x11 };
 
 /// What makes a surface a part of another one.
 const Part = struct {
@@ -815,6 +818,10 @@ pub const Surface = struct {
             }, w.size, s.client.server.scene.now);
         };
         if (s.role == .cursor) s.client.server.focus.cursorDrawn(s.client.server, s);
+        if (s.client.server.focus.haul) |*h| if (h.icon == s) for (&h.at, ch.shift) |*to, by| {
+            to.* +|= by;
+        };
+        ch.shift = .{ 0, 0 };
         s.client.server.changed();
     }
 

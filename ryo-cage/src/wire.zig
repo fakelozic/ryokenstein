@@ -26,7 +26,7 @@ pub const max_objects = 1 << 18;
 /// What may wait for a slow app.
 const max_waiting = 1 << 20;
 /// Ids from here up are the window program's own.
-const server_start = 0xff000000;
+pub const server_start = 0xff000000;
 const max_args = 12;
 /// The most objects we make for one app.
 const max_own = 1024;
@@ -71,6 +71,10 @@ pub const Request = struct {
 
     pub fn string(r: *const Request, i: usize) []const u8 {
         return r.args[i].string orelse "";
+    }
+    /// A word that may be left out.
+    pub fn maybe(r: *const Request, i: usize) ?[]const u8 {
+        return r.args[i].string;
     }
 
     /// The descriptor, now the caller's to close.
@@ -252,7 +256,8 @@ pub const Connection = struct {
                 u32 => try c.word(value),
                 i32 => try c.word(@bitCast(value)),
                 wl.Fixed => try c.word(@bitCast(@backingInt(value))),
-                []const u8 => try c.bytes(value, true),
+                // Where a word may be left out, an empty one is none.
+                []const u8 => if (value.len == 0 and std.mem.eql(u8, I.interface.events[opcode].signature, "?s")) try c.word(0) else try c.bytes(value, true),
                 wl.Array => try c.bytes(value.bytes, false),
                 wl.Fd => {},
                 else => @compileError("no wire type for " ++ @typeName(T)),

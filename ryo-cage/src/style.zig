@@ -62,7 +62,8 @@ pub const Style = struct {
         /// The keys go to the window under the mouse, after so many thousandths of a second. Without
         /// it only a click counts.
         follow_mouse: bool = true,
-        after: u16 = 300,
+        after: u16 = 240,
+        rest: u16 = 80,
     };
 
     pub const Colors = struct {

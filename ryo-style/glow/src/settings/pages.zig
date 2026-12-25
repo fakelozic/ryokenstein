@@ -10,6 +10,7 @@ const prefs = @import("../prefs.zig");
 const internet = @import("../internet.zig");
 const sound = @import("../sound.zig");
 const files = @import("files.zig");
+const shared = @import("../lock/shared.zig");
 const page_names = @import("names.zig");
 const screens = @import("screens.zig");
 const walls = @import("walls");
@@ -35,14 +36,15 @@ pub fn parent(p: Page) ?Page {
 }
 /// The list at the left. A line lies before some.
 pub const list = [_]struct { page: Page, line: bool = false }{
-    .{ .page = .look },               .{ .page = .lock },
-    .{ .page = .panel },              .{ .page = .wins },
-    .{ .page = .apps },               .{ .page = .net, .line = true },
-    .{ .page = .bt },                 .{ .page = .sound },
-    .{ .page = .screen },             .{ .page = .power },
-    .{ .page = .bell, .line = true }, .{ .page = .clip },
-    .{ .page = .keys },               .{ .page = .mouse },
-    .{ .page = .time, .line = true }, .{ .page = .info },
+    .{ .page = .look },                .{ .page = .lock },
+    .{ .page = .panel },               .{ .page = .wins },
+    .{ .page = .apps },                .{ .page = .net, .line = true },
+    .{ .page = .bt },                  .{ .page = .sound },
+    .{ .page = .screen },              .{ .page = .power },
+    .{ .page = .bell, .line = true },  .{ .page = .clip },
+    .{ .page = .keys },                .{ .page = .mouse },
+    .{ .page = .users, .line = true }, .{ .page = .time },
+    .{ .page = .info },
 };
 /// Whether this PC, as it is now, has anything on it.
 pub fn there(s: *const Settings, p: Page) bool {
@@ -58,7 +60,6 @@ pub const What = enum {
     color,
     windows,
     wall,
-    plain,
     motion,
     open,
     demo,
@@ -126,9 +127,9 @@ pub const What = enum {
     in,
     volume,
     loud,
-    volume_sound,
+    own_sound,
     message_sound,
-    start_sound,
+    alarm_sound,
     monitor,
     size,
     rate,
@@ -169,6 +170,12 @@ pub const What = enum {
     natural,
     tap,
     typing,
+    // Users
+    hue,
+    me_name,
+    password,
+    no_password,
+    other,
     // Time and about
     zone,
     name,
@@ -200,7 +207,7 @@ pub const Kind = union(enum) {
     select: struct { names: []const []const u8, now: ?usize },
     range: struct { low: f32, high: f32, step: f32 = 1, now: f32, unit: []const u8 = "%", zero: ?[]const u8 = null },
     /// How loud something is.
-    volume: struct { now: u16, most: u16, muted: bool, mic: bool = false },
+    volume: struct { now: u16, most: u16, muted: bool, sign: enum { speaker, mic, fixed } = .speaker, least: u16 = 0 },
     button: struct { words: []const u8, ready: bool = true },
     value: []const u8,
     jump: struct { page: Page, value: []const u8 = "", good: bool = false },
@@ -217,6 +224,8 @@ pub const Kind = union(enum) {
     minis: struct { names: []const []const u8, now: usize, of: enum { mode, side, place, corner, lock } },
     monitors,
     brand,
+    /// Who is logged in: their face, their name, and the skies to choose from.
+    me: struct { name: []const u8, words: []const u8, hue: u8 },
     /// Some words, as they look now.
     sample,
     note: []const u8,
@@ -235,6 +244,8 @@ pub const Row = struct {
     off: bool = false,
     gone: bool = false,
     sign: ?kit.Sign = null,
+    /// Somebody: their face does, on that sky.
+    hue: ?u8 = null,
     /// An app: its picture stands before the name.
     app: ?struct { icon: []const u8, name: []const u8 } = null,
 
@@ -255,13 +266,17 @@ pub const Group = struct {
 pub const speeds = [_]u16{ 0, 220, 130, 70 };
 const speed_names = [_][]const u8{ "Off", "Slow", "Normal", "Fast" };
 
-pub const shortcuts = [_]struct { field: []const u8, title: []const u8 }{
+pub const shortcuts = [_]struct { field: []const u8, title: []const u8, words: []const u8 = "", of: enum { desktop, window } = .desktop }{
     .{ .field = "search", .title = "Open search" },
     .{ .field = "clipboard", .title = "Clipboard history" },
     .{ .field = "capture", .title = "Take a screenshot" },
     .{ .field = "desktop", .title = "Show desktop" },
     .{ .field = "lock", .title = "Lock the screen" },
     .{ .field = "settings", .title = "Open Settings" },
+    .{ .field = "close", .title = "Close window", .words = "quit exit app", .of = .window },
+    .{ .field = "fullscreen", .title = "Full screen", .words = "fullscreen window", .of = .window },
+    .{ .field = "maximize", .title = "Maximize window", .words = "large fill", .of = .window },
+    .{ .field = "minimize", .title = "Minimize window", .words = "hide", .of = .window },
 };
 
 fn nearest(all: []const u16, v: u16) usize {
@@ -551,18 +566,16 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         },
         .sound => {
             const n = &s.app.sound.now;
-            try sounds(m, n, .out, "Output", "Output device", "speaker playback");
-            if (n.chosen(.out)) |o| try volume(m, "Volume", .out, o, if (c.loud) 150 else 100, "speaker mute");
-            if (n.many(.out) == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Nothing to hear sound with was found." } });
-            try m.toggle("Allow volume above 100%", .loud, c.loud, "Higher levels can distort the sound.", "");
-            if (n.many(.in) > 0) {
-                try sounds(m, n, .in, "Input", "Input device", "record microphone");
-                if (n.chosen(.in)) |o| try volume(m, "Microphone", .in, o, 100, "");
-            }
-            try m.group("System sounds");
-            try m.toggle("When the volume changes", .volume_sound, c.sounds.volume, "", "feedback tap click");
-            try m.toggle("When a message arrives", .message_sound, c.sounds.messages, "", "notification alert ping");
-            try m.toggle("When the computer starts", .start_sound, c.sounds.start, "", "startup boot chime log in");
+            // Every volume in one place, the one of everything first.
+            if (n.chosen(.out)) |o| try volume(m, "Volume", .out, o, if (c.loud) 150 else 100, "speaker output mute");
+            const l = &c.sounds.loud;
+            try own(m, "Interaction", .own_sound, c.sounds.interaction, l.interaction, "system sounds feedback tap click startup boot chime mute");
+            m.last().help = "When the volume changes or the computer starts.";
+            try own(m, "Notifications", .message_sound, c.sounds.messages, l.messages, "system sounds message alert ping mute");
+            try own(m, "Alarms and timers", .alarm_sound, true, l.alarm, "system sounds clock ring wake");
+            const last = &m.last().kind.volume;
+            last.sign = .fixed;
+            last.least = @TypeOf(l.*).least_alarm;
             if (n.many(.app) > 0) {
                 try m.group("Volume by app");
                 for (n.slice()) |*o| if (o.kind == .app) {
@@ -572,6 +585,13 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     m.last().id.n = o.key;
                     m.last().app = .{ .icon = if (x) |q| q.icon else o.id.slice(), .name = name };
                 };
+            }
+            try sounds(m, n, .out, "Output", "Output device", "speaker playback");
+            if (n.many(.out) == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Nothing to hear sound with was found." } });
+            try m.toggle("Allow volume above 100%", .loud, c.loud, "Higher levels can distort the sound.", "");
+            if (n.many(.in) > 0) {
+                try sounds(m, n, .in, "Input", "Input device", "record microphone");
+                if (n.chosen(.in)) |o| try volume(m, "Microphone", .in, o, 100, "");
             }
         },
         .screen => {
@@ -666,7 +686,8 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         .shortcuts => {
             inline for (shortcuts, 0..) |q, n| {
                 const now = @field(c.keys, q.field);
-                try m.row(.{ .label = q.title, .id = .{ .what = .keys, .n = n }, .kind = .{ .keys = now }, .words = try a.print("binding keys hotkey {s}", .{now}) });
+                if (q.of == .window and shortcuts[n - 1].of != .window) try m.group("Windows");
+                try m.row(.{ .label = q.title, .id = .{ .what = .keys, .n = n }, .kind = .{ .keys = now }, .words = try a.print("binding keys hotkey {s} {s}", .{ q.words, now }) });
             }
             try m.group("Workspaces");
             const many = c.desks();
@@ -708,6 +729,22 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 if (std.mem.eql(u8, z, s.zone.slice())) now = n;
             }
             try m.row(.{ .label = "Time zone", .id = .{ .what = .zone }, .words = "clock region city", .kind = .{ .select = .{ .names = names, .now = now } } });
+        },
+        .users => {
+            const q = &s.accounts;
+            q.start(s.app.env, s.app.live);
+            const me = q.me();
+            try m.row(.{ .label = "Your picture", .id = .{ .what = .hue }, .words = "profile avatar photo picture colour color", .kind = .{ .me = .{ .name = me.name.slice(), .words = if (me.trusted) "Can use sudo" else if (me.known) "Can’t use sudo" else "", .hue = c.me.hue } } });
+            try m.group("");
+            if (q.can()) {
+                try m.row(.{ .label = "Name", .id = .{ .what = .me_name }, .kind = .{ .field = .{ .words = me.name.slice(), .hint = "Your name" } }, .words = "full real user" });
+            } else try m.fact("Name", me.name.slice(), "full real user");
+            try m.fact("Name to log in with", me.login.slice(), "user account login");
+            try m.button("Password", .password, "Change…", "");
+            m.last().words = "change passwd log in sudo security";
+            if (s.itself) |on| try m.toggle("Log in without a password", .no_password, on, "Only when the computer starts. The lock screen still asks.", "automatic login autologin");
+            try m.group("Other users");
+            for (q.others()) |*p| try m.row(.{ .label = p.name.slice(), .id = .{ .what = .other, .n = p.uid }, .kind = .{ .value = p.login.slice() }, .hue = shared.lookOf(a, shared.place, p.uid).me.hue, .words = "account people family" });
         },
         .info => {
             if (s.app.live) s.pc.look(s.app.gpa, s.app.env);
@@ -767,8 +804,12 @@ fn sounds(m: *Maker, n: *sound.State, kind: sound.Kind, group: []const u8, label
     };
     try m.row(.{ .label = label, .id = .{ .what = if (kind == .out) .out_device else .in_device }, .words = words, .kind = .{ .select = .{ .names = names, .now = now } } });
 }
+/// One of the desktop's own sounds.
+fn own(m: *Maker, label: []const u8, what: What, on: bool, now: u8, words: []const u8) !void {
+    try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = now, .most = 100, .muted = !on or now == 0 } } });
+}
 fn volume(m: *Maker, label: []const u8, what: What, o: *const sound.One, most: u16, words: []const u8) !void {
-    try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = o.volume, .most = most, .muted = sound.quiet(o), .mic = o.kind == .in } } });
+    try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = o.volume, .most = most, .muted = sound.quiet(o), .sign = if (o.kind == .in) .mic else .speaker } } });
 }
 
 /// "2.5 Gbit/s".

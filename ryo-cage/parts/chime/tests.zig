@@ -76,6 +76,26 @@ test "one sound for each time it is asked for, and never the same one over itsel
     try t.expectEqual(3, s.player.count);
 }
 
+test "one that is louder or quieter takes the place of the one that plays, and one can be cut short" {
+    var s: There = undefined;
+    try s.init();
+    defer s.deinit();
+    const env = s.room.env();
+    const now = sys.monoNs();
+    try t.expect(chime.ask(env, .{ .name = .of("bell"), .loud = 80, .long = 3000, .at = now }));
+    try t.expectEqual(now + 3000 * ms, s.part.step(now).?);
+    try t.expect(chime.ask(env, .{ .name = .of("bell"), .loud = 30, .long = 3000, .at = now }));
+    try t.expectEqual(now + 3100 * ms, s.part.step(now + 100 * ms).?);
+    try t.expect(s.player.count == 2 and s.player.stopped == 1);
+    try t.expect(s.player.began[1].n == 0 and s.player.began[1].what.loud == 30);
+    _ = s.part.step(now + 3100 * ms);
+    try t.expect(s.player.stopped == 2 and s.part.now[0] == null);
+    // Nothing is what is asked for.
+    try t.expect(chime.ask(env, .{ .name = .of("bell"), .loud = 0, .at = now + 3100 * ms }));
+    _ = s.part.step(now + 3100 * ms);
+    try t.expectEqual(2, s.player.count);
+}
+
 test "none comes late" {
     var s: There = undefined;
     try s.init();

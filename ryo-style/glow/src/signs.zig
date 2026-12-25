@@ -28,9 +28,13 @@ fn circle(comptime x: f32, comptime y: f32, comptime r: f32) []const u8 {
     return std.fmt.comptimePrint("M{d} {d}A{d} {d} 0 1 1 {d} {d}A{d} {d} 0 1 1 {d} {d}Z", .{ x - r, y, r, r, x + r, y, r, r, x - r, y });
 }
 
-const cone: Step = .{ .how = .ink, .d = "M3 7h3l4.5-4v14L6 13H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" };
-const near = "M13 7.5a3.5 3.5 0 0 1 0 5";
-const far = "M15.5 5a7 7 0 0 1 0 10";
+// The speaker as Lull has it: one wave for quiet, two, three for loud. It is as high as the signs beside it, and stays
+// where it is while its waves come and go. They lie around one point, three pixels from each other.
+const cone: Step = .{ .how = .ink, .d = "M2 7h2.6L9 3v14l-4.4-4H2a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" };
+const near: Step = .{ .how = .blue_line, .d = "M11 7.5a3.6 3.6 0 0 1 0 5" };
+const middle: Step = .{ .how = .blue_line, .d = "M13.42 5.7a6.6 6.6 0 0 1 0 8.6" };
+const far: Step = .{ .how = .blue_line, .d = "M15.74 3.8a9.6 9.6 0 0 1 0 12.4" };
+const cross: Step = .{ .how = .line, .d = "m12.5 7.5 5 5M17.5 7.5l-5 5" };
 const mic_body = rect(7, 2, 6, 10, 3);
 const mic_foot = "M4 10a6 6 0 0 0 12 0M10 16v2";
 const bell = "M4.5 8.5a5.5 5.5 0 0 1 11 0c0 2 .7 3.2 1.8 4.3 .7 .7 .3 2.2 -.8 2.2h-13c-1.1 0 -1.5 -1.5 -.8 -2.2C3.8 11.7 4.5 10.5 4.5 8.5Z";
@@ -51,9 +55,18 @@ const steps = .{
     // The panel's.
     .mic = .{ usual, .{ Step{ .how = .ink, .d = mic_body }, Step{ .how = .blue_line, .d = mic_foot } } },
     .mic_off = .{ usual, .{ Step{ .how = .ink, .d = mic_body }, Step{ .how = .line, .d = mic_foot }, strike[0], strike[1] } },
-    .sound = .{ usual, .{ cone, Step{ .how = .blue_line, .d = near }, Step{ .how = .blue_line, .d = far } } },
-    .sound_low = .{ usual, .{ cone, Step{ .how = .blue_line, .d = near }, Step{ .how = .faint, .d = far } } },
-    .sound_off = .{ usual, .{ cone, Step{ .how = .line, .d = "m13.5 7.5 5 5M18.5 7.5l-5 5" } } },
+    .sound = .{ usual, .{
+        Step{ .how = .ink, .d = "M3 7h3l4.5-4v14L6 13H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" },
+        Step{ .how = .blue_line, .d = "M13 7.5a3.5 3.5 0 0 1 0 5" },
+        Step{ .how = .blue_line, .d = "M15.5 5a7 7 0 0 1 0 10" },
+    } },
+    .sound_off = .{ usual, .{ cone, cross } },
+    // Its pieces, for one that changes (kit.speaker).
+    .speaker = .{ usual, .{cone} },
+    .wave_near = .{ usual, .{near} },
+    .wave_middle = .{ usual, .{middle} },
+    .wave_far = .{ usual, .{far} },
+    .silent = .{ usual, .{cross} },
     .net = .{ usual, .{
         Step{ .how = .blue_line, .d = "M10 7v3M5 13v-3h10v3" },
         Step{ .how = .ink, .d = rect(7, 2, 6, 5, 1.5) },
@@ -104,10 +117,14 @@ const steps = .{
         Step{ .how = .blue_line, .d = circle(10, 10, 7) },
         Step{ .how = .ink, .d = "M10 2a8 8 0 0 1 0 16Z" },
     } },
-    .panel = .{ usual, .{
-        Step{ .how = .line, .d = "M3 12V5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5V11" },
-        Step{ .how = .blue, .d = "M2 13h16v2a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 2 15Z" },
-    } },
+    .panel = .{
+        usual,
+        .{
+            // One screen in two parts: the same corners above and below, and flat ends one pixel apart.
+            Step{ .how = .ink, .d = "M2 12V5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7h-2V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v7Z" },
+            Step{ .how = .blue, .d = "M2 13h16v2a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z" },
+        },
+    },
     .windows = .{ usual, .{
         Step{ .how = .blue, .d = "M4 2h8a2 2 0 0 1 2 2v3H8a2 2 0 0 0-2 2v4H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" },
         Step{ .how = .ink, .d = rect(7, 8, 11, 10, 2) },
@@ -120,11 +137,15 @@ const steps = .{
     } },
     .bluetooth = .{ usual, .{ Step{ .how = .line, .d = "m5.5 6.5 9 7L10 18V2l4.5 4.5-9 7" }, Step{ .how = .blue_line, .d = "M3 10h0M17 10h0", .w = 2.5 } } },
     .screen = .{ usual, .{ Step{ .how = .ink, .d = rect(2, 3, 16, 11, 2.5) }, Step{ .how = .blue_line, .d = "M6 17h8" } } },
-    .battery = .{ usual, .{
-        Step{ .how = .line, .d = rect(2, 5, 14, 10, 2.5) },
-        Step{ .how = .line, .d = "M19 9v2" },
-        Step{ .how = .blue, .d = rect(4.5, 7.5, 6, 5, 1) },
-    } },
+    .battery = .{
+        usual,
+        .{
+            Step{ .how = .line, .d = rect(2, 5, 14, 10, 2.5), .w = 2 },
+            Step{ .how = .ink, .d = rect(18, 8, 2, 4, 0.8) },
+            // What is left in it, as far from the case above as below.
+            Step{ .how = .blue, .d = rect(4, 7, 7, 6, 0.8) },
+        },
+    },
     .clipboard = .{ usual, .{
         Step{ .how = .ink, .d = rect(4, 3, 12, 15, 2.5) },
         Step{ .how = .cut, .d = "M6 0h8v6H6Z" },
@@ -161,6 +182,14 @@ const steps = .{
     .again = .{ usual, .{ Step{ .how = .blue_line, .d = "M3 3v5h5", .w = 2 }, Step{ .how = .line, .d = "M3.5 8A7 7 0 1 1 3 11" } } },
     .leave = .{ usual, .{ Step{ .how = .line, .d = "M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" }, Step{ .how = .blue_line, .d = "M8 10h9M13.5 6.5 17 10l-3.5 3.5", .w = 2 } } },
     .padlock = .{ usual, .{ Step{ .how = .line, .d = "M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9", .w = 2 }, Step{ .how = .blue, .d = rect(4, 9, 12, 8.5, 1.8) } } },
+    .key = .{ usual, .{ Step{ .how = .line, .d = circle(6.5, 13.5, 3.5) }, Step{ .how = .blue_line, .d = "m9 11 8-8M13.5 6.5l3 3", .w = 2 } } },
+    .person = .{ usual, .{ Step{ .how = .ink, .d = "M3 17.5a7 6.5 0 0 1 14 0Z" }, Step{ .how = .blue, .d = circle(10, 6, 3.7) } } },
+    .people = .{ usual, .{
+        Step{ .how = .blue, .d = "M12.5 11.2A5.5 5.5 0 0 1 18.5 16.5a.5 .5 0 0 1 -.5 .5h-3.3a8 8 0 0 0-2.2-5.8Z" },
+        Step{ .how = .blue, .d = circle(13.5, 6.5, 2.7) },
+        Step{ .how = .ink, .d = "M1.5 17a5.7 5.7 0 0 1 11.4 0Z" },
+        Step{ .how = .ink, .d = circle(7.2, 7, 3.3) },
+    } },
     .lockscreen = .{ usual, .{ Step{ .how = .line, .d = rect(2.8, 3.8, 14.4, 12.4, 1.8) }, Step{ .how = .blue_line, .d = "M8 9.8V8.5a2 2 0 0 1 4 0v1.3" }, Step{ .how = .blue, .d = rect(6.4, 9.4, 7.2, 4.4, 1) } } },
     // A bin: its lid is the part that moves.
     .play = .{ usual, .{Step{ .how = .ink, .d = "M6 4.5v11a1 1 0 0 0 1.5 .9l9-5.5a1 1 0 0 0 0-1.7l-9-5.6A1 1 0 0 0 6 4.5Z" }} },

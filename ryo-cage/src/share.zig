@@ -9,8 +9,7 @@
 //! The text marked last is a second, separate place (`primary_selection`): the middle button pastes
 //! it, without copying first.
 //!
-//! Dragging things from one app to another comes later; until then each such drag is called off at
-//! once.
+//! Something that is dragged to another app is offered the same way (haul.zig).
 
 const std = @import("std");
 const zui = @import("zui");
@@ -21,6 +20,7 @@ const sys = zui.os.sys;
 const Allocator = std.mem.Allocator;
 const Client = @import("client.zig").Client;
 const Server = @import("server.zig").Server;
+const Deal = @import("haul.zig").Deal;
 
 pub const Kind = enum { copied, marked };
 
@@ -53,6 +53,10 @@ pub const Source = struct {
     kinds: std.ArrayList([]u8) = .empty,
     /// It was on the clipboard once.
     used: bool = false,
+    /// What may be done with it where it is dropped, if its app said so.
+    actions: ?u32 = null,
+    /// It is dragged, or was.
+    deal: ?Deal = null,
     refs: usize = 1,
 
     /// The most kinds of data for one copy.
@@ -87,6 +91,27 @@ pub const Source = struct {
             .panel => |o| o.client.conn.send(more.ext_data_control_source_v1, o.id, .{ .send = .{ .mime_type = kind, .fd = @fromBackingInt(fd) } }),
             .other => |o| o.ask(o.data, kind, fd),
         }
+    }
+
+    /// Its app hears which kind would be taken where it is dragged. Null: none.
+    pub fn tellTarget(s: *const Source, kind: ?[]const u8) void {
+        s.tellApp(.{ .target = .{ .mime_type = kind orelse "" } });
+    }
+    pub fn tellAction(s: *const Source, does: u32) void {
+        s.tellApp(.{ .action = .{ .dnd_action = does } });
+    }
+    pub fn tellDropped(s: *const Source) void {
+        s.tellApp(.{ .dnd_drop_performed = .{} });
+    }
+    pub fn tellFinished(s: *const Source) void {
+        s.tellApp(.{ .dnd_finished = .{} });
+    }
+    fn tellApp(s: *const Source, event: p.wl_data_source.Event) void {
+        if (s.from == .app) s.from.app.client.conn.send(p.wl_data_source, s.from.app.id, event);
+    }
+    /// Whether its app knows this version.
+    pub fn speaks(s: *const Source, version: u32) bool {
+        return s.from == .app and (s.from.app.client.conn.get(s.from.app.id) orelse return false).version >= version;
     }
 
     pub fn cancel(s: *Source) void {

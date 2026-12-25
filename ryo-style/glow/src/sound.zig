@@ -30,6 +30,8 @@ pub const Sound = struct {
     /// A change of how loud the output is, until it is over (chimes.zig).
     tap: @import("chimes.zig").Tap = .{},
     level: f32 = 0,
+    /// Its sign, at the panel and wherever else.
+    speaker: kit.Speaker = .{},
     listening: bool = false,
     scroll: kit.Scroll = .{},
     /// What was wished for last, for the tests.
@@ -144,9 +146,15 @@ pub const Sound = struct {
         return true;
     }
 
-    pub fn sign(s: *Sound) kit.Sign {
-        const o = s.now.chosen(.out) orelse return .sound_off;
-        return if (quiet(o)) .sound_off else if (o.volume < 50) .sound_low else .sound;
+    /// What is heard from is drawn with so many waves.
+    pub fn waves(s: *Sound) u2 {
+        const o = s.now.chosen(.out) orelse return 0;
+        return kit.wavesOf(o.volume, o.muted);
+    }
+    /// The speaker that shows it, at the panel and where else it is seen. `off`: its ink when nothing is heard.
+    pub fn draw(s: *Sound, ui: *Ui, app: *App, x: f32, y: f32, ink: zui.draw.Color, off: zui.draw.Color) void {
+        const key = if (s.now.chosen(.out)) |o| o.key else 0;
+        kit.speaker(ui, app, &s.speaker, key, s.waves(), x, y, ink, off);
     }
 };
 
@@ -156,19 +164,24 @@ pub fn quiet(o: *const One) bool {
 
 // ── what opens ───────────────────────────────────────────────────────────────────────────────
 
-const wide = 372;
-const head = 44;
-const slide = 36;
-const row = 38;
-const label = 28;
+const wide = 316;
+const head = 38;
+const slide = 32;
+const row = 32;
+const label = 24;
 const line = 7;
+/// Where the sliders begin, how long they are, and those of the apps, which stand after a name.
+const bar_x = 40;
+const bar_wide = 230;
+const app_x = 124;
+const app_wide = 120;
 
 fn whole(s: *Sound) f32 {
     const outs: f32 = @floatFromInt(s.now.many(.out));
     const ins: f32 = @floatFromInt(s.now.many(.in));
     const apps: f32 = @floatFromInt(s.now.many(.app));
     var h: f32 = head + 6;
-    h += if (outs > 0) slide + outs * row else 60;
+    h += if (outs > 0) slide + outs * row else 52;
     if (ins > 0) h += line + label + slide + 9 + ins * row;
     if (apps > 0) h += line + label + apps * slide;
     return h;
@@ -182,15 +195,15 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const s = &app.sound;
     const p = &app.pal;
     kit.element(ui, "head");
-    _ = put(ui, style(.bold, 15), "Sound", r.x + 16, r.y + head / 2, .left, null, p.ink);
+    _ = put(ui, style(.bold, 14), "Sound", r.x + 14, r.y + head / 2, .left, null, p.ink);
     const area: Rect = .{ .x = r.x, .y = r.y + head, .w = r.w, .h = r.h - head };
     var y = area.y - s.scroll.begin(ui, app, area, whole(s) - head);
     defer s.scroll.end(ui, app);
 
     if (s.now.many(.out) == 0) {
         kit.element(ui, "none");
-        _ = put(ui, style(.text, 14), "Nothing to hear sound with was found", r.x + r.w / 2, y + 30, .middle, null, p.sub);
-        y += 60;
+        _ = put(ui, style(.text, 13), "Nothing to hear sound with was found", r.x + r.w / 2, y + 26, .middle, null, p.sub);
+        y += 52;
     } else {
         if (s.now.chosen(.out)) |o| gauge(ui, app, r, y, o) else gauge(ui, app, r, y, &.{ .kind = .out, .key = 0, .muted = true });
         y += slide;
@@ -202,7 +215,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         gauge(ui, app, r, y, if (o) |q| q else &.{ .kind = .in, .key = 0, .muted = true });
         y += slide;
         kit.element(ui, "level");
-        const bar: Rect = .{ .x = r.x + 44, .y = y, .w = r.w - 44 - 52, .h = 3 };
+        const bar: Rect = .{ .x = r.x + bar_x, .y = y, .w = bar_wide, .h = 3 };
         kit.box(ui, bar, .{ .radius = 1.5, .fill = p.flat });
         const level = if (o != null and !o.?.muted) s.level else 0;
         if (level > 0.01) kit.box(ui, .{ .x = bar.x, .y = bar.y, .w = bar.w * @min(1, level), .h = 3 }, .{ .radius = 1.5, .fill = p.good });
@@ -221,7 +234,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
 fn heading(ui: *Ui, app: *App, r: Rect, y: f32, words: []const u8) f32 {
     kit.element(ui, words);
     kit.level(ui, r.x, y + 6, r.w, app.pal.hair);
-    _ = put(ui, style(.medium, 13), words, r.x + 16, y + line + 8 + 9, .left, null, app.pal.sub);
+    _ = put(ui, style(.medium, 12), words, r.x + 14, y + line + 6 + 8, .left, null, app.pal.sub);
     return y + line + label;
 }
 
@@ -229,10 +242,10 @@ fn devices(ui: *Ui, app: *App, r: Rect, from: f32, kind: Kind) f32 {
     var y = from;
     const p = &app.pal;
     for (app.sound.now.slice()) |*o| if (o.kind == kind) {
-        const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = 36 };
+        const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = row - 2 };
         const h = kit.row(ui, app, "device", o.key, q);
         if (o.chosen) kit.chosen(ui, app, q);
-        _ = put(ui, style(.text, 14), o.name.slice(), q.x + 12, y + 18, .left, q.w - 24, if (o.chosen or h.over) p.ink else p.txt);
+        _ = put(ui, style(.text, 13), o.name.slice(), q.x + 12, y + (row - 2) / 2, .left, q.w - 24, if (o.chosen or h.over) p.ink else p.txt);
         if (h.hit and !o.chosen) app.sound.choose(kind, o.key);
         y += row;
     };
@@ -244,26 +257,32 @@ fn gauge(ui: *Ui, app: *App, r: Rect, y: f32, o: *const One) void {
     const p = &app.pal;
     const s = &app.sound;
     const mid = y + slide / 2;
-    const off = quiet(o);
-    const which: kit.Sign = if (o.kind == .in) (if (o.muted) .mic_off else .mic) else if (off) .sound_off else .sound;
     // A speaker and a microphone may have the same number, or the next one.
     const n = o.key *% 8 +% @backingInt(o.kind);
     const app_row = o.kind == .app;
-    const at: Rect = if (app_row) .{ .x = r.x + 146, .y = y, .w = 144, .h = slide } else .{ .x = r.x + 46, .y = y, .w = 272, .h = slide };
+    const at: Rect = if (app_row) .{ .x = r.x + app_x, .y = y, .w = app_wide, .h = slide } else .{ .x = r.x + bar_x, .y = y, .w = bar_wide, .h = slide };
     if (app_row) {
         kit.elementN(ui, "who", n);
         const known = app.apps.owner(o.id.slice()) orelse app.apps.owner(o.name.slice());
         const name = if (known) |a| a.name else o.name.slice();
-        kit.icon(ui, app, if (known) |a| a.icon else o.id.slice(), name, r.x + 24, mid, 22, 1);
-        _ = put(ui, style(.text, 14), name, r.x + 46, mid, .left, 92, p.txt);
+        kit.icon(ui, app, if (known) |a| a.icon else o.id.slice(), name, r.x + 14 + 10, mid, 20, 1);
+        _ = put(ui, style(.text, 13), name, r.x + bar_x, mid, .left, app_x - bar_x - 8, p.txt);
     }
-    if (kit.smallN(ui, app, "mute", n, which, if (app_row) r.x + 336 else r.x + 10, mid, if (off and (o.kind != .in or o.muted)) p.hot else null)) return s.mute(o.kind, o.key);
+    const button = if (app_row) r.right() - 8 - 28 else r.x + 6;
+    if (o.kind == .in) {
+        if (kit.smallN(ui, app, "mute", n, if (o.muted) .mic_off else .mic, button, mid, if (o.muted) p.hot else null)) return s.mute(o.kind, o.key);
+    } else {
+        const h = kit.spot(ui, app, "mute", n, button, mid);
+        const ink = if (h.over) p.ink else p.sub;
+        if (o.chosen) s.draw(ui, app, button + 14, mid, ink, p.hot) else kit.speaker(ui, app, null, 0, kit.wavesOf(o.volume, o.muted), button + 14, mid, ink, p.hot);
+        if (h.hit) return s.mute(o.kind, o.key);
+    }
     const top: u16 = if (o.kind == .out and app.choices().loud) 150 else 100;
     const moved = kit.slides(ui, app, "volume", n, at.x, mid, at.w, @floatFromInt(@min(top, o.volume)), @floatFromInt(top), o.muted);
     const new = moved.to;
     const shown: u16 = if (new) |v| @intFromFloat(@round(v)) else o.volume;
     var b: [8]u8 = undefined;
-    _ = put(ui, style(.medium, 14), std.fmt.bufPrint(&b, "{d}", .{shown}) catch "", at.right() + 38, mid, .right, null, p.ink);
+    _ = put(ui, style(.medium, 13), std.fmt.bufPrint(&b, "{d}", .{shown}) catch "", if (app_row) button - 6 else r.right() - 14, mid, .right, null, p.ink);
     if (o.kind == .out and new != null) s.tap.begin(o);
     if (new != null) s.set(o.kind, o.key, shown);
     // Let go: how loud it is now can be heard.
@@ -284,7 +303,7 @@ pub fn quick(ui: *Ui, app: *App, r: Rect) void {
         return;
     }
     const o = app.sound.now.chosen(.out) orelse return;
-    kit.sign(ui, app, app.sound.sign(), r.x + 22, mid, p.ink);
+    app.sound.draw(ui, app, r.x + 22, mid, p.ink, p.ink);
     const top: f32 = if (app.choices().loud) 150 else 100;
     const bar: Rect = .{ .x = r.x + 42, .y = mid - 2, .w = r.w - 42 - 12 - 27 - 10, .h = 4 };
     const end = kit.onPixel(ui, bar.x + bar.w * @min(1, @as(f32, @floatFromInt(o.volume)) / top));
@@ -353,13 +372,13 @@ test "wishes: the newest counts, and older answers don't undo them" {
     s.choose(.out, 9);
     try t.expectEqual(9, s.now.chosen(.out).?.key);
     s.mute(.out, 9);
-    try t.expectEqual(.sound_off, s.sign());
+    try t.expectEqual(0, s.waves());
     s.set(.out, 9, 80);
-    try t.expectEqual(.sound, s.sign());
+    try t.expectEqual(3, s.waves());
     // The part broke: nothing is there, until the next one says so.
     guest.wire.close();
     try t.expect(s.take(1));
-    try t.expect(s.now.count == 0 and s.sign() == .sound_off);
+    try t.expect(s.now.count == 0 and s.waves() == 0);
     try t.expect(!s.take(l.deadline().?));
     s.sent = 0;
     while (server.next()) |event| if (event == .came) Say.all(event.came, 33, 0);

@@ -44,6 +44,7 @@ pub const faces = struct {
     pub const crumb = face(.text, 18, -0.36);
     pub const head = face(.bold, 14.84, -0.1484);
     pub const count = face(.medium, 15, -0.098);
+    pub const me = face(.bold, 19, -0.3);
     pub const brand = face(.bold, 25.2, -1.008);
     pub const wall = face(.medium, 13.5, -0.07);
     pub const key = face(.medium, 13, -0.098);

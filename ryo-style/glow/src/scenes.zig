@@ -72,6 +72,8 @@ pub const scenes = [_]Scene{
     .{ .name = "didnt", .run = didNot },
     .{ .name = "wifi-failed", .run = wifiFailed },
     .{ .name = "start-power", .run = power },
+    .{ .name = "start-me", .run = aboutMe },
+    .{ .name = "start-me-top", .choices = .{ .panel = .{ .side = .top }, .mode = .light, .me = .{ .hue = 3 } }, .run = aboutMe },
     .{ .name = "start-menu", .run = menu },
     .{ .name = "folders", .choices = with_folders, .run = launcher },
     .{ .name = "folders-light", .choices = light(with_folders), .run = launcher },
@@ -145,6 +147,7 @@ pub const scenes = [_]Scene{
     .{ .name = "bell-none", .run = bellNone },
     .{ .name = "more", .run = moreSeen },
     .{ .name = "more-light", .choices = .{ .mode = .light }, .run = moreSeen },
+    .{ .name = "more-menu", .run = moreMenu },
     .{ .name = "tray-menu", .run = trayMenu },
     .{ .name = "tray-under", .run = trayUnder },
     .{ .name = "clip", .run = clip },
@@ -636,6 +639,14 @@ fn moreSeen(p: *Play) !void {
     try p.move(c[0], c[1]);
     try p.wait(200);
 }
+fn moreMenu(p: *Play) !void {
+    try background(p);
+    try p.click(try p.where(.bar, "more"));
+    const c = try p.whereN(.pop, "background", 2);
+    try p.secondary(c[0], c[1]);
+    try rowsOf(p, 2);
+    try p.wait(200);
+}
 /// Its menu comes.
 fn rowsOf(p: *Play, number: u32) !void {
     for ([_]tray_mod.Row{
@@ -801,6 +812,13 @@ fn wifiFailed(p: *Play) !void {
 fn nothing(p: *Play) !void {
     try launcher(p);
     try p.type_("qwertz");
+}
+fn aboutMe(p: *Play) !void {
+    p.app.launcher.who = .{ .login = .of("ann"), .name = .of("Ann Lee"), .sudo = true };
+    try launcher(p);
+    try p.click(try p.where(.pop, "me"));
+    const c = try p.whereN(.pop, "way", 1);
+    try p.move(c[0], c[1]);
 }
 fn power(p: *Play) !void {
     try launcher(p);
@@ -1551,9 +1569,9 @@ test "the launcher: finding, keys, and closing one thing at a time" {
     try p.key(.escape);
     try t.expect(q.app.menu == null and q.app.open == .launcher);
     try p.click(try p.where(.pop, "power"));
-    try t.expect(l.power);
+    try t.expect(l.foot == .power);
     try p.key(.escape);
-    try t.expect(!l.power and q.app.open == .launcher);
+    try t.expect(l.foot == .none and q.app.open == .launcher);
     try p.key(.escape);
     try t.expectEqual(.none, q.app.open);
     // Sleep and the rest: the keys walk through them, and words close it.
@@ -1564,7 +1582,7 @@ test "the launcher: finding, keys, and closing one thing at a time" {
         try t.expectEqual(step[1], l.way);
     }
     try p.type_("a");
-    try t.expect(!l.power);
+    try t.expect(l.foot == .none);
     try p.click(try p.where(.pop, "power"));
     try p.click(try p.whereN(.pop, "way", 1));
     try q.did("end sleep");
@@ -1680,6 +1698,37 @@ test "restart: asked first, every window may answer, and nothing is forced" {
     try p.frame();
     try p.key(.enter);
     try q.asked(.leave, 0);
+}
+
+test "the menu behind the name: with the keys and the mouse, and only what there is" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    const l = &q.app.launcher;
+    l.who = .{ .login = .of("maximilian"), .name = .of("Maximilian Alexander von der Heidenreich zu Hohenstein"), .sudo = true };
+    try launcher(p);
+    try p.click(try p.where(.pop, "me"));
+    try t.expect(l.foot == .me);
+    // The other one closes it, and none lies over the other.
+    try p.click(try p.where(.pop, "power"));
+    try t.expect(l.foot == .power);
+    try p.click(try p.where(.pop, "me"));
+    try p.key(.down);
+    try p.key(.down);
+    try t.expectEqual(1, l.way);
+    try p.key(.enter);
+    try q.did("settings password");
+    try launcher(p);
+    try p.click(try p.where(.pop, "me"));
+    try p.key(.escape);
+    try t.expect(l.foot == .none and q.app.open == .launcher);
+    q.app.settings_at = null;
+    try p.click(try p.where(.pop, "me"));
+    try p.key(.up);
+    try t.expectEqual(1, l.way);
+    try p.click(try p.whereN(.pop, "way", 1));
+    try t.expect(q.app.ask.?.what == .leave);
 }
 
 test "the power menu: to lock the screen is asked of the login service, at once" {
@@ -2203,7 +2252,7 @@ test "sound: the slider, devices, apps, the wheel" {
     try p.release(a[0] - 600, a[1]);
     try t.expectEqual(0, s.now.chosen(.out).?.volume);
     try t.expect(s.tap.done);
-    try t.expectEqual(.sound_off, s.sign());
+    try t.expectEqual(0, s.waves());
     // Another device; then the one that was chosen, again: nothing.
     try p.click(try p.whereN(.pop, "device", 2));
     try t.expectEqual(2, s.now.chosen(.out).?.key);

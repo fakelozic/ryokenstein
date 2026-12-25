@@ -553,7 +553,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     arena.deinit();
     // What was there when we end is there again when we begin.
     defer notify_file.step(&app, messages.before.slice(), true);
-    app.settings_at = beside(env);
+    app.settings_at = @import("job.zig").ours(env, "ryo-settings");
     var m: Main = .{
         .gpa = gpa,
         .display = &display,
@@ -615,18 +615,9 @@ pub fn main(init: std.process.Init.Minimal) !void {
     try loop.run(&m);
 }
 
-/// The Settings app: beside this program, or where programs are.
-fn beside(env: sys.Environ) ?sys.Path {
-    var buf: [4096]u8 = undefined;
-    const got = std.os.linux.readlink("/proc/self/exe", &buf, buf.len);
-    if (std.os.linux.errno(got) == .SUCCESS) if (std.fs.path.dirname(buf[0..got])) |dir| if (sys.Path.join(&.{ dir, "ryo-settings" })) |p| {
-        if (std.os.linux.errno(std.os.linux.access(p.z(), std.os.linux.X_OK)) == .SUCCESS) return p;
-    } else |_| {};
-    return zui.os.spawn.onPath(env, "ryo-settings");
-}
-
 test {
     _ = @import("fonts.zig");
+    _ = @import("who.zig");
     _ = @import("entries.zig");
     _ = outside;
     _ = @import("notify_words.zig");

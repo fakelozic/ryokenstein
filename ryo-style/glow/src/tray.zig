@@ -7,6 +7,7 @@ const zui = @import("zui");
 const part = @import("tray");
 const kit = @import("kit.zig");
 const look = @import("look.zig");
+const menu = @import("menu.zig");
 const app_mod = @import("app.zig");
 const Tickets = @import("notify_ticket.zig").Tickets;
 const App = app_mod.App;
@@ -24,8 +25,11 @@ pub const Row = part.Row;
 pub const icon = 22;
 /// Of a picture in a menu.
 pub const small = 16;
-const wide = 264;
-const head = 44;
+/// Behind the arrow: only their icons and names, as in a menu.
+const row = menu.row;
+const listed = small;
+const least = 120;
+const widest = 260;
 /// A menu that comes later than this isn't wanted any more.
 const patience = 2000 * ms;
 /// So long the icons stay when the part breaks: the next one tells the same ones at once.
@@ -56,8 +60,8 @@ pub const Rows = struct {
     arena: std.heap.ArenaAllocator,
     list: std.ArrayList(Row) = .empty,
 
-    pub fn add(r: *Rows, row: Row) !void {
-        var own = row;
+    pub fn add(r: *Rows, said: Row) !void {
+        var own = said;
         try copyWords(r.arena.allocator(), &own);
         try r.list.append(r.arena.allocator(), own);
     }
@@ -426,32 +430,37 @@ fn one(ui: *Ui, app: *App, folder: []const u8, name: []const u8, points: u64, x:
 // ── what the arrow opens ─────────────────────────────────────────────────────────────────────
 
 fn high(app: *const App) f32 {
-    return head + 4 + 38 * @as(f32, @floatFromInt(app.tray.count(app, false)));
+    return 4 + 4 - 2 + (row + 2) * @as(f32, @floatFromInt(app.tray.count(app, false)));
 }
+/// As wide as the longest name.
 pub fn sizeOf(app: *const App) [2]f32 {
-    return .{ wide, @min(high(app), app.screen[1] - 64) };
+    var w: f32 = least;
+    if (app.fonts) |fonts| for (app.tray.items.items) |i| if (!Tray.kept(app, i)) {
+        w = @max(w, 8 + words_at + @ceil(kit.measure(fonts, face, nameOf(app, i))) + 12 + if (i.is.status == .attention) @as(f32, waits) else 0);
+    };
+    return .{ @min(w, widest), @min(high(app), app.screen[1] - 64) };
 }
+const face = kit.style(.text, menu.words);
+/// Where a name begins in its row, and the room of the dot after it.
+const words_at = 10 + listed + 8;
+const waits = 14;
 
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const s = &app.tray;
     const p = &app.pal;
-    kit.element(ui, "head");
-    _ = kit.put(ui, kit.style(.bold, 15), "In the background", r.x + 16, r.y + head / 2, .left, null, p.ink);
-    _ = kit.gear(ui, app, r.right() - 8 - 28, r.y + head / 2, "panel");
-    const area: Rect = .{ .x = r.x, .y = r.y + head, .w = r.w, .h = r.h - head };
-    var y = area.y - s.scroll.begin(ui, app, area, high(app) - head);
+    var y = r.y + 4 - s.scroll.begin(ui, app, r, high(app));
     defer s.scroll.end(ui, app);
     for (s.items.items) |i| {
         if (Tray.kept(app, i)) continue;
-        const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = 36 };
+        const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = row };
         const h = kit.row(ui, app, "background", i.is.number, q);
-        draw(ui, app, i, q.x + 12 + 11, y + 18, icon);
+        draw(ui, app, i, q.x + 10 + listed / 2, y + row / 2, listed);
         const wants = i.is.status == .attention;
-        _ = kit.put(ui, kit.style(.text, 14), nameOf(app, i), q.x + 12 + 22 + 11, y + 18, .left, q.w - 12 - 22 - 11 - 12 - if (wants) @as(f32, 16) else 0, p.txt);
-        if (wants) kit.circle(ui, q.right() - 12 - 4, y + 18, 3.5, p.hot);
-        y += 38;
+        _ = kit.put(ui, face, nameOf(app, i), q.x + words_at, y + row / 2, .left, q.w - words_at - 12 - if (wants) @as(f32, waits) else 0, p.txt);
+        if (wants) kit.circle(ui, q.right() - 10 - 3, y + row / 2, 3, p.hot);
+        y += row + 2;
         if (h.hit) {
-            const on = app.toScreen(q.x + q.w / 2, q.y + 18);
+            const on = app.toScreen(q.x + q.w / 2, q.y + row / 2);
             return press(app, i, on[0], on[1]);
         }
     }
@@ -490,9 +499,9 @@ pub fn at(app: *const App, on_panel: bool, x: f32, y: f32) ?*Item {
 
 /// The one behind the arrow at a place of its surface.
 fn under(app: *const App, y_in: f32) ?*Item {
-    const y = y_in - look.margin - head + app.tray.scroll.to;
+    const y = y_in - look.margin - 4 + app.tray.scroll.to;
     if (y < 0) return null;
-    var k: usize = @intFromFloat(y / 38);
+    var k: usize = @intFromFloat(y / (row + 2));
     for (app.tray.items.items) |i| if (!Tray.kept(app, i)) {
         if (k == 0) return i;
         k -= 1;

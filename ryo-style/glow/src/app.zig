@@ -628,7 +628,7 @@ pub const App = struct {
         s.menu = null;
         s.notes.type_(s, null);
         s.launcher.fold.gone(s);
-        s.launcher.power = false;
+        s.launcher.foot = .none;
         if (s.open == .internet) s.internet.closed();
         if (s.open == .clipboard) s.clip.closed();
         s.open = .none;
@@ -710,9 +710,7 @@ pub const App = struct {
     }
 
     fn keepWords(s: *const App, id: []const u8) []const u8 {
-        const on = holds(s.pins(), id);
-        if (s.docked()) return if (on) "Take out of the dock" else "Keep in the dock";
-        return if (on) "Take off the panel" else "Keep on the panel";
+        return if (holds(s.pins(), id)) "Unpin" else "Pin";
     }
 
     /// The menu of an app in the background. Without `y`: it opens at the panel.

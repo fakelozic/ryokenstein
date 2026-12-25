@@ -38,7 +38,7 @@ pub fn shipped(env: sys.Environ) ?sys.Path {
     return null;
 }
 
-pub const Kind = enum { own, landscape, abstract, illustration, plain };
+pub const Kind = enum { own, landscape, abstract, illustration, solid };
 /// One wallpaper: what it is called in the settings, and among which others it is.
 pub const Wall = struct {
     name: Name,
@@ -69,7 +69,7 @@ fn sorted(file: []const u8) ?struct { u8, Kind } {
     const n = std.fmt.parseInt(u8, file[0..2], 10) catch return null;
     const end = std.mem.findScalarPos(u8, file, 3, '-') orelse return null;
     const kind = std.meta.stringToEnum(Kind, file[3..end]) orelse return null;
-    return if (kind == .own or kind == .plain) null else .{ n, kind };
+    return if (kind == .own or kind == .solid) null else .{ n, kind };
 }
 
 pub const Pictures = struct {
@@ -152,7 +152,8 @@ pub const Pictures = struct {
         }.less);
         s.mine = s.walls.items.len;
         if (shipped(s.env)) |at| s.read(&at, false) catch {};
-        for (std.enums.values(walls.Name)) |n| try s.walls.append(s.gpa, .{ .name = .of(@tagName(n)), .kind = if (n == .plain) .plain else .abstract });
+        for (std.enums.values(walls.Name)) |n| if (n != .plain) try s.walls.append(s.gpa, .{ .name = .of(@tagName(n)), .kind = .abstract });
+        for (walls.solids) |one| try s.walls.append(s.gpa, .{ .name = .of(one[0]), .kind = .solid });
         std.mem.sort(Wall, s.walls.items[s.mine..], {}, struct {
             fn at(w: *const Wall) u8 {
                 if (walls.Name.of(w.slice())) |n| return place(n);
@@ -229,7 +230,7 @@ pub const Pictures = struct {
             const bytes, const size = shared.dots(gpa, path) catch return false;
             defer gpa.free(bytes);
             cover(bytes, size[0], size[1], pixels, w, h);
-        } else walls.paint(pixels, w, h, walls.Name.of(name) orelse .afterglow, look);
+        } else if (walls.solid(name)) |color| @memset(pixels, color) else walls.paint(pixels, w, h, walls.Name.of(name) orelse .afterglow, look);
         for (pixels) |*p| p.* |= 0xff000000;
         return true;
     }
@@ -384,6 +385,7 @@ pub fn titleOf(wall: []const u8) []const u8 {
         const end = std.mem.findScalarPos(u8, t, @min(3, t.len), '-') orelse return t;
         return t[end + 1 ..];
     }
+    if (walls.solid(wall) != null) return walls.solidTitle(wall);
     return (walls.Name.of(wall) orelse walls.Name.afterglow).title();
 }
 /// "1766590000-My picture.png": "My picture".
@@ -662,7 +664,7 @@ test "a picture is copied, seen small and large, and goes again" {
     const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&line, "XDG_DATA_HOME={s}", .{dir.slice()}, 0)).ptr};
     var s: Pictures = .{ .gpa = t_.allocator, .env = .{ .block = &block } };
     defer s.deinit();
-    const painted = std.enums.values(walls.Name).len;
+    const painted = std.enums.values(walls.Name).len - 1 + walls.solids.len;
     try t_.expectEqual(painted, s.all().len);
     // Red at the left, blue at the right, and very wide: the middle is taken.
     const w = 400;
@@ -724,6 +726,8 @@ test "ours are painted once for each size and look" {
     const id = a.id;
     try t_.expect(s.get("glow", &.{ .light = true }, 60, 30).?.id != id);
     try t_.expectEqual(null, s.get("own:gone.png", &.{}, 60, 30));
+    // A colour is the same in every look.
+    for (s.get("#336698", &.{ .light = true }, 60, 30).?.pixels) |p| try t_.expectEqual(0xff336698, p);
 }
 
 test "a photo is turned the way it was taken" {
@@ -759,9 +763,9 @@ test "the photos that come with RyOS lie among the painted ones" {
         try private_file.replace((try sys.Path.join(&.{ at.slice(), try std.fmt.bufPrint(&b, "{s}.png", .{n}) })).slice(), file);
     }
     const all = s.all();
-    try t_.expectEqual(std.enums.values(walls.Name).len + 2, all.len);
+    try t_.expectEqual(std.enums.values(walls.Name).len - 1 + walls.solids.len + 2, all.len);
     for ([_][]const u8{ "Afterglow", "Blue hour", "A-B", "Fold" }, all[0..4]) |name, *w| try t_.expectEqualStrings(name, titleOf(w.slice()));
-    try t_.expect(all[1].kind == .landscape and all[2].kind == .illustration and all[all.len - 1].kind == .plain);
+    try t_.expect(all[1].kind == .landscape and all[2].kind == .illustration and all[all.len - 1].kind == .solid);
     try t_.expectEqual(0xff090807, s.get(all[1].slice(), &.{}, 20, 10).?.pixels[5]);
     try t_.expectEqual(null, s.get("ryo:../../x.png", &.{}, 20, 10));
 }

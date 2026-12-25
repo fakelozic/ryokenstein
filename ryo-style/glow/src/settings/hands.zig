@@ -148,7 +148,7 @@ fn page(s: *Settings, k: *const KeyEvent, held: bool) void {
         .space, .enter, .kp_enter => {
             if (held) return;
             s.ringed = true;
-            if (id.what == .name or id.what == .trying) return s.enterField(id);
+            if (id.what == .name or id.what == .me_name or id.what == .trying) return s.enterField(id);
             s.act = .{ .id = id, .act = .press };
             return;
         },
@@ -161,14 +161,14 @@ fn page(s: *Settings, k: *const KeyEvent, held: bool) void {
         else => return scroll(s, k.key),
     };
     switch (id.what) {
-        .wall, .plain, .monitor => if (beside(s, id, act)) return,
+        .wall, .monitor => if (beside(s, id, act)) return,
         .nav => {
             s.ringed = true;
             s.act = .{ .id = id, .act = act };
             return;
         },
         else => for (s.rowsNow()) |g| for (g.rows) |*r| if (r.id.eql(id)) switch (r.kind) {
-            .range, .volume => {
+            .range, .volume, .me => {
                 s.ringed = true;
                 s.act = .{ .id = id, .act = act };
                 return;

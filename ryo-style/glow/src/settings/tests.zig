@@ -414,9 +414,19 @@ test "a shortcut of one's own" {
     try p.press(.enter, .{});
     try t.expect(s.dialog == null);
     try t.expectEqualStrings("Ctrl + J", s.choices().keys.settings);
+    // Closing a window with other keys.
+    try p.click(for (pages.shortcuts, 0..) |q, i| {
+        if (std.mem.eql(u8, q.field, "close")) break .{ .what = .keys, .n = i };
+    } else unreachable);
+    try p.press(.f, .{ .super = true });
+    try t.expectEqualStrings("Used for “Maximize window”.", s.dialog.?.words.slice());
+    try p.press(.q, .{ .super = true });
+    try p.press(.enter, .{});
+    try t.expectEqualStrings("Super + Q", s.choices().keys.close);
     try p.click(.{ .what = .reset_keys });
     try p.click(.{ .what = .yes });
     try t.expectEqualStrings("Super + I", s.choices().keys.settings);
+    try t.expectEqualStrings("Super + Shift + Q", s.choices().keys.close);
 }
 
 test "mouse acceleration is off until it is turned on, and says no more than its name" {
@@ -456,6 +466,41 @@ test "without workspaces their shortcuts are grey, and there is only one" {
         grey += @intFromBool(r.off);
     };
     try t.expectEqual(4, grey);
+}
+
+test "who somebody is: their sky, with the mouse and the keys, and their name" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.users);
+    try p.draw();
+    // The skies lie beside each other, and are told apart.
+    const first = for (s.stops.items) |q| {
+        if (q.id.what == .hue) break q.r;
+    } else return error.NoSkies;
+    try p.clickAt(first.x + 17 + 3 * 42, first.y + 17);
+    try t.expectEqual(3, s.choices().me.hue);
+    try p.press(.right, .{});
+    try p.press(.right, .{});
+    try p.press(.right, .{});
+    try t.expectEqual(5, s.choices().me.hue);
+    try p.press(.home, .{});
+    try t.expectEqual(0, s.choices().me.hue);
+    try p.click(.{ .what = .me_name });
+    try p.press(.a, .{ .ctrl = true });
+    try p.write("Annie: Lee");
+    try p.press(.enter, .{});
+    try t.expectEqualStrings("Ann Lee", s.accounts.me().name.slice());
+    try p.press(.enter, .{});
+    try p.press(.a, .{ .ctrl = true });
+    try p.write("Zoë");
+    try p.press(.enter, .{});
+    try t.expectEqualStrings("Zoë", s.accounts.me().name.slice());
+    // Without the service nothing can be typed that nobody would keep.
+    s.accounts.all[0].path = .{};
+    s.stir();
+    try p.draw();
+    for (s.stops.items) |q| try t.expect(q.id.what != .me_name);
 }
 
 test "words that are typed: with a caret, by hand and by key, and given up with Escape" {
@@ -902,6 +947,69 @@ test "the time zone: a password is asked for only if one would help" {
     try t.expect(s.doing == .nothing);
 }
 
+test "another password: its question, and that it goes with all that was typed" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    const q = &s.change_password;
+    // From the menu behind the name in the panel.
+    s.bring("nothing");
+    try t.expect(s.dialog == null);
+    s.bring("password");
+    try t.expect(s.page == .users and s.dialog.?.what == .password);
+    s.answer(false);
+    try p.draw();
+    try p.click(.{ .what = .password });
+    const d = &s.dialog.?;
+    try t.expect(d.what == .password and !d.ready and s.focus == null);
+    try t.expectEqualStrings("Change your password", d.title.slice());
+    try p.write("old");
+    try t.expect(d.ready);
+    // Nobody is there who could try it: that isn't the person's mistake.
+    try p.press(.enter, .{});
+    try t.expect(d.ask.state == .wrong and d.ask.fault == .unchecked and d.ask.tries == 0 and q.step == .now);
+    q.step = .new;
+    try p.write("new one");
+    try p.press(.enter, .{});
+    try t.expect(q.step == .again and d.ask.secret.len == 0);
+    try t.expectEqualStrings("Type it once more", d.title.slice());
+    try p.write("another");
+    try p.press(.enter, .{});
+    try t.expect(q.step == .new and d.ask.state == .wrong and s.dialog != null);
+    try t.expectEqualStrings("Choose a new password", d.title.slice());
+    // While it is being changed there is no way back: it ends in a moment.
+    try p.write("new one");
+    try p.press(.enter, .{});
+    d.ask.state = .trying;
+    try p.press(.escape, .{});
+    try t.expect(s.dialog != null);
+    d.ask.state = .waits;
+    try p.press(.escape, .{});
+    try t.expect(s.dialog == null and q.step == .now and q.new.len == 0);
+    for (q.new.buf) |c| try t.expectEqual(0, c);
+}
+
+test "to be logged in without a password is asked for with one" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.users);
+    s.doing = .itself;
+    s.itself = true;
+    s.want = .of("on");
+    s.job.said.clearRetainingCapacity();
+    try s.job.said.appendSlice(s.app.gpa, "Interactive authentication required.");
+    s.ended(false);
+    try t.expect(s.dialog.?.what == .admin and s.doing == .itself);
+    try t.expectEqualStrings("Log in without a password?", s.dialog.?.title.slice());
+    try p.draw();
+    s.answer(false);
+    try t.expect(s.doing == .nothing and s.want.len == 0);
+    s.doing = .itself;
+    s.ended(true);
+    try t.expect(s.dialog == null and s.doing == .nothing);
+}
+
 test "the network: a password that is wrong, then right" {
     const p = try play();
     defer done(p);
@@ -1131,8 +1239,54 @@ test "how loud it is can be heard after a slider or a key, for the output only" 
     s.app.time += second;
     s.app.chimes.listen(&s.app);
     try t.expect(s.app.sound.now.chosen(.out).?.volume == 100 and s.app.chimes.count == 1);
-    // The three choices.
-    for ([_]What{ .volume_sound, .message_sound, .start_sound }) |w| s.set(.{ .what = w }, .{ .on = false });
-    const c = s.app.choices().sounds;
-    try t.expect(!c.volume and !c.messages and !c.start);
+}
+
+test "each sound of the desktop has its slider and its speaker, and is heard once as loud as it is now" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.sound);
+    try p.draw();
+    const c = &s.app.chimes;
+    const all = [_]struct { What, []const u8 }{ .{ .own_sound, "audio-volume-change" }, .{ .message_sound, "message-new-instant" } };
+    for (all) |q| {
+        const id: Id = .{ .what = q[0] };
+        c.count = 0;
+        // While it is moved, nothing is written down and nothing is heard.
+        s.slid(id, 70, false);
+        s.slid(id, 30, false);
+        try p.draw();
+        try t.expect(c.count == 0);
+        s.slid(id, 30, true);
+        try t.expect(c.count == 1 and c.last.loud == 30);
+        try t.expectEqualStrings(q[1], c.last.name.slice());
+        // Off, silently; and on again as it was.
+        s.set(id, .press);
+        try t.expectEqual(1, c.count);
+        s.set(id, .press);
+        try t.expect(c.count == 2 and c.last.loud == 30);
+        // All the way down is off, and its speaker brings it back.
+        s.slid(id, 0, true);
+        try t.expectEqual(2, c.count);
+        s.set(id, .press);
+        try t.expect(c.count == 3 and c.last.loud == 50);
+        // Off, and moved: on.
+        s.set(id, .press);
+        s.slid(id, 40, true);
+        try t.expect(c.count == 4 and c.last.loud == 40);
+    }
+    const now = s.app.choices().sounds;
+    try t.expect(now.interaction and now.messages);
+    try t.expect(now.loud.interaction == 40 and now.loud.messages == 40);
+    // With the keys: once, after the last of them.
+    c.count = 0;
+    s.nudged(.{ .what = .message_sound }, 41);
+    s.nudged(.{ .what = .message_sound }, 42);
+    try t.expectEqual(0, c.count);
+    s.tick(s.app.time + second);
+    try t.expect(c.count == 1 and c.last.loud == 42);
+    // An alarm can't be turned off here, and only its beginning is played.
+    s.slid(.{ .what = .alarm_sound }, 0, true);
+    try t.expectEqual(10, s.app.choices().sounds.loud.alarm);
+    try t.expect(c.count == 2 and c.last.long > 0 and c.last.loud == 10);
 }

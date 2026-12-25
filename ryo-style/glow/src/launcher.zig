@@ -10,7 +10,9 @@ const hold = @import("hold.zig");
 const folders = @import("folders.zig");
 const fold_mod = @import("fold.zig");
 const deeds = @import("deeds.zig");
+const people = @import("face.zig");
 const app_mod = @import("app.zig");
+const Who = @import("who.zig").Who;
 const apps_mod = @import("apps");
 
 const App = app_mod.App;
@@ -91,8 +93,10 @@ pub const Launcher = struct {
     slide: Track = .{},
     to: f32 = 0,
     whole: f32 = 0,
-    power: bool = false,
-    /// The one the keys are on in the menu that turns it off.
+    /// What is open at its foot: about who is logged in, or what turns it off.
+    foot: enum { none, me, power } = .none,
+    /// Who that is, and the one the keys are on in that menu.
+    who: Who = .{},
     way: ?usize = null,
     /// All apps are shown, not the favourites.
     every: bool = false,
@@ -124,6 +128,7 @@ pub const Launcher = struct {
 
     pub fn opened(l: *Launcher, app: *App) void {
         l.field.set(app.gpa, "", 0);
+        if (app.live) l.who = .look();
         l.fold.gone(app);
         l.pick = null;
         l.every = false;
@@ -163,7 +168,7 @@ pub const Launcher = struct {
     pub fn search(l: *Launcher, app: *App) void {
         l.fold.shut(app);
         rank(app.gpa, app.apps.all[0..app.apps.shown], l.field.text(), app.settings_at != null, &l.found);
-        l.power = false;
+        l.foot = .none;
         l.way = null;
         l.pick = if (l.searching() and l.found.items.len > 0) 0 else null;
         l.to = 0;
@@ -197,7 +202,7 @@ pub const Launcher = struct {
 
     /// True: it was for the list, not for the field.
     pub fn key(l: *Launcher, app: *App, k: Key) bool {
-        if (l.power) return l.keyOff(app, k);
+        if (l.foot != .none) return l.keyFoot(app, k);
         if (l.fold.open()) return l.fold.key(app, k);
         const apps = l.count(app);
         const n = apps + @intFromBool(!l.searching());
@@ -231,16 +236,31 @@ pub const Launcher = struct {
         app.stir();
         return true;
     }
-    /// The same in the menu that turns it off.
-    fn keyOff(l: *Launcher, app: *App, k: Key) bool {
+    /// The same in what is open at the foot.
+    fn keyFoot(l: *Launcher, app: *App, k: Key) bool {
+        const all = l.rowsOf(app);
+        if (all.len == 0) return true;
         switch (k) {
-            .enter => app.power(ways[l.way orelse return true].way),
-            .up => l.way = if (l.way) |w| (w + ways.len - 1) % ways.len else ways.len - 1,
-            .down => l.way = if (l.way) |w| (w + 1) % ways.len else 0,
+            .enter => all[l.way orelse return true].act(app),
+            .up => l.way = if (l.way) |w| (w + all.len - 1) % all.len else all.len - 1,
+            .down => l.way = if (l.way) |w| (w + 1) % all.len else 0,
             else => {},
         }
         app.stir();
         return true;
+    }
+
+    fn turnFoot(l: *Launcher, to: @FieldType(Launcher, "foot")) void {
+        l.foot = if (l.foot == to) .none else to;
+        l.way = null;
+    }
+    fn rowsOf(l: *const Launcher, app: *const App) []const Row {
+        return switch (l.foot) {
+            .none => &.{},
+            // Without the Settings there is only the rest.
+            .me => if (app.settings_at == null) about_me[3..] else &about_me,
+            .power => &ways,
+        };
     }
 
     /// The picked one comes into sight.
@@ -620,33 +640,71 @@ fn deed(ui: *Ui, app: *App, d: deeds.Deed, k: usize, how: Lay, g: Rect, seen: Re
     return h.hit;
 }
 
-/// What turns it off, as on the lock screen. `line`: above it.
-const ways = [_]struct { way: app_mod.Way, sign: kit.Sign, words: []const u8, line: bool = false }{
-    .{ .way = .lock, .sign = .padlock, .words = "Lock" },
-    .{ .way = .sleep, .sign = .moon, .words = "Sleep" },
-    .{ .way = .restart, .sign = .again, .words = "Restart", .line = true },
-    .{ .way = .off, .sign = .power, .words = "Shut down" },
-    .{ .way = .leave, .sign = .leave, .words = "Log out", .line = true },
+/// One row of what is open at the foot. `line`: above it.
+const Row = struct {
+    deed: union(enum) { way: app_mod.Way, page: [:0]const u8 },
+    sign: kit.Sign,
+    words: []const u8,
+    line: bool = false,
+
+    fn act(w: *const Row, app: *App) void {
+        switch (w.deed) {
+            .way => |q| app.power(q),
+            .page => |q| app.settings(q),
+        }
+    }
 };
+/// What turns it off, as on the lock screen.
+const ways = [_]Row{
+    .{ .deed = .{ .way = .lock }, .sign = .padlock, .words = "Lock" },
+    .{ .deed = .{ .way = .sleep }, .sign = .moon, .words = "Sleep" },
+    .{ .deed = .{ .way = .restart }, .sign = .again, .words = "Restart", .line = true },
+    .{ .deed = .{ .way = .off }, .sign = .power, .words = "Shut down" },
+    .{ .deed = .{ .way = .leave }, .sign = .leave, .words = "Log out", .line = true },
+};
+/// About who is logged in.
+const about_me = [_]Row{
+    .{ .deed = .{ .page = "users" }, .sign = .picture, .words = "Change picture", .line = true },
+    .{ .deed = .{ .page = "password" }, .sign = .key, .words = "Change password…" },
+    .{ .deed = .{ .page = "users" }, .sign = .person, .words = "User settings" },
+    .{ .deed = .{ .way = .lock }, .sign = .padlock, .words = "Lock", .line = true },
+    .{ .deed = .{ .way = .leave }, .sign = .leave, .words = "Log out" },
+};
+const row_high = 36 + 2;
+const line_room = 9 + 2;
+/// Who it is stands above the rows about them.
+const head_high = 56;
 
 fn footer(ui: *Ui, app: *App, whole: Rect) void {
     const r: Rect = .{ .x = whole.x, .y = whole.bottom() - foot, .w = whole.w, .h = foot };
     const l = &app.launcher;
     const p = &app.pal;
+    const mid = r.y + 22;
     kit.element(ui, "foot");
     kit.level(ui, r.x, r.y, r.w, p.hair);
-    if (l.power) kit.plate(ui, .{ .x = r.right() - 8 - 28, .y = r.y + 8, .w = 28, .h = 28 }, p.on);
-    if (kit.small(ui, app, "power", .power, r.right() - 8 - 28, r.y + 22, if (l.power) p.ink else null)) {
-        l.power = !l.power;
-        l.way = null;
-    }
-    if (kit.gear(ui, app, r.right() - 8 - 28 - 2 - 28, r.y + 22, "look")) return;
-    if (!l.power) return;
-    comptime var high = 8 - 2;
-    comptime for (ways) |w| {
-        high += 36 + 2 + if (w.line) 9 + 2 else 0;
-    };
-    const m: Rect = .{ .x = r.right() - 8 - 190, .y = r.bottom() - 50 - high, .w = 190, .h = high };
+    const hue = app.choices().me.hue;
+    // Who it is, as large as the name is.
+    const name = l.who.name.slice();
+    const room = r.w - 8 - 96;
+    const long = @min(kit.wide(ui, style(.text, 14), name), room - 46);
+    const me: Rect = .{ .x = r.x + 8, .y = r.y + 5, .w = 5 + 24 + 9 + long + 11, .h = 34 };
+    const h = kit.press(ui, "me", me);
+    kit.element(ui, "me");
+    if (l.foot == .me) kit.plate(ui, me, p.on) else if (h.over) kit.plate(ui, me, p.over);
+    people.draw(ui, app, hue, name, me.x + 5 + 12, mid, 24, 1);
+    _ = put(ui, style(.text, 14), name, me.x + 5 + 24 + 9, mid, .left, long + 0.5, p.ink);
+    if (h.hit) l.turnFoot(.me);
+    if (l.foot == .power) kit.plate(ui, .{ .x = r.right() - 8 - 28, .y = r.y + 8, .w = 28, .h = 28 }, p.on);
+    if (kit.small(ui, app, "power", .power, r.right() - 8 - 28, mid, if (l.foot == .power) p.ink else null)) l.turnFoot(.power);
+    if (kit.gear(ui, app, r.right() - 8 - 28 - 2 - 28, mid, "look")) return;
+    if (l.foot == .none) return;
+
+    const rows = l.rowsOf(app);
+    const about = l.foot == .me;
+    var high: f32 = 8 - 2 + if (about) @as(f32, head_high) else 0;
+    for (rows) |w| high += row_high + if (w.line) @as(f32, line_room) else 0;
+    const wide_: f32 = if (about) 236 else 190;
+    const m: Rect = .{ .x = if (about) r.x + 8 else r.right() - 8 - wide_, .y = r.bottom() - 50 - high, .w = wide_, .h = high };
     // A press beside it only closes it.
     const all = kit.press(ui, "beside", .{ .x = r.x, .y = whole.y, .w = r.w, .h = whole.h - foot });
     _ = kit.press(ui, "power menu", m);
@@ -654,25 +712,33 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     ui.list.box(m, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop }, .{ .dy = look.near.down, .blur = look.near.blur, .color = p.shade }) catch |e| ui.fail(e);
     kit.box(ui, m, .{ .radius = look.round, .exponent = look.exponent, .border = .{ .width = 1, .color = p.edge } });
     var y = m.y + 4;
-    for (ways, 0..) |w, i| {
+    if (about) {
+        const at = y + head_high / 2;
+        people.draw(ui, app, hue, name, m.x + 14 + 18, at, 36, 1);
+        const x = m.x + 14 + 36 + 12;
+        _ = put(ui, style(.bold, 15), name, x, if (l.who.sudo) at - 9 else at, .left, m.right() - 14 - x, p.ink);
+        if (l.who.sudo) _ = put(ui, style(.text, 13.5), "Can use sudo", x, at + 11, .left, null, p.sub);
+        y += head_high;
+    }
+    for (rows, 0..) |*w, i| {
         if (w.line) {
             kit.level(ui, m.x + 12, y + 4, m.w - 24, p.hair);
-            y += 9 + 2;
+            y += line_room;
         }
         const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = 36 };
-        y += 36 + 2;
-        const h = kit.pressN(ui, "way", i, q);
+        y += row_high;
+        const k = kit.pressN(ui, "way", i, q);
         kit.elementN(ui, "way", i);
         if (l.way == i) {
             kit.plate(ui, q, p.on);
             kit.chosen(ui, app, q);
-        } else if (h.over) kit.plate(ui, q, p.over);
+        } else if (k.over) kit.plate(ui, q, p.over);
         kit.sign(ui, app, w.sign, q.x + 12 + 10, q.y + 18, p.ink);
         _ = put(ui, style(.text, 15), w.words, q.x + 12 + 20 + 11, q.y + 18, .left, null, p.ink);
-        if (h.hit) return app.power(w.way);
+        if (k.hit) return w.act(app);
     }
     if (all.hit) {
-        l.power = false;
+        l.foot = .none;
         app.stir();
     }
 }

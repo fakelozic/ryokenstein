@@ -45,6 +45,12 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 - Nothing moves, grows or gets bolder because something is chosen.
 - The accent colour means "look here" and nothing else.
 
+## Sizes
+
+- Small and calm. What opens shows what one came for and nothing around it: no title over a short list, no button to its
+  settings.
+- A menu or a short list: rows 24 high with 2 between, words of 13, pictures of 16, and as wide as its longest words.
+
 ## Words
 
 - Usual words, short sentences, and those of Linux: "log in", "root", "Open with sudo".

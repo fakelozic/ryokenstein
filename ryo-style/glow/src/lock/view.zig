@@ -366,7 +366,10 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     x -= 34;
     picture(ui, app, "net", internet.sign(&app.internet), x, mid, seen);
     x -= 34;
-    if (app.sound.now.chosen(.out) != null and sign(ui, l, "sound", app.sound.sign(), x, mid, seen, false)) app.mute();
+    if (app.sound.now.chosen(.out) != null) {
+        if (button(ui, l, "sound", x, mid, false)) app.mute();
+        app.sound.draw(ui, app, x + 16, mid, p.txt.withAlpha(seen), p.txt.withAlpha(seen));
+    }
     // Which letters the keys give, for a password that is typed blind.
     var b: [8]u8 = undefined;
     const layout = app.choices().keyboard.layout;
@@ -399,11 +402,16 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
 }
 
 fn sign(ui: *Ui, l: *Lock, name: []const u8, which: kit.Sign, x: f32, mid: f32, seen: f32, on: bool) bool {
+    const hit = button(ui, l, name, x, mid, on);
+    kit.signAt(ui, &l.app, which, x + 16, mid, 20, l.app.pal.txt.withAlpha(seen), l.app.pal.cool);
+    return hit;
+}
+/// The place of one, without its sign.
+fn button(ui: *Ui, l: *Lock, name: []const u8, x: f32, mid: f32, on: bool) bool {
     const r: Rect = .{ .x = x, .y = mid - 16, .w = 32, .h = 32 };
     const h = kit.press(ui, name, r);
     kit.element(ui, name);
     if (h.over or on) kit.plate(ui, r, if (on) l.app.pal.on else l.app.pal.over);
-    kit.signAt(ui, &l.app, which, x + 16, mid, 20, l.app.pal.txt.withAlpha(seen), l.app.pal.cool);
     return h.hit and l.awake;
 }
 fn picture(ui: *Ui, app: *app_mod.App, name: []const u8, which: kit.Sign, x: f32, mid: f32, seen: f32) void {

@@ -16,7 +16,7 @@ const put = kit.put;
 const style = kit.style;
 
 const wide = 412;
-const field_high = 8 + 38 + 6;
+const field_high = 8 + 34 + 6;
 /// Beside the rows: nothing on the left, the scroll bar on the right.
 const side = 4;
 const row_wide = wide - 2 * side;
@@ -25,13 +25,13 @@ const gap = 12;
 const time_wide = 46;
 /// A colour, in front of its words.
 const swatch = 16;
-const size = 14;
-const line: f32 = 19.6;
+const size = 13;
+const line: f32 = 18;
 /// Between two rows.
 const between = 2;
 
 pub fn sizeOf(app: *const App) [2]f32 {
-    return .{ wide, @min(580, app.screen[1] - 64) };
+    return .{ wide, @min(440, app.screen[1] - 64) };
 }
 
 fn roomOf(i: *const Item) f32 {
@@ -43,9 +43,9 @@ fn shot(i: *const Item) bool {
 }
 fn highOf(app: *App, i: *Item) f32 {
     if (shot(i)) return picture.high + 16;
-    if (i.facts.what == .picture) return 38;
+    if (i.facts.what == .picture) return 34;
     const lay = i.lay.of(app.fonts.?, &i.seen, size, roomOf(i), 2);
-    return @max(38, @ceil(@as(f32, @floatFromInt(lay.count)) * line + 16));
+    return @max(34, @ceil(@as(f32, @floatFromInt(lay.count)) * line + 14));
 }
 
 /// Where a row begins and ends in the list.
@@ -62,7 +62,7 @@ pub fn placeOf(app: *App, k: usize) [2]f32 {
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const c = &app.clip;
     const p = &app.pal;
-    _ = launcher.typing(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 38 }, "Search what you copied", &c.field, .{});
+    _ = launcher.typing(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 34 }, "Search what you copied", &c.field, .{});
     const area: Rect = .{ .x = r.x, .y = r.y + field_high, .w = r.w, .h = r.h - field_high };
     if (c.found.items.len == 0) {
         kit.element(ui, "none");
@@ -140,7 +140,7 @@ fn row(ui: *Ui, app: *App, i: *Item, k: usize, r: Rect) bool {
         kit.sign(ui, app, .close, cross.x + 14, cross.y + 14, if (bye.over) p.ink else p.sub);
     } else {
         var b: [16]u8 = undefined;
-        _ = put(ui, style(.text, 13), short(app.wall, i.at, &b), r.right() - in, mid, .right, null, p.sub);
+        _ = put(ui, style(.text, 12), short(app.wall, i.at, &b), r.right() - in, mid, .right, null, p.sub);
     }
     if (bye.hit) {
         c.remove(app, i);

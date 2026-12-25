@@ -68,6 +68,11 @@ pub const Canberra = struct {
             set(a, p, "event.id", what.name.slice());
             set(a, p, "media.name", what.name.slice());
         }
+        var loud: [16]u8 = undefined;
+        // Always said, and only for this one: the sound server keeps the loudness of the last event, and gives it to every
+        // app's next one that says nothing.
+        set(a, p, "canberra.volume", std.fmt.bufPrint(&loud, "{d:.2}", .{decibels(what.loud)}) catch "0");
+        set(a, p, "state.restore-props", "false");
         return a.ca_context_play_full(context, @intCast(n), p, onEnd, c) == 0;
     }
     fn set(a: *const Api, p: Ptr, key: Word, value: []const u8) void {
@@ -76,6 +81,11 @@ pub const Canberra = struct {
         @memcpy(buf[0..value.len], value);
         buf[value.len] = 0;
         _ = a.ca_proplist_sets(p, key, buf[0..value.len :0].ptr);
+    }
+
+    /// The sound server's own scale, so half of this slider sounds like half of any other.
+    fn decibels(loud: u8) f32 {
+        return 60 * @log10(@as(f32, @floatFromInt(@max(1, loud))) / 100);
     }
 
     fn call(c: *Canberra) ?Ptr {
@@ -94,7 +104,9 @@ pub const Canberra = struct {
     }
 
     pub fn stop(c: *Canberra, n: usize) void {
+        // It says of this one too that it ended, before this call is over. The place may be another's by the next look.
         if (c.context) |x| _ = c.api.?.ca_context_cancel(x, @intCast(n));
+        _ = c.ones.fetchAnd(~(@as(u32, 1) << @intCast(n)), .acq_rel);
     }
     pub fn over(c: *Canberra) u32 {
         _ = c.bell.take();
@@ -107,3 +119,9 @@ pub const Canberra = struct {
         c.bell.ring();
     }
 };
+
+test "how loud, in the words of the library" {
+    try std.testing.expectEqual(0, Canberra.decibels(100));
+    try std.testing.expectApproxEqAbs(-18.06, Canberra.decibels(50), 0.01);
+    try std.testing.expectApproxEqAbs(-120, Canberra.decibels(1), 0.01);
+}

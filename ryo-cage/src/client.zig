@@ -21,6 +21,8 @@ const Server = @import("server.zig").Server;
 const popup = @import("popup.zig");
 const Positioner = popup.Positioner;
 const Source = @import("share.zig").Source;
+const haul = @import("haul.zig");
+const Haul = haul.Haul;
 const cursor = @import("cursor.zig");
 const more = @import("more");
 const card_mod = @import("card.zig");
@@ -152,7 +154,7 @@ pub const Client = struct {
         const g = c.gpa();
         c.conn.ended = true;
         if (c.x11) |m| m.client = null;
-        c.server.focus.forgetClient(c);
+        c.server.focus.forgetClient(c.server, c);
         c.server.rest.forget(c, null);
         c.server.lock.gone(c);
         if (c.server.shell) |s| if (s.client == c) {
@@ -162,9 +164,12 @@ pub const Client = struct {
         };
         for (c.server.windows.items) |w| if (w.surface.client == c) c.server.scene.vanish(c.server, w, .closed);
         for (c.server.layers.items) |w| if (w.surface.client == c) c.server.scene.vanish(c.server, w, .closed);
-        for (c.conn.own.items) |*o| {
+        for (c.conn.own.items, 0..) |*o, i| {
             switch (o.data) {
-                .source => |s| s.unref(),
+                .source => |s| {
+                    haul.letGo(c, s, @import("wire.zig").server_start + @as(u32, @intCast(i)));
+                    s.unref();
+                },
                 .buffer => |b| {
                     b.destroyed = true;
                     b.unref();
@@ -185,6 +190,7 @@ pub const Client = struct {
                 .positioner => |r| g.destroy(r),
                 .source => |s| {
                     c.clipboardOf(s).gone(c.server, s);
+                    c.server.focus.sourceGone(c.server, s);
                     s.unref();
                 },
                 .params => |it| {
@@ -584,6 +590,8 @@ pub const Client = struct {
                 if ((r.int(1) != 0 or r.int(2) != 0) and r.version >= 5) {
                     return conn.fail(r.id, I.Error.invalid_offset, "attach with an offset", .{});
                 }
+                s.pending.shift[0] +|= c.inUnits(r.int(1));
+                s.pending.shift[1] +|= c.inUnits(r.int(2));
                 // Room for "none" and for a buffer that was destroyed right before.
                 s.attach(if (conn.get(r.object(0))) |o| (if (o.data == .buffer) o.data.buffer else null) else null);
             },
@@ -610,8 +618,11 @@ pub const Client = struct {
                 if (scale < 1) return conn.fail(r.id, I.Error.invalid_scale, "scale {d}", .{scale});
                 s.pending.scale = scale;
             },
-            // Moves the point of a cursor that clicks. No app we know does that.
-            op(I, "offset") => {},
+            // Where a picture hangs at the mouse. No app we know moves the point of a cursor with it.
+            op(I, "offset") => {
+                s.pending.shift[0] +|= c.inUnits(r.int(0));
+                s.pending.shift[1] +|= c.inUnits(r.int(1));
+            },
             else => {},
         }
     }
@@ -990,8 +1001,14 @@ pub const Client = struct {
         const I = p.wl_data_source;
         const s = r.data.source;
         if (r.opcode == op(I, "offer")) try s.add(r.string(0));
+        if (r.opcode == op(I, "set_actions")) {
+            const can = r.uint(0);
+            if (can & ~@as(u32, 7) != 0) return c.conn.fail(r.id, I.Error.invalid_action_mask, "actions {x}", .{can});
+            s.actions = can;
+        }
         if (r.opcode == op(I, "destroy")) {
             c.server.clipboard.gone(c.server, s);
+            c.server.focus.sourceGone(c.server, s);
             s.unref();
         }
     }
@@ -1331,18 +1348,50 @@ pub const Client = struct {
         if (r.opcode == op(I, "release")) return unnote(&c.data_devices, r.id);
         const source: ?*Source = if (c.conn.get(r.object(0))) |o| o.data.source else null;
         // Copying the same thing twice breaks a rule, but Firefox does it, and nobody forbids it.
-        // Only the app in use may copy. Dragging to other apps isn't there yet.
+        // Only the app in use may copy.
         if (r.opcode == op(I, "set_selection") and c.server.focus.keyClient() == c) return c.server.clipboard.set(c.server, source);
+        if (r.opcode == op(I, "start_drag")) {
+            const icon = c.surfaceOf(r.object(2));
+            if (icon) |s| {
+                if (s.xdg_id != 0 or s.window != null) return c.conn.fail(r.id, I.Error.role, "wl_surface#{d} already is something else", .{s.id});
+                if (!s.take(.icon, r.id, I.Error.role)) return;
+            }
+            // Something that is dragged already goes on.
+            if (source) |s| if (s.deal != null) return;
+            // Only while a button is down that was pressed on this app.
+            if (c.server.focus.pressedOn(c, r.uint(3))) |code| return Haul.begin(c.server, c, source, icon, code);
+        }
         if (source) |s| s.cancel();
     }
 
     fn onOffer(c: *Client, r: *Request) Allocator.Error!void {
         const I = p.wl_data_offer;
+        const v = c.server;
         const s = r.data.source;
+        if (s.deal) |*deal| {
+            const now = deal.has(c, r.id);
+            switch (r.opcode) {
+                // Once the drag has left, what was offered to this app means nothing any more.
+                op(I, "accept") => if (now) haul.accept(v, s, r.maybe(1)),
+                op(I, "receive") => if (now and deal.phase != .over) s.ask(r.string(0), r.takeFd(1)),
+                op(I, "set_actions") => {
+                    if (!haul.good(r.uint(0), r.uint(1))) return c.conn.fail(r.id, I.Error.invalid_action, "actions {x}, first {x}", .{ r.uint(0), r.uint(1) });
+                    if (now) haul.actions(v, s, r.uint(0), r.uint(1));
+                },
+                op(I, "finish") => if (!now or !haul.finish(s)) return c.conn.fail(r.id, I.Error.invalid_finish, "nothing was dropped", .{}),
+                op(I, "destroy") => {
+                    haul.letGo(c, s, r.id);
+                    s.unref();
+                },
+                else => {},
+            }
+            return;
+        }
         switch (r.opcode) {
             // An app that isn't in use any more gets nothing.
-            op(I, "receive") => if (c.server.focus.keyClient() == c) s.ask(r.string(0), r.takeFd(1)),
+            op(I, "receive") => if (v.focus.keyClient() == c) s.ask(r.string(0), r.takeFd(1)),
             op(I, "destroy") => s.unref(),
+            op(I, "set_actions"), op(I, "finish") => return c.conn.fail(r.id, I.Error.invalid_offer, "it was copied, not dragged", .{}),
             else => {},
         }
     }

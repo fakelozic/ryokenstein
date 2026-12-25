@@ -7,6 +7,16 @@ const sys = zui.os.sys;
 const spawn = zui.os.spawn;
 const linux = std.os.linux;
 
+/// Another program of ours: beside this one, or where programs are.
+pub fn ours(env: sys.Environ, name: [:0]const u8) ?sys.Path {
+    var buf: [4096]u8 = undefined;
+    const got = linux.readlink("/proc/self/exe", &buf, buf.len);
+    if (linux.errno(got) == .SUCCESS) if (std.fs.path.dirname(buf[0..got])) |dir| if (sys.Path.join(&.{ dir, name })) |p| {
+        if (linux.errno(linux.access(p.z(), linux.X_OK)) == .SUCCESS) return p;
+    } else |_| {};
+    return spawn.onPath(env, name);
+}
+
 /// More than any of them has to say.
 const most = 256 << 10;
 

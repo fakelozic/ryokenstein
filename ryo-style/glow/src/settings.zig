@@ -93,6 +93,7 @@ const Main = struct {
     apps_at: ?u64 = null,
     slots: struct {
         store: ?usize = null,
+        accounts: ?usize = null,
         apps: ?usize = null,
         icons: ?usize = null,
         net: ?usize = null,
@@ -258,6 +259,7 @@ const Main = struct {
         s.step();
         s.job.wait(loop);
         s.families.job.wait(loop);
+        s.change_password.job.wait(loop);
         s.app.reap();
         try m.asked(loop, now);
         if (s.asks.close) return loop.stop();
@@ -332,10 +334,7 @@ const Main = struct {
             if (s.window == .walls) {
                 s.for_lock = std.mem.eql(u8, w.page.slice(), "lock");
                 s.stir();
-            } else if (std.meta.stringToEnum(pages.Page, w.page.slice())) |page| if (s.dialog == null and pages.there(s, page)) {
-                s.viewer = null;
-                s.go(page);
-            };
+            } else if (s.dialog == null) s.bring(w.page.slice());
             if (w.token.len > 0) try m.window.activate(w.token.slice());
         };
         if (came(loop, m.slots.store) != 0 and app.store.again()) {
@@ -387,6 +386,13 @@ const Main = struct {
         }
         try listen(loop, &m.slots.bus, if (s.bus.conn) |*c| c.fd else -1, if (s.bus.conn) |*c| c.pollEvents() else 0);
         loop.wakeAt(s.bus.deadline());
+
+        if (s.accounts.step(came(loop, m.slots.accounts))) s.stir();
+        if (s.accounts.trouble) |words| {
+            s.accounts.trouble = null;
+            s.say("{s}", .{words});
+        }
+        try listen(loop, &m.slots.accounts, if (s.accounts.conn) |*c| c.fd else -1, if (s.accounts.conn) |*c| c.pollEvents() else 0);
 
         if (came(loop, m.slots.adding) != 0) if (s.pictures.news()) |got| s.added(&got);
 
@@ -558,21 +564,25 @@ pub fn main(init: std.process.Init.Minimal) !void {
     var walls = false;
     // Whose wallpaper it is for.
     var whom: []const u8 = "";
-    const page: ?pages.Page = if (words.next()) |w| if (std.mem.eql(u8, w, "walls")) blk: {
+    // What it shows at first: a page, or a question on one.
+    var to: []const u8 = "";
+    if (words.next()) |w| if (std.mem.eql(u8, w, "walls")) {
         walls = true;
         whom = words.next() orelse "desktop";
-        break :blk null;
-    } else std.meta.stringToEnum(pages.Page, w) orelse {
-        try sys.writeAll(2, "usage: ryo-settings [page]\npages: walls");
-        for (std.enums.values(pages.Page)) |q| {
-            try sys.writeAll(2, " ");
-            try sys.writeAll(2, @tagName(q));
+    } else {
+        to = w;
+        if (!std.mem.eql(u8, w, "password") and std.meta.stringToEnum(pages.Page, w) == null) {
+            try sys.writeAll(2, "usage: ryo-settings [page]\npages: walls password");
+            for (std.enums.values(pages.Page)) |q| {
+                try sys.writeAll(2, " ");
+                try sys.writeAll(2, @tagName(q));
+            }
+            try sys.writeAll(2, "\n");
+            std.process.exit(2);
         }
-        try sys.writeAll(2, "\n");
-        std.process.exit(2);
-    } else null;
+    };
 
-    var one = switch (one_mod.One.start(env, if (walls) "-walls" else "", &.{ .page = .of(if (page) |q| @tagName(q) else whom), .token = .of(env.get("XDG_ACTIVATION_TOKEN") orelse "") })) {
+    var one = switch (one_mod.One.start(env, if (walls) "-walls" else "", &.{ .page = .of(if (walls) whom else to), .token = .of(env.get("XDG_ACTIVATION_TOKEN") orelse "") })) {
         .told => return,
         .first => |o| o,
     };
@@ -640,11 +650,13 @@ pub fn main(init: std.process.Init.Minimal) !void {
         l.deinit();
     };
     for (display.globals.list[0..display.globals.count]) |*g| if (std.mem.eql(u8, g.interface(), p.wl_output.name)) try m.plug(g.name, g.version);
-    if (page) |q| {
+    const asked_for: ?pages.Page = if (std.mem.eql(u8, to, "password")) .users else std.meta.stringToEnum(pages.Page, to);
+    if (asked_for) |q| {
         s.page = q;
         s.trail[0] = q;
     }
     s.go(s.page);
+    s.bring(to);
     try m.show(m.room());
     defer m.hide();
 
@@ -677,6 +689,8 @@ test {
     _ = @import("settings/files.zig");
     _ = @import("settings/pc.zig");
     _ = @import("settings/bus.zig");
+    _ = @import("settings/accounts.zig");
+    _ = @import("settings/change.zig");
     _ = @import("settings/talk.zig");
     _ = @import("settings/screens.zig");
     _ = @import("settings/scenes.zig");

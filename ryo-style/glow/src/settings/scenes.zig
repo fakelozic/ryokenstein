@@ -156,9 +156,11 @@ pub const Play = struct {
     }
     /// Letters one after the other, whatever keys they are on.
     pub fn write(p: *Play, words: []const u8) !void {
-        for (words) |c| {
-            var e: zui.input.KeyEvent = .{ .key = @fromBackingInt(500), .state = .pressed, .label = std.ascii.toLower(c), .text_len = 1 };
-            e.text_buf[0] = c;
+        // A letter at a time, as a keyboard gives them, however many bytes it has.
+        var letters = (try std.unicode.Utf8View.init(words)).iterator();
+        while (letters.nextCodepointSlice()) |c| {
+            var e: zui.input.KeyEvent = .{ .key = @fromBackingInt(500), .state = .pressed, .label = if (c.len == 1) std.ascii.toLower(c[0]) else 0, .text_len = @intCast(c.len) };
+            @memcpy(e.text_buf[0..c.len], c);
             _ = hands.key(&p.s, &e);
             try p.frame();
         }
@@ -216,6 +218,15 @@ pub fn pretend(s: *Settings) !void {
         s.bus.devices[k] = .{ .path = .of(d[0]), .name = .of(d[1]), .named = true, .paired = true, .connected = d[2] };
         s.bus.count = k + 1;
     }
+    // Nobody real: these are seen in pictures.
+    s.itself = false;
+    s.accounts.begun = true;
+    s.accounts.count = 3;
+    s.accounts.all[0..3].* = .{
+        .{ .path = .of("/u/1"), .uid = 1, .login = .of("ann"), .name = .of("Ann Lee"), .trusted = true, .known = true },
+        .{ .path = .of("/u/2"), .uid = 2, .login = .of("sam"), .name = .of("Sam"), .known = true },
+        .{ .path = .of("/u/3"), .uid = 3, .login = .of("mika"), .name = .of("Mika"), .known = true },
+    };
     try s.screens.append(gpa, .{ .id = 1, .name = .of("DP-1") });
     const o = &s.screens.items[0];
     for ([_]screens.Mode{ .{ .width = 1920, .height = 1080, .rate = 144000 }, .{ .width = 1920, .height = 1080, .rate = 60000 }, .{ .width = 1280, .height = 720, .rate = 60000 } }) |m| try o.modes.append(gpa, m);
@@ -367,11 +378,46 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             p.s.set(.{ .what = .whom }, .{ .pick = 1 });
         }
     }.f },
+    .{ "walls-solid", struct {
+        fn f(p: *Play) !void {
+            try p.walls(@import("book.zig").min_size);
+            p.s.shelve(.solid);
+            try p.draw();
+            p.s.set(.{ .what = .wall }, .{ .pick = p.s.order.items[0] });
+        }
+    }.f },
     .{ "walls-none", struct {
         fn f(p: *Play) !void {
             try p.walls(@import("book.zig").min_size);
             _ = p.keyDown(.f, .{ .ctrl = true }, .pressed);
             try p.write("teleporter");
+        }
+    }.f },
+    .{ "password-now", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.users);
+            p.s.set(.{ .what = .password }, .press);
+        }
+    }.f },
+    .{ "password-again", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.users);
+            p.s.set(.{ .what = .password }, .press);
+            p.s.change_password.step = .new;
+            try p.write("mountain river");
+            try p.press(.enter, .{});
+            try p.write("mountain");
+        }
+    }.f },
+    .{ "password-differs", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.users);
+            p.s.set(.{ .what = .password }, .press);
+            p.s.change_password.step = .new;
+            try p.write("mountain river");
+            try p.press(.enter, .{});
+            try p.write("mountain");
+            try p.press(.enter, .{});
         }
     }.f },
     .{ "wifi-on", struct {
@@ -440,7 +486,7 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
     }.f },
     .{ "plain", struct {
         fn f(p: *Play) !void {
-            for (p.s.wallsNow(), 0..) |*w, i| if (std.mem.eql(u8, w.slice(), "plain")) p.s.set(.{ .what = .wall }, .{ .pick = i });
+            for (p.s.wallsNow(), 0..) |*w, i| if (std.mem.eql(u8, w.slice(), "#336698")) p.s.set(.{ .what = .wall }, .{ .pick = i });
             p.s.go(.look);
         }
     }.f },

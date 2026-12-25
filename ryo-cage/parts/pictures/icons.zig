@@ -128,6 +128,13 @@ const Reach = struct {
     }
 };
 
+/// From how small to how large something gets, in pixels.
+pub const Range = struct { least: u32, most: u32 };
+
+fn keyOf(buf: []u8, name: []const u8, px: u32, range: ?Range) ?[]const u8 {
+    return (if (range) |r| std.fmt.bufPrint(buf, "{s}@{d}:{d}-{d}", .{ name, px, r.least, r.most }) else std.fmt.bufPrint(buf, "{s}@{d}", .{ name, px })) catch null;
+}
+
 /// The icons asked for, made by a thread of their own: finding and drawing one takes longer than a
 /// picture may.
 pub const Icons = struct {
@@ -172,15 +179,20 @@ pub const Icons = struct {
 
     /// By the picture's name, or the path of its file.
     pub fn get(s: *Icons, name: []const u8, px: u32) Answer {
+        return s.getOf(name, px, null);
+    }
+    /// The same, but the same drawing at all sizes in this range. An app may bring another one for each size, with
+    /// fewer or more details: an icon that grows would change its looks.
+    pub fn getOf(s: *Icons, name: []const u8, px: u32, range: ?Range) Answer {
         if (s.failed or px == 0 or px > 512 or name.len > 4096 or name.len == 0) return .none;
         var buf: [4200]u8 = undefined;
-        const key = std.fmt.bufPrint(&buf, "{s}@{d}", .{ name, px }) catch return .none;
+        const key = keyOf(&buf, name, px, range) orelse return .none;
         if (s.have.get(key)) |slot| return if (!slot.done) .coming else if (slot.image) |i| .{ .image = i } else .none;
         const kept = s.keys.allocator().dupe(u8, key) catch return .none;
         s.have.put(s.gpa, kept, .{}) catch return .none;
         // The thread has the key too, and nobody changes it.
         s.maker.lock.lock();
-        const good = s.maker.wanted.append(s.gpa, .{ .key = kept, .name = kept[0..name.len], .px = px, .turn = s.turn });
+        const good = s.maker.wanted.append(s.gpa, .{ .key = kept, .name = kept[0..name.len], .px = px, .range = range, .turn = s.turn });
         s.maker.lock.unlock();
         good catch return .none;
         if (s.thread == null) s.thread = std.Thread.spawn(.{ .stack_size = 8 << 20 }, Maker.work, .{&s.maker}) catch {
@@ -224,7 +236,7 @@ const Maker = struct {
     known: std.StringHashMapUnmanaged(?Image) = .empty,
     count: u64 = 0,
 
-    const Wanted = struct { key: []const u8, name: []const u8, px: u32, turn: u32 };
+    const Wanted = struct { key: []const u8, name: []const u8, px: u32, range: ?Range, turn: u32 };
     const Made = struct { key: []const u8, image: ?Image };
 
     fn init(gpa: std.mem.Allocator, env: sys.Environ) !Maker {
@@ -253,7 +265,7 @@ const Maker = struct {
             while (true) {
                 if (@atomicLoad(bool, &m.quit, .acquire)) return;
                 const w = m.next() orelse break;
-                const image = m.named(w.name, w.px);
+                const image = m.named(w.name, w.px, w.range);
                 m.lock.lock();
                 m.made.append(m.gpa, .{ .key = w.key, .image = image }) catch {};
                 m.lock.unlock();
@@ -272,22 +284,29 @@ const Maker = struct {
         return m.wanted.orderedRemove(best orelse return null);
     }
 
-    fn named(m: *Maker, name: []const u8, px: u32) ?Image {
+    fn named(m: *Maker, name: []const u8, px: u32, range: ?Range) ?Image {
         if (name.len == 0) return null;
         var buf: [4200]u8 = undefined;
-        const key = std.fmt.bufPrint(&buf, "{s}@{d}", .{ name, px }) catch return null;
+        const key = keyOf(&buf, name, px, range) orelse return null;
         if (m.known.get(key)) |i| return i;
-        const i = m.make(name, px);
+        const i = m.make(name, px, range);
         const kept = m.arena.allocator().dupe(u8, key) catch return i;
         m.known.put(m.gpa, kept, i) catch {};
         return i;
     }
 
-    fn make(m: *Maker, name: []const u8, px: u32) ?Image {
+    /// A drawing made of lines is as sharp at any size: the one for the smallest. One made of pixels isn't: the one
+    /// for the largest.
+    fn choose(m: *Maker, name: []const u8, px: u32, range: ?Range) ?theme.Found {
+        const r = range orelse return m.own.find(name, px);
+        const small = m.own.find(name, r.least) orelse return null;
+        return if (small.format == .svg) small else m.own.find(name, r.most);
+    }
+    fn make(m: *Maker, name: []const u8, px: u32, range: ?Range) ?Image {
         const found: theme.Found = if (name[0] == '/') .{
             .path = sys.Path.from(name) catch return null,
             .format = theme.formatOf(name),
-        } else m.own.find(name, px) orelse return null;
+        } else m.choose(name, px, range) orelse return null;
         const pixels = m.arena.allocator().alloc(u32, px * px) catch return null;
         const bytes = std.mem.sliceAsBytes(pixels);
         m.count += 1;
@@ -363,4 +382,27 @@ test "a shape becomes grey, as clear as it was" {
     var px = [_]u32{ 0, 0xff000000, 0x80102030, 0xffffffff };
     shaped(&px);
     try std.testing.expectEqualSlices(u32, &.{ 0, 0xff8a90a3, 0x80454852, 0xff8a90a3 }, &px);
+}
+
+test "an icon that grows is one drawing at all its sizes" {
+    const t = std.testing;
+    var fx = try theme.Fixture.create("grows");
+    defer fx.destroy();
+    try fx.file("icons/hicolor/index.theme", "[Icon Theme]\nName=Hicolor\nDirectories=48/apps,128/apps\n[48/apps]\nSize=48\nType=Threshold\n[128/apps]\nSize=128\nType=Threshold\n");
+    for ([_][]const u8{ "48/apps/lines.svg", "128/apps/lines.svg", "48/apps/dots.png", "128/apps/dots.png" }) |n| {
+        var b: [100]u8 = undefined;
+        try fx.file(try std.fmt.bufPrint(&b, "icons/hicolor/{s}", .{n}), "x");
+    }
+    var line: [300]u8 = undefined;
+    const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&line, "XDG_DATA_HOME={s}", .{fx.root.slice()}, 0)).ptr};
+    var m: Maker = try .init(t.allocator, .{ .block = &block });
+    defer m.deinit();
+    const range: Range = .{ .least = 48, .most = 128 };
+    // One of lines is as sharp at any size, so the small one does; one of pixels would get blurry.
+    for ([_]u32{ 48, 128 }) |px| for ([_][2][]const u8{ .{ "lines", "/48/apps/lines.svg" }, .{ "dots", "/128/apps/dots.png" } }) |c| {
+        try t.expect(std.mem.endsWith(u8, m.choose(c[0], px, range).?.path.slice(), c[1]));
+    };
+    // Elsewhere each size has its own.
+    try t.expect(std.mem.endsWith(u8, m.choose("lines", 128, null).?.path.slice(), "/128/apps/lines.svg"));
+    try t.expectEqual(null, m.choose("gone", 48, range));
 }

@@ -129,10 +129,14 @@ pub const Own = struct {
     clipboard: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'v' },
     lock: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'l' },
     capture: ?Combo = .{ .mods = .{ .meta = true, .shift = true }, .sym = 's' },
+    close: ?Combo = .{ .mods = .{ .meta = true, .shift = true }, .sym = 'q' },
+    fullscreen: ?Combo = .{ .mods = .{ .meta = true, .shift = true }, .sym = 'f' },
+    maximize: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'f' },
+    minimize: ?Combo = .{ .mods = .{ .meta = true }, .sym = sym.page_down },
 
     /// They go before all others.
     pub fn find(o: *const Own, m: Mods, s: u32, count: u8) ?Action {
-        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } } }) |x| {
+        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } }, .{ "close", Action.close }, .{ "fullscreen", Action.fullscreen }, .{ "maximize", Action.maximize }, .{ "minimize", Action.minimize } }) |x| {
             if (@field(o, x[0])) |c| if (c.sym == s and c.mods == m) return x[1];
         }
         return builtIn(m, s, count);
@@ -197,15 +201,9 @@ fn builtIn(m: Mods, s: u32, count: u8) ?Action {
         return null;
     }
     if (is(m, meta)) switch (s) {
-        'f', sym.page_up => return .maximize,
-        sym.page_down => return .minimize,
+        sym.page_up => return .maximize,
         sym.backspace => return .restore,
         'n' => return .{ .panel = .news },
-        else => {},
-    };
-    if (is(m, meta_shift)) switch (s) {
-        'f' => return .fullscreen,
-        'q' => return .close,
         else => {},
     };
     if (is(m, meta_ctrl) and s == sym.escape) return .kill;
@@ -276,4 +274,13 @@ test "a person's own keys are read from words, and go before ours" {
     try t.expectEqual(null, own.find(meta, 'd', 6));
     try t.expectEqual(null, own.find(meta, ' ', 6));
     try t.expectEqual(Press.settings, own.find(meta, 'i', 6).?.panel);
+    // What a window does can be on other keys, and the old ones are the apps' then. Alt+F4 always closes one.
+    const big: Mods = .{ .meta = true, .shift = true };
+    const mine: Own = .{ .close = Combo.read("Super + W"), .fullscreen = Combo.read("F11"), .maximize = null, .minimize = Combo.read("Super + M") };
+    try t.expectEqual(Action.close, own.find(big, 'q', 6).?);
+    try t.expectEqual(Action.close, mine.find(meta, 'w', 6).?);
+    try t.expectEqual(Action.close, mine.find(.{ .alt = true }, sym.f1 + 3, 6).?);
+    try t.expectEqual(Action.fullscreen, mine.find(.{}, sym.f1 + 10, 6).?);
+    try t.expectEqual(Action.minimize, mine.find(meta, 'm', 6).?);
+    for ([_]struct { Mods, u32 }{ .{ big, 'q' }, .{ big, 'f' }, .{ meta, 'f' }, .{ meta, sym.page_down } }) |x| try t.expectEqual(null, mine.find(x[0], x[1], 6));
 }

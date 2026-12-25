@@ -264,8 +264,8 @@ pub const Pen = struct {
         var c = canvas(to, scale);
         const colors = s.colors();
         const box: Area = .{ .x = room, .y = room, .w = @floatFromInt(all.width()), .h = @floatFromInt(all.height()) };
-        // Concentric with the cards in it.
-        const radius = s.corner.radius + Cards.pad - 2;
+        // As a window's.
+        const radius = s.corner.radius;
         c.shadow(box, radius, s.corner.exponent, .{ .dy = 10, .blur = room - 12, .color = Color.black.withAlpha(0.5) });
         c.box(box, .{ .radius = radius, .exponent = s.corner.exponent, .fill = .hex(colors.panel), .border = .{ .width = 1, .color = Color.hex(colors.panel).mix(.hex(colors.hair), 0.09) } });
         const style: zui.text.Style = q.sized(12);
@@ -301,6 +301,14 @@ pub const Cards = struct {
     pub fn picture(c: *const Cards, i: usize) Rect {
         const r = c.at[i];
         return .{ .x0 = r.x0 + edge, .y0 = r.y0 + edge, .x1 = r.x1 - edge, .y1 = r.y1 - edge - name };
+    }
+
+    /// How round a card is, and the picture on it: tighter the further in.
+    pub fn roundOf(s: *const Style) f32 {
+        return @round(s.corner.radius * 0.65);
+    }
+    pub fn roundIn(s: *const Style) f32 {
+        return @round(s.corner.radius * 0.3);
     }
 
     pub fn pick(c: *const Cards, x: f64, y: f64) ?usize {

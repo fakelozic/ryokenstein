@@ -7,6 +7,7 @@ const look = @import("../look.zig");
 const kit = @import("../kit.zig");
 const prefs = @import("../prefs.zig");
 const app_mod = @import("../app.zig");
+const chimes = @import("../chimes.zig");
 const internet = @import("../internet.zig");
 const Job = @import("../job.zig").Job;
 const Families = @import("families.zig").Families;
@@ -18,6 +19,8 @@ const walls = @import("walls");
 const pictures = @import("pictures.zig");
 const screens = @import("screens.zig");
 const bus = @import("bus.zig");
+const Accounts = @import("accounts.zig").Accounts;
+const Change = @import("change.zig").Change;
 const Tint = @import("pal.zig").Tint;
 const Pc = @import("pc.zig").Pc;
 
@@ -83,7 +86,7 @@ const marked: [*:0]const u8 = "printf '\\006'; exec \"$@\"";
 const press_them = "Press the new keys.";
 
 pub const Dialog = struct {
-    what: enum { display, forget, keys, reset_keys, wifi, admin, clear },
+    what: enum { display, forget, keys, reset_keys, wifi, admin, password, clear },
     title: Name,
     words: Name = .{},
     yes: []const u8,
@@ -107,6 +110,7 @@ pub const Shelf = enum {
     landscape,
     abstract,
     illustration,
+    solid,
 
     pub fn title(q: Shelf) []const u8 {
         return switch (q) {
@@ -116,6 +120,7 @@ pub const Shelf = enum {
             .landscape => "Landscape",
             .abstract => "Abstract",
             .illustration => "Illustration",
+            .solid => "Solid colours",
         };
     }
 };
@@ -159,6 +164,8 @@ pub const Settings = struct {
     pointed: bool = false,
     /// The last press on the title bar: two of them make the window large.
     title_at: u64 = 0,
+    /// It is held by its title bar, and can go along.
+    title_held: bool = false,
     /// How high the whole page is, and where its bar was taken.
     page_high: f32 = 0,
     bar_from: f32 = 0,
@@ -205,6 +212,10 @@ pub const Settings = struct {
     /// The one the page "Displays" is about.
     screen: usize = 0,
     bus: bus.Bus,
+    /// Who has an account here, once somebody looks.
+    accounts: Accounts,
+    /// Another password, while the question for it is open.
+    change_password: Change = .{},
     lists: std.heap.ArenaAllocator,
     zones: []const []const u8 = &.{},
     layouts: []const files.Layout = &.{},
@@ -217,7 +228,9 @@ pub const Settings = struct {
     families: Families,
     /// Another program that changes what only it may.
     job: Job = .{},
-    doing: enum { nothing, zone, name, net } = .nothing,
+    doing: enum { nothing, zone, name, itself, net } = .nothing,
+    /// The computer logs this person in by itself when it starts. Null: that isn't to be had.
+    itself: ?bool = null,
     /// What it is asked for: a time zone, a name.
     want: Name = .{},
     /// It was refused, and is tried again with a password.
@@ -268,6 +281,7 @@ pub const Settings = struct {
             .starts = .init(gpa),
             .pictures = .{ .gpa = gpa, .env = env },
             .bus = .init(gpa),
+            .accounts = .init(gpa),
             .lists = .init(gpa),
             .families = .{ .arena = .init(gpa) },
         };
@@ -289,6 +303,9 @@ pub const Settings = struct {
         s.pictures.deinit();
         s.order.deinit(gpa);
         s.bus.deinit();
+        s.accounts.deinit();
+        s.change_password.end();
+        s.change_password.job.deinit(gpa);
         for (s.screens.items) |*o| o.deinit(gpa);
         s.screens.deinit(gpa);
         s.job.deinit(gpa);
@@ -318,7 +335,6 @@ pub const Settings = struct {
                 .pink => .pink,
                 .mint => .mint,
             },
-            .plain = c.wall.plain,
         };
     }
 
@@ -380,6 +396,7 @@ pub const Settings = struct {
             .landscape => kind == .landscape,
             .abstract => kind == .abstract,
             .illustration => kind == .illustration,
+            .solid => kind == .solid,
         };
     }
     /// How many there are on it, whatever is searched for.
@@ -432,6 +449,15 @@ pub const Settings = struct {
 
     // ── where one is ─────────────────────────────────────────────────────────────────────────
 
+    /// Somebody wants to see this: a page, or a question on one.
+    pub fn bring(s: *Settings, to: []const u8) void {
+        const asks = std.mem.eql(u8, to, "password");
+        const page: Page = if (asks) .users else std.meta.stringToEnum(Page, to) orelse return;
+        if (!pages.there(s, page)) return;
+        s.viewer = null;
+        s.go(page);
+        if (asks) s.askChange();
+    }
     pub fn go(s: *Settings, page: Page) void {
         if (page != s.page) {
             if (s.trail_at + 1 == s.trail.len) {
@@ -469,6 +495,10 @@ pub const Settings = struct {
                 s.zones = &.{};
                 s.layouts = &.{};
                 s.heard = files.heard(s.lists.allocator(), s.app.env);
+            },
+            .users => {
+                s.accounts.start(s.app.env, true);
+                s.itself = files.loginsItself(s.accounts.me().login.slice());
             },
             .wins => s.places = files.places(s.app.gpa, s.app.env),
             .clip => s.recount(),
@@ -678,6 +708,7 @@ pub const Settings = struct {
         s.leaveField();
         const now = switch (id.what) {
             .name => s.pc.name.slice(),
+            .me_name => s.accounts.me().name.slice(),
             .trying => "",
             else => return,
         };
@@ -689,9 +720,10 @@ pub const Settings = struct {
     pub fn leaveField(s: *Settings) void {
         const id = s.editing orelse return;
         s.editing = null;
-        if (id.what == .name) {
+        if (id.what == .name or id.what == .me_name) {
             const words = std.mem.trim(u8, s.edit.text(), " ");
-            if (words.len > 0 and !std.mem.eql(u8, words, s.pc.name.slice())) s.set(id, .{ .words = words });
+            const was = if (id.what == .name) s.pc.name.slice() else s.accounts.me().name.slice();
+            if (words.len > 0 and !std.mem.eql(u8, words, was)) s.set(id, .{ .words = words });
         }
         s.stir();
     }
@@ -765,6 +797,27 @@ pub const Settings = struct {
         if (id.what == .out) if (s.app.sound.now.chosen(.out)) |o| s.app.sound.tap.begin(o);
         s.set(id, .{ .number = value });
     }
+    /// One of the desktop's own sounds is louder or quieter now, or its speaker was pressed. It is heard as it is now.
+    fn sounds(s: *Settings, of: chimes.Of, v: Value) void {
+        var p = s.choices().*;
+        const now: u8 = switch (of) {
+            inline else => |w| now: {
+                const loud = &@field(p.sounds.loud, @tagName(w));
+                if (v == .number) loud.* = @min(100, rounded(u8, v));
+                if (w == .alarm) {
+                    loud.* = @max(loud.*, prefs.Prefs.Loud.least_alarm);
+                    break :now loud.*;
+                }
+                const on = &@field(p.sounds, @tagName(w));
+                // Setting it to something is wanting to hear it.
+                on.* = if (v == .number) loud.* > 0 else !(on.* and loud.* > 0);
+                if (on.* and loud.* == 0) loud.* = 50;
+                break :now if (on.*) loud.* else 0;
+            },
+        };
+        s.change(p);
+        if (now > 0) s.app.chimes.tried(&s.app, of);
+    }
     /// Writes down what was moved last.
     pub fn settle(s: *Settings) void {
         const h = s.held orelse return;
@@ -811,7 +864,6 @@ pub const Settings = struct {
                 s.app.run(&.{ "loginctl", "lock-session" });
                 return;
             },
-            .plain => p.wall.plain = plains[v.pick],
             .motion => p.motion = pages.speeds[v.pick],
             .open => p.open = E.pick(@TypeOf(p.open), v.pick),
             .demo => {
@@ -925,9 +977,9 @@ pub const Settings = struct {
                 if (v == .number) s.app.sound.set(.app, id.n, rounded(u16, v)) else s.app.sound.mute(.app, id.n);
                 return s.stir();
             },
-            .volume_sound => p.sounds.volume = v.on,
-            .message_sound => p.sounds.messages = v.on,
-            .start_sound => p.sounds.start = v.on,
+            .own_sound => return s.sounds(.interaction, v),
+            .message_sound => return s.sounds(.messages, v),
+            .alarm_sound => return s.sounds(.alarm, v),
             .loud => {
                 p.loud = v.on;
                 if (!v.on) if (s.app.sound.now.chosen(.out)) |o| if (o.volume > 100) s.app.sound.set(.out, o.key, 100);
@@ -984,6 +1036,15 @@ pub const Settings = struct {
             .typing => p.touchpad.typing = v.on,
             .zone => return s.ask(.zone, s.zonesNow()[v.pick]),
             .name => return s.ask(.name, v.words),
+            .hue => p.me.hue = @intCast(v.pick),
+            .password => return s.askChange(),
+            .no_password => return s.ask(.itself, if (v.on) "on" else "off"),
+            .me_name => {
+                // The system keeps more than the name in that line, with commas between.
+                if (std.mem.findAny(u8, v.words, ",:=") != null) return s.say("A name can’t have , : or = in it.", .{});
+                s.accounts.rename(v.words);
+                return s.stir();
+            },
             .add => {
                 s.asks.choose = true;
                 return s.stir();
@@ -1000,13 +1061,12 @@ pub const Settings = struct {
                 s.asks.walls = true;
                 return s.stir();
             },
-            .jump, .hush, .trying, .value, .space_keys, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
+            .jump, .hush, .trying, .value, .other, .space_keys, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
         }
         s.change(p);
     }
 
     /// The colours "Solid colour" can have. The first is the design's.
-    pub const plains = [_]u24{ 0x222634, 0x0c0d13, 0x2b3a67, 0x1f4d43, 0x5a2a3c, 0x6b4a2b, 0x8d93a6, 0xe4e7f0 };
 
     /// Whose wallpaper is chosen here: the lock screen's on its page, and in the other window as it says there.
     pub fn forLock(s: *const Settings) bool {
@@ -1194,6 +1254,7 @@ pub const Settings = struct {
     fn shut(s: *Settings) void {
         const d = &(s.dialog orelse return);
         d.ask.secret.wipe();
+        if (d.what == .password) s.change_password.end();
         s.dialog = null;
         s.focus = s.before;
         s.stir();
@@ -1201,6 +1262,28 @@ pub const Settings = struct {
     /// Asks for a password, for a network or for the PC.
     fn askSecret(s: *Settings, what: @FieldType(Dialog, "what"), title: Name, yes: []const u8, about: []const u8) void {
         s.open(.{ .what = what, .title = title, .yes = yes, .secret = true, .ready = false, .about = .of(about), .ask = .{ .what = if (what == .wifi) .wifi else .admin } });
+    }
+
+    /// Another password for whoever is logged in.
+    fn askChange(s: *Settings) void {
+        const q = &s.change_password;
+        q.end();
+        if (s.app.live) {
+            q.asker = @import("../job.zig").ours(s.app.env, "ryo-password");
+            q.changer = @import("../job.zig").ours(s.app.env, "ryo-passwd");
+        }
+        s.askSecret(.password, .{}, "", "");
+        s.turned();
+    }
+    /// Its question says what is asked for now.
+    fn turned(s: *Settings) void {
+        const d = &s.dialog.?;
+        const w = s.change_password.words();
+        d.title = .of(w.title);
+        d.words = .of(w.words);
+        d.yes = w.yes;
+        d.ready = d.ask.can();
+        s.stir();
     }
 
     pub fn answer(s: *Settings, yes: bool) void {
@@ -1252,6 +1335,15 @@ pub const Settings = struct {
                 }
                 if (trying) s.app.internet.drop();
             },
+            .password => {
+                const q = &s.change_password;
+                if (yes) {
+                    q.enter(s.app.env, &d.ask, s.app.time);
+                    return s.turned();
+                }
+                // The new one is on its way: it ends in a moment, and says how.
+                if (q.step == .again and trying) return;
+            },
             .admin => {
                 if (yes) {
                     d.ask.state = .trying;
@@ -1262,9 +1354,7 @@ pub const Settings = struct {
                 s.job.stop();
                 s.locked = false;
                 s.doing = .nothing;
-                s.want = .{};
-                s.zone = .{};
-                s.pc.ready = false;
+                s.asWas();
             },
         }
         s.shut();
@@ -1296,17 +1386,42 @@ pub const Settings = struct {
         if (value.len == 0) return;
         s.want = .of(value);
         s.locked = false;
-        if (what == .zone) s.zone = .of(value) else s.pc.name = .of(value);
+        switch (what) {
+            .zone => s.zone = .of(value),
+            .name => s.pc.name = .of(value),
+            .itself => s.itself = std.mem.eql(u8, value, "on"),
+            .nothing, .net => unreachable,
+        }
         s.stir();
         if (!s.app.live) return;
         s.job.stop();
         s.doing = what;
-        s.begin("");
+        // That one always wants a password.
+        if (what == .itself) s.askWord() else s.begin("");
+    }
+    /// The rows say again how it is.
+    fn asWas(s: *Settings) void {
+        s.zone = .{};
+        s.want = .{};
+        s.pc.ready = false;
+        if (s.itself != null and s.app.live) s.itself = files.loginsItself(s.accounts.me().login.slice());
+    }
+    /// The password for what is wanted.
+    fn askWord(s: *Settings) void {
+        const w: [2][]const u8 = switch (s.doing) {
+            .zone => .{ "Change the time zone?", "Change time zone" },
+            .name => .{ "Change the device name?", "Change name" },
+            .itself => if (s.itself.?) .{ "Log in without a password?", "Turn on" } else .{ "Ask for the password when the computer starts?", "Ask for it" },
+            .nothing, .net => unreachable,
+        };
+        s.askSecret(.admin, .of(w[0]), w[1], "");
     }
     fn begin(s: *Settings, secret: []const u8) void {
         const v = sys.Path.from(s.want.slice()) catch return;
         const zone = s.doing == .zone;
-        const good = if (secret.len == 0)
+        const good = if (s.doing == .itself)
+            s.job.start(s.app.env, &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", files.no_password, v.z() }, secret)
+        else if (secret.len == 0)
             s.job.start(s.app.env, if (zone) &.{ "sh", "-c", aloud, "sh", "timedatectl", "--no-ask-password", "set-timezone", v.z() } else &.{ "sh", "-c", aloud, "sh", "hostnamectl", "--no-ask-password", "set-hostname", "--", v.z() }, "")
         else
             s.job.start(s.app.env, if (zone) &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", "timedatectl", "set-timezone", v.z() } else &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", "hostnamectl", "set-hostname", "--", v.z() }, secret);
@@ -1321,13 +1436,11 @@ pub const Settings = struct {
         switch (what) {
             .nothing => {},
             .net => if (good and s.job.said.items.len > 0) s.heardNet(s.job.said.items),
-            .zone, .name => {
+            .zone, .name, .itself => {
                 if (good) {
                     s.shut();
                     @import("../clock.zig").settle();
-                    s.zone = .{};
-                    s.want = .{};
-                    s.pc.ready = false;
+                    s.asWas();
                 } else if (s.dialog != null and s.dialog.?.what == .admin) {
                     const d = &s.dialog.?;
                     var b: [80]u8 = undefined;
@@ -1336,12 +1449,10 @@ pub const Settings = struct {
                 } else if (!fault.wantsPassword(s.job.said.items)) {
                     // No password would help. The row says again how it is.
                     s.say("Couldn’t change the {s}.", .{if (what == .zone) "time zone" else "device name"});
-                    s.zone = .{};
-                    s.want = .{};
-                    s.pc.ready = false;
+                    s.asWas();
                 } else {
                     s.doing = what;
-                    s.askSecret(.admin, .of(if (what == .zone) "Change the time zone?" else "Change the device name?"), if (what == .zone) "Change time zone" else "Change name", "");
+                    s.askWord();
                 }
             },
         }
@@ -1353,6 +1464,15 @@ pub const Settings = struct {
         s.sight();
         if (s.families.step(s.app.gpa)) if (s.field.text().len > 0) s.searched() else s.stir();
         if (s.job.step(s.app.gpa)) |good| s.ended(good);
+        // Its question is open as long as that runs.
+        if (s.dialog) |*d| if (d.what == .password) switch (s.change_password.stepped(s.app.gpa, &d.ask, s.app.time)) {
+            .nothing => {},
+            .something => s.turned(),
+            .changed => {
+                s.shut();
+                s.say("Password changed", .{});
+            },
+        };
         if (s.locked and !s.job.runs()) {
             s.locked = false;
             const k = &s.dialog.?.ask.secret;

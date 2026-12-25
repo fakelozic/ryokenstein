@@ -31,11 +31,11 @@ pub const Prefs = struct {
     loud: bool = false,
     /// What the desktop itself may be heard with.
     sounds: struct {
-        /// How loud it is, after it was changed.
-        volume: bool = true,
+        /// What one's own hand made: a tap after the volume was changed, and the sound after the computer was started.
+        interaction: bool = true,
         messages: bool = true,
-        /// After the computer was started.
-        start: bool = true,
+        /// How loud each of them is, in hundredths of what everything is set to.
+        loud: Loud = .{},
     } = .{},
     /// Kept on the panel, in this order. The names of their .desktop files, without the ending.
     pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" },
@@ -75,10 +75,8 @@ pub const Prefs = struct {
     pub const Folder = struct { id: []const u8, name: []const u8, apps: []const []const u8 };
 
     pub const Wall = struct {
-        /// One of ours (walls.zig), or of the person's own: "own:" and the file's name.
+        /// One of ours (walls.zig), a solid colour ("#336698"), or of the person's own: "own:" and the file's name.
         name: []const u8 = "afterglow",
-        /// The colour of the one called "plain".
-        plain: u24 = 0x222634,
         /// Those that were used, the last one first.
         used: []const []const u8 = &.{},
 
@@ -151,6 +149,10 @@ pub const Prefs = struct {
         clipboard: []const u8 = "Super + V",
         capture: []const u8 = "Super + Shift + S",
         lock: []const u8 = "Super + L",
+        close: []const u8 = "Super + Shift + Q",
+        fullscreen: []const u8 = "Super + Shift + F",
+        maximize: []const u8 = "Super + F",
+        minimize: []const u8 = "Super + Page Down",
     };
 
     /// The locked screen (lock.zig), and when the window program locks by itself.
@@ -225,6 +227,16 @@ pub const Prefs = struct {
         place: ?enum { bottom_right, top_right } = null,
     };
 
+    pub const Loud = struct {
+        interaction: u8 = 100,
+        messages: u8 = 100,
+        /// Clock reads this one here, for its alarms and timers.
+        alarm: u8 = 100,
+
+        /// One that nobody hears wakes nobody.
+        pub const least_alarm = 10;
+    };
+
     pub const Panel = struct {
         side: Side = .dock,
         dock: Dock = .{},
@@ -259,6 +271,9 @@ pub const Prefs = struct {
     /// Whatever the file said, these are numbers that work.
     fn sane(p: *Prefs) void {
         p.motion = @min(p.motion, 1000);
+        const loud = &p.sounds.loud;
+        inline for (.{ &loud.interaction, &loud.messages, &loud.alarm }) |v| v.* = @min(v.*, 100);
+        loud.alarm = @max(loud.alarm, Loud.least_alarm);
         p.panel.dock.size = std.math.clamp(p.panel.dock.size, 28, 64);
         p.panel.dock.grow = @min(p.panel.dock.grow, 100);
         p.panel.icons = std.math.clamp(p.panel.icons, 16, 32);

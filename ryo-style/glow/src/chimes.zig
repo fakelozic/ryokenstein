@@ -18,6 +18,10 @@ const theme = "ryos";
 pub const message = "message-new-instant";
 pub const volume = "audio-volume-change";
 pub const hello = "desktop-login";
+pub const alarm = "alarm-clock-elapsed";
+
+/// The kinds of sounds here, each with a slider of its own.
+pub const Of = enum { interaction, messages, alarm };
 
 pub const Chimes = struct {
     /// What was played last and how often something was, for the tests.
@@ -28,11 +32,25 @@ pub const Chimes = struct {
     /// Until when the first sound after the start may still come. Null: there is none to come.
     hello: ?struct { until: u64, at: ?u64 = null } = null,
 
-    fn play(c: *Chimes, app: *const App, what: part.Play) void {
+    fn play(c: *Chimes, app: *const App, of: Of, what: part.Play) void {
         c.last = what;
+        c.last.loud = switch (of) {
+            inline else => |w| @field(app.choices().sounds.loud, @tagName(w)),
+        };
+        if (c.last.loud == 0) return;
         c.last.theme = .of(theme);
         c.count += 1;
         if (app.live) _ = part.ask(app.env, c.last);
+    }
+
+    /// Somebody chose how loud this one is, and hears it.
+    pub fn tried(c: *Chimes, app: *const App, of: Of) void {
+        c.play(app, of, switch (of) {
+            .interaction => .{ .name = .of(volume) },
+            .messages => .{ .name = .of(message) },
+            // It goes round and round. Here ends its first phrase.
+            .alarm => .{ .name = .of(alarm), .long = 3150 },
+        });
     }
 
     /// One conversation makes a sound, and then not for so long.
@@ -54,12 +72,12 @@ pub const Chimes = struct {
         } else oldest;
         place.* = .{ .key = key, .at = @max(1, app.time) };
         // The app's own wish, if it has one.
-        c.play(app, .{ .file = .of(n.sound_file), .name = .of(if (n.sound.len > 0) n.sound else message) });
+        c.play(app, .messages, .{ .file = .of(n.sound_file), .name = .of(if (n.sound.len > 0) n.sound else message) });
     }
 
     /// Asked again and again. True once for each change that is over: how loud it is now can be heard.
     pub fn listen(c: *Chimes, app: *App) void {
-        if (app.sound.tap.over(&app.sound, app.time) and app.choices().sounds.volume) c.play(app, .{ .name = .of(volume) });
+        if (app.sound.tap.over(&app.sound, app.time) and app.choices().sounds.interaction) c.play(app, .interaction, .{ .name = .of(volume) });
         const h = if (c.hello) |*h| h else return;
         if (app.time >= h.until) {
             c.hello = null;
@@ -74,7 +92,7 @@ pub const Chimes = struct {
         if (app.time < at) return;
         c.hello = null;
         if (sound.quiet(o) or app.sound.plays()) return;
-        c.play(app, .{ .name = .of(hello) });
+        c.play(app, .interaction, .{ .name = .of(hello) });
     }
     /// When `listen` is to be asked though nothing happened.
     pub fn deadline(c: *const Chimes, app: *const App) ?u64 {
@@ -87,7 +105,7 @@ pub const Chimes = struct {
     /// The desktop is there. The first time after the computer was started it says so, if it may, and if the sound is
     /// ready before long. Whatever comes of it, the next time isn't the first.
     pub fn began(c: *Chimes, app: *const App) void {
-        if (first(app.env) and app.choices().sounds.start) c.hello = .{ .until = app.time + 10 * second };
+        if (first(app.env) and app.choices().sounds.interaction) c.hello = .{ .until = app.time + 10 * second };
     }
 };
 
@@ -219,8 +237,20 @@ test "one tap for each change that is over, when it can be heard and nothing els
     // Others change it: not our business.
     s.now.chosen(.out).?.volume = 12;
     try t.expectEqual(0, Turn.at(&app, 9009));
+    // As loud as it was chosen to be. All the way down is nothing.
+    try t.expectEqual(100, c.last.loud);
+    app.store.now.sounds.loud.interaction = 35;
+    app.louder(-5);
+    s.tap.end();
+    try t.expectEqual(1, Turn.at(&app, 9008));
+    try t.expectEqual(35, c.last.loud);
+    app.store.now.sounds.loud.interaction = 0;
+    app.louder(5);
+    s.tap.end();
+    try t.expectEqual(0, Turn.at(&app, 9009));
+    app.store.now.sounds.loud.interaction = 100;
     // Nobody wants it.
-    app.store.now.sounds.volume = false;
+    app.store.now.sounds.interaction = false;
     app.louder(5);
     s.tap.end();
     try t.expectEqual(0, Turn.at(&app, 9010));
@@ -338,10 +368,10 @@ test "the desktop says hello once for each start of the computer, when the sound
     try t.expect(c.count == 1 and c.deadline(&app) == null);
     // Nobody wants it. Turned on later, it waits for the next start.
     try private_file.replace(mark.slice(), "another");
-    app.store.now.sounds.start = false;
+    app.store.now.sounds.interaction = false;
     c.began(&app);
     try t.expect(c.hello == null);
-    app.store.now.sounds.start = true;
+    app.store.now.sounds.interaction = true;
     c.began(&app);
     try t.expect(c.hello == null);
 }

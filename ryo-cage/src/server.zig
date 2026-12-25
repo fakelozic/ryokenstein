@@ -407,6 +407,7 @@ pub const Server = struct {
         const taller = style.bar.height != v.scene.style.bar.height;
         v.scene.wear(v, style);
         v.focus.follow_after = if (style.keys.follow_mouse) style.keys.after else null;
+        v.focus.follow_rest = style.keys.rest;
         // Title bars of another height leave the apps another size.
         if (taller) for (v.windows.items) |w| w.tell();
     }
@@ -428,7 +429,7 @@ pub const Server = struct {
             f.cursor_version += 1;
             v.changed();
         }
-        f.own = .{ .search = .read(c.keys.search), .desktop = .read(c.keys.desktop), .settings = .read(c.keys.settings), .clipboard = .read(c.keys.clipboard), .lock = .read(c.keys.lock), .capture = .read(c.keys.capture) };
+        inline for (@typeInfo(@TypeOf(f.own)).@"struct".field_names) |n| @field(f.own, n) = .read(@field(c.keys, n));
         f.setRepeat(v, c.keyboard.rate, c.keyboard.delay);
         v.scene.write(v, &c.text);
         const wants = c.wallpaper(style.look == .day);
@@ -1058,6 +1059,7 @@ pub const Server = struct {
             for (v.loose.items) |w| if (w.shown) w.drawn();
         }
         if (v.focus.cursor == .surface) v.focus.cursor.surface.surface.drawn();
+        if (v.focus.haul) |h| if (h.icon) |s| s.drawn();
         v.capture.drew(v) catch |err| if (v.log) |log| log(if (err == error.OutOfMemory) "no memory for a picture of the screen" else "the graphics card gave no picture of the screen");
         v.scene.drawn(v);
     }

@@ -119,7 +119,7 @@ pub const Lock = struct {
             .orange => .orange,
             .pink => .pink,
             .mint => .mint,
-        }, .plain = c.wall.plain }, if (c.lock.layout == .beside) .left else .middle);
+        } }, if (c.lock.layout == .beside) .left else .middle);
         // On a photo it is always night: white words are read on any picture under a shade.
         if (l.wish.kind == .photo) app.pal = .of(false, c.color);
     }

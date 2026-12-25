@@ -590,7 +590,22 @@ test "the windows to choose from appear after a moment, and can be clicked" {
         _ = wait(&d, 1000);
         try d.checkRedraw();
         const want = d.server.focus.walking.?.windows[2];
+        // The mouse chooses where it goes, with a hand for a pointer, and the keys go on from there.
+        const walk = &d.server.focus.walking.?;
+        const first = s.cards.at[0].moved(s.cards.panel.x0, s.cards.panel.y0);
+        go(&d, @floatFromInt(first.x0 + 20), @floatFromInt(first.y0 + 20));
+        try testing.expect(walk.at == 0 and d.server.focus.cursor.kind == .hand);
+        press(&d, &.{key.tab});
+        try testing.expectEqual(@as(usize, 1), walk.at);
+        // A hand that only lies on it changes nothing, one that moves it does.
+        go(&d, @floatFromInt(first.x0 + 21), @floatFromInt(first.y0 + 20));
+        try testing.expectEqual(@as(usize, 1), walk.at);
+        go(&d, @floatFromInt(first.x0 + 30), @floatFromInt(first.y0 + 20));
+        try testing.expectEqual(@as(usize, 0), walk.at);
+        go(&d, 2, 2);
+        try testing.expect(walk.at == 0 and d.server.focus.cursor.kind == .arrow);
         go(&d, @floatFromInt(x), @floatFromInt(y));
+        try testing.expectEqual(@as(usize, 2), walk.at);
         wt.down(&d, left);
         wt.up(&d, left);
         try testing.expect(d.server.in_use == want and d.server.focus.walking == null);

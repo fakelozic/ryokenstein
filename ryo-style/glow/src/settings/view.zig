@@ -14,6 +14,7 @@ const walls = @import("walls");
 const pictures = @import("pictures.zig");
 const clock = @import("../clock.zig");
 const sky = @import("../lock/sky.zig");
+const people = @import("../face.zig");
 const lock = @import("../lock/places.zig");
 const screens = @import("screens.zig");
 const book = @import("book.zig");
@@ -183,16 +184,18 @@ pub fn taken(v: *View, bar: zui.ui.drag.Handle) void {
     while (v.ui.dragged(bar)) |d| switch (d.phase) {
         .grab => {
             const now = v.ui.eventTime();
-            if (s.title_at != 0 and now - s.title_at < 400 * std.time.ns_per_ms) {
-                s.asks.maximize = true;
-                s.title_at = 0;
-            } else s.title_at = now;
+            const again = s.title_at != 0 and now - s.title_at < 400 * std.time.ns_per_ms;
+            if (again) s.asks.maximize = true;
+            s.title_at = if (again) 0 else now;
+            // The window leaves the hand while it becomes large. What that press does next isn't meant to take it along.
+            s.title_held = !again;
         },
-        .move => if (@abs(d.dx) + @abs(d.dy) >= 4) {
+        .move => if (s.title_held and @abs(d.dx) + @abs(d.dy) >= 4) {
             s.asks.move = true;
             s.title_at = 0;
+            s.title_held = false;
         },
-        else => {},
+        else => s.title_held = false,
     };
 }
 
@@ -458,6 +461,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
         .minis => return minis(v, r, y),
         .monitors => return monitors(v, y),
         .brand => return brand(v, y),
+        .me => return me(v, r, y),
         .sample => return sample(v, y),
         .note => |words| {
             kit.elementN(v.ui, "note", kit.hash(words));
@@ -469,7 +473,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const lined = !r.sub and !first;
     const t: f32 = if (lined) 1 else 0;
     var high: f32 = if (r.sub) (if (next_sub) 46 else 52) else if (g.low) (if (first) 52 else 53) else 54;
-    const in: f32 = if (r.sub) 26 else if (r.app != null) 34 else if (jump and r.sign != null) 32 else 0;
+    const in: f32 = if (r.sub) 26 else if (r.app != null or r.hue != null) 34 else if (jump and r.sign != null) 32 else 0;
     var mid = y + if (r.sub) 23 else (high + t) / 2;
     // Words stand a little higher than what is beside them, as in the design.
     var name = mid - 0.3;
@@ -502,6 +506,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const x = v.left + in;
     const seen = v.app.seen == null or (y < v.app.seen.?.bottom() and y + high > v.app.seen.?.y);
     if (r.app) |a| if (seen) kit.icon(v.ui, v.app, a.icon, a.name, v.left + 11, mid, 22, v.dim);
+    if (r.hue) |h| people.draw(v.ui, v.app, h, r.label, v.left + 12, mid, 24, v.dim);
     if (jump and !r.sub) if (r.sign) |g_| v.sign(g_, v.left + 10, mid, v.p.sub);
     const wide = v.put(faces.label, r.label, x, name, .left, if (r.kind == .value or jump) null else room, v.t.key);
     for (out[0..n], 0..) |l, i| _ = v.put(faces.help, l, x, y + t + 40.6 + 19 * @as(f32, @floatFromInt(i)), .left, null, v.p.sub);
@@ -525,14 +530,19 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             const quiet: Id = .{ .what = .hush, .n = kit.hash(@tagName(r.id.what)) ^ r.id.n };
             const x0 = v.right - slider_number - sliderWidth(v);
             const b: Rect = .{ .x = x0 - 40, .y = mid - 14, .w = 28, .h = 28 };
-            const k = v.press(quiet, b);
+            // One that is only written down when it is let go.
+            const held: ?u16 = if (s.held) |k| (if (k.id.eql(r.id)) @intFromFloat(@round(k.value)) else null) else null;
+            const now = held orelse q.now;
+            const muted = if (held) |h| h == 0 else q.muted;
+            const k: parts.Press = if (q.sign == .fixed) .{} else v.press(quiet, b);
             if (k.hit) v.does(.{ .set = .{ .id = r.id, .v = .press } });
             if (k.over or k.down) v.box(b, look.inner, v.p.on, null);
-            v.sign(if (q.mic) (if (q.muted) .mic_off else .mic) else if (q.muted) .sound_off else .sound, b.x + 14, mid, if (k.over) v.p.ink else v.p.sub);
-            v.ring(quiet, b, look.inner);
+            const ink = if (k.over) v.p.ink else v.p.sub;
+            if (q.sign == .mic) v.sign(if (muted) .mic_off else .mic, b.x + 14, mid, ink) else kit.speaker(v.ui, v.app, null, 0, kit.wavesOf(@intCast(now), muted), b.x + 14, mid, ink, ink);
+            if (q.sign != .fixed) v.ring(quiet, b, look.inner);
             var words: [16]u8 = undefined;
-            _ = v.put(faces.number, std.fmt.bufPrint(&words, "{d}%", .{q.now}) catch "", v.right, mid - 0.3, .right, null, v.p.txt);
-            v.slider(r.id, x0, mid, sliderWidth(v), 0, @floatFromInt(@max(q.most, 1)), 1, @floatFromInt(@min(q.now, q.most)), q.muted, false, if (q.most > 100) 100 / @as(f32, @floatFromInt(q.most)) else null);
+            _ = v.put(faces.number, std.fmt.bufPrint(&words, "{d}%", .{now}) catch "", v.right, mid - 0.3, .right, null, v.p.txt);
+            v.slider(r.id, x0, mid, sliderWidth(v), @floatFromInt(q.least), @floatFromInt(@max(q.most, 1)), 1, @floatFromInt(@min(now, q.most)), muted, false, if (q.most > 100) 100 / @as(f32, @floatFromInt(q.most)) else null);
         },
         .button => |q| if (v.button(r.id, v.right - v.buttonWidth(q.words, false), mid, 32, q.words, null, q.ready and !r.off)) v.does(.{ .set = .{ .id = r.id, .v = .press } }),
         .value => |q| _ = v.put(faces.number, q, v.right, mid - 0.3, .right, rest, v.p.sub),
@@ -550,7 +560,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             if (v.button(r.id, v.right - w, mid, 32, q.words, null, true)) v.does(.{ .set = .{ .id = r.id, .v = .press } });
         },
         .head => {},
-        .walls, .minis, .monitors, .brand, .sample, .note => unreachable,
+        .walls, .minis, .monitors, .brand, .me, .sample, .note => unreachable,
     }
     return high;
 }
@@ -626,9 +636,7 @@ fn wallpapers(v: *View, r: *const Row, top: f32) f32 {
         const q: Rect = .{ .x = v.left + @as(f32, @floatFromInt(column)) * (w + 14), .y = y, .w = w, .h = h };
         card(v, &every[i], i, q, std.mem.eql(u8, every[i].slice(), now));
     }
-    if (!std.mem.eql(u8, now, "plain")) return 42 + h;
-    plains(v, v.left, y + h + 14 + 16);
-    return 42 + h + 14 + 32;
+    return 42 + h;
 }
 /// "View all 19 ›"
 fn viewAll(v: *View, mid: f32, n: usize) void {
@@ -689,19 +697,6 @@ pub fn card(v: *View, wall: *const pictures.Wall, i: usize, r: Rect, on: bool) v
     }
     if (on) v.outline(r, pal.card, 2, v.p.hot);
     if (v.s.ringed and v.s.focused(id)) v.outline(r, pal.card, if (on) 5 else 2, v.p.cool);
-}
-
-/// The colours of the wallpaper without a picture.
-fn plains(v: *View, x: f32, mid: f32) void {
-    const now = v.s.choices().wall.plain;
-    for (Settings.plains, 0..) |color, i| {
-        const id: Id = .{ .what = .plain, .n = i };
-        const r: Rect = .{ .x = x + 32 * @as(f32, @floatFromInt(i)), .y = mid - 11, .w = 22, .h = 22 };
-        if (v.press(id, r).hit) v.does(.{ .set = .{ .id = id, .v = .{ .pick = i } } });
-        v.box(r, look.inner, .hex(color), v.t.rule);
-        if (now == color) v.outline(r, look.inner, 1, v.p.hot);
-        if (v.s.ringed and v.s.focused(id)) v.outline(r, look.inner, 3, v.p.cool);
-    }
 }
 
 /// Small desktops: where the panel is, where windows open, or where messages come.
@@ -934,6 +929,53 @@ fn monitors(v: *View, top: f32) f32 {
     return high;
 }
 
+/// Who is logged in. The sky of their letter is what they are known by, also on the login screen.
+fn me(v: *View, r: *const Row, top: f32) f32 {
+    const q = r.kind.me;
+    const big = 72;
+    const mid = top + big / 2;
+    kit.element(v.ui, "me");
+    if (v.s.found) |*f| if (f.id.eql(r.id)) {
+        v.found = .{ .x = v.left, .y = top, .w = v.right - v.left, .h = big };
+    };
+    people.draw(v.ui, v.app, q.hue, q.name, v.left + big / 2, mid, big, 1);
+    // In a narrow window the skies go under the name.
+    const apart = 34 + 8;
+    const all: f32 = apart * people.many - 8;
+    const x = v.left + big + 18;
+    const beside = v.right - x - all - 24 > 120;
+    _ = v.put(faces.me, q.name, x, if (q.words.len > 0) mid - 11 else mid, .left, if (beside) v.right - x - all - 24 else v.right - x, v.p.ink);
+    _ = v.put(faces.plain, q.words, x, mid + 13, .left, null, v.p.sub);
+    const row_mid = if (beside) mid else top + big + 16 + 17;
+    const from = if (beside) v.right - all else v.left;
+    const whole: Rect = .{ .x = from, .y = row_mid - 17, .w = all, .h = 34 };
+    if (v.s.stop(r.id, whole)) |a| {
+        const next = switch (a) {
+            .less, .up => q.hue -| 1,
+            .more, .down => @min(people.many - 1, q.hue + 1),
+            .first => 0,
+            .last => people.many - 1,
+            .press => q.hue,
+        };
+        if (next != q.hue) v.does(.{ .set = .{ .id = r.id, .v = .{ .pick = next } } });
+    }
+    for (0..people.many) |i| {
+        const at = from + 17 + apart * @as(f32, @floatFromInt(i));
+        const k = kit.pressN(v.ui, "sky", i, kit.seen(v.app, .{ .x = at - 17, .y = row_mid - 17, .w = 34, .h = 34 }));
+        kit.elementN(v.ui, "sky", i);
+        if (k.hit) {
+            v.s.take(r.id);
+            if (i != q.hue) v.does(.{ .set = .{ .id = r.id, .v = .{ .pick = i } } });
+        }
+        if (i == q.hue) ring(v, at, row_mid, 19, 2, v.p.hot) else if (k.over) ring(v, at, row_mid, 18, 1, v.p.dim);
+        if (i == q.hue and v.s.ringed and v.s.focused(r.id)) ring(v, at, row_mid, 22, 2, v.p.cool);
+        people.draw(v.ui, v.app, @intCast(i), q.name, at, row_mid, 30, 1);
+    }
+    return row_mid + 17 - top + if (beside) @as(f32, 19) else 0;
+}
+fn ring(v: *View, x: f32, y: f32, radius: f32, thick: f32, color: Color) void {
+    kit.box(v.ui, .{ .x = x - radius, .y = y - radius, .w = 2 * radius, .h = 2 * radius }, .{ .radius = radius, .exponent = draw.circle_exponent, .border = .{ .width = thick, .color = color } });
+}
 fn brand(v: *View, top: f32) f32 {
     const high: f32 = 108.89;
     kit.element(v.ui, "brand");
@@ -1101,7 +1143,7 @@ fn dialog(v: *View) void {
             .keys => .{ .sign = .keyboard },
             .reset_keys => .{ .sign = .again },
             .wifi => .{ .sign = .wifi },
-            .admin => .{ .sign = .padlock },
+            .admin, .password => .{ .sign = .padlock },
             .clear => .{ .sign = .trash },
         },
         .title = d.title.slice(),
@@ -1114,6 +1156,15 @@ fn dialog(v: *View) void {
     };
     var b: [200]u8 = undefined;
     if (d.secret) question.withPassword(&q, &d.ask, s.app.time, &b);
+    if (d.what == .password) {
+        const c = &s.change_password;
+        q.password.?.hint = c.words().hint;
+        if (q.wrong != null and c.wrong.len > 0) {
+            q.wrong = c.wrong;
+            // What can be made good in the field is seen on it.
+            q.bad = c.then.len > 0;
+        }
+    }
     const high = question.height(v.ui.fonts, &q);
     const r: Rect = .{ .x = @round((v.w - question.wide) / 2), .y = @round((v.h - high) / 2 - v.h * 0.04), .w = question.wide, .h = high };
     kit.groundOf(v.ui, v.app, r, look.far, v.p.pop);
