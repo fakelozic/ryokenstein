@@ -238,6 +238,8 @@ fn run(init: std.process.Init) !void {
             show_at = pace_mod.nextShow(start, server.screen.period, now);
             if (hands) |*h| try h.frame(gpa, &server, began - start);
         }
+        // Last, so nobody at this screen waits for it.
+        server.films.work(&server);
         if (server.failed) |err| switch (err) {
             error.Lost, error.NoDriver, error.Refused => {
                 say("the graphics card doesn't work any more ({s})", .{@errorName(err)});
@@ -586,6 +588,7 @@ test {
     _ = @import("options.zig");
     _ = @import("socket.zig");
     _ = @import("door_tests.zig");
+    _ = @import("film_tests.zig");
     _ = @import("drm.zig");
     _ = @import("monitor.zig");
     _ = @import("seat.zig");

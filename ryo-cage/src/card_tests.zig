@@ -84,10 +84,10 @@ pub const Shop = struct {
 };
 
 /// Two pictures an app drew in the card.
-const Photos = struct {
+pub const Photos = struct {
     card: *Card,
 
-    fn init(w: u32, h: u32) !Photos {
+    pub fn init(w: u32, h: u32) !Photos {
         const card = try Shop.app();
         card.use();
         defer Shop.ours.?.use();
@@ -95,7 +95,7 @@ const Photos = struct {
         return .{ .card = card };
     }
 
-    fn deinit(s: Photos) void {
+    pub fn deinit(s: Photos) void {
         s.card.use();
         s.card.dropCanvases();
         Shop.ours.?.use();
@@ -106,7 +106,7 @@ const Photos = struct {
     }
 
     /// Fills a part, counted from the top, and waits until it is done.
-    fn fill(s: Photos, i: usize, r: Rect, color: u32) void {
+    pub fn fill(s: Photos, i: usize, r: Rect, color: u32) void {
         s.card.use();
         defer Shop.ours.?.use();
         const f = &s.card.f;
@@ -124,21 +124,31 @@ const Photos = struct {
         f.glFinish();
     }
 
+    /// What is in one of them now.
+    pub fn at(s: Photos, i: usize, x: usize, y: usize) !u32 {
+        s.card.use();
+        defer Shop.ours.?.use();
+        s.card.newest = i;
+        const pixels = try s.card.read(testing.allocator);
+        defer testing.allocator.free(pixels);
+        return pixels[y * s.card.canvases[i].planes.width + x];
+    }
+
     /// Describes one to the server.
-    fn describe(s: Photos, a: *App, dmabuf: u32, i: usize) !u32 {
-        const params = try Dmabuf.create_params(&a.conn, dmabuf);
+    fn describe(s: Photos, conn: *zui.wl.Conn, dmabuf: u32, i: usize) !u32 {
+        const params = try Dmabuf.create_params(conn, dmabuf);
         const q = s.planes(i);
         for (0..q.count) |n| {
-            try Params.add(&a.conn, params, @fromBackingInt(sync.dup(q.fds[n]).?), @intCast(n), q.offsets[n], q.strides[n], @truncate(q.modifier >> 32), @truncate(q.modifier));
+            try Params.add(conn, params, @fromBackingInt(sync.dup(q.fds[n]).?), @intCast(n), q.offsets[n], q.strides[n], @truncate(q.modifier >> 32), @truncate(q.modifier));
         }
         return params;
     }
 
-    fn buffer(s: Photos, a: *App, dmabuf: u32, i: usize) !u32 {
+    pub fn buffer(s: Photos, conn: *zui.wl.Conn, dmabuf: u32, i: usize) !u32 {
         const q = s.planes(i);
-        const params = try s.describe(a, dmabuf, i);
-        const id = try Params.create_immed(&a.conn, params, @intCast(q.width), @intCast(q.height), q.fourcc, 0);
-        try Params.destroy(&a.conn, params);
+        const params = try s.describe(conn, dmabuf, i);
+        const id = try Params.create_immed(conn, params, @intCast(q.width), @intCast(q.height), q.fourcc, 0);
+        try Params.destroy(conn, params);
         return id;
     }
 };
@@ -343,7 +353,7 @@ test "a picture in the card is shown without a copy, and given back after its la
     defer a.deinit();
     const dmabuf = try a.bind(Dmabuf, 3);
     const w: Win = try .init(&a, &d);
-    const both = [2]u32{ try photos.buffer(&a, dmabuf, 0), try photos.buffer(&a, dmabuf, 1) };
+    const both = [2]u32{ try photos.buffer(&a.conn, dmabuf, 0), try photos.buffer(&a.conn, dmabuf, 1) };
     try attach(&a, w.surface, both[0]);
     try p.wl_surface.commit(&a.conn, w.surface);
     try a.sync(&d);
@@ -439,7 +449,7 @@ test "an app's own cursor may come from the card" {
     const dmabuf = try k.app.bind(Dmabuf, 3);
     const s = try p.wl_compositor.create_surface(c, k.app.compositor);
     try p.wl_pointer.set_cursor(c, k.hands.pointer, k.hands.enter, s, 3, 4);
-    try attach(&k.app, s, try photos.buffer(&k.app, dmabuf, 0));
+    try attach(&k.app, s, try photos.buffer(&k.app.conn, dmabuf, 0));
     try p.wl_surface.commit(c, s);
     try k.app.sync(&d);
     const image = (try d.server.cursorImage()).?;
@@ -501,7 +511,7 @@ test "a picture that isn't finished waits, and what came after it too" {
     const dmabuf = try a.bind(Dmabuf, 4);
     const syncs = try a.bind(Syncs, 1);
     const w: Win = try .init(&a, &d);
-    const both = [2]u32{ try photos.buffer(&a, dmabuf, 0), try photos.buffer(&a, dmabuf, 1) };
+    const both = [2]u32{ try photos.buffer(&a.conn, dmabuf, 0), try photos.buffer(&a.conn, dmabuf, 1) };
     const timeline = try Syncs.import_timeline(c, syncs, @fromBackingInt(sync.dup(line.fd).?));
     const points = try Syncs.get_surface(c, syncs, w.surface);
     const show = struct {
@@ -563,7 +573,7 @@ test "a picture that isn't finished waits, and what came after it too" {
     var b: App = try .init(&d);
     const other: Win = try .init(&b, &d);
     const more_syncs = try b.bind(Syncs, 1);
-    const theirs = try photos.buffer(&b, try b.bind(Dmabuf, 3), 0);
+    const theirs = try photos.buffer(&b.conn, try b.bind(Dmabuf, 3), 0);
     try show(&b, other, theirs, try Syncs.get_surface(&b.conn, more_syncs, other.surface), try Syncs.import_timeline(&b.conn, more_syncs, @fromBackingInt(sync.dup(line.fd).?)), 50);
     try b.sync(&d);
     try testing.expectEqual(@as(usize, 1), d.server.in_line.items.len);
@@ -605,7 +615,7 @@ test "a window waits for a page that the card still draws, but not for ever" {
         const first: u32 = if (in_time) 1 else 11;
         try p.xdg_surface.set_window_geometry(c, w.xdg, 0, 0, 100, 80);
         try w.show(&a, &d, &large);
-        try attach(&a, page, try photos.buffer(&a, try a.bind(Dmabuf, 3), 0));
+        try attach(&a, page, try photos.buffer(&a.conn, try a.bind(Dmabuf, 3), 0));
         try Synced.set_acquire_point(c, points, timeline, 0, first);
         try Synced.set_release_point(c, points, timeline, 0, first + 1);
         try p.wl_surface.commit(c, page);
@@ -653,7 +663,7 @@ test "the timeline says when a picture is free, and not before" {
     // Points set before stay good without it.
     line.reach(1);
     for (0..4) |i| {
-        try attach(&a, w.surface, try photos.buffer(&a, dmabuf, i % 2));
+        try attach(&a, w.surface, try photos.buffer(&a.conn, dmabuf, i % 2));
         try Synced.set_acquire_point(c, points, timeline, 0, 1);
         try Synced.set_release_point(c, points, timeline, 0, @intCast(10 + i));
         if (i == 3) try Syncs.destroy(c, syncs);
@@ -680,7 +690,7 @@ test "an app that says nothing about it is waited for all the same" {
     var a: App = try .init(&d);
     defer a.deinit();
     const w: Win = try .init(&a, &d);
-    const buffer = try photos.buffer(&a, try a.bind(Dmabuf, 3), 0);
+    const buffer = try photos.buffer(&a.conn, try a.bind(Dmabuf, 3), 0);
     try a.sync(&d);
     // The file of its picture also tells when the drawing is done. This one stands in for it.
     const slow = try sys.eventFd();
@@ -771,10 +781,10 @@ test "a picture made on request comes with a number of ours, or a no" {
     defer a.deinit();
     const w: Win = try .init(&a, &d);
     const dmabuf = try a.bind(Dmabuf, 3);
-    const params = try photos.describe(&a, dmabuf, 0);
+    const params = try photos.describe(&a.conn, dmabuf, 0);
     try Params.create(&a.conn, params, 64, 48, photos.planes(0).fourcc, 0);
     // Upside down: refused politely.
-    const second = try photos.describe(&a, dmabuf, 0);
+    const second = try photos.describe(&a.conn, dmabuf, 0);
     try Params.create(&a.conn, second, 64, 48, photos.planes(0).fourcc, Params.Flags.y_invert);
     // Not a picture at all.
     const third = try Dmabuf.create_params(&a.conn, dmabuf);
@@ -844,7 +854,7 @@ test "broken rules of pictures in the card" {
         }.f },
         .{ "became a buffer already", struct {
             fn f(a: *App, _: *Desk, m: u32) !void {
-                const params = try S.them.describe(a, m, 0);
+                const params = try S.them.describe(&a.conn, m, 0);
                 _ = try Params.create_immed(&a.conn, params, 64, 48, S.q.fourcc, 0);
                 _ = try Params.create_immed(&a.conn, params, 64, 48, S.q.fourcc, 0);
             }
@@ -863,12 +873,12 @@ test "broken rules of pictures in the card" {
         }.f },
         .{ "a picture of 0x48", struct {
             fn f(a: *App, _: *Desk, m: u32) !void {
-                try Params.create(&a.conn, try S.them.describe(a, m, 0), 0, 48, S.q.fourcc, 0);
+                try Params.create(&a.conn, try S.them.describe(&a.conn, m, 0), 0, 48, S.q.fourcc, 0);
             }
         }.f },
         .{ "isn't known", struct {
             fn f(a: *App, _: *Desk, m: u32) !void {
-                try Params.create(&a.conn, try S.them.describe(a, m, 0), 64, 48, 0x20202020, 0);
+                try Params.create(&a.conn, try S.them.describe(&a.conn, m, 0), 64, 48, 0x20202020, 0);
             }
         }.f },
         .{ "doesn't come with modifier", struct {
@@ -924,14 +934,14 @@ test "broken rules of pictures in the card" {
         .{ "when the picture is finished", struct {
             fn f(a: *App, d: *Desk, m: u32) !void {
                 const w, _, _ = try S.points(a, d);
-                try attach(a, w.surface, try S.them.buffer(a, m, 0));
+                try attach(a, w.surface, try S.them.buffer(&a.conn, m, 0));
                 try p.wl_surface.commit(&a.conn, w.surface);
             }
         }.f },
         .{ "where to tell", struct {
             fn f(a: *App, d: *Desk, m: u32) !void {
                 const w, const points, const line = try S.points(a, d);
-                try attach(a, w.surface, try S.them.buffer(a, m, 0));
+                try attach(a, w.surface, try S.them.buffer(&a.conn, m, 0));
                 try Synced.set_acquire_point(&a.conn, points, line, 0, 1);
                 try p.wl_surface.commit(&a.conn, w.surface);
             }
@@ -939,7 +949,7 @@ test "broken rules of pictures in the card" {
         .{ "free at 1, finished only at 1", struct {
             fn f(a: *App, d: *Desk, m: u32) !void {
                 const w, const points, const line = try S.points(a, d);
-                try attach(a, w.surface, try S.them.buffer(a, m, 0));
+                try attach(a, w.surface, try S.them.buffer(&a.conn, m, 0));
                 try Synced.set_acquire_point(&a.conn, points, line, 0, 1);
                 try Synced.set_release_point(&a.conn, points, line, 0, 1);
                 try p.wl_surface.commit(&a.conn, w.surface);

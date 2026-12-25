@@ -43,6 +43,9 @@ pub const Data = union(enum) {
     lock: @import("lock.zig").Phase,
     /// A door for apps in a sandbox, before it is open (door.zig).
     door: *@import("door.zig").Door,
+    /// A film, and one picture of it (film.zig).
+    film: *@import("film.zig").Film,
+    frame: *@import("film.zig").Frame,
 };
 
 /// A file of shared memory. It is read with `pread`, never mapped: an app that makes its file

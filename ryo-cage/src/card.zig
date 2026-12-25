@@ -150,7 +150,19 @@ pub const Canvas = struct {
 /// A picture of an app that the card still reads: the app gets it back after that.
 const Leaving = struct { buffer: *objects.Buffer, fence: sys.fd_t };
 
-pub const Cursor = struct { image: *const Image, version: u64, x: i32, y: i32 };
+pub const Cursor = struct {
+    image: *const Image,
+    version: u64,
+    x: i32,
+    y: i32,
+
+    pub fn rect(c: *const Cursor) Rect {
+        return .of(c.x - c.image.tip[0], c.y - c.image.tip[1], @intCast(c.image.width), @intCast(c.image.height));
+    }
+};
+
+/// Pixels on their way from the card into ordinary memory (`Card.print`).
+pub const Print = struct { buffer: u32 = 0, generation: u32 = 0, room: usize = 0 };
 
 pub const Options = struct {
     /// The open card. -1: a pretend one, all in the processor. For the tests.
@@ -181,6 +193,8 @@ pub const Card = struct {
     formats: std.ArrayList(Format) = .empty,
     /// Timelines work (sync.zig).
     timelines: bool = false,
+    /// It can put blue first when it is read.
+    blue_first: bool = false,
     max_side: u32 = 0,
 
     /// The one for most pictures, and the one that also cuts and fades.
@@ -213,6 +227,8 @@ pub const Card = struct {
     /// The number of the last frame, and when the card is done with it.
     frame: u64 = 0,
     fence: ?sys.fd_t = null,
+    /// When it is done with a film (film.zig) that was drawn after that frame.
+    after: ?sys.fd_t = null,
     leaving: std.ArrayList(Leaving) = .empty,
     /// The tests pretend that the card crashed.
     crash: bool = false,
@@ -263,7 +279,7 @@ pub const Card = struct {
             sys.close(l.fence);
             l.buffer.finished();
         }
-        if (card.fence) |fd| sys.close(fd);
+        card.forgetFences();
         card.drop(&card.cursor_texture);
         for (card.canvases[0..card.canvas_count]) |*c| card.freeCanvas(c);
         card.end();
@@ -329,6 +345,7 @@ pub const Card = struct {
         var side: i32 = 0;
         f.glGetIntegerv(gl.max_texture_size, &side);
         card.max_side = @intCast(@max(side, 0));
+        card.blue_first = gl_mod.has(f.glGetString(gl.extensions), "GL_EXT_read_format_bgra");
 
         card.plain = try card.build(plain_fragment);
         errdefer f.glDeleteProgram(card.plain.id);
@@ -362,8 +379,7 @@ pub const Card = struct {
         const f = &card.f;
         for (card.canvases[0..card.canvas_count]) |*c| card.unmount(c);
         card.end();
-        if (card.fence) |fd| sys.close(fd);
-        card.fence = null;
+        card.forgetFences();
         try card.start(f.eglQueryString(card.display, egl.extensions));
         for (card.canvases[0..card.canvas_count]) |*c| {
             try card.mount(c);
@@ -784,12 +800,32 @@ pub const Card = struct {
             c.behind.clear();
             try c.behind.add(card.gpa, bounds);
         }
-        try painter.plan(&c.behind);
+        try card.sheet(c.framebuffer, painter, &c.behind);
+        c.cursor = .{};
+        if (card.cursor) |*cursor| {
+            c.cursor = cursor.rect().intersect(bounds);
+            if (!c.cursor.empty()) try card.stamp(cursor);
+        }
+        card.finish();
+        if (f.glGetGraphicsResetStatusEXT) |status| if (status() != 0) return error.Lost;
+        // Apps' broken pictures may have left errors. They are not ours.
+        _ = f.glGetError();
+        c.behind.clear();
+        c.stale = false;
+        card.newest = card.next;
+        card.next = (card.next + 1) % card.canvas_count;
+        card.kit.sweep(card, false);
+    }
+
+    /// Draws a part of what the painter lists into a framebuffer of the same size.
+    pub fn sheet(card: *Card, framebuffer: u32, painter: *paint.Painter, area: *const Region) Error!void {
+        const f = &card.f;
+        try painter.plan(area);
         card.points.clearRetainingCapacity();
-        try card.points.ensureTotalCapacity(card.gpa, 6 * (painter.pieces.items.len + 1));
+        try card.points.ensureTotalCapacity(card.gpa, 6 * painter.pieces.items.len);
 
         f.glDisable(gl.blend);
-        card.aim(c.framebuffer, painter.width, painter.height, 0, 0);
+        card.aim(framebuffer, painter.width, painter.height, 0, 0);
         if (!painter.left.empty()) {
             f.glEnable(gl.scissor_test);
             f.glClearColor(channel(painter.background, 16), channel(painter.background, 8), channel(painter.background, 0), 1);
@@ -807,7 +843,6 @@ pub const Card = struct {
             i -= 1;
             card.quad(pieces[i].rect);
         }
-        if (card.cursor) |cursor| card.cursorCorners(c, cursor, bounds) else c.cursor = .{};
         f.glBufferData(gl.array_buffer, @intCast(card.points.items.len * 8), card.points.items.ptr, gl.stream_draw);
         var at: i32 = 0;
         i = pieces.len;
@@ -821,43 +856,145 @@ pub const Card = struct {
             if (!card.wear(e, piece.solid, piece.cut)) continue;
             f.glDrawArrays(gl.triangles, at, n);
         }
-        if (!c.cursor.empty()) if (card.pickCursor(card.cursor.?)) {
-            f.glEnable(gl.blend);
-            const cursor = card.cursor.?;
-            const w: f32 = @floatFromInt(cursor.image.width);
-            const h: f32 = @floatFromInt(cursor.image.height);
-            card.run(&card.plain);
-            f.glUniform3f(card.plain.across, 1 / w, 0, @as(f32, @floatFromInt(cursor.image.tip[0] - cursor.x)) / w);
-            f.glUniform3f(card.plain.down, 0, 1 / h, @as(f32, @floatFromInt(cursor.image.tip[1] - cursor.y)) / h);
-            f.glUniform4f(card.plain.limits, 0, 0, 1, 1);
-            f.glDrawArrays(gl.triangles, at, 6);
-        };
-        card.finish();
-        if (f.glGetGraphicsResetStatusEXT) |status| if (status() != 0) return error.Lost;
-        // Apps' broken pictures may have left errors. They are not ours.
-        _ = f.glGetError();
-        c.behind.clear();
-        c.stale = false;
-        card.newest = card.next;
-        card.next = (card.next + 1) % card.canvas_count;
-        card.kit.sweep(card, false);
+    }
+
+    /// Draws the pointer over what was drawn just now.
+    pub fn stamp(card: *Card, cursor: *const Cursor) Error!void {
+        const f = &card.f;
+        card.points.clearRetainingCapacity();
+        try card.points.ensureTotalCapacity(card.gpa, 6);
+        card.quad(cursor.rect());
+        f.glBufferData(gl.array_buffer, @intCast(card.points.items.len * 8), card.points.items.ptr, gl.stream_draw);
+        if (!card.pickCursor(cursor)) return;
+        f.glEnable(gl.blend);
+        const w: f32 = @floatFromInt(cursor.image.width);
+        const h: f32 = @floatFromInt(cursor.image.height);
+        card.run(&card.plain);
+        f.glUniform3f(card.plain.across, 1 / w, 0, @as(f32, @floatFromInt(cursor.image.tip[0] - cursor.x)) / w);
+        f.glUniform3f(card.plain.down, 0, 1 / h, @as(f32, @floatFromInt(cursor.image.tip[1] - cursor.y)) / h);
+        f.glUniform4f(card.plain.limits, 0, 0, 1, 1);
+        f.glDrawArrays(gl.triangles, 0, 6);
     }
 
     /// Hands the frame to the card and gets its fence.
     fn finish(card: *Card) void {
-        const f = &card.f;
         card.frame += 1;
-        if (card.fence) |fd| sys.close(fd);
-        card.fence = null;
+        card.forgetFences();
+        card.fence = card.handOver();
+    }
+
+    fn forgetFences(card: *Card) void {
+        for ([_]*?sys.fd_t{ &card.fence, &card.after }) |at| {
+            if (at.*) |fd| sys.close(fd);
+            at.* = null;
+        }
+    }
+
+    /// The card begins with all that was asked of it. The file is readable once that is done; null: it is.
+    fn handOver(card: *Card) ?sys.fd_t {
+        const f = &card.f;
         if (f.eglCreateSyncKHR) |create| if (create(card.display, egl.native_fence, null)) |s| {
             // Its file exists only after a flush.
             f.glFlush();
             const fd = if (f.eglDupNativeFenceFDANDROID) |dup| dup(card.display, s) else -1;
             if (f.eglDestroySyncKHR) |destroy| _ = destroy(card.display, s);
-            if (fd >= 0) card.fence = fd;
+            if (fd >= 0) return fd;
         };
-        if (card.fence == null) f.glFinish();
+        f.glFinish();
+        return null;
     }
+
+    // ── films (film.zig) ─────────────────────────────────────────────────────────────────────
+
+    /// Whether there is a whole picture of the screen to copy from.
+    pub fn shows(card: *const Card) bool {
+        return card.canvas_count > 0 and !card.canvases[card.newest].stale;
+    }
+
+    /// Copies a part of what is on the screen into a framebuffer of the same size.
+    pub fn copyShown(card: *Card, framebuffer: u32, area: *const Region) void {
+        const f = &card.f;
+        const c = &card.canvases[card.newest];
+        card.aim(framebuffer, c.planes.width, c.planes.height, 0, 0);
+        f.glBindFramebuffer(gl.read_framebuffer, c.framebuffer);
+        for (area.rects()) |r| f.glBlitFramebuffer(r.x0, r.y0, r.x1, r.y1, r.x0, r.y0, r.x1, r.y1, gl.color_buffer, gl.nearest);
+    }
+
+    /// A framebuffer that draws into an app's own picture in the card. The caller deletes it.
+    pub fn openBuffer(card: *Card, b: *objects.Buffer) Error!u32 {
+        const f = &card.f;
+        const from = &b.from.card;
+        if (from.texture.generation != card.generation) try card.take(&from.texture, &from.planes);
+        var framebuffer: u32 = 0;
+        f.glGenFramebuffers(1, &framebuffer);
+        errdefer f.glDeleteFramebuffers(1, &framebuffer);
+        f.glBindFramebuffer(gl.framebuffer, framebuffer);
+        f.glFramebufferTexture2D(gl.framebuffer, gl.color_attachment, gl.texture_2d, from.texture.id, 0);
+        const good = f.glCheckFramebufferStatus(gl.framebuffer) == gl.framebuffer_complete;
+        if (f.glGetError() != 0 or !good) return error.Refused;
+        return framebuffer;
+    }
+
+    /// The end of a picture of a film. The file is readable once it is drawn; null: it is.
+    pub fn finishFilm(card: *Card) Error!?sys.fd_t {
+        const fence = card.handOver();
+        if (card.f.glGetGraphicsResetStatusEXT) |status| if (status() != 0) {
+            if (fence) |fd| sys.close(fd);
+            return error.Lost;
+        };
+        _ = card.f.glGetError();
+        if (card.after) |fd| sys.close(fd);
+        card.after = null;
+        const fd = fence orelse return null;
+        // Pictures of apps that are in it must not be given back before.
+        card.after = sync.dup(fd) orelse {
+            sync.wait(fd, std.time.ns_per_s);
+            return fd;
+        };
+        return fd;
+    }
+
+    /// Has a part of a framebuffer copied to where the processor can read it: nobody waits for that. It is there once
+    /// the next fence is done.
+    pub fn print(card: *Card, q: *Print, framebuffer: u32, r: Rect) Error!void {
+        const f = &card.f;
+        const size: usize = r.area() * 4;
+        if (q.generation != card.generation) {
+            q.* = .{ .generation = card.generation };
+            f.glGenBuffers(1, &q.buffer);
+        }
+        f.glBindBuffer(gl.pixel_pack_buffer, q.buffer);
+        defer f.glBindBuffer(gl.pixel_pack_buffer, 0);
+        if (q.room < size) f.glBufferData(gl.pixel_pack_buffer, @intCast(size), null, gl.stream_read);
+        q.room = @max(q.room, size);
+        f.glBindFramebuffer(gl.framebuffer, framebuffer);
+        f.glReadPixels(r.x0, r.y0, r.width(), r.height(), if (card.blue_first) gl.bgra else gl.rgba, gl.unsigned_byte, null);
+        if (f.glGetError() != 0) return error.Refused;
+    }
+
+    /// What was printed: `count` pixels, good until `putAway`. Red comes first in them unless `blue_first`.
+    pub fn printed(card: *Card, q: *const Print, count: usize) ?[]const u32 {
+        if (q.generation != card.generation or q.room < count * 4) return null;
+        card.f.glBindBuffer(gl.pixel_pack_buffer, q.buffer);
+        const at = card.f.glMapBufferRange(gl.pixel_pack_buffer, 0, @intCast(count * 4), gl.map_read) orelse {
+            card.f.glBindBuffer(gl.pixel_pack_buffer, 0);
+            _ = card.f.glGetError();
+            return null;
+        };
+        return @as([*]const u32, @ptrCast(@alignCast(at)))[0..count];
+    }
+
+    pub fn putAway(card: *Card) void {
+        _ = card.f.glUnmapBuffer(gl.pixel_pack_buffer);
+        card.f.glBindBuffer(gl.pixel_pack_buffer, 0);
+    }
+
+    pub fn dropPrint(card: *Card, q: *Print) void {
+        if (q.generation == card.generation) card.f.glDeleteBuffers(1, &q.buffer);
+        q.* = .{};
+    }
+
+    // ── what both need ───────────────────────────────────────────────────────────────────────
 
     fn channel(color: u32, shift: u5) f32 {
         return @as(f32, @floatFromInt(color >> shift & 0xff)) / 255;
@@ -969,15 +1106,7 @@ pub const Card = struct {
         }
     }
 
-    fn cursorCorners(card: *Card, c: *Canvas, cursor: Cursor, bounds: Rect) void {
-        const image = cursor.image;
-        const all: Rect = .of(cursor.x - image.tip[0], cursor.y - image.tip[1], @intCast(image.width), @intCast(image.height));
-        c.cursor = all.intersect(bounds);
-        if (c.cursor.empty()) return;
-        card.quad(all);
-    }
-
-    fn pickCursor(card: *Card, cursor: Cursor) bool {
+    fn pickCursor(card: *Card, cursor: *const Cursor) bool {
         const image = cursor.image;
         if (card.cursor_version != cursor.version) {
             card.drop(&card.cursor_texture);
@@ -992,9 +1121,9 @@ pub const Card = struct {
     // ── giving pictures back ─────────────────────────────────────────────────────────────────
 
     /// What to wait for before something last used in `frame` may change. Null: nothing. The last
-    /// frame's fence stands for all before it.
+    /// fence stands for all before it.
     pub fn busyWith(card: *const Card, frame: u64) ?sys.fd_t {
-        const fd = card.fence orelse return null;
+        const fd = card.after orelse card.fence orelse return null;
         return if (frame > 0 and !sync.done(fd)) fd else null;
     }
 

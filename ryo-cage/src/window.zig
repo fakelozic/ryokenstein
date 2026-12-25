@@ -497,7 +497,7 @@ pub const Window = struct {
             .{ square, S.tiled_right, 2 },
             .{ square, S.tiled_top, 2 },
             .{ square, S.tiled_bottom, 2 },
-            .{ w.shown and !server.visible(w), S.suspended, 6 },
+            .{ w.shown and !server.visible(w) and !server.films.shows(w), S.suspended, 6 },
         };
         var states: [all.len]u32 = undefined;
         var n: usize = 0;

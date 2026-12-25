@@ -38,7 +38,7 @@ const letter = 30;
 const louder = 115;
 
 /// A program that locks the screen.
-const Guard = struct {
+pub const Guard = struct {
     app: App,
     hands: Hands,
     manager: u32,
@@ -48,7 +48,7 @@ const Guard = struct {
     paper: ?Paper = null,
 
     /// `ours`: the desktop started it.
-    fn init(g: *Guard, d: *Desk, ours: bool) !void {
+    pub fn init(g: *Guard, d: *Desk, ours: bool) !void {
         g.* = .{ .app = try .init(d), .hands = undefined, .manager = undefined };
         g.app.client.is_lock = ours;
         try g.hands.init(&g.app, 9);
@@ -56,7 +56,7 @@ const Guard = struct {
         try g.hands.forget(d);
     }
     /// Nothing is said to the desktop first: it dies.
-    fn deinit(g: *Guard) void {
+    pub fn deinit(g: *Guard) void {
         if (g.paper) |*x| x.deinit();
         g.hands.deinit();
         g.app.deinit();
@@ -87,7 +87,7 @@ const Guard = struct {
         try a.sync(d);
     }
     /// All of it: asked, covered and heard so.
-    fn lock(g: *Guard, d: *Desk, color: u32) !void {
+    pub fn lock(g: *Guard, d: *Desk, color: u32) !void {
         try g.ask(d);
         try g.hang();
         try g.draw(d, color);
@@ -95,7 +95,7 @@ const Guard = struct {
         try testing.expectEqual([2]usize{ 1, 0 }, g.app.locks);
         try testing.expect(!g.app.broken);
     }
-    fn open(g: *Guard, d: *Desk) !void {
+    pub fn open(g: *Guard, d: *Desk) !void {
         try L.unlock_and_destroy(&g.app.conn, g.id);
         try g.app.sync(d);
     }

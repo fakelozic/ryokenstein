@@ -19,6 +19,7 @@ const objects = @import("objects.zig");
 const Picture = objects.Picture;
 const Plate = objects.Plate;
 const Shot = @import("card.zig").Shot;
+const Image = @import("cursor.zig").Image;
 const Shape = @import("zui").draw.canvas.Shape;
 
 /// A length in device pixels: units times scale / 120, the half away from zero, as
@@ -232,6 +233,26 @@ pub const List = struct {
         element.fit();
         try list.items.append(list.gpa, element);
     }
+
+    /// Moves all that is in it.
+    pub fn shift(list: *List, dx: i32, dy: i32) void {
+        const x: f32 = @floatFromInt(dx);
+        const y: f32 = @floatFromInt(dy);
+        for (list.items.items) |*e| {
+            e.look.rect = e.look.rect.moved(dx, dy);
+            e.at = .{ e.at[0] +| dx, e.at[1] +| dy };
+            if (e.look.pose) |*at| {
+                at[0] += x;
+                at[1] += y;
+            }
+            if (e.look.clip) |*c| {
+                c.x0 += x;
+                c.x1 += x;
+                c.y0 += y;
+                c.y1 += y;
+            }
+        }
+    }
 };
 
 const Old = struct { key: u64, look: Look };
@@ -332,13 +353,37 @@ pub const Painter = struct {
     pub fn paint(t: *Painter) Allocator.Error!void {
         try t.look();
         t.stale = true;
-        try t.plan(&t.damage);
+        try t.redraw(&t.damage);
+        t.stale = false;
+    }
+
+    /// Draws a part of what is in the list.
+    pub fn redraw(t: *Painter, area: *const Region) Allocator.Error!void {
+        try t.plan(area);
         for (t.left.rects()) |r| t.fill(r);
         while (t.pieces.pop()) |piece| {
             const e = &t.list.items.items[piece.element];
             if (e.exact and (piece.solid or e.bare(piece.cut))) t.copy(e, piece.rect) else t.stretch(e, piece.rect, piece.solid);
         }
-        t.stale = false;
+    }
+
+    /// Copies a part of another one's pixels, which has the same size.
+    pub fn copyFrom(t: *Painter, other: *Painter, area: *const Region) void {
+        for (area.rects()) |r| {
+            var y = r.y0;
+            while (y < r.y1) : (y += 1) @memcpy(t.row(r, y), other.row(r, y));
+        }
+    }
+
+    /// Lays the mouse pointer over it.
+    pub fn stamp(t: *Painter, image: *const Image, at: Rect) void {
+        const r = at.intersect(t.bounds());
+        var y = r.y0;
+        while (y < r.y1) : (y += 1) {
+            const from = image.pixels[@as(usize, @intCast(y - at.y0)) * image.width + @as(usize, @intCast(r.x0 - at.x0)) ..];
+            const into = t.row(r, y);
+            for (into, from[0..into.len]) |*d, s| d.* = over(s, d.*);
+        }
     }
 
     /// Finds what changed since the last frame: `damage`.

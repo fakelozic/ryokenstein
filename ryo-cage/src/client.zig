@@ -32,6 +32,7 @@ const Hold = @import("hold.zig").Hold;
 const Lock = @import("lock.zig").Lock;
 const foreign = @import("foreign.zig");
 const door = @import("door.zig");
+const film = @import("film.zig");
 const layer_mod = @import("layer.zig");
 const Shell = @import("shell.zig").Shell;
 const X11 = @import("x11_wm.zig").Manager;
@@ -79,17 +80,23 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &p.ext_session_lock_manager_v1.interface, 1 },
     .{ &more.wp_security_context_manager_v1.interface, 1 },
     // Only for the panel.
-    .{ &more.ryo_desk_v1.interface, 5 },
+    .{ &more.ryo_desk_v1.interface, 6 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
     // Only while the card draws.
     .{ &more.zwp_linux_dmabuf_v1.interface, 5 },
     .{ &more.wp_linux_drm_syncobj_manager_v1.interface, 1 },
     // Only for the X11 server.
     .{ &more.xwayland_shell_v1.interface, 1 },
+    // Only for whoever may film something.
+    .{ &more.ext_image_copy_capture_manager_v1.interface, 1 },
+    .{ &more.ext_output_image_capture_source_manager_v1.interface, 1 },
+    .{ &more.ext_foreign_toplevel_image_capture_source_manager_v1.interface, 1 },
+    .{ &more.ext_foreign_toplevel_list_v1.interface, 1 },
 };
 
 /// Whether this app may see it, and the screen can do what it promises.
 pub fn offeredTo(c: *const Client, interface: *const wl.Interface) bool {
+    if (film.offers(c.sees, interface)) |yes| return yes and offered(c.server, interface);
     if (interface == &more.ryo_desk_v1.interface or interface == &more.ext_data_control_manager_v1.interface) return c.is_panel;
     if (interface == &more.xwayland_shell_v1.interface) return c.is_x11;
     if (c.boxed and door.kept(interface)) return false;
@@ -135,6 +142,8 @@ pub const Client = struct {
     is_lock: bool = false,
     /// It runs in a sandbox, and doesn't get all that others do.
     boxed: bool = false,
+    /// It films this, and gets nothing that isn't needed for it.
+    sees: ?film.Sight = null,
     /// It is the X11 server that shows the windows of older apps, and this is their window manager.
     x11: ?*X11 = null,
     is_x11: bool = false,
@@ -205,6 +214,8 @@ pub const Client = struct {
                 .timeline => |t| t.unref(),
                 .lent => |e| e.destroy(),
                 .door => |d| d.destroy(g),
+                .film => |f| f.destroy(),
+                .frame => |x| x.destroy(),
                 .taken => |i| i.destroy(),
                 .hold => |h| {
                     c.server.focus.dropHold(c.server, h);
@@ -295,6 +306,10 @@ pub const Client = struct {
             .{ p.ext_session_lock_surface_v1, Lock.onSurface },
             .{ more.wp_security_context_manager_v1, door.onManager },
             .{ more.wp_security_context_v1, door.onDoor },
+            .{ more.ext_image_copy_capture_manager_v1, film.onManager },
+            .{ more.ext_image_copy_capture_session_v1, film.onFilm },
+            .{ more.ext_image_copy_capture_frame_v1, film.onFrame },
+            .{ more.ext_foreign_toplevel_list_v1, film.onList },
             .{ more.ryo_frost_manager_v1, onFrostManager },
             .{ more.wp_content_type_manager_v1, onContents },
             .{ more.wp_content_type_v1, onContent },
@@ -378,6 +393,7 @@ pub const Client = struct {
             c.conn.send(p.wl_seat, id, .{ .name = .{ .name = "seat0" } });
         }
         if (interface == &more.ryo_desk_v1.interface) Shell.begin(c, id);
+        if (interface == &more.ext_foreign_toplevel_list_v1.interface) film.tellWindow(c, id);
         if (interface == &more.ryo_frost_manager_v1.interface) {
             c.conn.send(more.ryo_frost_manager_v1, id, .{ .can = .{ .on = @intFromBool(c.server.screen.card != null) } });
         }

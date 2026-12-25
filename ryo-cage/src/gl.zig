@@ -68,6 +68,9 @@ pub const gl = struct {
     pub const triangles = 4;
     pub const array_buffer = 0x8892;
     pub const stream_draw = 0x88e0;
+    pub const stream_read = 0x88e1;
+    pub const pixel_pack_buffer = 0x88eb;
+    pub const map_read = 1;
     pub const vertex_shader = 0x8b31;
     pub const fragment_shader = 0x8b30;
     pub const compile_status = 0x8b81;
@@ -155,7 +158,9 @@ pub const Functions = struct {
     glClearColor: *const fn (f32, f32, f32, f32) callconv(.c) void,
     glClear: *const fn (u32) callconv(.c) void,
     glBlitFramebuffer: *const fn (i32, i32, i32, i32, i32, i32, i32, i32, u32, u32) callconv(.c) void,
-    glReadPixels: *const fn (i32, i32, i32, i32, u32, u32, *anyopaque) callconv(.c) void,
+    glReadPixels: *const fn (i32, i32, i32, i32, u32, u32, ?*anyopaque) callconv(.c) void,
+    glMapBufferRange: *const fn (u32, isize, isize, u32) callconv(.c) ?*const anyopaque,
+    glUnmapBuffer: *const fn (u32) callconv(.c) u8,
     glFlush: *const fn () callconv(.c) void,
     glFinish: *const fn () callconv(.c) void,
     // Not every driver has these.

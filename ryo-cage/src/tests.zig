@@ -79,6 +79,7 @@ pub const Desk = struct {
             var busy = false;
             for (d.server.clients.items) |c| busy = c.work() or busy;
             _ = d.server.settle(true);
+            d.server.films.work(&d.server);
             if (!busy) break;
         }
         if (d.server.failed) |err| if (err != error.OutOfMemory) std.debug.panic("no picture: {s}", .{@errorName(err)});
@@ -1380,7 +1381,7 @@ pub fn anyMessage(card: ?*Card, rounds: usize, full: bool) !void {
         // Every other one is the panel.
         if (round % 2 == 0) {
             client.is_panel = true;
-            _ = try a.bind(more.ryo_desk_v1, 5);
+            _ = try a.bind(more.ryo_desk_v1, 6);
             const manager = try a.bind(more.ext_data_control_manager_v1, 1);
             _ = try more.ext_data_control_manager_v1.get_data_device(&a.conn, manager, try a.bind(p.wl_seat, 9));
             for (0..3) |_| _ = try more.ext_data_control_manager_v1.create_data_source(&a.conn, manager);

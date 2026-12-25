@@ -258,6 +258,8 @@ pub const Scene = struct {
     moving: bool = false,
     /// Off while a window is drawn without its shadow.
     with_shade: bool = true,
+    /// Off while it is drawn without our round corners.
+    with_round: bool = true,
     /// Without it the screen's own colour is behind the windows. The tests like that.
     with_wall: bool = true,
 
@@ -675,6 +677,35 @@ pub const Scene = struct {
         return .{ .place = r, .shot = shot, .round = round };
     }
 
+    /// Where a window is, in pixels.
+    pub fn areaOf(v: *const Server, w: *const Window) Rect {
+        return pixels(w.place(), v.screen.scale);
+    }
+
+    /// A window for a film of it, wherever it is and whatever lies over it: its title bar, itself and its menus, with
+    /// square corners. The first pixel of `area` is the first one of the list.
+    pub fn addFilmed(s: *Scene, v: *Server, w: *Window, area: Rect, list: *paint.List) Error!void {
+        s.with_shade = false;
+        s.with_round = false;
+        defer s.with_shade = true;
+        defer s.with_round = true;
+        // Nobody waits for what moves here.
+        const moving = s.moving;
+        defer s.moving = moving;
+        try s.addStill(v, w, list);
+        try s.addFilmedMenus(v, w, list);
+        list.shift(-area.x0, -area.y0);
+    }
+
+    fn addFilmedMenus(s: *Scene, v: *Server, w: *Window, list: *paint.List) Error!void {
+        for (w.menus.items) |menu| if (menu.shown) {
+            // The glass that is there, if any: making it is the screen's work.
+            try s.addGlass(v, menu, list);
+            try menu.collectOwn(list);
+            try s.addFilmedMenus(v, menu, list);
+        };
+    }
+
     /// One of the desktop's own parts, with its glass.
     pub fn addPart(s: *Scene, v: *Server, w: *Window, list: *paint.List) Error!void {
         s.desktop = list.items.items.len;
@@ -887,7 +918,7 @@ pub const Scene = struct {
             const free = w.goal.mode == .normal;
             if (free) try s.addShade(v, w, r, list);
             // At the edge of the screen an app may still draw a line or a shadow around itself.
-            if (free or !s.meets(v, w).all()) list.clip = .of(r, if (free) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0, s.style.corner.exponent);
+            if (free or !s.meets(v, w).all()) list.clip = .of(r, if (free and s.with_round) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0, s.style.corner.exponent);
             try s.addGlass(v, w, list);
             try w.collectOwn(list);
             return if (!free) s.addEdges(v, w, r, list);
@@ -896,7 +927,7 @@ pub const Scene = struct {
         if (r.width() < 1 or r.width() > 1 << 14 or r.height() < 1) return w.collectOwn(list);
         const round = w.goal.mode == .normal;
         const radius = if (round) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0;
-        const clip: ?paint.Clip = if (round) .of(r, radius, s.style.corner.exponent) else null;
+        const clip: ?paint.Clip = if (round and s.with_round) .of(r, radius, s.style.corner.exponent) else null;
         if (round) try s.addShade(v, w, r, list);
 
         const u = w.place();

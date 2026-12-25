@@ -90,6 +90,11 @@ int main(void) {
   P(gl_triangles, GL_TRIANGLES);
   P(gl_array_buffer, GL_ARRAY_BUFFER);
   P(gl_stream_draw, GL_STREAM_DRAW);
+  P(gl_stream_read, GL_STREAM_READ);
+  P(gl_pixel_pack_buffer, GL_PIXEL_PACK_BUFFER);
+  P(gl_map_read, GL_MAP_READ_BIT);
+  P(gl_read_framebuffer, GL_READ_FRAMEBUFFER);
+  P(gl_draw_framebuffer, GL_DRAW_FRAMEBUFFER);
   P(gl_vertex_shader, GL_VERTEX_SHADER);
   P(gl_fragment_shader, GL_FRAGMENT_SHADER);
   P(gl_compile_status, GL_COMPILE_STATUS);

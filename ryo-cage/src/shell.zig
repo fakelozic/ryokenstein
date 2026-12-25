@@ -126,6 +126,7 @@ pub const Shell = struct {
                     .near = s.dock.near,
                 };
             },
+            op(D, "film") => try v.films.invite(v, r.takeFd(0), if (r.uint(1) == 0) .screen else .{ .window = r.uint(1) }),
             op(D, "filling") => if (v.shell) |*s| {
                 s.filling = true;
             },

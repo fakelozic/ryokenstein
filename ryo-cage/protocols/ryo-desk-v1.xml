@@ -61,7 +61,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="5">
+  <interface name="ryo_desk_v1" version="6">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -178,6 +178,14 @@
       <arg name="height" type="uint" summary="with the gap under it: a window here covers it"/>
       <arg name="reach" type="uint" summary="the mouse is near it until it is higher than this"/>
       <arg name="keep" type="uint" summary="new windows stay so far away from the lower edge, if there is room"/>
+    </request>
+    <request name="film" since="6">
+      <description summary="let another program film the screen, or one window">
+        The person said yes. The program at the other end of this socket is an app like others, but all it is offered is
+        `ext_image_copy_capture_v1`, and there is only this one thing to film. It ends with its socket.
+      </description>
+      <arg name="line" type="fd" summary="our end of a socket"/>
+      <arg name="window" type="uint" summary="0: the whole screen"/>
     </request>
     <event name="desks">
       <arg name="count" type="uint"/>

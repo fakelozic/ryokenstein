@@ -97,6 +97,8 @@ pub const Server = struct {
     lock: Lock = .{},
     /// Where apps in a sandbox come in.
     doors: @import("door.zig").Doors = .{},
+    /// The screen or windows as others see them in a call.
+    films: @import("film.zig").Films = .{},
     serial: u32 = 1,
     keys: u64 = 0,
     /// Where the cursor is, in pixels.
@@ -179,6 +181,7 @@ pub const Server = struct {
         v.rest.deinit(v.gpa);
         v.lock.deinit(v.gpa);
         v.doors.deinit(v.gpa);
+        v.films.deinit(v.gpa);
         v.scene.deinit();
         v.screen.deinit();
         v.* = undefined;
@@ -274,6 +277,7 @@ pub const Server = struct {
         v.focus.walkWithout(w);
         v.scene.forget(w);
         if (v.shell) |*s| s.gone(w);
+        v.films.gone(v, w);
         w.shown = false;
         if (v.in_use == w) {
             v.in_use = null;
@@ -922,6 +926,7 @@ pub const Server = struct {
     /// painter has a new picture, to be handed over.
     pub fn settle(v: *Server, may_draw: bool) bool {
         if (v.screen.card) |card| card.settle();
+        v.films.settle(v);
         v.advance();
         v.lock.work(v);
         v.rest.work(v);
@@ -976,6 +981,7 @@ pub const Server = struct {
         } else {
             ready = true;
         };
+        try v.films.polls(gpa, fds);
         for (v.windows.items) |w| if (w.pair) |*pair| switch (pair.waitsFor(v.time)) {
             .go => ready = true,
             .fd => |fd| try fds.append(gpa, .{ .fd = fd, .events = std.os.linux.POLL.IN, .revents = 0 }),
@@ -1046,18 +1052,21 @@ pub const Server = struct {
                 v.capture.end(v);
                 v.capture.drop();
                 v.scene.crashed(v);
+                v.films.crashed(v);
                 try v.drawWith(card);
             };
         } else {
             try v.scene.collect(v, painter.begin());
             try painter.paint();
         }
+        // While it is still known what is new.
+        v.films.look(v);
         v.lock.drawn = v.lock.covered;
         if (v.lock.covered) {
             // The apps wait: nobody sees them.
             if (v.lock.window) |w| w.drawn();
         } else {
-            for (v.windows.items) |w| if (v.visible(w)) w.drawn();
+            for (v.windows.items) |w| if (v.visible(w) or v.films.shows(w)) w.drawn();
             for (v.layers.items) |w| if (w.shown) w.drawn();
             for (v.loose.items) |w| if (w.shown) w.drawn();
         }
