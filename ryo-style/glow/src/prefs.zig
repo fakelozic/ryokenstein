@@ -250,6 +250,8 @@ pub const Prefs = struct {
         seconds: bool = true,
         /// Twelve hours, with AM and PM.
         twelve: bool = false,
+        /// Which of the two fonts of the desktop the clock is in.
+        clock: enum { mono, text } = .mono,
 
         pub const Memory = enum { meter, graph, number, off };
 

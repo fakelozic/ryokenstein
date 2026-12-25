@@ -257,8 +257,8 @@ pub const Launcher = struct {
     fn rowsOf(l: *const Launcher, app: *const App) []const Row {
         return switch (l.foot) {
             .none => &.{},
-            // Without the Settings there is only the rest.
-            .me => if (app.settings_at == null) about_me[3..] else &about_me,
+            // Without the Settings it only says who it is.
+            .me => if (app.settings_at == null) &.{} else &about_me,
             .power => &ways,
         };
     }
@@ -662,13 +662,9 @@ const ways = [_]Row{
     .{ .deed = .{ .way = .off }, .sign = .power, .words = "Shut down" },
     .{ .deed = .{ .way = .leave }, .sign = .leave, .words = "Log out", .line = true },
 };
-/// About who is logged in.
+/// About who is logged in. Lock and Log out are beside it, where it is turned off.
 const about_me = [_]Row{
-    .{ .deed = .{ .page = "users" }, .sign = .picture, .words = "Change picture", .line = true },
-    .{ .deed = .{ .page = "password" }, .sign = .key, .words = "Change password…" },
-    .{ .deed = .{ .page = "users" }, .sign = .person, .words = "User settings" },
-    .{ .deed = .{ .way = .lock }, .sign = .padlock, .words = "Lock", .line = true },
-    .{ .deed = .{ .way = .leave }, .sign = .leave, .words = "Log out" },
+    .{ .deed = .{ .page = "users" }, .sign = .person, .words = "User settings", .line = true },
 };
 const row_high = 36 + 2;
 const line_room = 9 + 2;

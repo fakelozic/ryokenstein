@@ -180,6 +180,7 @@ test "the search finds what is meant" {
         .{ "after the screen turns off", .lock, .lock_dark },
         .{ "large clock", .lock, .lock_layout },
         .{ "seconds", .panel, .seconds },
+        .{ "clock font", .panel, .clock },
         .{ "corner", .bell, .corner },
         .{ "slack", .bell, .mute },
     }) |q| {

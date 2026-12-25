@@ -344,7 +344,11 @@ fn left(ui: *Ui, app: *App, says: Says) void {
 
 /// The hours and minutes are what one looks for.
 fn timeFace(app: *App, part: usize) zui.text.Style {
-    return style(if (part == 1) .mono_bold else .mono, Dim.of(app).clock);
+    const size = Dim.of(app).clock;
+    return switch (app.choices().panel.clock) {
+        .mono => style(if (part == 1) .mono_bold else .mono, size),
+        .text => style(if (part == 1) .bold else .text, size),
+    };
 }
 
 const Time = struct { parts: [4][]const u8, w: f32 };

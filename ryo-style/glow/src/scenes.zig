@@ -56,6 +56,7 @@ pub const scenes = [_]Scene{
     .{ .name = "dock-menu", .run = dockMenu },
     .{ .name = "top", .choices = .{ .panel = .{ .side = .top } }, .run = calendar },
     .{ .name = "graph", .choices = .{ .panel = .{ .memory = .graph, .twelve = true } } },
+    .{ .name = "clock-font", .choices = .{ .panel = .{ .clock = .text } } },
     .{ .name = "bare", .choices = .{ .panel = .{ .memory = .off, .date = false, .seconds = false }, .spaces = .{ .on = false } } },
     .{ .name = "crowded", .screen = .{ 1280, 720 }, .run = crowded },
     .{ .name = "start", .run = launcher },
@@ -817,7 +818,7 @@ fn aboutMe(p: *Play) !void {
     p.app.launcher.who = .{ .login = .of("ann"), .name = .of("Ann Lee"), .sudo = true };
     try launcher(p);
     try p.click(try p.where(.pop, "me"));
-    const c = try p.whereN(.pop, "way", 1);
+    const c = try p.whereN(.pop, "way", 0);
     try p.move(c[0], c[1]);
 }
 fn power(p: *Play) !void {
@@ -1715,10 +1716,9 @@ test "the menu behind the name: with the keys and the mouse, and only what there
     try t.expect(l.foot == .power);
     try p.click(try p.where(.pop, "me"));
     try p.key(.down);
-    try p.key(.down);
-    try t.expectEqual(1, l.way);
+    try t.expectEqual(0, l.way);
     try p.key(.enter);
-    try q.did("settings password");
+    try q.did("settings users");
     try launcher(p);
     try p.click(try p.where(.pop, "me"));
     try p.key(.escape);
@@ -1726,9 +1726,9 @@ test "the menu behind the name: with the keys and the mouse, and only what there
     q.app.settings_at = null;
     try p.click(try p.where(.pop, "me"));
     try p.key(.up);
-    try t.expectEqual(1, l.way);
-    try p.click(try p.whereN(.pop, "way", 1));
-    try t.expect(q.app.ask.?.what == .leave);
+    try t.expectEqual(null, l.way);
+    try p.key(.enter);
+    try t.expect(l.foot == .me and q.app.open == .launcher);
 }
 
 test "the power menu: to lock the screen is asked of the login service, at once" {

@@ -891,6 +891,7 @@ pub const Settings = struct {
             .date => p.panel.date = v.on,
             .seconds => p.panel.seconds = v.on,
             .twelve => p.panel.twelve = v.pick == 0,
+            .clock => p.panel.clock = if (v.pick == 0) .mono else .text,
             .keep => return s.listed(.keep, id.n, v.on),
             .mute => return s.listed(.mute, id.n, !v.on),
             .place => p.place = E.pick(@TypeOf(p.place), v.pick),

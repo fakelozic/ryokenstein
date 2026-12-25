@@ -95,6 +95,7 @@ pub const What = enum {
     date,
     seconds,
     twelve,
+    clock,
     keep,
     // Windows and apps
     place,
@@ -463,6 +464,8 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             m.sub(true, null);
             try m.choice("Format", .twelve, &.{ "12-hour", "24-hour" }, @intFromBool(!c.panel.twelve), "clock am pm");
             m.sub(true, "Time format");
+            try m.choice("Font", .clock, &.{ "Monospace", "System" }, at(c.panel.clock), "clock time typeface jetbrains");
+            m.sub(true, "Clock font");
             if (s.heard.tray.len > 0) {
                 try m.group("Background apps");
                 var kept: usize = 0;
