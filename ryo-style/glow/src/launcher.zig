@@ -10,6 +10,7 @@ const hold = @import("hold.zig");
 const folders = @import("folders.zig");
 const fold_mod = @import("fold.zig");
 const deeds = @import("deeds.zig");
+const field = @import("field.zig");
 const people = @import("face.zig");
 const app_mod = @import("app.zig");
 const Who = @import("who.zig").Who;
@@ -390,7 +391,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     // An open folder has all of this step back, and the names most of all.
     const first = ui.list.commands.items.len;
     var names: [2]usize = undefined;
-    _ = typing(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 38 }, "Search apps and settings", &l.field, .{});
+    _ = field.view(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 38 }, "Search apps and settings", &l.field, .{});
 
     const finds = l.searching();
     const below: f32 = foot + if (finds) @as(f32, 0) else line_high;
@@ -673,7 +674,7 @@ const ways_awake = [_]Row{ ways[0], ways[2], ways[3], ways[4] };
 const about_me = [_]Row{
     .{ .deed = .{ .page = "users" }, .sign = .person, .words = "User settings", .line = true },
 };
-const row_high = 36 + 2;
+const row_high = look.Menu.ways.row + 2;
 const line_room = 9 + 2;
 /// Who it is stands above the rows about them.
 const head_high = 56;
@@ -728,7 +729,7 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
             kit.level(ui, m.x + 12, y + 4, m.w - 24, p.hair);
             y += line_room;
         }
-        const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = 36 };
+        const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = look.Menu.ways.row };
         y += row_high;
         const k = kit.pressN(ui, "way", i, q);
         kit.elementN(ui, "way", i);
@@ -736,64 +737,13 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
             kit.plate(ui, q, p.on);
             kit.chosen(ui, app, q);
         } else if (k.over) kit.plate(ui, q, p.over);
-        kit.sign(ui, app, w.sign, q.x + 12 + 10, q.y + 18, p.ink);
-        _ = put(ui, style(.text, 15), w.words, q.x + 12 + 20 + 11, q.y + 18, .left, null, p.ink);
+        kit.sign(ui, app, w.sign, q.x + 12 + 10, q.y + q.h / 2, p.ink);
+        _ = put(ui, style(.text, look.Menu.ways.words), w.words, q.x + 12 + 20 + 11, q.y + q.h / 2, .left, null, p.ink);
         if (k.hit) return w.act(app);
     }
     if (all.hit) {
         l.foot = .none;
         app.stir();
-    }
-}
-
-/// `lens`: with a sign in front. `on`: it has the keys.
-const How = struct { lens: bool = true, on: bool = true };
-
-/// A field to type in. Words, caret and what is selected; the keys come from main.zig. True: the mouse went
-/// down in it.
-pub fn typing(ui: *Ui, app: *App, r: Rect, hint: []const u8, f: *zui.Field, how: How) bool {
-    const p = &app.pal;
-    const face = style(.text, 14);
-    const text = f.text();
-    const at = kit.wide(ui, face, text[0..f.caret]);
-    const in: f32 = if (how.lens) 40 else 9;
-    const room: Rect = .{ .x = r.x + in, .y = r.y, .w = r.w - in - if (how.lens) @as(f32, 10) else 9, .h = r.h };
-    const x = room.x - @max(0, at - room.w + 3);
-    const h = ui.handle("field", r);
-    var pressed = false;
-    while (ui.dragged(h)) |d| if (d.phase == .grab or d.phase == .move) {
-        pressed = pressed or d.phase == .grab;
-        place(ui, face, f, d.x - x, d.phase == .move);
-        ui.refresh();
-    };
-    kit.element(ui, "field");
-    // The one that searches lies a little deeper than what it is in.
-    if (how.lens) kit.box(ui, r, .{ .radius = look.inner, .exponent = look.exponent, .fill = if (p.light) p.flat else zui.draw.Color.black.withAlpha(0.2), .border = .{ .width = 1, .color = p.hair.withAlpha(p.hair.a * 0.85) } }) else kit.plate(ui, r, p.flat);
-    if (how.lens) kit.sign(ui, app, .lens, r.x + 20, r.y + r.h / 2, p.sub);
-    kit.clip(ui, room);
-    defer kit.unclip(ui);
-    const mid = r.y + r.h / 2;
-    const s = f.range();
-    if (s[0] != s[1]) {
-        const a = kit.wide(ui, face, text[0..s[0]]);
-        kit.box(ui, .{ .x = x + a, .y = mid - 10, .w = kit.wide(ui, face, text[0..s[1]]) - a, .h = 20 }, .{ .radius = 3, .fill = p.cool.withAlpha(0.35) });
-    }
-    _ = if (text.len == 0) put(ui, face, hint, x + if (how.on) @as(f32, 3) else 0, mid, .left, null, if (how.lens) p.sub else p.dim) else put(ui, face, text, x, mid, .left, null, p.ink);
-    if (how.on and s[0] == s[1]) kit.box(ui, .{ .x = kit.onPixel(ui, x + kit.wide(ui, face, text[0..f.caret])), .y = mid - 9, .w = 2 * kit.thin(ui), .h = 18 }, .{ .fill = p.hot });
-    return pressed;
-}
-
-/// Puts the caret where `x` means: between two letters, never inside one.
-pub fn place(ui: *Ui, face: zui.text.Style, f: *zui.Field, x: f32, select: bool) void {
-    const text = f.text();
-    var before: f32 = 0;
-    f.place(0, select);
-    while (f.caret < text.len) {
-        const at = f.caret;
-        f.move(.on, .letter, select);
-        const after = kit.wide(ui, face, text[0..f.caret]);
-        if (x < (before + after) / 2) return f.place(at, select);
-        before = after;
     }
 }
 

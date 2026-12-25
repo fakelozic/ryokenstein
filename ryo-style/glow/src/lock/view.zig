@@ -385,8 +385,9 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     }
     const open = app.slideIn(ui, &l.moves.menu, if (l.menu) 1 else 0, 0.8);
     if (open <= 0.004) return;
+    const kind: look.Menu = .ways;
     const ways = all_ways[@intFromBool(!app.end.sleeps.can)..];
-    const high = 8 + 38 * @as(f32, @floatFromInt(ways.len)) - 2;
+    const high = 8 + (kind.row + 2) * @as(f32, @floatFromInt(ways.len)) - 2;
     const m: Rect = .{ .x = all.right() - 16 - 190, .y = all.bottom() - foot - 8 - high + 6 * (1 - open), .w = 190, .h = high };
     _ = kit.press(ui, "ways", m);
     kit.element(ui, "ways");
@@ -395,13 +396,13 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     kit.box(ui, m, .{ .radius = look.round, .exponent = look.exponent, .border = .{ .width = t, .color = p.edge.withAlpha(p.edge.a * open) } });
     var y = m.y + 4;
     for (ways, 0..) |w, i| {
-        const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = 36 };
-        y += 36 + 2;
+        const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = kind.row };
+        y += kind.row + 2;
         const h = kit.pressN(ui, "way", i, q);
         kit.elementN(ui, "way", i);
         if (h.over) kit.plate(ui, q, p.over.withAlpha(p.over.a * open));
-        kit.signAt(ui, app, w.sign, q.x + 12 + 10, q.y + 18, 20, p.ink.withAlpha(open), p.cool);
-        _ = put(ui, style(.text, 15), w.words, q.x + 12 + 20 + 11, q.y + 18, .left, null, p.ink.withAlpha(open));
+        kit.signAt(ui, app, w.sign, q.x + 12 + 10, q.y + q.h / 2, 20, p.ink.withAlpha(open), p.cool);
+        _ = put(ui, style(.text, kind.words), w.words, q.x + 12 + 20 + 11, q.y + q.h / 2, .left, null, p.ink.withAlpha(open));
         if (h.hit and l.menu) return l.power(w.way);
     }
 }

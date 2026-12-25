@@ -5,7 +5,7 @@ const zui = @import("zui");
 const kit = @import("kit.zig");
 const look = @import("look.zig");
 const words_mod = @import("notify_words.zig");
-const launcher = @import("launcher.zig");
+const field = @import("field.zig");
 const picture = @import("clip_picture.zig");
 const Item = @import("clip.zig").Item;
 const App = @import("app.zig").App;
@@ -62,7 +62,7 @@ pub fn placeOf(app: *App, k: usize) [2]f32 {
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const c = &app.clip;
     const p = &app.pal;
-    _ = launcher.typing(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 34 }, "Search what you copied", &c.field, .{});
+    _ = field.view(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 34 }, "Search what you copied", &c.field, .{});
     const area: Rect = .{ .x = r.x, .y = r.y + field_high, .w = r.w, .h = r.h - field_high };
     if (c.found.items.len == 0) {
         kit.element(ui, "none");

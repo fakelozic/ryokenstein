@@ -165,7 +165,8 @@ pub fn quiet(o: *const One) bool {
 // ── what opens ───────────────────────────────────────────────────────────────────────────────
 
 const wide = 316;
-const head = 38;
+const top_kind: look.Head = .sound;
+const head = top_kind.high;
 const slide = 32;
 const row = 32;
 const label = 24;
@@ -194,8 +195,8 @@ pub fn sizeOf(app: *App) [2]f32 {
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const s = &app.sound;
     const p = &app.pal;
-    kit.element(ui, "head");
-    _ = put(ui, style(.bold, 14), "Sound", r.x + 14, r.y + head / 2, .left, null, p.ink);
+    if (kit.headGear(ui, app, r, top_kind, "sound")) return;
+    kit.head(ui, app, r, top_kind, "Sound");
     const area: Rect = .{ .x = r.x, .y = r.y + head, .w = r.w, .h = r.h - head };
     var y = area.y - s.scroll.begin(ui, app, area, whole(s) - head);
     defer s.scroll.end(ui, app);

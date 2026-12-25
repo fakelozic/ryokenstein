@@ -34,7 +34,7 @@ const Dim = struct {
     clock: f32,
     tray: f32,
 
-    const panel: Dim = .{ .high = look.high, .button = 32, .step = 34, .space = 28, .spaces = 30, .text = 15, .clock = 17, .tray = tray.icon };
+    const panel: Dim = .{ .high = look.high, .button = 32, .step = 34, .space = 28, .spaces = 30, .text = 15, .clock = 17, .tray = look.waiting };
     const thin: Dim = .{ .high = look.thin, .button = 26, .step = 32, .space = 26, .spaces = 28, .text = 14, .clock = 15, .tray = 18 };
 
     fn of(app: *const App) *const Dim {

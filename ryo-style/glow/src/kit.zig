@@ -288,6 +288,16 @@ pub fn gear(ui: *Ui, app: *App, x: f32, mid: f32, page: [:0]const u8) bool {
     return true;
 }
 
+/// The head of what opens: its name.
+pub fn head(ui: *Ui, app: *App, r: Rect, kind: look.Head, name: []const u8) void {
+    element(ui, "head");
+    _ = put(ui, style(.bold, kind.words), name, r.x + kind.in, r.y + kind.high / 2, .left, null, app.pal.ink);
+}
+/// And at its right end, the way to its page of the Settings.
+pub fn headGear(ui: *Ui, app: *App, r: Rect, kind: look.Head, page: [:0]const u8) bool {
+    return gear(ui, app, r.right() - 8 - 28, r.y + kind.high / 2, page);
+}
+
 /// A picture somebody gave us, its middle at `x`, `y`.
 pub fn shown(ui: *Ui, what: draw.canvas.Image, x: f32, y: f32, size: f32, radius: f32) void {
     ui.list.image(.{ .rect = .{ .x = onPixel(ui, x - size / 2), .y = onPixel(ui, y - size / 2), .w = size, .h = size }, .image = what, .radius = radius, .exponent = look.exponent }) catch |e| ui.fail(e);

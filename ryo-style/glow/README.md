@@ -7,12 +7,17 @@ happens; a ryo-style shows it. This one is called Glow. `ryo-panel`, `ryo-settin
                                     # zig-out/bin/ryo-lock, for `ryo-cage --lock`
     zig build test                  # every window of it is used by a script and compared with what it must do
     zig build test-settings         # only Settings; test-lock: only the lock screen
+    zig build test -Dmeant=gear     # that sign was meant to look different (see below)
     zig build settings-shots -- DIR # a picture of every page of Settings, in four looks
+
+**Nothing looks different unnoticed.** How each named part of every scene looks, and where it is, is kept in `looks/`. If one
+changes, the tests fail and say which it is and where it is seen. Name what was meant, and only that. A part that several
+places share has kinds (`look.Menu`, `look.Head`): a wish about one place changes its kind, never the others.
 
 | File | What it does |
 | --- | --- |
 | `main.zig`, `app.zig`, `view.zig`, `sheet.zig` | the loop, what is open, which surfaces there are and what each shows |
-| `look.zig`, `kit.zig`, `signs.zig` | the colours and sizes; buttons, sliders and lists; the small signs |
+| `look.zig`, `kit.zig`, `field.zig`, `signs.zig` | the colours and sizes; buttons, sliders and lists; the field to type in; the small signs |
 | `bar.zig`, `launcher.zig`, `menu.zig`, `hold.zig`, `hands.zig` | the panel; the apps; right-click menus; dragging; the mouse |
 | `question.zig`, `end.zig` | every question, also those of Settings; restart, shut down and log out |
 | `memory.zig`, `stats.zig`, `gpu.zig` | memory, processor and graphics card |

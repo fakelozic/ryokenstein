@@ -11,9 +11,9 @@ const Rect = zui.draw.Rect;
 const put = kit.put;
 const style = kit.style;
 
-/// Small and calm: there is little to read, and the hand is already here.
-pub const row = 24;
-pub const words = 13;
+fn kindOf(m: *const app_mod.Menu) look.Menu {
+    return if (m.tray == 0) .ours else .app;
+}
 
 /// So wide at most, when an app names its rows.
 const widest = 420;
@@ -61,6 +61,7 @@ fn indent(app: *const App, m: *const app_mod.Menu) f32 {
 /// 4 around, 2 between, and 7 for a line. A long one of an app is cut at the screen's height, and moves.
 pub fn sizeOf(app: *const App, fonts: *const zui.text.Fonts, m: *const app_mod.Menu) [2]f32 {
     var w: f32 = 128;
+    const words = kindOf(m).words;
     const in = indent(app, m);
     var i: usize = 0;
     while (rowOf(app, m, i)) |q| : (i += 1) {
@@ -71,7 +72,7 @@ pub fn sizeOf(app: *const App, fonts: *const zui.text.Fonts, m: *const app_mod.M
 fn high(app: *const App, m: *const app_mod.Menu) f32 {
     var h: f32 = 8 - 2;
     var i: usize = 0;
-    while (rowOf(app, m, i)) |q| : (i += 1) h += row + 2 + if (q.line) @as(f32, 7) else 0;
+    while (rowOf(app, m, i)) |q| : (i += 1) h += kindOf(m).row + 2 + if (q.line) @as(f32, 7) else 0;
     return h;
 }
 
@@ -95,6 +96,8 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const m = &(app.menu orelse return);
     const p = &app.pal;
     const in = indent(app, m);
+    const row = kindOf(m).row;
+    const words = kindOf(m).words;
     const s = &app.tray.menu_scroll;
     const all = high(app, m);
     var y = r.y + 4 - if (m.tray != 0) s.begin(ui, app, r, all) else 0;

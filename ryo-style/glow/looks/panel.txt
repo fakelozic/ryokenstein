@@ -1296,8 +1296,8 @@ pop/settings#0 714,744,734,764 fd0513df drag folder-aim folder-aim-folder folder
 pop/settings#0 714,744,734,764 d73af43d folder-growing folder-list-open folder-name folder-open
 pop/settings#0 714,744,734,764 54142c01 folder-open-light
 pop/settings#0 714,744,734,764 3329b954 folders-light start-all-light start-deeds-list start-light
-pop/settings#0 340,68,360,88 77225134 glass sound sound-off sound-small
-pop/settings#0 340,68,360,88 7da0503c glass-light sound-light
+pop/settings#0 340,65,360,85 f38eba7c glass sound sound-off sound-small
+pop/settings#0 340,65,360,85 63f6ee2a glass-light sound-light
 pop/settings#0 436,77,456,97 d37b1467 net net-off wifi-failed
 pop/settings#0 436,77,456,97 889d2813 net-light
 pop/settings#0 893,930,918,955 034f2b2a start-1.25x

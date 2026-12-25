@@ -446,7 +446,8 @@ fn radioOf(said: []const u8) ?bool {
 // ── what opens ───────────────────────────────────────────────────────────────────────────────
 
 const wide = 412;
-const head = 62;
+const top_kind: look.Head = .net;
+const head = top_kind.high;
 const shine = 76;
 const facts = 6 + 5 * 30 + 8;
 const line = 44;
@@ -470,6 +471,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const p = &app.pal;
     const l = &s.net.link;
     var b: [80]u8 = undefined;
+    if (kit.headGear(ui, app, r, top_kind, "net")) return;
     kit.element(ui, "head");
     kit.sign(ui, app, sign(s), r.x + 16 + 11, r.y + head / 2, p.ink);
     const title: []const u8 = switch (l.way) {
@@ -481,7 +483,6 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         .other => "VPN",
     };
     const x = r.x + 50;
-    // The gear lies at the very right (view.zig).
     const right = r.right() - @as(f32, if (app.settings_at != null) 46 else 16);
     const room = right - 96 - 12 - x;
     const w = put(ui, style(.bold, 15), title, x, r.y + 21, .left, room, p.ink);

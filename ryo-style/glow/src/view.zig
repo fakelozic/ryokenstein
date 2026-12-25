@@ -114,15 +114,8 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
             .launcher => @import("launcher.zig").view(ui, app, r),
             .memory => @import("memory.zig").view(ui, app, r),
             .calendar => @import("calendar.zig").view(ui, app, r),
-            // Their gears are drawn here, in the room their heads leave.
-            .sound => {
-                sound.view(ui, app, r);
-                _ = kit.gear(ui, app, r.right() - 8 - 28, r.y + 22, "sound");
-            },
-            .internet => {
-                @import("internet.zig").view(ui, app, r);
-                _ = kit.gear(ui, app, r.right() - 8 - 28, r.y + 31, "net");
-            },
+            .sound => sound.view(ui, app, r),
+            .internet => @import("internet.zig").view(ui, app, r),
             .bell => notify_view.list(ui, app, r),
             .more => @import("tray.zig").view(ui, app, r),
             .clipboard => @import("clip_view.zig").view(ui, app, r),

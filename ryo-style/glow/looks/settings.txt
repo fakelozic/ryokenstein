@@ -785,14 +785,14 @@ page#12 9,333,243,369 aa17312d bt@dark
 page#12 9,333,243,369 00665bea bt@solid
 page#12 19,341,39,361 1710b5a8 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow-sound@dark narrow@dark w740@dark
 page#12 19,341,39,361 81b5c268 narrow-lock@solid narrow-panel@solid narrow-search@solid narrow-sound@solid narrow@solid w740@solid
-page#13 19,374,102,403 c300c30b apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
-page#13 19,374,102,403 3f234932 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
-page#13 19,379,39,399 054437dd narrow-lock@dark narrow-panel@dark narrow-search@dark narrow@dark w740@dark
-page#13 19,379,39,399 1ee09f6d narrow-lock@solid narrow-panel@solid narrow-search@solid narrow@solid w740@solid
-page#13 9,371,47,407 a821e0fa narrow-sound@dark
-page#13 9,371,47,407 73b9b6c3 narrow-sound@solid
-page#13 9,371,243,407 7e74b26b sound@dark
-page#13 9,371,243,407 ae9733f0 sound@solid
+page#13 19,374,102,403 abbb60ac apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark displays@dark effects@dark fonts@dark found@dark info@dark keep@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark screen@dark shining@dark shortcuts@dark snack@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
+page#13 19,374,102,403 1f5651c0 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid displays@solid effects@solid fonts@solid found@solid info@solid keep@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid screen@solid shining@solid shortcuts@solid snack@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
+page#13 19,379,39,399 75a58049 narrow-lock@dark narrow-panel@dark narrow-search@dark narrow@dark w740@dark
+page#13 19,379,39,399 b30bd4eb narrow-lock@solid narrow-panel@solid narrow-search@solid narrow@solid w740@solid
+page#13 9,371,47,407 15aea17d narrow-sound@dark
+page#13 9,371,47,407 b8b256eb narrow-sound@solid
+page#13 9,371,243,407 a80e0b05 sound@dark
+page#13 9,371,243,407 95f762f6 sound@solid
 page#14 19,412,116,441 5373d0fd apps@dark bell@dark bt@dark clip-clear@dark clip-off@dark clip@dark effects@dark fonts@dark found@dark info@dark keys-pressed@dark keys@dark lock-own@dark lock@dark long-list@dark look@dark mouse@dark net@dark new-keys@dark no-spaces@dark nothing@dark off@dark open-list@dark own-picture@dark panel-icons@dark panel@dark password-again@dark password-differs@dark password-now@dark password-wrong@dark password@dark plain@dark power@dark ring-choice@dark ring@dark shining@dark shortcuts@dark snack@dark sound@dark startup@dark tall@dark time@dark tray@dark type@dark typing@dark users@dark w780@dark wifi-on@dark wins@dark wired@dark wireless@dark
 page#14 19,412,116,441 8a20da13 apps@solid bell@solid bt@solid clip-clear@solid clip-off@solid clip@solid effects@solid fonts@solid found@solid info@solid keys-pressed@solid keys@solid lock-own@solid lock@solid long-list@solid look@solid mouse@solid net@solid new-keys@solid no-spaces@solid nothing@solid off@solid open-list@solid own-picture@solid panel-icons@solid panel@solid password-again@solid password-differs@solid password-now@solid password-wrong@solid password@solid plain@solid power@solid ring-choice@solid ring@solid shining@solid shortcuts@solid snack@solid sound@solid startup@solid tall@solid time@solid tray@solid type@solid typing@solid users@solid w780@solid wifi-on@solid wins@solid wired@solid wireless@solid
 page#14 9,409,243,445 456ab788 displays@dark keep@dark screen@dark
@@ -967,8 +967,8 @@ result#2 296,222,1041,270 2faab4a1 found@dark
 result#2 296,222,1041,270 28f4fdeb found@solid
 result#2 82,265,619,313 24a5dd0c narrow-search@dark
 result#2 82,265,619,313 9b637f85 narrow-search@solid
-result#3 296,280,1041,328 1c94854d found@dark
-result#3 296,280,1041,328 06736c8a found@solid
+result#3 296,280,1041,328 6b50a07b found@dark
+result#3 296,280,1041,328 79c9974b found@solid
 result#3 82,323,619,371 75b4a3bf narrow-search@dark
 result#3 82,323,619,371 ce9e799f narrow-search@solid
 result#4 296,338,1041,386 1277e836 found@dark

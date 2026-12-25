@@ -23,6 +23,37 @@ pub const window = 13;
 /// earlier than a circle's, so the same corner has a bigger radius here. DESIGN.md, "Corners".
 pub const exponent = 3.3;
 
+/// The kinds of menus. A place says which kind its menu is. A wish about one place changes that kind, or gives the place
+/// a kind of its own; never the others.
+pub const Menu = struct {
+    /// How high a row is, and how large its words are.
+    row: f32,
+    words: f32,
+
+    /// The right mouse button on something of ours. Small and calm: there is little to read, and the hand is already here.
+    pub const ours: Menu = .{ .row = 24, .words = 13 };
+    /// That of an app which goes on in the background.
+    pub const app: Menu = .{ .row = 24, .words = 13 };
+    /// Behind the arrow: those apps, by name.
+    pub const behind: Menu = .{ .row = 24, .words = 13 };
+    /// What turns the computer off, and what is about the person: in the app menu and on the lock screen.
+    pub const ways: Menu = .{ .row = 36, .words = 15 };
+};
+/// The kinds of heads of what opens: how high, how large the name is, and how far in it begins.
+pub const Head = struct {
+    high: f32,
+    words: f32 = 15,
+    in: f32 = 16,
+
+    pub const sound: Head = .{ .high = 38, .words = 14, .in = 14 };
+    pub const bell: Head = .{ .high = 44 };
+    pub const month: Head = .{ .high = 44 };
+    /// Two lines.
+    pub const net: Head = .{ .high = 62 };
+};
+/// The icon of an app that goes on in the background, on the panel.
+pub const waiting = 22;
+
 /// What the window program does behind glass. Nothing below is darker than `least` or brighter than `most` in it: a
 /// white window behind the dark menu would be a bright patch, however soft.
 pub const Film = struct {

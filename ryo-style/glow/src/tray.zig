@@ -7,7 +7,6 @@ const zui = @import("zui");
 const part = @import("tray");
 const kit = @import("kit.zig");
 const look = @import("look.zig");
-const menu = @import("menu.zig");
 const app_mod = @import("app.zig");
 const Tickets = @import("notify_ticket.zig").Tickets;
 const App = app_mod.App;
@@ -22,11 +21,10 @@ pub const Client = part.Client;
 pub const Status = part.Status;
 pub const Row = part.Row;
 
-pub const icon = 22;
 /// Of a picture in a menu.
 pub const small = 16;
 /// Behind the arrow: only their icons and names, as in a menu.
-const row = menu.row;
+const row = look.Menu.behind.row;
 const listed = small;
 const least = 120;
 const widest = 260;
@@ -177,7 +175,7 @@ pub const Tray = struct {
             },
             .said => |said| s.hear(app, &said) catch {},
         };
-        const px = [2]u16{ @intCast(@min(part.most_px, app.pixels(icon))), @intCast(@min(part.most_px, app.pixels(small))) };
+        const px = [2]u16{ @intCast(@min(part.most_px, app.pixels(look.waiting))), @intCast(@min(part.most_px, app.pixels(small))) };
         if (l.wire != null and !std.meta.eql(px, s.px)) {
             s.px = px;
             s.ask(.{ .size = .{ .item = px[0], .row = px[1] } });
@@ -440,7 +438,7 @@ pub fn sizeOf(app: *const App) [2]f32 {
     };
     return .{ @min(w, widest), @min(high(app), app.screen[1] - 64) };
 }
-const face = kit.style(.text, menu.words);
+const face = kit.style(.text, look.Menu.behind.words);
 /// Where a name begins in its row, and the room of the dot after it.
 const words_at = 10 + listed + 8;
 const waits = 14;

@@ -7,6 +7,7 @@ const kit = @import("kit.zig");
 const look = @import("look.zig");
 const folders = @import("folders.zig");
 const launcher = @import("launcher.zig");
+const field = @import("field.zig");
 const app_mod = @import("app.zig");
 const App = app_mod.App;
 const Ui = zui.Ui;
@@ -305,7 +306,7 @@ fn title(ui: *Ui, app: *App, name: []const u8, box: Rect, g: f32) void {
             f.naming = true;
             f.field.set(app.gpa, name, name.len);
             app.stir();
-        } else launcher.place(ui, face, &f.field, d.x - x, d.phase == .move);
+        } else field.place(ui, face, &f.field, d.x - x, d.phase == .move);
         ui.refresh();
     };
     if (!f.naming) {

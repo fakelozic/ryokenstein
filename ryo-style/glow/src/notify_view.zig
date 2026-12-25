@@ -8,7 +8,7 @@ const clock = @import("clock.zig");
 const words_mod = @import("notify_words.zig");
 const markup = @import("markup");
 const notify = @import("notify.zig");
-const launcher = @import("launcher.zig");
+const field = @import("field.zig");
 const view_mod = @import("view.zig");
 const app_mod = @import("app.zig");
 const App = app_mod.App;
@@ -31,7 +31,8 @@ const card_wide = 380;
 /// Where the words of a card begin.
 const card_in = 12 + 28 + 11;
 const list_wide = 412;
-const head = 44;
+const top_kind: look.Head = .bell;
+const head = top_kind.high;
 const foot = 44;
 const row_right = 70;
 
@@ -369,7 +370,7 @@ fn one(ui: *Ui, app: *App, i: u8, n: *Note, r: Rect, front: bool, alpha: f32) bo
             const face = style(.medium, 13.5);
             const w = kit.wide(ui, face, a.send) + 22;
             const f: Rect = .{ .x = x, .y = y, .w = wide - w - 4, .h = 30 };
-            if (launcher.typing(ui, app, f, a.hint, &s.decks[i].field, .{ .lens = false, .on = s.typing == i }) and still) s.type_(app, i);
+            if (field.view(ui, app, f, a.hint, &s.decks[i].field, .{ .lens = false, .on = s.typing == i }) and still) s.type_(app, i);
             if (button(ui, app, "send", 0, a.send, .{ .x = f.right() + 4, .y = y, .w = w, .h = 30 }) and still) {
                 s.send(app, i);
                 return true;
@@ -489,12 +490,11 @@ pub fn listRect(ui: *Ui, app: *App, r: Rect) Rect {
 pub fn list(ui: *Ui, app: *App, r: Rect) void {
     const p = &app.pal;
     const s = &app.notes;
-    kit.element(ui, "head");
-    _ = put(ui, style(.bold, 15), "Notifications", r.x + 16, r.y + head / 2, .left, null, p.ink);
+    kit.head(ui, app, r, top_kind, "Notifications");
     var x = r.right() - 8;
     if (app.settings_at != null) {
         x -= 28;
-        if (kit.gear(ui, app, x, r.y + head / 2, "bell")) return;
+        if (kit.headGear(ui, app, r, top_kind, "bell")) return;
         x -= 2;
     }
     if (s.all.items.len > 0 and quiet(ui, app, "clear", 0, "Clear all", x, r.y + head / 2, 1)) {

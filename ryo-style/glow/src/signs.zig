@@ -57,11 +57,7 @@ const steps = .{
     // The panel's.
     .mic = .{ usual, .{ Step{ .how = .ink, .d = mic_body }, Step{ .how = .blue_line, .d = mic_foot } } },
     .mic_off = .{ usual, .{ Step{ .how = .ink, .d = mic_body }, Step{ .how = .line, .d = mic_foot }, strike[0], strike[1] } },
-    .sound = .{ usual, .{
-        Step{ .how = .ink, .d = "M3 7h3l4.5-4v14L6 13H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" },
-        Step{ .how = .blue_line, .d = "M13 7.5a3.5 3.5 0 0 1 0 5" },
-        Step{ .how = .blue_line, .d = "M15.5 5a7 7 0 0 1 0 10" },
-    } },
+    .sound = .{ usual, .{ cone, near, middle, far } },
     .sound_off = .{ usual, .{ cone, cross } },
     // Its pieces, for one that changes (kit.speaker).
     .speaker = .{ usual, .{cone} },
