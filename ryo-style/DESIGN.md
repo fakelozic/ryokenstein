@@ -30,6 +30,14 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 - What lies on top is lighter than what is under it, by day and by night.
 - On coloured glass a surface takes a tint of the glass's colour. Plain grey or black on it looks dirty.
 
+## Centred for the eye
+
+- What stands in the middle of something is centred by what is seen of it, not by the box a letter comes in. A letter's
+  box has room for parts it doesn't have, so an F in a circle ends up too far left or too high. In the code: `kit.letter`
+  for one letter, `zui.text.ink` for words.
+- Something whose words change, such as a clock with seconds, is centred once by its widest words, so that it never moves.
+- What looks bigger than its neighbours is made a little smaller. Digits after small letters are 93 % as tall.
+
 ## Choosing
 
 - What is selected has a thin line in the accent colour in front of it, never a tick.

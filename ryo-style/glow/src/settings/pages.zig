@@ -35,14 +35,14 @@ pub fn parent(p: Page) ?Page {
 }
 /// The list at the left. A line lies before some.
 pub const list = [_]struct { page: Page, line: bool = false }{
-    .{ .page = .look },              .{ .page = .panel },
-    .{ .page = .wins },              .{ .page = .apps },
-    .{ .page = .net, .line = true }, .{ .page = .bt },
-    .{ .page = .sound },             .{ .page = .screen },
-    .{ .page = .power },             .{ .page = .bell, .line = true },
-    .{ .page = .clip },              .{ .page = .keys },
-    .{ .page = .mouse },             .{ .page = .time, .line = true },
-    .{ .page = .info },
+    .{ .page = .look },               .{ .page = .lock },
+    .{ .page = .panel },              .{ .page = .wins },
+    .{ .page = .apps },               .{ .page = .net, .line = true },
+    .{ .page = .bt },                 .{ .page = .sound },
+    .{ .page = .screen },             .{ .page = .power },
+    .{ .page = .bell, .line = true }, .{ .page = .clip },
+    .{ .page = .keys },               .{ .page = .mouse },
+    .{ .page = .time, .line = true }, .{ .page = .info },
 };
 /// Whether this PC, as it is now, has anything on it.
 pub fn there(s: *const Settings, p: Page) bool {
@@ -71,6 +71,15 @@ pub const What = enum {
     large,
     all,
     undo,
+    /// In the window with all wallpapers: the desktop's, or the lock screen's.
+    whom,
+    // Lock screen
+    lock_layout,
+    lock_same,
+    lock_seconds,
+    lock_dark,
+    lock_sleep,
+    lock_now,
     // Panel
     side,
     dock_show,
@@ -143,11 +152,12 @@ pub const What = enum {
     repeat,
     trying,
     keys,
+    space_keys,
     reset_keys,
     main,
     pointer,
     speed,
-    constant,
+    accelerate,
     double,
     wheel,
     natural,
@@ -192,11 +202,13 @@ pub const Kind = union(enum) {
     field: struct { words: []const u8, hint: []const u8 = "" },
     count: struct { now: u8 },
     keys: []const u8,
+    /// Keys that are always the same.
+    fixed: []const u8,
     /// How well it is heard, 1 to 4, and what can be done.
     network: struct { bars: u8, words: []const u8 },
     walls,
     /// Two or three small pictures to choose from. `corner`: with a button that sends a message there.
-    minis: struct { names: []const []const u8, now: usize, of: enum { mode, side, place, corner } },
+    minis: struct { names: []const []const u8, now: usize, of: enum { mode, side, place, corner, lock } },
     monitors,
     brand,
     /// Some words, as they look now.
@@ -242,6 +254,7 @@ pub const shortcuts = [_]struct { field: []const u8, title: []const u8 }{
     .{ .field = "clipboard", .title = "Clipboard history" },
     .{ .field = "capture", .title = "Take a screenshot" },
     .{ .field = "desktop", .title = "Show desktop" },
+    .{ .field = "lock", .title = "Lock the screen" },
     .{ .field = "settings", .title = "Open Settings" },
 };
 
@@ -254,6 +267,8 @@ fn nearest(all: []const u16, v: u16) usize {
 }
 /// After how many minutes, to choose from. 0: never.
 pub const darks = [_]u16{ 1, 2, 5, 10, 15, 30, 60, 0 };
+/// After the screen went dark. The last one is never.
+pub const locks = [_]?u16{ 0, 1, 5, 15, null };
 pub const sleeps = [_]u16{ 5, 10, 15, 30, 60, 120, 0 };
 
 fn minutes(m: *Maker, label: []const u8, what: What, all: []const u16, now: u16, help: []const u8, words: []const u8) !void {
@@ -352,6 +367,29 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.choice("Windows and menus", .windows, &.{ "See-through", "Solid" }, at(c.windows), "transparency transparent translucent blur glass effects");
             try m.jump("Motion", .effects, speed_names[nearest(&speeds, c.motion)], "animations effects reduce");
             try m.jump("Text & icons", .type, fontNow(s), "font size typeface letters");
+        },
+        .lock => {
+            const l = &c.lock;
+            try m.group("Layout");
+            try m.row(.{ .label = "Lock screen layout", .id = .{ .what = .lock_layout }, .kind = .{ .minis = .{ .names = &.{ "Side by side", "Large clock", "Small clock" }, .now = at(l.layout), .of = .lock } }, .words = "clock position middle large small" });
+            try m.group("");
+            try m.toggle("Same wallpaper as the desktop", .lock_same, l.wall.len == 0, "", "background picture image");
+            if (l.wall.len > 0) {
+                try m.group("");
+                m.gap = 12;
+                try m.row(.{ .label = "Lock screen wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background picture image photo" });
+            }
+            try m.group("Show");
+            try m.toggle("Seconds", .lock_seconds, l.seconds, "", "clock time");
+            try m.group("Lock by itself");
+            var now: ?usize = null;
+            for (locks, 0..) |q, k| if (std.meta.eql(q, l.dark)) {
+                now = k;
+            };
+            try m.row(.{ .label = "After the screen turns off", .id = .{ .what = .lock_dark }, .words = "timeout require password automatically", .kind = .{ .select = .{ .names = &.{ "Immediately", "After 1 minute", "After 5 minutes", "After 15 minutes", "Never" }, .now = now } } });
+            try m.toggle("When the computer sleeps", .lock_sleep, l.sleep, "", "suspend require password");
+            try m.group("");
+            try m.button("Lock screen", .lock_now, "Try it", "");
         },
         .effects => {
             try m.choice("Animation speed", .motion, &speed_names, nearest(&speeds, c.motion), "turn off animations reduce movement");
@@ -616,6 +654,17 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 const now = @field(c.keys, q.field);
                 try m.row(.{ .label = q.title, .id = .{ .what = .keys, .n = n }, .kind = .{ .keys = now }, .words = try a.print("binding keys hotkey {s}", .{now}) });
             }
+            try m.group("Workspaces");
+            const many = c.desks();
+            const numbers = if (many > 9) "1 – 0" else try a.print("1 – {d}", .{if (many > 1) many else c.spaces.count});
+            for ([_][2][]const u8{
+                .{ "Go to a workspace", try a.print("Super + {s}", .{numbers}) },
+                .{ "Next or previous workspace", "Super + Ctrl + ← →" },
+                .{ "Move window to a workspace", try a.print("Super + Shift + {s}", .{numbers}) },
+                .{ "Move window to next or previous", "Super + Ctrl + Shift + ← →" },
+            }, 0..) |q, n| {
+                try m.row(.{ .label = q[0], .id = .{ .what = .space_keys, .n = n }, .kind = .{ .fixed = q[1] }, .words = "binding keys hotkey virtual desktop switch", .off = many < 2 });
+            }
             try m.group("");
             try m.button("Restore default shortcuts", .reset_keys, "Reset…", "");
             m.last().kind.button.ready = !prefs.same(prefs.Prefs.Keys, c.keys, .{});
@@ -624,9 +673,9 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             const q = &c.mouse;
             try m.group("Mouse");
             try m.choice("Primary button", .main, &.{ "Left", "Right" }, at(q.main), "left handed switch");
-            try m.choice("Pointer colour", .pointer, &.{ "White", "Black", "White and ember", "Black and ember" }, at(q.pointer), "cursor arrow theme color");
+            try m.choice("Pointer colour", .pointer, &.{ "White", "Black" }, at(q.pointer), "cursor arrow theme color");
             try m.range("Pointer speed", .speed, 0, 100, 1, @floatFromInt(q.speed), "%", "sensitivity cursor dpi");
-            try m.toggle("Constant pointer speed", .constant, q.constant, "Turn off acceleration for more precise movements.", "");
+            try m.toggle("Mouse acceleration", .accelerate, !q.constant, "", "constant pointer speed precise gaming");
             try m.range("Double-click interval", .double, 200, 800, 50, @floatFromInt(q.double), " ms", "");
             try m.range("Scroll speed", .wheel, 0, 100, 1, @floatFromInt(q.scroll), "%", "");
             try m.toggle("Natural scrolling", .natural, q.natural, "", "reverse wheel direction");

@@ -2,11 +2,12 @@
 
 const Sign = @import("../signs.zig").Name;
 
-pub const Page = enum { look, effects, type, panel, tray, wins, apps, startup, net, wired, wireless, bt, sound, screen, power, bell, clip, keys, shortcuts, mouse, time, info };
+pub const Page = enum { look, lock, effects, type, panel, tray, wins, apps, startup, net, wired, wireless, bt, sound, screen, power, bell, clip, keys, shortcuts, mouse, time, info };
 
 pub fn title(p: Page) []const u8 {
     return switch (p) {
         .look => "Appearance",
+        .lock => "Lock screen",
         .effects => "Motion",
         .type => "Text & icons",
         .panel => "Panel",
@@ -33,6 +34,7 @@ pub fn title(p: Page) []const u8 {
 pub fn sign(p: Page) Sign {
     return switch (p) {
         .look => .look,
+        .lock => .lockscreen,
         .effects => .gear,
         .type => .words,
         .panel => .panel,

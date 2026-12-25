@@ -139,7 +139,7 @@ const Main = struct {
         var b: [std.os.linux.PATH_MAX]u8 = undefined;
         const n = sys.check(std.os.linux.readlink("/proc/self/exe", &b, b.len)) catch return;
         const path = sys.Path.from(b[0..n]) catch return;
-        const pid = apps_mod.runWith(m.env, &.{ path.z(), "walls" }, "", token) orelse return m.s.say("The window couldn’t be opened.", .{});
+        const pid = apps_mod.runWith(m.env, &.{ path.z(), "walls", if (m.s.forLock()) "lock" else "desktop" }, "", token) orelse return m.s.say("The window couldn’t be opened.", .{});
         m.s.app.started(pid, app_id);
     }
 
@@ -329,7 +329,10 @@ const Main = struct {
         const s = m.s;
         const app = &s.app;
         if (came(loop, m.slots.one) != 0) if (m.one.hear()) |w| {
-            if (std.meta.stringToEnum(pages.Page, w.page.slice())) |page| if (s.dialog == null and pages.there(s, page)) {
+            if (s.window == .walls) {
+                s.for_lock = std.mem.eql(u8, w.page.slice(), "lock");
+                s.stir();
+            } else if (std.meta.stringToEnum(pages.Page, w.page.slice())) |page| if (s.dialog == null and pages.there(s, page)) {
                 s.viewer = null;
                 s.go(page);
             };
@@ -551,8 +554,11 @@ pub fn main(init: std.process.Init.Minimal) !void {
     var words = init.args.iterate();
     _ = words.skip();
     var walls = false;
+    // Whose wallpaper it is for.
+    var whom: []const u8 = "";
     const page: ?pages.Page = if (words.next()) |w| if (std.mem.eql(u8, w, "walls")) blk: {
         walls = true;
+        whom = words.next() orelse "desktop";
         break :blk null;
     } else std.meta.stringToEnum(pages.Page, w) orelse {
         try sys.writeAll(2, "usage: ryo-settings [page]\npages: walls");
@@ -564,7 +570,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         std.process.exit(2);
     } else null;
 
-    var one = switch (one_mod.One.start(env, if (walls) "-walls" else "", &.{ .page = .of(if (page) |q| @tagName(q) else ""), .token = .of(env.get("XDG_ACTIVATION_TOKEN") orelse "") })) {
+    var one = switch (one_mod.One.start(env, if (walls) "-walls" else "", &.{ .page = .of(if (page) |q| @tagName(q) else whom), .token = .of(env.get("XDG_ACTIVATION_TOKEN") orelse "") })) {
         .told => return,
         .first => |o| o,
     };
@@ -589,11 +595,12 @@ pub fn main(init: std.process.Init.Minimal) !void {
     fonts.emoji = text.desktop.emoji(env);
     if (walls) {
         s.window = .walls;
+        s.for_lock = std.mem.eql(u8, whom, "lock");
         s.columns = 1;
         s.pictures.sweep();
         // What is chosen is in sight.
         s.reveal = true;
-        s.focus = .{ .what = .wall, .n = @import("kit.zig").hash(s.choices().wall.name) };
+        s.focus = .{ .what = .wall, .n = @import("kit.zig").hash(s.wallNow()) };
     }
     s.app.time = sys.monoNs();
     var icons: ?Icons = Icons.init(gpa, env) catch null;

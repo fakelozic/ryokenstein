@@ -1,6 +1,6 @@
-//! `zig build -Doptimize=safe` builds ryo-panel and ryo-settings into zig-out/bin, `zig build test` runs every
-//! test (`test-settings` only those of Settings), `zig build shots -- DIR` and `settings-shots -- DIR` draw every
-//! scene of theirs into DIR, without a screen.
+//! `zig build -Doptimize=safe` builds ryo-panel, ryo-settings and ryo-lock into zig-out/bin, `zig build test` runs every
+//! test (`test-settings` and `test-lock` only those of one), `zig build shots -- DIR`, `settings-shots -- DIR` and
+//! `lock-shots -- DIR` draw every scene of theirs into DIR, without a screen.
 
 const std = @import("std");
 const zui_build = @import("zui");
@@ -13,7 +13,7 @@ pub fn build(b: *std.Build) void {
     // The one description of our line, kept by the window program.
     const line = b.path("../../ryo-cage/protocols/ryo-desk-v1.xml");
     // Settings hears every key while a shortcut is chosen, and the panel of all that is copied.
-    const desk = zui_build.protocols(b, zui, &.{ line, b.path("../../ryo-cage/protocols/keyboard-shortcuts-inhibit-unstable-v1.xml"), b.path("../../ryo-cage/protocols/ext-data-control-v1.xml") });
+    const desk = zui_build.protocols(b, zui, &.{ line, b.path("../../ryo-cage/protocols/keyboard-shortcuts-inhibit-unstable-v1.xml"), b.path("../../ryo-cage/protocols/ext-data-control-v1.xml"), b.path("../../ryo-cage/protocols/alpha-modifier-v1.xml") });
 
     const Make = struct {
         fn module(o: *std.Build, root: []const u8, t: std.Build.ResolvedTarget, m: std.lang.Optimize, strip: bool, lib: *std.Build.Module, extra: *std.Build.Module) *std.Build.Module {
@@ -53,6 +53,16 @@ pub fn build(b: *std.Build) void {
     settings_run.addPassthruArgs();
     b.step("settings-shots", "Draw every page of Settings into a folder of PNGs").dependOn(&settings_run.step);
 
+    const lock = Make.module(b, "src/lock.zig", target, optimize, strip, zui.module("zui"), desk);
+    const lock_exe = b.addExecutable(.{ .name = "ryo-lock", .root_module = lock });
+    lock_exe.pie = true;
+    b.installArtifact(lock_exe);
+    b.step("lock", "Build only ryo-lock").dependOn(&b.addInstallArtifact(lock_exe, .{}).step);
+    const lock_shots = b.addExecutable(.{ .name = "lock-shots", .root_module = Make.module(b, "src/lock_shots.zig", target, optimize, false, zui.module("zui"), desk) });
+    const lock_run = b.addRunArtifact(lock_shots);
+    lock_run.addPassthruArgs();
+    b.step("lock-shots", "Draw the lock screen into a folder of PNGs").dependOn(&lock_run.step);
+
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this") orelse &.{};
     // They take the longest: a run of their own, beside the others.
     const skip = b.option(bool, "skip-scenes", "Leave out the tests that play every scene") orelse false;
@@ -62,6 +72,8 @@ pub fn build(b: *std.Build) void {
     shots.root_module.addOptions("options", options);
     settings.addOptions("options", options);
     settings_shots.root_module.addOptions("options", options);
+    lock.addOptions("options", options);
+    lock_shots.root_module.addOptions("options", options);
     const step = b.step("test", "Run every test, and build the program");
     step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module, .filters = filters })).step);
     step.dependOn(&exe.step);
@@ -70,4 +82,9 @@ pub fn build(b: *std.Build) void {
     settings_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "settings-test", .root_module = settings, .filters = filters })).step);
     settings_step.dependOn(&settings_exe.step);
     step.dependOn(settings_step);
+
+    const lock_step = b.step("test-lock", "Run the tests of the lock screen, and build it");
+    lock_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "lock-test", .root_module = lock, .filters = filters })).step);
+    lock_step.dependOn(&lock_exe.step);
+    step.dependOn(lock_step);
 }

@@ -98,8 +98,6 @@ pub fn dress(env: sys.Environ, as: Dress) ?zui.os.spawn.pid_t {
     const pointer: [*:0]const u8 = switch (as.pointer) {
         .white => "Flick",
         .black => "Flick-Black",
-        .white_ember => "Flick-Ember",
-        .black_ember => "Flick-Ember-Black",
     };
     return apps.run(env, if (as.light) &.{ "sh", "-c", dress_gtk, "sh", "prefer-light", "Adwaita", pointer } else &.{ "sh", "-c", dress_gtk, "sh", "prefer-dark", "Adwaita-dark", pointer }, "");
 }
@@ -148,8 +146,8 @@ test "GTK hears of light and dark and of our pointer, and a theme of one's own s
     const env: sys.Environ = .{ .block = &block };
     const theme = try sys.Path.join(&.{ dir.slice(), "gtk-theme" });
     const pointer = try sys.Path.join(&.{ dir.slice(), "cursor-theme" });
-    for ([_][]const u8{ "'Adwaita'", "'Adwaita-dark'", "'Nordic'" }, [_][]const u8{ "'Adwaita'", "'Flick-Black'", "'Bibata'" }, [_]Dress{
-        .{ .light = false, .pointer = .white }, .{ .light = true, .pointer = .black_ember }, .{ .light = false, .pointer = .black },
+    for ([_][]const u8{ "'Adwaita'", "'Adwaita-dark'", "'Nordic'" }, [_][]const u8{ "'Adwaita'", "'Flick'", "'Bibata'" }, [_]Dress{
+        .{ .light = false, .pointer = .white }, .{ .light = true, .pointer = .black }, .{ .light = false, .pointer = .black },
     }) |was, was_pointer, as| {
         try files.replace(theme.slice(), was);
         try files.replace(pointer.slice(), was_pointer);
@@ -157,7 +155,7 @@ test "GTK hears of light and dark and of our pointer, and a theme of one's own s
     }
     const said = try files.readAlloc(testing.allocator, (try sys.Path.join(&.{ dir.slice(), "said" })).z(), 4000, null);
     defer testing.allocator.free(said);
-    try testing.expectEqualStrings("color-scheme=prefer-dark\ngtk-theme=Adwaita-dark\ncursor-theme=Flick\ncolor-scheme=prefer-light\ngtk-theme=Adwaita\ncursor-theme=Flick-Ember-Black\ncolor-scheme=prefer-dark\n", said);
+    try testing.expectEqualStrings("color-scheme=prefer-dark\ngtk-theme=Adwaita-dark\ncursor-theme=Flick\ncolor-scheme=prefer-light\ngtk-theme=Adwaita\ncursor-theme=Flick-Black\ncolor-scheme=prefer-dark\n", said);
 }
 
 test "the longest names fit" {

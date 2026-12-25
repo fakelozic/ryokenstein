@@ -67,6 +67,16 @@ pub fn put(ui: *Ui, style_: text.Style, w: []const u8, x: f32, mid: f32, side: S
     return width;
 }
 
+/// One letter alone in a circle or on a plate: the middle of what is seen of it is at `x` and `mid`. A line of text is
+/// centred by the room it takes, and there a letter without a tail sits too high or too low.
+pub fn letter(ui: *Ui, style_: text.Style, w: []const u8, x: f32, mid: f32, color: Color) void {
+    const s = sized(style_);
+    const ink = text.ink(ui.fonts, s, w) orelse return;
+    const left = onPixel(ui, x - (ink.right - ink.left) / 2) - ink.left;
+    const base = onPixel(ui, mid - (ink.top + ink.bottom) / 2);
+    _ = text.render.addText(&ui.list, ui.fonts, s, left, base - ui.fonts.get(s.face).ascent(s.size), color, w, null) catch |e| ui.fail(e);
+}
+
 /// The nearest place a device pixel starts, in units.
 pub fn onPixel(ui: *Ui, at: f32) f32 {
     return ui.info.scale.snap(at) / ui.info.scale.factor();
@@ -143,7 +153,7 @@ pub fn icon(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y
     const r: Rect = .{ .x = onPixel(ui, x - size * 0.44), .y = onPixel(ui, y - size * 0.44), .w = size * 0.88, .h = size * 0.88 };
     box(ui, r, .{ .radius = size * 0.2, .exponent = look.exponent, .fill = p.track.withAlpha(opacity * p.track.a) });
     const len = if (name.len == 0) 0 else std.unicode.utf8ByteSequenceLength(name[0]) catch 0;
-    if (len > 0 and len <= name.len) _ = put(ui, style(.bold, size * 0.46), name[0..len], x, y, .middle, null, p.ink.withAlpha(opacity));
+    if (len > 0 and len <= name.len) letter(ui, style(.bold, size * 0.46), name[0..len], x, y, p.ink.withAlpha(opacity));
 }
 
 // ── what can be pressed ──────────────────────────────────────────────────────────────────────

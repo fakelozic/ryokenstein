@@ -199,7 +199,7 @@ pub const Held = struct {
 
 pub const Started = struct { pid: zui.os.spawn.pid_t, id: Name };
 
-pub const Way = enum { sleep, restart, off, leave };
+pub const Way = enum { lock, sleep, restart, off, leave };
 
 pub const App = struct {
     gpa: Allocator,
@@ -519,6 +519,7 @@ pub const App = struct {
     pub fn power(s: *App, way: Way) void {
         s.close();
         s.note("power", @tagName(way));
+        if (way == .lock) return s.end.lock(s);
         if (way == .sleep) return s.end.sleep(s);
         if (s.ask != null) s.answer(false);
         const a = s.gpa.create(Ask) catch return;

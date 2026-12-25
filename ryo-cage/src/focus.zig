@@ -162,6 +162,9 @@ pub const Focus = struct {
     cursor: Cursor = .{ .kind = .arrow },
     /// Counts the changes of the cursor's picture.
     cursor_version: u64 = 0,
+    /// Which of its pictures it is, for a cursor that turns, and when the next one is due.
+    cursor_step: u32 = 0,
+    cursor_next: u32 = 0,
 
     /// The surface with the keys.
     keys_on: ?*Surface = null,
@@ -623,6 +626,27 @@ pub const Focus = struct {
     pub fn setCursor(f: *Focus, v: *Server, to: Cursor) void {
         if (to != .surface and std.meta.eql(f.cursor, to)) return;
         f.cursor = to;
+        f.cursor_step = 0;
+        f.cursor_next = v.time +% cursor_mod.turn_millis;
+        f.cursor_version += 1;
+        v.changed();
+    }
+
+    /// In how many milliseconds a cursor that turns has its next picture. Null: it doesn't.
+    pub fn turnsIn(f: *const Focus, now: u32) ?u32 {
+        return if (f.turns()) until(f.cursor_next, now) else null;
+    }
+
+    fn turns(f: *const Focus) bool {
+        return f.cursor == .kind and cursor_mod.steps(f.cursor.kind) > 1;
+    }
+
+    fn turnNow(f: *Focus, v: *Server) void {
+        if (!f.turns() or until(f.cursor_next, v.time) > 0) return;
+        // One that is late goes on from now: it never hurries after what nobody saw.
+        f.cursor_next +%= cursor_mod.turn_millis;
+        if (until(f.cursor_next, v.time) == 0) f.cursor_next = v.time +% cursor_mod.turn_millis;
+        f.cursor_step = (f.cursor_step + 1) % cursor_mod.steps(f.cursor.kind);
         f.cursor_version += 1;
         v.changed();
     }
@@ -1204,6 +1228,7 @@ pub const Focus = struct {
         f.aim(v, v.time);
         f.aimHold(v);
         f.pasteNow(v);
+        f.turnNow(v);
     }
 
     /// The surface ends. Its app isn't told: it did that itself.

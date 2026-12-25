@@ -1,4 +1,4 @@
-//! What the start menu finds besides apps: sleep, restart, shut down, log out, and the pages of Settings. By the words
+//! What the start menu finds besides apps: lock, sleep, restart, shut down, log out, and the pages of Settings. By the words
 //! they begin with only, so that a few letters of an app's name don't bring them.
 
 const std = @import("std");
@@ -21,6 +21,7 @@ pub const Deed = union(enum) {
     pub fn name(d: Deed) []const u8 {
         return switch (d) {
             .way => |w| switch (w) {
+                .lock => "Lock",
                 .sleep => "Sleep",
                 .restart => "Restart",
                 .off => "Shut down",
@@ -33,6 +34,7 @@ pub const Deed = union(enum) {
     fn also(d: Deed) []const u8 {
         return switch (d) {
             .way => |w| switch (w) {
+                .lock => "",
                 .sleep => "suspend",
                 .restart => "reboot",
                 .off => "power off turn off",
@@ -40,6 +42,7 @@ pub const Deed = union(enum) {
             },
             .page => |p| switch (p) {
                 .look => "theme dark light wallpaper",
+                .lock => "password",
                 .effects => "animations",
                 .type => "fonts size",
                 .panel => "taskbar dock",
@@ -117,7 +120,7 @@ test "deeds are found by how their words begin" {
             return name;
         }
     }.first;
-    for ([_][2][]const u8{ .{ "rest", "Restart" }, .{ "reboot", "Restart" }, .{ "shut", "Shut down" }, .{ "turn off", "Shut down" }, .{ "log", "Log out" }, .{ "sus", "Sleep" }, .{ "displ", "Displays" }, .{ "wifi", "Wi-Fi" }, .{ "dark", "Appearance" }, .{ "keyboard sh", "Keyboard shortcuts" }, .{ "volume", "Sound" } }) |c| {
+    for ([_][2][]const u8{ .{ "rest", "Restart" }, .{ "reboot", "Restart" }, .{ "shut", "Shut down" }, .{ "turn off", "Shut down" }, .{ "log", "Log out" }, .{ "loc", "Lock" }, .{ "lock s", "Lock screen" }, .{ "sus", "Sleep" }, .{ "displ", "Displays" }, .{ "wifi", "Wi-Fi" }, .{ "dark", "Appearance" }, .{ "keyboard sh", "Keyboard shortcuts" }, .{ "volume", "Sound" } }) |c| {
         try t.expectEqualStrings(c[1], first(c[0], false) orelse "nothing");
     }
     // Letters inside of a word aren't enough; a slip of the finger is forgiven when nothing else fits.

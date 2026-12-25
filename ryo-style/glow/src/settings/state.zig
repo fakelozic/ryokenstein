@@ -131,6 +131,8 @@ pub const Settings = struct {
     tint: Tint = undefined,
 
     page: Page = .look,
+    /// The window with all wallpapers chooses the lock screen's.
+    for_lock: bool = false,
     trail: [32]Page = @splat(.look),
     trail_len: usize = 1,
     trail_at: usize = 0,
@@ -186,7 +188,7 @@ pub const Settings = struct {
     three_at: [3]usize = @splat(0),
     three_of: ?u32 = null,
     /// `undo`: a wallpaper was taken away, and was the one of the desktop, or wasn't.
-    snack: struct { words: Name = .{}, until: u64 = 0, undo: ?bool = null } = .{},
+    snack: struct { words: Name = .{}, until: u64 = 0, undo: ?struct { desktop: bool, lock: bool } = null } = .{},
 
     /// The rows of the page that is shown, made anew when anything changed.
     rows: std.heap.ArenaAllocator,
@@ -362,10 +364,9 @@ pub const Settings = struct {
     }
     /// Those that were used, the one that is seen now first, also when nobody ever chose one.
     fn usedNow(s: *const Settings, out: *[Prefs.Wall.most_used][]const u8) usize {
-        const c = &s.choices().wall;
-        out[0] = c.name;
+        out[0] = s.wallNow();
         var n: usize = 1;
-        for (c.used) |u| if (n < out.len and !std.mem.eql(u8, u, c.name)) {
+        for (s.choices().wall.used) |u| if (n < out.len and !std.mem.eql(u8, u, out[0])) {
             out[n] = u;
             n += 1;
         };
@@ -397,21 +398,35 @@ pub const Settings = struct {
         } else return;
         const name = s.wallsNow()[at].name;
         const was = std.mem.eql(u8, name.slice(), s.choices().wall.name);
+        const was_lock = std.mem.eql(u8, name.slice(), s.choices().lock.wall);
         // The keys go on with its neighbour.
         const next: ?Name = for (s.order.items, 0..) |i, j| {
             if (i == at) break if (j + 1 < s.order.items.len) s.wallsNow()[s.order.items[j + 1]].name else if (j > 0) s.wallsNow()[s.order.items[j - 1]].name else null;
         } else null;
         if (!s.pictures.remove(name.slice()[pictures.own.len..])) return s.say("Couldn’t remove the image.", .{});
-        if (was) s.useWall("afterglow");
+        if (was or was_lock) {
+            var p = s.choices().*;
+            if (was) p.wall.name = "afterglow";
+            // Without its own it has the desktop's.
+            if (was_lock) p.lock.wall = "";
+            s.change(p);
+        }
         s.focus = if (next) |*q| .{ .what = .wall, .n = kit.hash(q.slice()) } else null;
         s.sayFor(8, "Removed “{s}”. The original stays where it is.", .{pictures.titleOf(name.slice())});
-        s.snack.undo = was;
+        s.snack.undo = .{ .desktop = was, .lock = was_lock };
     }
     fn undo(s: *Settings) void {
         const was = s.snack.undo orelse return;
         s.snack = .{};
         const file = s.pictures.restore() orelse return s.say("Couldn’t bring the image back.", .{});
-        if (was) s.useOwn(file.slice());
+        if (was.desktop or was.lock) {
+            var b: [300]u8 = undefined;
+            const name = std.fmt.bufPrint(&b, "{s}{s}", .{ pictures.own, file.slice() }) catch return;
+            var p = s.choices().*;
+            if (was.desktop) p.wall.name = name;
+            if (was.lock) p.lock.wall = name;
+            s.change(p);
+        }
         s.stir();
     }
 
@@ -554,7 +569,7 @@ pub const Settings = struct {
         const at: usize = for (all, 0..) |*w, i| {
             if (std.mem.eql(u8, w.slice(), name.slice())) break i;
         } else 0;
-        if (by == 0 and !std.mem.eql(u8, name.slice(), s.choices().wall.name)) s.set(.{ .what = .wall }, .{ .pick = at });
+        if (by == 0 and !std.mem.eql(u8, name.slice(), s.wallNow())) s.set(.{ .what = .wall }, .{ .pick = at });
         if (by == null or by == 0) {
             s.leaving = s.viewer;
             s.viewer = null;
@@ -641,7 +656,7 @@ pub const Settings = struct {
             if (in and !own_card) {
                 while (all[next].id.what == .wall) next = if (back) (next + all.len - 1) % all.len else (next + 1) % all.len;
             } else if (!in) {
-                const chosen = kit.hash(s.choices().wall.name);
+                const chosen = kit.hash(s.wallNow());
                 for (all, 0..) |q, i| if (q.id.what == .wall) {
                     if (all[next].id.what != .wall or q.id.n == chosen or i < next and all[next].id.n != chosen) next = i;
                 };
@@ -765,6 +780,21 @@ pub const Settings = struct {
                 if (v.pick >= all.len) return;
                 const name = all[v.pick].name;
                 return s.useWall(name.slice());
+            },
+            .whom => {
+                s.for_lock = v.pick == 1;
+                return s.stir();
+            },
+            .lock_layout => p.lock.layout = E.pick(@TypeOf(p.lock.layout), v.pick),
+            // Its own begins as what is there now.
+            .lock_same => p.lock.wall = if (v.on) "" else p.wall.name,
+            .lock_seconds => p.lock.seconds = v.on,
+            .lock_dark => p.lock.dark = pages.locks[v.pick],
+            .lock_sleep => p.lock.sleep = v.on,
+            .lock_now => {
+                // The window program hears it from the login service.
+                s.app.run(&.{ "loginctl", "lock-session" });
+                return;
             },
             .plain => p.wall.plain = plains[v.pick],
             .motion => p.motion = pages.speeds[v.pick],
@@ -928,7 +958,7 @@ pub const Settings = struct {
             .main => p.mouse.main = E.pick(@TypeOf(p.mouse.main), v.pick),
             .pointer => p.mouse.pointer = E.pick(@TypeOf(p.mouse.pointer), v.pick),
             .speed => p.mouse.speed = rounded(u8, v),
-            .constant => p.mouse.constant = v.on,
+            .accelerate => p.mouse.constant = !v.on,
             .double => p.mouse.double = rounded(u16, v),
             .wheel => p.mouse.scroll = rounded(u8, v),
             .natural => p.mouse.natural = v.on,
@@ -952,13 +982,23 @@ pub const Settings = struct {
                 s.asks.walls = true;
                 return s.stir();
             },
-            .jump, .hush, .trying, .value, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
+            .jump, .hush, .trying, .value, .space_keys, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
         }
         s.change(p);
     }
 
     /// The colours "Solid colour" can have. The first is the design's.
     pub const plains = [_]u24{ 0x222634, 0x0c0d13, 0x2b3a67, 0x1f4d43, 0x5a2a3c, 0x6b4a2b, 0x8d93a6, 0xe4e7f0 };
+
+    /// Whose wallpaper is chosen here: the lock screen's on its page, and in the other window as it says there.
+    pub fn forLock(s: *const Settings) bool {
+        return if (s.window == .walls) s.for_lock else s.page == .lock;
+    }
+    /// The one that is seen now, the desktop's or the lock screen's.
+    pub fn wallNow(s: *const Settings) []const u8 {
+        const c = s.choices();
+        return if (s.forLock() and c.lock.wall.len > 0) c.lock.wall else c.wall.name;
+    }
 
     /// All wallpapers: the person's own first.
     pub fn wallsNow(s: *Settings) []const pictures.Wall {
@@ -971,8 +1011,7 @@ pub const Settings = struct {
     /// The three to choose from on the first page: those used last, and then the first of ours. They stay
     /// where they are while the page is open, so nothing moves away under the mouse.
     pub fn threeNow(s: *Settings) []const usize {
-        const c = &s.choices().wall;
-        const now = s.wallThere(c.name) orelse s.wallThere("afterglow") orelse return &.{};
+        const now = s.wallThere(s.wallNow()) orelse s.wallThere("afterglow") orelse return &.{};
         const good = s.three_of == s.visit and for (s.three[0..], 0..) |*n, i| {
             s.three_at[i] = s.wallThere(n.slice()) orelse break false;
         } else true;
@@ -1006,7 +1045,7 @@ pub const Settings = struct {
             list[n] = u;
             n += 1;
         };
-        p.wall.name = name;
+        if (s.forLock()) p.lock.wall = name else p.wall.name = name;
         p.wall.used = list[0..n];
         s.change(p);
     }

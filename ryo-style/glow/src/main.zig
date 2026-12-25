@@ -363,7 +363,7 @@ const Main = struct {
         const app = m.app;
         app.dress();
         app.clip.chosen(app);
-        if (app.desk.count != app.choices().spaces.count) app.desk.setCount(app.choices().spaces.count);
+        if (app.desk.count != app.choices().desks()) app.desk.setCount(app.choices().desks());
         const t = &app.choices().text;
         const want: fonts_mod.Loaded = .of(t);
         if (!std.meta.eql(want, m.loaded)) {
@@ -553,7 +553,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     if (try display.bindRange(wire.ryo_desk_v1, 1, 5)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
-        app.desk.setCount(app.choices().spaces.count);
+        app.desk.setCount(app.choices().desks());
     }
     app.time = sys.monoNs();
     _ = app.internet.net.look();

@@ -597,6 +597,64 @@ test "copy in one app, paste in another, and only in the one in use" {
     try testing.expectEqualStrings("closed", t.reason_buf[0..t.reason_len]);
 }
 
+test "a cursor that turns goes on by itself, and nobody wakes for it when it is gone or not seen" {
+    var d: Desk = try .init(testing.allocator, 200, 100, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var k: Person = undefined;
+    try k.init(&d, 0, 0, 80, 80, 0);
+    defer k.deinit();
+    go(&d, 20, 20);
+    try k.hands.expect(&d, "on{d}:20,20 .", .{k.win.surface});
+    d.rest();
+    try testing.expectEqual(null, v.due(v.time));
+    const S = p.wp_cursor_shape_device_v1;
+    try S.set_shape(&k.app.conn, k.hands.shapes, k.hands.enter, 5);
+    try k.app.sync(&d);
+    d.turn();
+    const first = (try v.cursorImage()).?;
+    const each = @import("cursor.zig").turn_millis;
+    try testing.expectEqual(each, v.due(v.time).?);
+    // Moving the mouse doesn't push it on.
+    var version = v.focus.cursor_version;
+    v.time +%= each - 1;
+    go(&d, 30, 20);
+    d.turn();
+    try testing.expectEqual(version, v.focus.cursor_version);
+    try testing.expectEqual(1, v.due(v.time).?);
+    v.time +%= 1;
+    d.turn();
+    try testing.expectEqual(version + 1, v.focus.cursor_version);
+    try testing.expect((try v.cursorImage()).? != first);
+    try testing.expectEqual(each, v.due(v.time).?);
+    // After a long wait it is one step further, not thirty.
+    v.time +%= 1000;
+    d.turn();
+    try testing.expectEqual(2, v.focus.cursor_step);
+    try testing.expectEqual(each, v.due(v.time).?);
+    // Asking for the same again leaves it as it is.
+    version = v.focus.cursor_version;
+    try S.set_shape(&k.app.conn, k.hands.shapes, k.hands.enter, 5);
+    try k.app.sync(&d);
+    try testing.expectEqual(version, v.focus.cursor_version);
+    // Nothing is drawn, for example on a dark screen: it waits.
+    v.time +%= each;
+    _ = v.settle(false);
+    try testing.expectEqual(null, v.due(v.time));
+    d.turn();
+    try testing.expectEqual(each, v.due(v.time).?);
+    // Around and at its beginning again.
+    for (0..12) |_| {
+        v.time +%= each;
+        d.turn();
+    }
+    try testing.expectEqual(3, v.focus.cursor_step);
+    try S.set_shape(&k.app.conn, k.hands.shapes, k.hands.enter, 1);
+    try k.app.sync(&d);
+    d.turn();
+    try testing.expectEqual(null, v.due(v.time));
+}
+
 test "an app's cursor: a shape, a picture of its own, or none, and only while the mouse is on it" {
     var d: Desk = try .init(testing.allocator, 200, 100, 240);
     defer d.deinit();
@@ -621,7 +679,7 @@ test "an app's cursor: a shape, a picture of its own, or none, and only while th
     try S.set_shape(c, h.shapes, h.enter, 4);
     try k.app.sync(&d);
     try testing.expect(v.focus.cursor.kind == .hand and v.focus.cursor_version == version + 1);
-    try testing.expectEqual(@as(u32, 60), (try v.cursorImage()).?.width);
+    try testing.expectEqual(@as(u32, 64), (try v.cursorImage()).?.width);
 
     // Its own, drawn for scale 2, and drawn again.
     const s = try p.wl_compositor.create_surface(c, k.app.compositor);

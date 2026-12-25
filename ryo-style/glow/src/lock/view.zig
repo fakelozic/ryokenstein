@@ -1,0 +1,344 @@
+//! What is seen on the lock screen, over its light: the time, the date, who is asked, the password, and in the corner
+//! what a person may still want. Everything lies on the picture itself, without boxes.
+
+const std = @import("std");
+const zui = @import("zui");
+const kit = @import("../kit.zig");
+const look = @import("../look.zig");
+const clock = @import("../clock.zig");
+const question = @import("../question.zig");
+const internet = @import("../internet.zig");
+const app_mod = @import("../app.zig");
+const fonts = @import("fonts.zig");
+const Places = @import("places.zig").Places;
+const Lock = @import("state.zig").Lock;
+const Ui = zui.Ui;
+const Rect = zui.draw.Rect;
+const Color = zui.draw.Color;
+const style = kit.style;
+const put = kit.put;
+
+/// The corner's signs lie where the panel has its own.
+const foot = look.high;
+const field_size = [2]f32{ 340, 46 };
+const dot = 8;
+const dot_step = 15;
+
+pub fn build(ui: *Ui, l: *Lock) void {
+    const app = &l.app;
+    const w = ui.info.size[0];
+    const h = ui.info.size[1];
+    const r: Rect = .{ .x = 0, .y = 0, .w = @floatFromInt(w), .h = @floatFromInt(h) };
+    app.screen = .{ r.w, r.h };
+    // The field and all else lie on this: a press beside them only closes what is open.
+    const beside = kit.press(ui, "beside", r);
+    if (beside.hit and l.menu) {
+        l.menu = false;
+        app.stir();
+    }
+    const at: Places = .of(app.choices().lock.layout, r.w, r.h);
+    drawTime(ui, l, &at);
+    drawDate(ui, l, &at);
+    drawMan(ui, l, &at);
+    drawAsk(ui, l, &at);
+    drawSigns(ui, l, r);
+    drawQuestion(ui, l);
+}
+
+fn drawTime(ui: *Ui, l: *Lock, at: *const Places) void {
+    const c = l.app.choices();
+    const now = &l.app.now;
+    var b: [16]u8 = undefined;
+    const hour = if (c.panel.twelve) (now.hour + 11) % 12 + 1 else now.hour;
+    const words = (if (c.panel.twelve) std.fmt.bufPrint(&b, "{d}:{d:0>2}", .{ hour, now.minute }) else std.fmt.bufPrint(&b, "{d:0>2}:{d:0>2}", .{ hour, now.minute })) catch return;
+    const big = @round(at.big);
+    const face: zui.text.Style = .{ .face = fonts.time, .size = big, .spacing = -0.055 * big };
+    const quiet: zui.text.Style = .{ .face = fonts.seconds, .size = big, .spacing = -0.055 * big, .tabular = true };
+    var s: [8]u8 = undefined;
+    const more = if (c.lock.seconds) std.fmt.bufPrint(&s, ":{d:0>2}", .{now.second}) catch "" else "";
+    const main = kit.wide(ui, face, words);
+    // What is seen of it counts, not the room it takes: digits this large have much air beside them.
+    const ink = zui.text.ink(ui.fonts, kit.sized(face), words) orelse return;
+    // The same for every second, or all of it would shake.
+    const right = if (more.len > 0) main + (zui.text.ink(ui.fonts, kit.sized(quiet), ":00") orelse return).right else ink.right;
+    const x = if (at.middle) at.x - (ink.left + right) / 2 else at.x - ink.left;
+    const mid = at.time + 0.4 * big;
+    kit.element(ui, "time");
+    const w = put(ui, face, words, x, mid, .left, null, l.app.pal.ink);
+    if (more.len == 0) return;
+    kit.element(ui, "seconds");
+    _ = put(ui, quiet, more, x + w, mid, .left, null, l.app.pal.ink.withAlpha(0.42));
+}
+
+fn drawDate(ui: *Ui, l: *Lock, at: *const Places) void {
+    const now = &l.app.now;
+    var b: [64]u8 = undefined;
+    const words = std.fmt.bufPrint(&b, "{s} {d} {s}", .{ clock.long_weekdays[now.weekday], now.day, clock.months[now.month - 1] }) catch return;
+    kit.element(ui, "date");
+    _ = put(ui, .{ .face = fonts.words, .size = at.date_size, .spacing = -0.015 * at.date_size, .tabular = true }, words, at.x, at.date, if (at.middle) .middle else .left, null, l.app.pal.ink);
+}
+
+/// You are not news to yourself: small and quiet, until you come.
+fn drawMan(ui: *Ui, l: *Lock, at: *const Places) void {
+    const app = &l.app;
+    const p = &app.pal;
+    const face: zui.text.Style = .{ .face = fonts.words, .size = 15.5, .spacing = -0.015 * 15.5 };
+    const name = question.short(l.name.slice());
+    const long = @min(420, wideName(ui, face, name));
+    const w = 8 + 26 + 9 + long + 12;
+    const x = if (at.middle) @round(at.x - w / 2) else at.x - 8;
+    const r: Rect = .{ .x = x, .y = at.man - 20, .w = w, .h = 40 };
+    const h = kit.press(ui, "man", r);
+    kit.element(ui, "man");
+    const seen = app.slideIn(ui, &l.moves.man, if (l.open or h.over) 1 else if (l.awake) 0.8 else Lock.rest_seen, 2.3);
+    if (h.over) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.over });
+    const ink = p.ink.withAlpha(seen);
+    kit.circle(ui, x + 8 + 13, at.man, 13, p.ink.withAlpha(0.17 * seen));
+    var b: [4]u8 = undefined;
+    // Ten pixels high, so as much lies over it as under it.
+    kit.letter(ui, style(.bold, 13.5), first(name, &b), x + 8 + 13, at.man, ink);
+    putName(ui, face, name, x + 8 + 26 + 9, at.man, long, ink);
+    if (h.hit) l.asks();
+}
+/// A name to log in with is often small letters and a digit, and digits are as high as capitals: beside small letters they
+/// look too large. So they are a little smaller there, and a little stronger to look the same.
+const Piece = struct { words: []const u8, small: bool };
+fn piece(name: []const u8, from: usize) Piece {
+    const small = std.ascii.isDigit(name[from]) and from > 0 and !std.ascii.isUpper(name[from - 1]) and name[from - 1] != ' ';
+    var end = from + 1;
+    while (end < name.len) : (end += 1) {
+        if (std.ascii.isDigit(name[end]) != std.ascii.isDigit(name[from])) break;
+    }
+    return .{ .words = name[from..end], .small = small };
+}
+fn pieceFace(face: zui.text.Style, one: Piece) zui.text.Style {
+    if (!one.small) return face;
+    var s = style(.medium, face.size * 0.93);
+    s.spacing = face.spacing;
+    s.tabular = false;
+    return s;
+}
+fn wideName(ui: *Ui, face: zui.text.Style, name: []const u8) f32 {
+    var long: f32 = 0;
+    var i: usize = 0;
+    while (i < name.len) {
+        const one = piece(name, i);
+        long += kit.wide(ui, pieceFace(face, one), one.words);
+        i += one.words.len;
+    }
+    return long;
+}
+fn putName(ui: *Ui, face: zui.text.Style, name: []const u8, x: f32, mid: f32, room: f32, ink: Color) void {
+    var at = x;
+    var i: usize = 0;
+    while (i < name.len) {
+        const one = piece(name, i);
+        const s = pieceFace(face, one);
+        // They stand on one line.
+        const f = ui.fonts.get(s.face);
+        const g = ui.fonts.get(face.face);
+        const lower = if (one.small) base(g, face.size) - base(f, s.size) else 0;
+        // Each begins on a whole pixel, so the last may end a little past the room that was measured.
+        at += put(ui, s, one.words, at, mid + lower, .left, x + room + 1 - at, ink);
+        i += one.words.len;
+    }
+}
+/// How far under the middle of its line a letter stands.
+fn base(f: *const zui.text.layout.Face, size: f32) f32 {
+    return f.ascent(size) - f.lineHeight(size) / 2;
+}
+/// The first letter, large.
+fn first(name: []const u8, b: *[4]u8) []const u8 {
+    if (name.len == 0) return "";
+    const n = std.unicode.utf8ByteSequenceLength(name[0]) catch return "";
+    if (n > name.len) return "";
+    @memcpy(b[0..n], name[0..n]);
+    b[0] = if (n == 1) std.ascii.toUpper(b[0]) else b[0];
+    return b[0..n];
+}
+
+fn drawAsk(ui: *Ui, l: *Lock, at: *const Places) void {
+    const app = &l.app;
+    const p = &app.pal;
+    const a = &l.ask;
+    const seen = app.slideIn(ui, &l.moves.ask, if (l.open) 1 else 0, 1.8);
+    if (seen <= 0.004) return;
+    const r: Rect = .{
+        .x = if (at.middle) @round(at.x - field_size[0] / 2) else at.x,
+        .y = @round(at.ask) - 8 * (1 - seen),
+        .w = field_size[0],
+        .h = field_size[1],
+    };
+    kit.element(ui, "field");
+    // The whole field says that it was wrong, until the next letter.
+    const wrong = a.state == .wrong;
+    const bad = app.slideIn(ui, &l.moves.bad, if (wrong) 1 else 0, 1);
+    const sharp = kit.thin(ui);
+    kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop.withAlpha(0.62 * seen), .border = .{ .width = sharp, .color = p.ink.withAlpha(0.3 * seen * (1 - bad)) } });
+    if (bad > 0.004) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.hot.withAlpha(seen * bad) });
+    const mid = r.y + r.h / 2;
+    const text = a.secret.buf[0..a.secret.len];
+    const can = text.len > 0 and a.state != .trying;
+    const in: Rect = .{ .x = r.x + 16, .y = r.y + 2, .w = r.w - 16 - if (can) @as(f32, 6 + 34 + 34 + 4) else 16, .h = r.h - 4 };
+    const n = if (l.until != null) l.typed else a.secret.count();
+    if (n == 0) {
+        _ = if (wrong) put(ui, style(.bold, 16), switch (a.fault) {
+            .password => "Wrong password",
+            .locked => "Account locked",
+            else => "Couldn’t check the password",
+        }, in.x, mid, .left, in.w, p.hot_ink.withAlpha(seen)) else put(ui, style(.text, 16), "Password", in.x, mid, .left, in.w, p.sub.withAlpha(seen));
+    } else drawLetters(ui, l, n, in, mid, seen * @as(f32, if (a.state == .trying) 0.55 else 1));
+    if (can and l.open) {
+        if (icon(ui, app, "go", .after, r.right() - 6 - 34, mid, seen)) l.enter(app.time);
+        if (icon(ui, app, "eye", if (a.shown) .eye_off else .eye, r.right() - 6 - 34 - 34, mid, seen)) {
+            a.shown = !a.shown;
+            app.stir();
+        }
+    }
+    drawSay(ui, l, at, r, seen);
+}
+
+/// A sign on a plate of 34 that lights up under the mouse. True: it was pressed.
+fn icon(ui: *Ui, app: *app_mod.App, name: []const u8, which: kit.Sign, x: f32, mid: f32, seen: f32) bool {
+    const r: Rect = .{ .x = x, .y = mid - 17, .w = 34, .h = 34 };
+    const h = kit.press(ui, name, r);
+    kit.element(ui, name);
+    if (h.over) kit.plate(ui, r, app.pal.over);
+    kit.signWith(ui, app, which, x + 17, mid, (if (h.over) app.pal.ink else app.pal.txt).withAlpha(seen), app.pal.cool);
+    return h.hit;
+}
+
+fn drawLetters(ui: *Ui, l: *Lock, n: usize, in: Rect, mid: f32, seen: f32) void {
+    const app = &l.app;
+    const p = &app.pal;
+    const a = &l.ask;
+    const text = a.secret.buf[0..a.secret.len];
+    const face = style(.text, 17);
+    const long: f32 = if (a.shown) kit.wide(ui, face, text) else dot_step * @as(f32, @floatFromInt(n)) - (dot_step - dot);
+    kit.clip(ui, .{ .x = in.x - 8, .y = in.y, .w = in.w + 12, .h = in.h });
+    defer kit.unclip(ui);
+    // Its end is always in sight.
+    const x = in.x - @max(0, long + 6 - in.w);
+    if (a.all) kit.box(ui, .{ .x = @max(in.x, x) - 4, .y = mid - 12, .w = @min(long, in.w - 6) + 8, .h = 24 }, .{ .radius = look.inner, .exponent = look.exponent, .fill = p.cool.withAlpha(0.35 * seen) });
+    if (a.shown) {
+        _ = put(ui, face, text, x, mid, .left, null, p.ink.withAlpha(seen));
+        return;
+    }
+    const ring = &l.moves.letters;
+    for (0..n) |i| {
+        const c = x + dot / 2 + dot_step * @as(f32, @floatFromInt(i));
+        if (c < in.x - dot) continue;
+        // A new one comes as a spark, and cools down.
+        const t: f32 = if (i + ring.len < n) 1 else ui.follow(&ring[i % ring.len]).value;
+        if (t >= 1) {
+            kit.circle(ui, c, mid, dot / 2, p.ink.withAlpha(seen));
+            continue;
+        }
+        const size = if (t < 0.45) 0.2 + 1.05 * t / 0.45 else 1.25 - 0.25 * (t - 0.45) / 0.55;
+        const warm = if (t < 0.45) 1 else 1 - (t - 0.45) / 0.55;
+        const radius = dot / 2 * size;
+        const glow: Rect = .{ .x = c - radius, .y = mid - radius, .w = 2 * radius, .h = 2 * radius };
+        ui.list.box(glow, .{ .radius = radius, .exponent = zui.draw.circle_exponent, .fill = p.ink.mix(p.hot, warm).withAlpha(seen) }, .{ .dy = 0, .blur = 12, .color = p.hot.withAlpha(0.7 * warm * seen) }) catch |e| ui.fail(e);
+    }
+}
+
+/// The line under the field, if there is something to say.
+fn drawSay(ui: *Ui, l: *Lock, at: *const Places, r: Rect, seen: f32) void {
+    const a = &l.ask;
+    const p = &l.app.pal;
+    var b: [80]u8 = undefined;
+    const words: []const u8 = if (a.until != 0) blk: {
+        const left = (a.until -| l.app.time + std.time.ns_per_s - 1) / std.time.ns_per_s;
+        break :blk std.fmt.bufPrint(&b, "Try again in {d} second{s}.", .{ left, if (left == 1) "" else "s" }) catch "Try again soon.";
+    } else if (a.state == .wrong and a.why.len > 0 and a.fault != .password) a.why.slice() else if (l.caps) "Caps Lock is on" else return;
+    kit.element(ui, "say");
+    _ = put(ui, .{ .face = fonts.words, .size = 16, .spacing = -0.07, .tabular = true }, words, if (at.middle) at.x else r.x, r.bottom() + 22, if (at.middle) .middle else .left, null, p.ink.withAlpha(seen));
+}
+
+// ── the corner ───────────────────────────────────────────────────────────────────────────────
+
+const ways = [_]struct { way: app_mod.Way, sign: kit.Sign, words: []const u8 }{
+    .{ .way = .sleep, .sign = .moon, .words = "Sleep" },
+    .{ .way = .restart, .sign = .again, .words = "Restart" },
+    .{ .way = .off, .sign = .power, .words = "Shut down" },
+};
+
+fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
+    const app = &l.app;
+    const p = &app.pal;
+    const seen = app.slideIn(ui, &l.moves.signs, if (l.awake) 1 else 0, 1.7);
+    if (seen <= 0.004) return;
+    const mid = all.bottom() - foot / 2;
+    var x = all.right() - 16 - 32;
+    if (sign(ui, l, "power", .power, x, mid, seen, l.menu)) {
+        l.menu = !l.menu;
+        app.stir();
+    }
+    x -= 34;
+    picture(ui, app, "net", internet.sign(&app.internet), x, mid, seen);
+    x -= 34;
+    if (app.sound.now.chosen(.out) != null and sign(ui, l, "sound", app.sound.sign(), x, mid, seen, false)) app.mute();
+    // Which letters the keys give, for a password that is typed blind.
+    var b: [8]u8 = undefined;
+    const layout = app.choices().keyboard.layout;
+    if (layout.len <= b.len) {
+        const face = style(.medium, 15);
+        const words = std.ascii.upperString(&b, layout);
+        kit.element(ui, "layout");
+        _ = put(ui, face, words, x - 10, mid, .right, null, p.txt.withAlpha(seen));
+    }
+    const open = app.slideIn(ui, &l.moves.menu, if (l.menu) 1 else 0, 0.8);
+    if (open <= 0.004) return;
+    const high = 8 + 36 * ways.len + 2 * (ways.len - 1);
+    const m: Rect = .{ .x = all.right() - 16 - 190, .y = all.bottom() - foot - 8 - high + 6 * (1 - open), .w = 190, .h = high };
+    _ = kit.press(ui, "ways", m);
+    kit.element(ui, "ways");
+    ui.list.box(m, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop.withAlpha(open) }, .{ .dy = look.near.down, .blur = look.near.blur, .color = p.shade.withAlpha(p.shade.a * open) }) catch |e| ui.fail(e);
+    const t = kit.thin(ui);
+    kit.box(ui, m, .{ .radius = look.round, .exponent = look.exponent, .border = .{ .width = t, .color = p.edge.withAlpha(p.edge.a * open) } });
+    var y = m.y + 4;
+    for (ways, 0..) |w, i| {
+        const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = 36 };
+        y += 36 + 2;
+        const h = kit.pressN(ui, "way", i, q);
+        kit.elementN(ui, "way", i);
+        if (h.over) kit.plate(ui, q, p.over.withAlpha(p.over.a * open));
+        kit.signAt(ui, app, w.sign, q.x + 12 + 10, q.y + 18, 20, p.ink.withAlpha(open), p.cool);
+        _ = put(ui, style(.text, 15), w.words, q.x + 12 + 20 + 11, q.y + 18, .left, null, p.ink.withAlpha(open));
+        if (h.hit and l.menu) return l.power(w.way);
+    }
+}
+
+fn sign(ui: *Ui, l: *Lock, name: []const u8, which: kit.Sign, x: f32, mid: f32, seen: f32, on: bool) bool {
+    const r: Rect = .{ .x = x, .y = mid - 16, .w = 32, .h = 32 };
+    const h = kit.press(ui, name, r);
+    kit.element(ui, name);
+    if (h.over or on) kit.plate(ui, r, if (on) l.app.pal.on else l.app.pal.over);
+    kit.signAt(ui, &l.app, which, x + 16, mid, 20, l.app.pal.txt.withAlpha(seen), l.app.pal.cool);
+    return h.hit and l.awake;
+}
+fn picture(ui: *Ui, app: *app_mod.App, name: []const u8, which: kit.Sign, x: f32, mid: f32, seen: f32) void {
+    kit.element(ui, name);
+    kit.signAt(ui, app, which, x + 16, mid, 20, app.pal.txt.withAlpha(seen), app.pal.cool);
+}
+
+/// Whether to restart or shut down, and what it waits for or why it can't.
+fn drawQuestion(ui: *Ui, l: *Lock) void {
+    const app = &l.app;
+    var b: [600]u8 = undefined;
+    var q = question.now(app, &b) orelse return;
+    // Which apps are open isn't known here, and isn't said to somebody who isn't in.
+    if (app.ask != null and q.words.len == 0) q.words = "Unsaved work in open apps will be lost.";
+    const high = question.height(ui.fonts, &q);
+    const r: Rect = .{ .x = @round((app.screen[0] - question.wide) / 2), .y = @round((app.screen[1] - high) / 2 - app.screen[1] * 0.06), .w = question.wide, .h = high };
+    _ = kit.press(ui, "behind", .{ .x = 0, .y = 0, .w = app.screen[0], .h = app.screen[1] });
+    kit.ground(ui, app, r, look.far);
+    switch (question.view(ui, app, r, &q, &l.moves.question).hit) {
+        .yes => if (app.ask != null) app.answer(true) else app.end.go(app),
+        .no => {
+            if (app.ask != null) app.answer(false) else app.end.stop();
+            app.stir();
+        },
+        else => {},
+    }
+}

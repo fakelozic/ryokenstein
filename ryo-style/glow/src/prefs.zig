@@ -28,7 +28,7 @@ pub const Prefs = struct {
     /// The sound may go up to 150.
     loud: bool = false,
     /// Kept on the panel, in this order. The names of their .desktop files, without the ending.
-    pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "tape", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" },
+    pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" },
     /// Null: the first twelve of `pins`.
     favourites: ?[]const []const u8 = null,
     notify: Notify = .{},
@@ -53,6 +53,7 @@ pub const Prefs = struct {
     keyboard: Keyboard = .{},
     keys: Keys = .{},
     rest: Rest = .{},
+    lock: Lock = .{},
     /// The screens that were changed; others are as they like it best.
     displays: []const Display = &.{},
     /// Tried out for a moment: it counts more than the one with its name in `displays`.
@@ -106,7 +107,7 @@ pub const Prefs = struct {
         /// Which button is the first one.
         main: enum { left, right } = .left,
         /// What the pointer is made of; the line around it is the other one.
-        pointer: enum { white, black, white_ember, black_ember } = .white,
+        pointer: enum { white, black } = .white,
         /// 0 to 100. 50: as the mouse says.
         speed: u8 = 50,
         /// The pointer goes as far as the hand, however fast that is.
@@ -135,6 +136,20 @@ pub const Prefs = struct {
         settings: []const u8 = "Super + I",
         clipboard: []const u8 = "Super + V",
         capture: []const u8 = "Super + Shift + S",
+        lock: []const u8 = "Super + L",
+    };
+
+    /// The locked screen (lock.zig), and when the window program locks by itself.
+    pub const Lock = struct {
+        /// The time at the left edge, or in the middle: large, or small above the picture.
+        layout: enum { beside, large, small } = .beside,
+        seconds: bool = false,
+        /// Its picture. Empty: the desktop's.
+        wall: []const u8 = "",
+        /// So many minutes after the screen went dark. Null: never.
+        dark: ?u16 = 0,
+        /// Before the computer sleeps.
+        sleep: bool = true,
     };
 
     /// When nobody is there, in minutes. 0: never.
@@ -216,6 +231,11 @@ pub const Prefs = struct {
             grow: u8 = 50,
         };
     };
+
+    /// How many workspaces there are. Turned off: one, and with it no way to another.
+    pub fn desks(p: *const Prefs) u8 {
+        return if (p.spaces.on) p.spaces.count else 1;
+    }
 
     /// Whatever the file said, these are numbers that work.
     fn sane(p: *Prefs) void {

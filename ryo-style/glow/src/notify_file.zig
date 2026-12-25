@@ -25,7 +25,6 @@ const Kept = struct {
     /// Which bus the senders were on: on another one they are strangers.
     bus: []const u8 = "",
     next: u32 = 1,
-    dot: bool = false,
     notes: []const One = &.{},
 
     const One = struct {
@@ -123,7 +122,7 @@ fn save(app: *App, bus: []const u8) !void {
             .sign = if (n.sign) |g| @tagName(g) else "",
         });
     }
-    try write(app.env, app.gpa, "notifications.zon", Kept{ .bus = bus, .next = s.next, .dot = s.dot, .notes = list.items });
+    try write(app.env, app.gpa, "notifications.zon", Kept{ .bus = bus, .next = s.next, .notes = list.items });
 }
 
 /// What was there the last time. Gives back which bus it was on; from `a`.
@@ -156,7 +155,6 @@ pub fn load(app: *App, a: Allocator) []const u8 {
         };
     }
     s.next = if (k.next > std.math.maxInt(u32) - numbers_lost) 1 else @max(1, k.next + numbers_lost);
-    s.dot = k.dot and s.all.items.len > 0;
     return k.bus;
 }
 

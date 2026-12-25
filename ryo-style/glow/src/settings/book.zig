@@ -58,9 +58,14 @@ pub fn build(v: *View) void {
 
     // From the right: close, add, and what is left is the search.
     if (view.tool(v, .close, .close, .{ .x = v.w - 42, .y = 18, .w = 28, .h = 28 }, true)) s.asks.close = true;
-    const add = "Add images…";
+    // A small window has room for the short words only.
+    const add = if (v.w < 900) "Add…" else "Add images…";
     const add_x = v.w - 52 - v.buttonWidth(add, true);
-    const field: Rect = .{ .x = rail + 22, .y = 13, .w = @min(340, add_x - 10 - rail - 22), .h = 38 };
+    const whom = [_][]const u8{ "Desktop", "Lock screen" };
+    var whom_wide: f32 = 6 + 2 + 4 * 13;
+    for (whom) |n| whom_wide += v.wide(faces.choice, n);
+    v.segmented(.{ .what = .whom }, add_x - 12, 32, &whom, null, @intFromBool(s.for_lock), false);
+    const field: Rect = .{ .x = rail + 22, .y = 13, .w = @min(340, add_x - 12 - whom_wide - 12 - rail - 22), .h = 38 };
     search(v, field);
     shelves(v);
     if (v.buttonOn(.{ .what = .add }, add_x, 32, 32, add, .plus, true, true)) v.does(.{ .set = .{ .id = .{ .what = .add }, .v = .press } });
@@ -78,7 +83,7 @@ fn search(v: *View, r: Rect) void {
     v.box(r, look.inner, if (v.p.light) v.p.flat else Color.black.withAlpha(0.2), if (on) v.p.cool else null);
     if (on) v.box(.{ .x = r.x - 1, .y = r.y - 1, .w = r.w + 2, .h = r.h + 2 }, look.inner + 1, .transparent, v.p.cool);
     v.sign(.lens, r.x + 20, r.y + 19, v.p.sub);
-    v.typing("search", r, 40, if (some) 40 else 10, faces.search, &s.field, "Search wallpapers", on);
+    v.typing("search", r, 40, if (some) 40 else 10, faces.search, &s.field, if (r.w < 190) "Search" else "Search wallpapers", on);
     if (some and view.tool(v, .clear, .close, .{ .x = r.right() - 33, .y = r.y + 5, .w = 28, .h = 28 }, true)) {
         s.clearSearch();
         v.ui.refresh();
@@ -137,7 +142,7 @@ fn pictures(v: *View, area: Rect) void {
     const at = s.scroll.begin(v.ui, v.app, area, 4 + g.high(order.len) + 24);
     if (s.scroll.most == 0) kit.clip(v.ui, area);
     if (order.len == 0) nothing(v, left, area.y + 4 + 22);
-    const now = s.choices().wall.name;
+    const now = s.wallNow();
     for (order, 0..) |i, j| {
         const column: f32 = @floatFromInt(j % g.columns);
         const line: f32 = @floatFromInt(j / g.columns);

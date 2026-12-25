@@ -32,7 +32,7 @@ pub const End = struct {
     /// For the question: what isn't done yet.
     busy: Name = .{},
     look_at: u64 = 0,
-    doing: enum { nothing, look, go, sleep } = .nothing,
+    doing: enum { nothing, look, go, sleep, lock } = .nothing,
     job: Job = .{},
     moves: q_.Moves = .{},
 
@@ -66,16 +66,25 @@ pub const End = struct {
     /// It comes at once, without a question. If it can't be, that is said.
     pub fn sleep(e: *End, app: *App) void {
         app.note("end", "sleep");
+        e.atOnce(app, .sleep, "exec systemctl suspend 2>&1");
+    }
+    /// So does this. The login service passes it on to ryo-cage, as for every desktop.
+    pub fn lock(e: *End, app: *App) void {
+        app.note("end", "lock");
+        e.atOnce(app, .lock, "exec loginctl lock-session 2>&1");
+    }
+    fn atOnce(e: *End, app: *App, what: @FieldType(End, "doing"), command: [*:0]const u8) void {
         if (!app.live or e.doing == .go) return;
         e.job.stop();
-        e.doing = .sleep;
-        if (!e.job.start(app.env, &.{ "sh", "-c", "exec systemctl suspend 2>&1" }, "")) e.awake(app, "");
+        e.doing = what;
+        if (!e.job.start(app.env, &.{ "sh", "-c", command }, "")) e.refused(app, what, "");
         app.stir();
     }
-    fn awake(e: *End, app: *App, said: []const u8) void {
+    fn refused(e: *End, app: *App, what: @FieldType(End, "doing"), said: []const u8) void {
+        const locks = what == .lock;
         e.doing = .nothing;
         const why = reason(said);
-        app.tell(.moon, "Couldn’t go to sleep", if (std.mem.eql(u8, why, unknown)) "The system refused, and didn’t say why." else why);
+        app.tell(if (locks) .padlock else .moon, if (locks) "Couldn’t lock the screen" else "Couldn’t go to sleep", if (std.mem.eql(u8, why, unknown)) "The system refused, and didn’t say why." else why);
     }
 
     /// Time went by, or a window did.
@@ -83,8 +92,8 @@ pub const End = struct {
         if (e.job.step(app.gpa)) |good| {
             const what = e.doing;
             e.doing = .nothing;
-            if (what == .sleep) {
-                if (!good) e.awake(app, e.job.said.items);
+            if (what == .sleep or what == .lock) {
+                if (!good) e.refused(app, what, e.job.said.items);
             } else if (what == .look) {
                 const now: Name = if (good) told(app.gpa, e.job.said.items) else .{};
                 if (!std.mem.eql(u8, now.slice(), e.busy.slice())) app.stir();
@@ -236,12 +245,13 @@ fn names(way: Way) struct { ask: []const u8, do: []const u8, anyway: []const u8,
     return switch (way) {
         .restart => .{ .ask = "Restart?", .do = "Restart", .anyway = "Restart anyway", .not_yet = "Can’t restart yet", .failed = "Couldn’t restart" },
         .off => .{ .ask = "Shut down?", .do = "Shut down", .anyway = "Shut down anyway", .not_yet = "Can’t shut down yet", .failed = "Couldn’t shut down" },
-        .leave, .sleep => .{ .ask = "Log out?", .do = "Log out", .anyway = "Log out anyway", .not_yet = "Can’t log out yet", .failed = "Couldn’t log out" },
+        .leave, .sleep, .lock => .{ .ask = "Log out?", .do = "Log out", .anyway = "Log out anyway", .not_yet = "Can’t log out yet", .failed = "Couldn’t log out" },
     };
 }
 
 pub fn sign(way: Way) @import("kit.zig").Sign {
     return switch (way) {
+        .lock => .padlock,
         .sleep => .moon,
         .restart => .again,
         .off => .power,

@@ -219,7 +219,7 @@ pub const Pictures = struct {
         return image;
     }
     /// False: there is no such picture any more.
-    fn into(gpa: Allocator, env: sys.Environ, name: []const u8, look: *const walls.Look, pixels: []u32, w: u32, h: u32) bool {
+    pub fn into(gpa: Allocator, env: sys.Environ, name: []const u8, look: *const walls.Look, pixels: []u32, w: u32, h: u32) bool {
         const mine = std.mem.startsWith(u8, name, own);
         if (mine or std.mem.startsWith(u8, name, ours)) {
             fileInto(gpa, if (mine) folder(env) else shipped(env), name[own.len..], w > small[0] or h > small[1], pixels, w, h) catch return false;

@@ -377,7 +377,7 @@ fn signs(app: *App) f32 {
     return 4 + @as(f32, @floatFromInt(@intFromBool(app.sound.now.many(.in) > 0) + app.tray.count(app, true) + more));
 }
 
-/// Something is new here.
+/// Something waits here.
 fn dot(ui: *Ui, app: *App, x: f32) void {
     const d = Dim.of(app);
     const at = x + d.step - 9.5;
@@ -447,7 +447,7 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
         _ = opener(ui, app, "bell", d.sign(at), .bell);
         const quiet = app.notes.hushed(app);
         kit.sign(ui, app, if (quiet) .bell_off else .bell, at + half, mid, if (quiet) p.dim else p.txt);
-        if (app.notes.dot) dot(ui, app, at);
+        if (app.notes.any()) dot(ui, app, at);
     }
     app.bar.clock = x + (t.w + 18) / 2;
     _ = opener(ui, app, "clock", d.ground(x, t.w + 18), .calendar);

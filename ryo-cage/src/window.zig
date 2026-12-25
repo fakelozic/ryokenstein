@@ -415,17 +415,23 @@ pub const Window = struct {
             i -= 1;
             if (w.menus.items[i].shown) if (w.menus.items[i].pick(x, y)) |hit| return hit;
         }
-        // Beside a half there is the next one, not the shadow that this app may think is there.
-        if (w.kind == .window and w.goal.mode == .tiled and !trim.holds(w.place(), x, y)) return null;
+        // The shadow that this app may think is there isn't seen: there is what lies below, or the edge to pull.
+        if (w.bareEdge() and !trim.holds(w.place(), x, y)) return null;
         const at = w.origin();
         return w.surface.pick(x - @as(f64, @floatFromInt(at[0])), y - @as(f64, @floatFromInt(at[1])));
+    }
+
+    /// Whether it has no frame of ours, but its edge is ours: the app was told to draw nothing around itself (`configure`).
+    fn bareEdge(w: *const Window) bool {
+        if (w.kind != .window or w.bar() > 0) return false;
+        return w.goal.mode == .tiled or (w.goal.mode == .normal and w.xwin == null);
     }
 
     /// Which part we draw of it is at (x, y) on the screen: its title bar, or the edge around it.
     pub fn pickOurs(w: *Window, x: f64, y: f64) ?server_mod.Ours {
         const high = w.bar();
         const framed = high > 0;
-        if (!framed and (w.kind != .window or w.goal.mode != .tiled)) return null;
+        if (!framed and !w.bareEdge()) return null;
         const r = w.place();
         const at = [2]f64{ x - @as(f64, @floatFromInt(r.x0)), y - @as(f64, @floatFromInt(r.y0)) };
         const size = [2]i32{ r.width(), r.height() };
@@ -435,7 +441,7 @@ pub const Window = struct {
         }
         // Just outside it can be pulled, but for the sides that lie at the screen's edge.
         if (!w.resizable() or w.goal.mode == .maximized) return null;
-        var sides = arrange.edgeAt(at[0], at[1], size, if (framed) reach else seam);
+        var sides = arrange.edgeAt(at[0], at[1], size, if (w.goal.mode == .tiled and !framed) seam else reach);
         if (w.goal.mode == .tiled) sides = sides.without(w.want.tile.outer());
         if (sides.none()) return null;
         return .{ .window = w, .part = .{ .side = sides } };
@@ -478,19 +484,20 @@ pub const Window = struct {
 
         const S = p.xdg_toplevel.State;
         const version = if (conn.get(w.toplevel_id)) |o| o.version else 1;
-        // All four sides: at each lies the screen's edge or the next window. Told of fewer, Firefox has round corners
-        // at the bottom and nothing behind them, and GTK draws a line around it. We see to it that the inner sides
-        // can be pulled (`pickOurs`).
-        const half = mode == .tiled;
+        // Round corners and shadows are ours. An app that rounds its own leaves holes in them: GNOME's are rounder than
+        // ours, and Firefox sometimes leaves a corner out. There is no word for that, but one that is told that
+        // something lies at all four sides of it draws none of its own. We see to it that the sides can be pulled then
+        // (`pickOurs`).
+        const square = mode == .tiled or (mode == .normal and !w.wants_frame);
         const all = [_]struct { bool, u32, u32 }{
             .{ w.active, S.activated, 1 },
             .{ w.want.maximized, S.maximized, 1 },
             .{ w.want.fullscreen, S.fullscreen, 1 },
             .{ server.focus.pulls(w), S.resizing, 1 },
-            .{ half, S.tiled_left, 2 },
-            .{ half, S.tiled_right, 2 },
-            .{ half, S.tiled_top, 2 },
-            .{ half, S.tiled_bottom, 2 },
+            .{ square, S.tiled_left, 2 },
+            .{ square, S.tiled_right, 2 },
+            .{ square, S.tiled_top, 2 },
+            .{ square, S.tiled_bottom, 2 },
             .{ w.shown and !server.visible(w), S.suspended, 6 },
         };
         var states: [all.len]u32 = undefined;

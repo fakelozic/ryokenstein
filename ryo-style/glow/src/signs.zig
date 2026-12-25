@@ -161,6 +161,7 @@ const steps = .{
     .again = .{ usual, .{ Step{ .how = .blue_line, .d = "M3 3v5h5", .w = 2 }, Step{ .how = .line, .d = "M3.5 8A7 7 0 1 1 3 11" } } },
     .leave = .{ usual, .{ Step{ .how = .line, .d = "M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" }, Step{ .how = .blue_line, .d = "M8 10h9M13.5 6.5 17 10l-3.5 3.5", .w = 2 } } },
     .padlock = .{ usual, .{ Step{ .how = .line, .d = "M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9", .w = 2 }, Step{ .how = .blue, .d = rect(4, 9, 12, 8.5, 1.8) } } },
+    .lockscreen = .{ usual, .{ Step{ .how = .line, .d = rect(2.8, 3.8, 14.4, 12.4, 1.8) }, Step{ .how = .blue_line, .d = "M8 9.8V8.5a2 2 0 0 1 4 0v1.3" }, Step{ .how = .blue, .d = rect(6.4, 9.4, 7.2, 4.4, 1) } } },
     // A bin: its lid is the part that moves.
     .trash = .{ usual, .{
         Step{ .how = .ink, .d = "M4 7.5h12l-.9 8.7A2 2 0 0 1 13.1 18H6.9a2 2 0 0 1-2-1.8Z" },

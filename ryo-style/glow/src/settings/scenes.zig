@@ -115,7 +115,7 @@ pub const Play = struct {
     pub fn where(p: *Play, id: Id) !Rect {
         for (0..2) |_| for (p.s.stops.items) |q| if (q.id.eql(id)) {
             const area = p.s.scroll.area;
-            if (p.s.dialog != null or p.s.viewer != null or q.id.what == .search or q.id.what == .undo or q.id.what == .add or q.r.x < area.x or (q.r.y >= area.y and q.r.bottom() <= area.bottom())) return q.r;
+            if (p.s.dialog != null or p.s.viewer != null or q.id.what == .search or q.id.what == .undo or q.id.what == .add or q.id.what == .whom or q.r.x < area.x or (q.r.y >= area.y and q.r.bottom() <= area.bottom())) return q.r;
             p.s.scroll.wheel(&p.s.app, q.r.y - area.y - area.h / 2);
             try p.draw();
             break;
@@ -283,6 +283,12 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             try p.click(.{ .what = .keys, .n = 1 });
         }
     }.f },
+    .{ "no-spaces", struct {
+        fn f(p: *Play) !void {
+            p.s.set(.{ .what = .spaces_on }, .{ .on = false });
+            p.s.go(.shortcuts);
+        }
+    }.f },
     .{ "clip-clear", struct {
         fn f(p: *Play) !void {
             p.s.go(.clip);
@@ -353,6 +359,12 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             for (0..4) |_| try p.press(.tab, .{});
             for (0..3) |_| try p.press(.down, .{});
             try p.press(.right, .{});
+        }
+    }.f },
+    .{ "walls-lock", struct {
+        fn f(p: *Play) !void {
+            try p.walls(@import("book.zig").min_size);
+            p.s.set(.{ .what = .whom }, .{ .pick = 1 });
         }
     }.f },
     .{ "walls-none", struct {
@@ -444,6 +456,19 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
         fn f(p: *Play) !void {
             try p.h.resize(view.min_size);
             p.s.go(.look);
+        }
+    }.f },
+    .{ "lock-own", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.lock);
+            p.s.set(.{ .what = .lock_same }, .{ .on = false });
+            p.s.set(.{ .what = .lock_layout }, .{ .pick = 1 });
+        }
+    }.f },
+    .{ "narrow-lock", struct {
+        fn f(p: *Play) !void {
+            try p.h.resize(view.min_size);
+            p.s.go(.lock);
         }
     }.f },
     .{ "w780", struct {

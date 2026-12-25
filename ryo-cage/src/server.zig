@@ -893,7 +893,7 @@ pub const Server = struct {
     pub fn cursorImage(v: *Server) Allocator.Error!?*const cursor_mod.Image {
         switch (v.focus.cursor) {
             .hidden => return null,
-            .kind => |kind| return try v.cursors.get(v.gpa, kind),
+            .kind => |kind| return try v.cursors.get(v.gpa, kind, v.focus.cursor_step),
             .surface => |c| {
                 const units = c.surface.size() orelse return null;
                 // No cursor is that large.
@@ -988,6 +988,10 @@ pub const Server = struct {
         if (v.lock.due(now)) |left| least = @min(least orelse left, left);
         if (v.rest.due(v)) |left| least = @min(least orelse left, left);
         if (v.x11) |m| if (m.due(now)) |left| {
+            least = @min(least orelse left, left);
+        };
+        // Not before its last picture was seen: on a dark screen nothing turns.
+        if (!v.screen.pace.wanted) if (v.focus.turnsIn(now)) |left| {
             least = @min(least orelse left, left);
         };
         for (v.windows.items) |w| if (w.pair) |*pair| {

@@ -17,6 +17,8 @@ const Window = @import("window.zig").Window;
 const Rect = @import("region.zig").Rect;
 
 const left = 0x110;
+/// What an app without a frame of ours hears, wherever it lies: no round corners and no shadow of its own.
+const square = bit(S.tiled_left) | bit(S.tiled_right) | bit(S.tiled_top) | bit(S.tiled_bottom);
 const right = 0x111;
 pub const key = struct {
     pub const esc = 1;
@@ -103,7 +105,7 @@ test "the keys of KDE send a window to halves, quarters, everything and back" {
     try follow(&k, &d);
     try expectPlace(&k, 0, 0, 500, 600);
     // At its fourth side is the next window: nothing of it is round there either.
-    try testing.expectEqual(bit(S.activated) | bit(S.tiled_left) | bit(S.tiled_right) | bit(S.tiled_top) | bit(S.tiled_bottom), k.app.states);
+    try testing.expectEqual(bit(S.activated) | square, k.app.states);
     press(&d, &.{ key.meta, key.up });
     try follow(&k, &d);
     try expectPlace(&k, 0, 0, 500, 300);
@@ -127,7 +129,7 @@ test "the keys of KDE send a window to halves, quarters, everything and back" {
     press(&d, &.{ key.meta, key.backspace });
     try follow(&k, &d);
     try expectPlace(&k, 100, 90, 300, 200);
-    try testing.expectEqual(bit(S.activated), k.app.states);
+    try testing.expectEqual(bit(S.activated) | square, k.app.states);
     // The app heard of the modifiers, and of nothing else.
     try testing.expect(std.mem.find(u8, k.hands.buf[0..k.hands.len], "down33") == null);
     try testing.expect(std.mem.find(u8, k.hands.buf[0..k.hands.len], "up33") == null);
@@ -266,6 +268,37 @@ test "sides are pulled one step at a time, and the other sides stay" {
     try testing.expect(!k.app.broken);
     try t.checkWindows(&d);
     try d.checkRedraw();
+}
+
+test "the edge of a free window is ours, and what its app draws around it isn't there" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    var k: Person = undefined;
+    try k.init(&d, 200, 100, 300, 200, 0xff0000);
+    defer k.deinit();
+    try testing.expectEqual(square, k.app.states & square);
+    // 20 around it are a shadow that the app still draws.
+    try k.win.ack(&k.app);
+    try p.xdg_surface.set_window_geometry(&k.app.conn, k.win.xdg, 20, 20, 260, 160);
+    try p.wl_surface.commit(&k.app.conn, k.win.surface);
+    try k.app.sync(&d);
+    const r = windowOf(&k).place();
+    try testing.expectEqual([2]i32{ 260, 160 }, [2]i32{ r.width(), r.height() });
+    for ([_][2]i32{ .{ r.x0 - 9, r.y0 + 60 }, .{ r.x0 + 60, r.y1 + 9 } }) |at| {
+        go(&d, at[0], at[1]);
+        try testing.expect(d.server.focus.ours == null and d.server.under(@floatFromInt(at[0]), @floatFromInt(at[1])) == null);
+    }
+    go(&d, r.x1 + 6, r.y1 + 6);
+    try testing.expectEqual(@import("arrange.zig").Edges{ .right = true, .bottom = true }, d.server.focus.ours.?.part.side);
+    down(&d, left);
+    go(&d, r.x1 + 46, r.y1 + 26);
+    try k.app.sync(&d);
+    try testing.expectEqual([2]i32{ 300, 180 }, k.app.last_size);
+    up(&d, left);
+    try testing.expect(std.mem.find(u8, k.hands.buf[0..k.hands.len], "press") == null);
+    // Inside, all of it is the app's.
+    go(&d, r.x0, r.y0);
+    try testing.expect(d.server.focus.ours == null and d.server.under(@floatFromInt(r.x0), @floatFromInt(r.y0)) != null);
 }
 
 test "two halves share the line between them" {

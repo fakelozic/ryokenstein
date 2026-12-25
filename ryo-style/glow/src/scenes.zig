@@ -1411,7 +1411,8 @@ fn everyAgain(p: *Play) !void {
 
 test "the launcher: finding, keys, and closing one thing at a time" {
     var q: Tried = undefined;
-    try q.init(.{});
+    // Eight that are installed, and one that isn't.
+    try q.init(.{ .pins = &.{ "buzz", "folio", "tally", "watchtower", "tape", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" } });
     defer q.deinit();
     const p = &q.p;
     try launcher(p);
@@ -1494,14 +1495,14 @@ test "the launcher: finding, keys, and closing one thing at a time" {
     // Sleep and the rest: the keys walk through them, and words close it.
     try launcher(p);
     try p.click(try p.where(.pop, "power"));
-    for ([_]struct { zui.input.Key, usize }{ .{ .up, 3 }, .{ .down, 0 }, .{ .down, 1 } }) |step| {
+    for ([_]struct { zui.input.Key, usize }{ .{ .up, 4 }, .{ .down, 0 }, .{ .down, 1 } }) |step| {
         try p.key(step[0]);
         try t.expectEqual(step[1], l.way);
     }
     try p.type_("a");
     try t.expect(!l.power);
     try p.click(try p.where(.pop, "power"));
-    try p.click(try p.whereN(.pop, "way", 0));
+    try p.click(try p.whereN(.pop, "way", 1));
     try q.did("end sleep");
     try t.expect(q.app.ask == null);
 }
@@ -1615,6 +1616,16 @@ test "restart: asked first, every window may answer, and nothing is forced" {
     try p.frame();
     try p.key(.enter);
     try q.asked(.leave, 0);
+}
+
+test "the power menu: to lock the screen is asked of the login service, at once" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    try power(&q.p);
+    try q.p.click(try q.p.whereN(.pop, "way", 0));
+    try t.expectEqualStrings("end lock", q.app.did.slice());
+    try t.expect(q.app.ask == null and q.app.open == .none);
 }
 
 test "what went wrong is said as it is, and only a wrong password counts" {
@@ -1783,7 +1794,7 @@ fn inTheHand(side: prefs.Side) !void {
     try t.expectEqualStrings("buzz", q.app.pins()[2]);
     // Nothing is kept until it is let go.
     try t.expectEqualStrings("buzz", q.app.choices().pins[0]);
-    const at = try p.onBar("tape");
+    const at = try p.onBar("lull");
     try p.move(at[0], at[1]);
     try p.release(at[0], at[1]);
     try t.expect(q.app.held == null);
@@ -1908,7 +1919,7 @@ test "the message of a picture: a click opens it, the button shows where it is" 
     // While nothing is to disturb there is none, and nothing is left of it.
     q.app.notes.setQuiet(p.app, true);
     try shotTaken(p);
-    try t.expect(q.app.notes.all.items.len == 0 and !q.app.notes.dot);
+    try t.expect(q.app.notes.all.items.len == 0);
 }
 
 test "sound: the slider, devices, apps, the wheel" {
@@ -2295,7 +2306,7 @@ test "what was asked for and didn't open is told, once, and only that" {
     try t.expectEqual(0, n.all.items.len);
 }
 
-test "sleep that is refused is told, with the reason" {
+test "sleep that is refused is told, with the reason, and so is the lock" {
     var q: Tried = undefined;
     try q.init(.{});
     defer q.deinit();
@@ -2303,7 +2314,8 @@ test "sleep that is refused is told, with the reason" {
     const dirs = zui.os.private_file.testing_dir;
     const dir = try dirs.make("glow-sleep");
     defer dirs.removeTree(dir.slice()) catch {};
-    const tool = try zui.os.sys.Path.join(&.{ dir.slice(), "systemctl" });
+    // Both stand there before anything is asked: the real ones must never hear of it.
+    const tools = [_]zui.os.sys.Path{ try .join(&.{ dir.slice(), "systemctl" }), try .join(&.{ dir.slice(), "loginctl" }) };
     var b: [4200]u8 = undefined;
     const path = try std.fmt.bufPrintSentinel(&b, "PATH={s}:/usr/bin:/bin", .{dir.slice()}, 0);
     const real = app.env;
@@ -2312,27 +2324,29 @@ test "sleep that is refused is told, with the reason" {
     defer app.env = real;
     app.live = true;
     defer app.live = false;
-    for ([_][3][]const u8{
-        .{ "echo 'Operation inhibited by \"pacman\"' >&2; exit 1", "Couldn’t go to sleep", "Another program is still working." },
-        .{ "exit 1", "Couldn’t go to sleep", "The system refused, and didn’t say why." },
-        .{ "exit 0", "", "" },
-    }) |c| {
+    for ([_][4][]const u8{
+        .{ "echo 'Operation inhibited by \"pacman\"' >&2; exit 1", "Couldn’t go to sleep", "Couldn’t lock the screen", "Another program is still working." },
+        .{ "exit 1", "Couldn’t go to sleep", "Couldn’t lock the screen", "The system refused, and didn’t say why." },
+        .{ "exit 0", "", "", "" },
+    }) |c| for ([_]app_mod.Way{ .sleep, .lock }, 1..) |way, k| {
         var words: [200]u8 = undefined;
-        try zui.os.private_file.replace(tool.slice(), try std.fmt.bufPrint(&words, "#!/bin/sh\n{s}\n", .{c[0]}));
-        _ = std.os.linux.chmod(tool.z(), 0o700);
-        app.power(.sleep);
+        for (&tools) |*tool| {
+            try zui.os.private_file.replace(tool.slice(), try std.fmt.bufPrint(&words, "#!/bin/sh\n{s}\n", .{c[0]}));
+            try t.expectEqual(0, std.os.linux.chmod(tool.z(), 0o700));
+        }
+        app.power(way);
         for (0..300) |_| {
             app.end.step(app);
             if (app.end.doing == .nothing) break;
             zui.os.sys.sleepNs(10 * std.time.ns_per_ms);
         } else return error.StillThere;
         const n = app.notes.all.items;
-        try t.expectEqual(@intFromBool(c[1].len > 0), n.len);
-        if (n.len > 0) try t.expectEqualStrings(c[1], n[0].title.text);
-        if (n.len > 0) try t.expectEqualStrings(c[2], n[0].body.text);
+        try t.expectEqual(@intFromBool(c[k].len > 0), n.len);
+        if (n.len > 0) try t.expectEqualStrings(c[k], n[0].title.text);
+        if (n.len > 0) try t.expectEqualStrings(c[3], n[0].body.text);
         app.notes.clear(app);
         try t.expect(app.ask == null and app.end.way == null);
-    }
+    };
 }
 
 test "a speaker and a microphone with numbers next to each other" {

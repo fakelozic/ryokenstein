@@ -39,6 +39,8 @@ pub const Look = struct {
     scheme: enum { orange, pink, mint } = .orange,
     /// The colour of `plain`.
     plain: u24 = 0x222634,
+    /// How far up its light reaches. The lock screen's breathes.
+    reach: f32 = 1,
 };
 
 /// The colours a wallpaper takes from the design: they change with it. The others are its own.
@@ -207,7 +209,7 @@ fn light(pixels: []u32, width: u32, height: u32, layers: []const Layer, look: *c
                 const at: V = switch (layers[i]) {
                     .round => |g| at: {
                         const dx = (x - s(g[1][0] / 100 * w)) / s(g[0][0] / 100 * w);
-                        const dy = (y - g[1][1] / 100 * h) / (g[0][1] / 100 * h);
+                        const dy = (y - g[1][1] / 100 * h) / (g[0][1] / 100 * h * look.reach);
                         break :at @sqrt(dx * dx + s(dy * dy));
                     },
                     .straight => |g| at: {

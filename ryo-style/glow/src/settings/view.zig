@@ -12,6 +12,9 @@ const parts = @import("parts.zig");
 const state = @import("state.zig");
 const walls = @import("walls");
 const pictures = @import("pictures.zig");
+const clock = @import("../clock.zig");
+const sky = @import("../lock/sky.zig");
+const lock = @import("../lock/places.zig");
 const screens = @import("screens.zig");
 const book = @import("book.zig");
 const Settings = state.Settings;
@@ -432,6 +435,7 @@ fn controlWidth(v: *View, r: *const Row) f32 {
         .button => |b| v.buttonWidth(b.words, false),
         .network => |n| v.buttonWidth(n.words, false) + 34,
         .select => parts.select_wide,
+        .fixed => |q| v.capsWidth(q) + 4,
         .choice => |c| blk: {
             var w: f32 = 6;
             for (c.names) |n| w += v.wide(faces.choice, n) + 28;
@@ -539,6 +543,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
         .field => |q| v.field(r.id, v.right, mid, q.words, q.hint),
         .count => |q| v.count(r.id, v.right, mid, q.now, r.off),
         .keys => |q| v.keys(r.id, v.right, mid, q),
+        .fixed => |q| _ = v.caps(v.right - v.capsWidth(q) - 4, mid, q),
         .network => |q| {
             const w = v.buttonWidth(q.words, false);
             bars(v, v.right - w - 32, mid, q.bars);
@@ -607,12 +612,12 @@ pub fn painted(v: *View, wall: []const u8, r: Rect, radius: f32, opacity: f32) v
 fn wallpapers(v: *View, r: *const Row, top: f32) f32 {
     const s = v.s;
     const every = s.wallsNow();
-    const now = s.choices().wall.name;
+    const now = s.wallNow();
     if (s.found) |*f| if (f.id.eql(r.id)) {
         v.found = .{ .x = v.left, .y = top, .w = v.right - v.left, .h = 120 };
     };
     kit.element(v.ui, "wallpapers");
-    _ = v.put(faces.head, "Wallpaper", v.left, top + 15, .left, null, v.p.ink);
+    _ = v.put(faces.head, r.label, v.left, top + 15, .left, null, v.p.ink);
     viewAll(v, top + 15, every.len);
     const y = top + 42;
     const w = (v.right - v.left - 28) / 3;
@@ -740,6 +745,7 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
         switch (q.of) {
             .mode => modePicture(v, c, i),
             .corner => banner(v, c, i == 1, side),
+            .lock => locked(v, c, std.enums.values(@FieldType(prefs.Prefs.Lock, "layout"))[i]),
             else => desktop(v, c, q.of == .place and i == 0, side),
         }
         if (k.over) v.box(c, pal.card, Color.white.withAlpha(0.05), null);
@@ -783,6 +789,38 @@ fn banner(v: *View, c: Rect, high: bool, side: prefs.Side) void {
     v.ui.list.box(b, .{ .radius = look.inner, .exponent = look.exponent, .fill = v.p.pop, .border = .{ .width = 1, .color = Color.white.withAlpha(0.17) } }, .{ .dy = 3, .blur = 8, .color = Color.black.withAlpha(0.267) }) catch |e| v.ui.fail(e);
     kit.box(v.ui, .{ .x = b.x + 8, .y = b.y + 8, .w = 11, .h = 11 }, .{ .radius = 3, .fill = v.p.cool });
     for ([_]f32{ 0.5, 0.36 }, 0..) |part, i| kit.box(v.ui, .{ .x = b.x + 27, .y = b.y + 8.5 + 6.5 * @as(f32, @floatFromInt(i)), .w = b.w * part, .h = 3 }, .{ .radius = 1.5, .fill = if (i == 0) v.p.txt else v.p.track });
+}
+/// The lock screen, as small as that: its clock is where it will be.
+fn locked(v: *View, c: Rect, layout: @FieldType(prefs.Prefs.Lock, "layout")) void {
+    const s = v.s;
+    const name = if (s.choices().lock.wall.len > 0) s.choices().lock.wall else s.choices().wall.name;
+    const photo = sky.Kind.of(name) == .photo;
+    painted(v, name, c, pal.card, 1);
+    if (photo) v.box(c, pal.card, .hexAlpha(0x090b14, 0.44), null);
+    const ink = if (photo) Color.hex(0xf4f5fb) else v.p.ink;
+    // The real one is drawn from the screen's size, and so is this.
+    const k = c.w / 1920;
+    const at: lock.Places = .of(layout, 1920, c.h / k);
+    var b: [16]u8 = undefined;
+    const t = &s.app.now;
+    const twelve = s.choices().panel.twelve;
+    const words = std.fmt.bufPrint(&b, "{d:0>2}:{d:0>2}", .{ if (twelve) (t.hour + 11) % 12 + 1 else t.hour, t.minute }) catch return;
+    const size = at.big * k;
+    const face: zui.text.Style = .{ .face = kit.Face.text.id(), .size = size, .spacing = -0.055 * size };
+    const seen = zui.text.ink(v.ui.fonts, face, words) orelse return;
+    const x = c.x + at.x * k - if (at.middle) (seen.left + seen.right) / 2 else seen.left;
+    const top = c.y + (at.time + 0.4 * at.big) * k - (seen.top + seen.bottom) / 2 - v.ui.fonts.get(face.face).ascent(size);
+    _ = zui.text.render.addText(&v.ui.list, v.ui.fonts, face, x, top, ink, words, null) catch |e| v.ui.fail(e);
+    var d: [48]u8 = undefined;
+    const day = std.fmt.bufPrint(&d, "{s} {d} {s}", .{ clock.long_weekdays[t.weekday], t.day, clock.months[t.month - 1] }) catch return;
+    _ = kit.put(v.ui, .{ .face = kit.Face.text.id(), .size = at.date_size * k, .tabular = true }, day, c.x + at.x * k, c.y + at.date * k, if (at.middle) .middle else .left, null, ink);
+    // Who is asked: their picture, and a line for the name, which is too small to read.
+    const man: f32 = 4;
+    const name_w: f32 = 9;
+    const left = c.x + at.x * k - if (at.middle) (man + 2 + name_w) / 2 else 0;
+    const mid = c.y + at.man * k;
+    kit.box(v.ui, .{ .x = left, .y = mid - man / 2, .w = man, .h = man }, .{ .radius = man / 2, .fill = v.p.hot });
+    kit.box(v.ui, .{ .x = left + man + 2, .y = kit.onPixel(v.ui, mid), .w = name_w, .h = 1 }, .{ .fill = ink.withAlpha(0.6) });
 }
 fn desktop(v: *View, c: Rect, aside: bool, side: prefs.Side) void {
     painted(v, v.s.choices().wall.name, c, pal.card, 1);
@@ -1080,7 +1118,7 @@ fn viewer(v: *View, name: []const u8) void {
     v.ring(id, close, 17);
     if (k.hit) v.does(.{ .look = null });
 
-    const now = std.mem.eql(u8, name, s.choices().wall.name);
+    const now = std.mem.eql(u8, name, s.wallNow());
     const words = pictures.titleOf(name);
     const use = if (now) "Done" else "Use wallpaper";
     const named = std.math.clamp(v.wide(faces.body, words), 95, @max(95, v.w * 0.25));

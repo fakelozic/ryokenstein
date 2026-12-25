@@ -42,7 +42,10 @@ test "the pages: by hand, back and on again, and by the way they belong to each 
     try t.expectEqual(.look, s.page);
     try t.expect(!s.canTravel(-1) and !s.canTravel(1));
     try p.clickAt(120, 147);
-    try t.expectEqual(.panel, s.page);
+    try t.expectEqual(.lock, s.page);
+    s.go(.look);
+    s.go(.panel);
+    try p.draw();
     try p.click(.{ .what = .jump, .n = @backingInt(Page.tray) });
     try t.expectEqual(.tray, s.page);
     try p.press(.left, .{ .alt = true });
@@ -74,7 +77,7 @@ test "with the keys alone: through the list, a page, its choices and its sliders
     try t.expect(s.focused(.{ .what = .nav }) and s.ringed);
     try p.press(.down, .{});
     try p.press(.down, .{});
-    try t.expectEqual(.wins, s.page);
+    try t.expectEqual(.panel, s.page);
     try t.expect(s.focused(.{ .what = .nav }));
     try p.press(.end, .{});
     try t.expectEqual(.info, s.page);
@@ -174,6 +177,8 @@ test "the search finds what is meant" {
         .{ "dns", .net, .dns },
         .{ "walpaper", .look, .wall },
         .{ "browser", .apps, .web },
+        .{ "after the screen turns off", .lock, .lock_dark },
+        .{ "large clock", .lock, .lock_layout },
         .{ "seconds", .panel, .seconds },
         .{ "corner", .bell, .corner },
         .{ "slack", .bell, .mute },
@@ -414,6 +419,45 @@ test "a shortcut of one's own" {
     try t.expectEqualStrings("Super + I", s.choices().keys.settings);
 }
 
+test "mouse acceleration is off until it is turned on, and says no more than its name" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.mouse);
+    try p.draw();
+    const r = try row(p, .accelerate);
+    try t.expect(!r.kind.toggle and r.help.len == 0);
+    try t.expect(s.choices().mouse.constant);
+    try p.click(.{ .what = .accelerate });
+    try t.expect((try row(p, .accelerate)).kind.toggle and !s.choices().mouse.constant);
+}
+
+test "without workspaces their shortcuts are grey, and there is only one" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.shortcuts);
+    try p.draw();
+    const keys = try row(p, .space_keys);
+    try t.expect(!keys.off);
+    try t.expectEqualStrings("Super + 1 – 6", keys.kind.fixed);
+    try t.expectEqual(6, s.choices().desks());
+    s.go(.wins);
+    try p.draw();
+    try p.click(.{ .what = .spaces_on });
+    try t.expectEqual(1, s.choices().desks());
+    // How many there were is kept, for when they come back.
+    try t.expectEqual(6, s.choices().spaces.count);
+    s.go(.shortcuts);
+    try p.draw();
+    var grey: usize = 0;
+    for (s.rowsNow()) |g| for (g.rows) |*r| {
+        try t.expectEqual(r.kind == .fixed, r.off);
+        grey += @intFromBool(r.off);
+    };
+    try t.expectEqual(4, grey);
+}
+
 test "words that are typed: with a caret, by hand and by key, and given up with Escape" {
     const p = try play();
     defer done(p);
@@ -629,6 +673,92 @@ test "all wallpapers: the parts of the list, the search, the keys, and one's own
     try t.expect(s.asks.close);
 }
 
+test "the lock screen: what is chosen there, and a wallpaper of its own" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    var first = s.choices().*;
+    first.wall.name = "horizon";
+    s.app.store.set(first);
+    s.go(.lock);
+    try p.draw();
+    const names = (try row(p, .lock_layout)).kind.minis.names;
+    try t.expectEqualStrings("Side by side", names[@backingInt(@as(@TypeOf(s.choices().lock.layout), .beside))]);
+    try t.expectEqualStrings("Large clock", names[@backingInt(@as(@TypeOf(s.choices().lock.layout), .large))]);
+    // The cards from left to right are the layouts as the lock screen itself knows them.
+    const r = try p.where(.{ .what = .lock_layout });
+    for ([_]struct { f32, @TypeOf(s.choices().lock.layout) }{ .{ 0.5, .large }, .{ 0.84, .small }, .{ 0.16, .beside } }) |q| {
+        try p.clickAt(r.x + r.w * q[0], r.y + r.h / 2);
+        try t.expectEqual(q[1], s.choices().lock.layout);
+    }
+    try t.expect(!s.choices().lock.seconds and s.choices().lock.sleep);
+    try p.click(.{ .what = .lock_seconds });
+    try p.click(.{ .what = .lock_sleep });
+    try t.expect(s.choices().lock.seconds and !s.choices().lock.sleep);
+    for (pages.locks, 0..) |q, i| {
+        s.set(.{ .what = .lock_dark }, .{ .pick = i });
+        try t.expectEqual(q, s.choices().lock.dark);
+    }
+    // One of its own begins as the desktop's, and the desktop keeps what it has.
+    try t.expectError(error.NoSuchRow, row(p, .wall));
+    const desktop: @import("../app.zig").Name = .of(s.choices().wall.name);
+    try p.click(.{ .what = .lock_same });
+    try t.expectEqualStrings(desktop.slice(), s.choices().lock.wall);
+    const other = s.wallsNow()[s.threeNow()[2]];
+    try p.click(.{ .what = .wall, .n = kit.hash(other.slice()) });
+    try t.expectEqualStrings(other.slice(), s.choices().lock.wall);
+    try t.expectEqualStrings(desktop.slice(), s.choices().wall.name);
+    // On the desktop's page it is the desktop's that is marked and changed.
+    s.go(.look);
+    try p.draw();
+    try t.expectEqualStrings(desktop.slice(), s.wallNow());
+    s.go(.lock);
+    try p.draw();
+    try t.expectEqualStrings(other.slice(), s.wallNow());
+    try p.click(.{ .what = .lock_same });
+    try t.expectEqualStrings("", s.choices().lock.wall);
+    try t.expectError(error.NoSuchRow, row(p, .wall));
+}
+
+test "all wallpapers, for the desktop or for the lock screen: one's own goes from both and comes back to both" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    try p.walls(.{ 1320, 900 });
+    try p.bring(&.{"Beach"});
+    const beach: @import("../app.zig").Name = .of(s.choices().wall.name);
+    try t.expectEqualStrings("", s.choices().lock.wall);
+    const r = try p.where(.{ .what = .whom });
+    try p.clickAt(r.right() - 20, r.y + r.h / 2);
+    try t.expect(s.for_lock);
+    // It has none of its own yet: the desktop's is marked.
+    try t.expectEqualStrings(beach.slice(), s.wallNow());
+    try p.bring(&.{"Hill"});
+    const hill: @import("../app.zig").Name = .of(s.choices().lock.wall);
+    try t.expectEqualStrings("Hill", pictures.titleOf(hill.slice()));
+    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+    // The lock screen's own goes: it has the desktop's again.
+    s.focus = .{ .what = .wall, .n = kit.hash(hill.slice()) };
+    try p.press(.delete, .{});
+    try t.expectEqualStrings("", s.choices().lock.wall);
+    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+    try p.click(.{ .what = .undo });
+    try t.expectEqualStrings(hill.slice(), s.choices().lock.wall);
+    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+    // One that both have.
+    var c = s.choices().*;
+    c.lock.wall = c.wall.name;
+    s.app.store.set(c);
+    try p.draw();
+    s.focus = .{ .what = .wall, .n = kit.hash(beach.slice()) };
+    try p.press(.delete, .{});
+    try t.expectEqualStrings("", s.choices().lock.wall);
+    try t.expectEqualStrings("afterglow", s.choices().wall.name);
+    try p.click(.{ .what = .undo });
+    try t.expectEqualStrings(beach.slice(), s.choices().lock.wall);
+    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+}
+
 test "fonts and the size of words" {
     const p = try play();
     defer done(p);
@@ -702,7 +832,7 @@ test "a narrow window: the list closes, and the search box opens over the page" 
     const top = s.scroll.area.y;
     // Its signs are pressed as its rows are.
     try p.clickAt(28, 147);
-    try t.expectEqual(.panel, s.page);
+    try t.expectEqual(.lock, s.page);
     try p.clickAt(28, 62);
     try t.expect(s.focused(.{ .what = .search }) and s.scroll.area.y > top);
     const box = for (s.stops.items) |q| {

@@ -456,15 +456,19 @@ pub const View = struct {
 
     /// A shortcut, each of its keys on a plate of its own.
     pub fn keys(v: *View, id: Id, right: f32, mid: f32, words: []const u8) void {
-        var all: f32 = 4;
-        var it = std.mem.splitSequence(u8, words, " + ");
-        while (it.next()) |w| all += v.wide(faces.key, w) + 20;
+        const all = v.capsWidth(words) + 8;
         const r: Rect = .{ .x = right - all, .y = mid - 16, .w = all, .h = 32 };
         const k = v.press(id, r);
         if (k.hit) v.does(.{ .set = .{ .id = id, .v = .press } });
         if (k.over or k.down) v.box(r, look.inner, v.p.on, null);
         _ = v.caps(r.x + 4, mid, words);
         v.ring(id, r, look.inner);
+    }
+    pub fn capsWidth(v: *View, words: []const u8) f32 {
+        var all: f32 = -4;
+        var it = std.mem.splitSequence(u8, words, " + ");
+        while (it.next()) |w| all += v.wide(faces.key, w) + 20;
+        return all;
     }
     /// The keys alone. Gives back how wide they are.
     pub fn caps(v: *View, x0: f32, mid: f32, words: []const u8) f32 {

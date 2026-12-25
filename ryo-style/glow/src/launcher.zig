@@ -537,6 +537,7 @@ fn deed(ui: *Ui, app: *App, d: deeds.Deed, k: usize, how: Lay, g: Rect, seen: Re
 
 /// What turns it off, as on the lock screen. `line`: above it.
 const ways = [_]struct { way: app_mod.Way, sign: kit.Sign, words: []const u8, line: bool = false }{
+    .{ .way = .lock, .sign = .padlock, .words = "Lock" },
     .{ .way = .sleep, .sign = .moon, .words = "Sleep" },
     .{ .way = .restart, .sign = .again, .words = "Restart", .line = true },
     .{ .way = .off, .sign = .power, .words = "Shut down" },

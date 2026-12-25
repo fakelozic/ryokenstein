@@ -13,6 +13,8 @@ const Part = struct {
     bench: bool = true,
     /// Other programs for the same job: WORD is main_WORD.zig, and becomes ryo-NAME.WORD.
     others: []const []const u8 = &.{},
+    /// Libraries of the system it needs.
+    needs: []const []const u8 = &.{},
     /// Other parts' modules it uses.
     uses: []const []const u8 = &.{},
 };
@@ -30,6 +32,7 @@ const parts = [_]Part{
     .{ .name = "start", .uses = &.{"line"} },
     .{ .name = "ask", .uses = &.{ "line", "start" } },
     .{ .name = "part", .uses = &.{ "line", "start" }, .bench = false },
+    .{ .name = "password", .needs = &.{"pam"}, .bench = false },
 };
 
 pub fn build(b: *std.Build) void {
@@ -49,6 +52,7 @@ pub fn build(b: *std.Build) void {
                 with.root_source_file = o.path(o.fmt("{s}/{s}", .{ p.name, file }));
                 const m = o.createModule(with);
                 m.addImport("zui", z);
+                for (p.needs) |name| m.linkSystemLibrary(name, .{});
                 for (p.uses) |name| for (parts[0..made.len], made) |other, its| if (std.mem.eql(u8, other.name, name)) m.addImport(name, its);
                 return m;
             }

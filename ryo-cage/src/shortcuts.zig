@@ -139,7 +139,8 @@ pub const Own = struct {
     }
 };
 
-/// `s` is what the key means without Shift and the like. `count` is how many workspaces there are.
+/// `s` is what the key means without Shift and the like. `count` is how many workspaces there are: with a single one
+/// there is nowhere to go, and those keys are the apps'.
 fn builtIn(m: Mods, s: u32, count: u8) ?Action {
     const meta: Mods = .{ .meta = true };
     const meta_shift: Mods = .{ .meta = true, .shift = true };
@@ -182,15 +183,17 @@ fn builtIn(m: Mods, s: u32, count: u8) ?Action {
             .up => .{ .top = true },
             .down => .{ .bottom = true },
         } };
-        if (is(m, meta_ctrl)) return .{ .step = way };
-        if (is(m, .{ .meta = true, .ctrl = true, .shift = true })) return .{ .take = way };
+        if (count > 1) {
+            if (is(m, meta_ctrl)) return .{ .step = way };
+            if (is(m, .{ .meta = true, .ctrl = true, .shift = true })) return .{ .take = way };
+        }
         if (is(m, .{ .meta = true, .alt = true })) return .{ .beside = way };
         return null;
     }
     if (s >= sym.f1 and s < sym.f1 + 12) {
         const n = s - sym.f1;
         if (is(m, .{ .alt = true }) and n == 3) return .close;
-        if (n < 4 and n < count and (is(m, meta) or is(m, .{ .ctrl = true }))) return .{ .go = @intCast(n) };
+        if (n < 4 and count > 1 and n < count and (is(m, meta) or is(m, .{ .ctrl = true }))) return .{ .go = @intCast(n) };
         return null;
     }
     if (is(m, meta)) switch (s) {
@@ -209,7 +212,7 @@ fn builtIn(m: Mods, s: u32, count: u8) ?Action {
     if (s >= '0' and s <= '9') {
         // As they lie on the keyboard: 0 is the tenth.
         const n: u8 = if (s == '0') 9 else @intCast(s - '1');
-        if (n >= count) return null;
+        if (count < 2 or n >= count) return null;
         if (is(m, meta)) return .{ .go = n };
         if (is(m, meta_shift)) return .{ .send = n };
     }
@@ -245,6 +248,14 @@ test "KDE's keys do what they do in KDE, and nothing else is taken from apps" {
         .{ .{ .ctrl = true }, sym.f1 + 4 },       .{ .{ .alt = true }, sym.left },            .{ .{ .shift = true }, sym.left },
         .{ .{ .meta = true, .alt = true }, 'f' }, .{ .{}, sym.escape },                       .{ .{ .ctrl = true }, '1' },
     }) |x| try t.expectEqual(null, find(x[0], x[1], 6));
+    // Without workspaces none of their keys is ours.
+    for ([_]struct { Mods, u32 }{
+        .{ meta, '1' },                          .{ .{ .meta = true, .shift = true }, '1' },         .{ .{ .ctrl = true }, sym.f1 },
+        .{ .{ .meta = true, .ctrl = true }, sym.left }, .{ .{ .meta = true, .ctrl = true, .shift = true }, sym.right }, .{ meta, sym.f1 },
+    }) |x| {
+        try t.expect(find(x[0], x[1], 2) != null);
+        try t.expectEqual(null, find(x[0], x[1], 1));
+    }
 }
 
 test "a person's own keys are read from words, and go before ours" {

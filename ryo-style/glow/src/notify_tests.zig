@@ -292,8 +292,11 @@ test "taking the place of another, being closed, and running out" {
     try s.expect(":1.20 NotificationClosed 77 3\n");
     try t.expect(n.all.items.len == 0 and n.shown == 0);
     // Its time is over: it is in the list, and the app isn't told that it is gone. One for the moment is.
-    const b = try s.send(.{ .title = "stays" });
+    n.clear(&s.app);
     const c = try s.send(.{ .name = "Other", .transient = true, .expire = 1500 });
+    try t.expect(n.shown == 1 and !n.any());
+    const b = try s.send(.{ .title = "stays" });
+    try t.expect(n.any());
     try s.wait(1700);
     try t.expect(n.find(c) == null and n.shown == 1);
     try s.rest(5000);
@@ -406,9 +409,9 @@ test "messages of one app lie on a pile that opens under the mouse" {
         try t.expect(n.shown == 2 and n.all.items.len == 7);
         // The bell takes them all.
         try s.click(try p.where(.bar, "bell"));
-        try t.expect(n.shown == 0 and !n.dot);
+        try t.expect(n.shown == 0 and n.any());
         _ = try s.send(.{ .hint = "slack" });
-        try t.expect(n.shown == 0 and !n.dot and n.all.items.len == 8);
+        try t.expect(n.shown == 0 and n.all.items.len == 8);
     }
 }
 
@@ -447,9 +450,18 @@ test "the list: groups, one open, none, one gone, all gone" {
     try t.expect(std.mem.startsWith(u8, s.app.did.slice(), "message com.discordapp"));
     _ = try s.send(.{ .hint = "slack" });
     try s.click(try p.where(.bar, "bell"));
+    // Having looked is not enough: the bell shows it until the list is empty. One for the moment doesn't count.
+    try p.key(.escape);
+    try t.expect(s.app.open == .none and n.any());
+    // Nor is it that somebody had its app before them since.
+    n.all.items[0].unread = false;
+    try t.expect(n.any());
+    try p.wait(200);
+    try s.click(try p.where(.bar, "bell"));
     s.told.clearRetainingCapacity();
     try s.click(try p.where(.pop, "clear"));
     try s.expect(":1.20 NotificationClosed 7 2\n");
+    try t.expect(!n.any());
     try p.key(.escape);
     try t.expectEqual(.none, s.app.open);
     // The gear.
@@ -466,7 +478,7 @@ test "quiet: chosen, asked for, for one app, and under a film" {
     defer s.deinit();
     const n = &s.app.notes;
     _ = try s.send(.{ .hint = "tape" });
-    try t.expect(n.shown == 0 and n.all.items.len == 1 and n.dot);
+    try t.expect(n.shown == 0 and n.all.items.len == 1 and n.any());
     // An app that shows a film.
     const m = try s.call(":1.40", bus_mod.path, bus_mod.name, "Inhibit", "ssa{sv}", .{ @as([]const u8, "vlc"), @as([]const u8, "a film") });
     var r = m.body();
@@ -731,7 +743,7 @@ test "the list is there again after a restart" {
     try t.expectEqual(2, n.all.items.len);
     try t.expectEqualStrings("Two", n.all.items[0].title.text);
     const one = n.all.items[1];
-    try t.expect(eql(u8, one.name, "Slack") and one.body.runs.len == 3 and eql(u8, one.body.links[0], "https://x.org") and one.default != null and n.dot);
+    try t.expect(eql(u8, one.name, "Slack") and one.body.runs.len == 3 and eql(u8, one.body.links[0], "https://x.org") and one.default != null and n.any());
     try t.expect(eql(u8, n.heard.items[0], "slack") and n.next == 1004);
     try s.click(try s.p.where(.bar, "bell"));
     try s.wait(200);

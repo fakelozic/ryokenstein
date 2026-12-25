@@ -1,11 +1,12 @@
 # Glow, the first ryo-style
 
 A ryo-style is a complete design for RyOS: the panel, what opens from it, and its colours. ryo-cage does the windows and says what
-happens; a ryo-style shows it. This one is called Glow. `ryo-panel` and `ryo-settings` are its programs, made with zui.
+happens; a ryo-style shows it. This one is called Glow. `ryo-panel`, `ryo-settings` and `ryo-lock` are its programs, made with zui.
 
-    zig build -Doptimize=safe       # zig-out/bin/ryo-panel, for `ryo-cage --panel`, and zig-out/bin/ryo-settings [page]
+    zig build -Doptimize=safe       # zig-out/bin/ryo-panel, for `ryo-cage --panel`, zig-out/bin/ryo-settings [page], and
+                                    # zig-out/bin/ryo-lock, for `ryo-cage --lock`
     zig build test                  # every window of it is used by a script and compared with what it must do
-    zig build test-settings         # only Settings
+    zig build test-settings         # only Settings; test-lock: only the lock screen
     zig build settings-shots -- DIR # a picture of every page of Settings, in four looks
 
 | File | What it does |
@@ -47,6 +48,17 @@ Settings is `settings.zig` (its window and all it hears) and the folder `setting
 | `bus.zig`, `talk.zig` | Bluetooth and the power mode; the test message and choosing a picture |
 | `screens.zig`, `pc.zig`, `one.zig` | what the displays can do; this PC; only one Settings at a time |
 | `scenes.zig`, `tests.zig` | a pretend Settings to draw and to play with |
+
+The lock screen is `lock.zig` (its surfaces and all it hears) and the folder `lock/`. It never sees whether a password is
+right: `ryo-password` of [ryo-cage](../../ryo-cage/parts/password) asks PAM, with the rules in `/etc/pam.d/ryo-lock`.
+
+| File | What it does |
+| --- | --- |
+| `state.zig` | resting, asked, tried, wrong, too many tries; the password, which is wiped after each try |
+| `view.zig`, `places.zig` | drawing it; where clock, date, person and field stand in the three layouts |
+| `sky.zig`, `behind.zig` | the slow light, or the chosen wallpaper with its shade; painted once, then only faded |
+| `minute.zig`, `fonts.zig` | when the clock changes next; the fonts |
+| `scenes.zig`, `tests.zig` | a pretend lock screen to draw and to play with |
 
 What it asks others: while the internet window is open, your DNS server or 1.1.1.1 gets one ping a second. The speed test
 downloads from and uploads to speed.cloudflare.com, only after a click.

@@ -132,7 +132,7 @@ test "the pointer is white or black, at once and at every size of the screen" {
     const v = &d.server;
     const middle = struct {
         fn of(s: *@import("server.zig").Server) !u32 {
-            const i = try s.cursors.get(s.gpa, .arrow);
+            const i = try s.cursors.get(s.gpa, .arrow, 0);
             const x: usize = @intCast(i.tip[0] + 1);
             return i.pixels[(@as(usize, @intCast(i.tip[1])) + 6) * i.width + x];
         }

@@ -1,46 +1,25 @@
-//! Flick, our mouse pointer: the arrow, the hand and the other pictures. Drawn by us at the size the
-//! screen needs, so they are sharp at every scale; or an app's own picture. `flick.zig` writes the same
-//! pictures as a cursor theme.
+//! Flick, our mouse pointer: the arrow, the hand and the other pictures. Painted by us at the size the
+//! screen needs, so they are sharp at every scale; or an app's own picture. The shapes are in
+//! `cursor_shapes.zig`, and `flick.zig` writes the same pictures as a cursor theme.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-
-/// Width and height of what is drawn, in units, and the room around it for its line and its shadow.
-const units = 24;
-const room = 3;
-/// The line around it.
-const line = 1.0;
-/// The shadow: so far down and half of that to the right, so far out, and how dark right under it.
-const fall = 1.2;
-const soft = 2.4;
-const shade = 0.36;
-
-/// Its body, and the line around it the other way round. With an ember the arrow's tail glows, and so does the middle of
-/// what pulls an edge.
-pub const Body = enum {
-    white,
-    black,
-    white_ember,
-    black_ember,
-
-    fn dark(b: Body) bool {
-        return b == .black or b == .black_ember;
-    }
-    fn ember(b: Body) bool {
-        return b == .white_ember or b == .black_ember;
-    }
-    /// The theme with the same pictures, for apps that draw the pointer themselves: the name of its folder.
-    pub fn theme(b: Body) [:0]const u8 {
-        return switch (b) {
-            .white => "Flick",
-            .black => "Flick-Black",
-            .white_ember => "Flick-Ember",
-            .black_ember => "Flick-Ember-Black",
-        };
-    }
-};
-
-pub const Kind = enum { arrow, hand, open_hand, fist, text, side_text, cross, cell, move, ew, ns, nesw, nwse, column, row, no, wait, up, zoom_in, zoom_out, menu, help, busy, link, copy, no_drop };
+const shapes = @import("cursor_shapes.zig");
+const units = shapes.units;
+const room = shapes.room;
+const line = shapes.line;
+const fall = shapes.fall;
+const soft = shapes.soft;
+const shade = shapes.shade;
+const Shape = shapes.Shape;
+const Part = shapes.Part;
+const Paint = shapes.Paint;
+const Point = shapes.Point;
+pub const Body = shapes.Body;
+pub const Kind = shapes.Kind;
+pub const steps = shapes.steps;
+pub const turn_steps = shapes.turn_steps;
+pub const turn_millis = shapes.turn_millis;
 
 /// The picture for a shape's number in `wp_cursor_shape_v1`.
 pub fn kindOf(shape: u32) ?Kind {
@@ -74,201 +53,6 @@ pub fn kindOf(shape: u32) ?Kind {
     };
 }
 
-/// A pointer's colours. Body and line change places in the black theme; the others say what it means and stay: red no,
-/// green more, blue to know, orange now. Orange, blue and green are Glow's (`look.zig`), red is that of the apps.
-const Paint = enum {
-    body,
-    line,
-    white,
-    red,
-    green,
-    blue,
-    orange,
-    glass,
-
-    fn rgb(p: Paint, body: Body) [3]f64 {
-        const hex: u24 = switch (p) {
-            .body => if (body.dark()) 0 else 0xffffff,
-            .line => if (body.dark()) 0xffffff else 0,
-            .white => 0xffffff,
-            .red => 0xe3263c,
-            .green => 0x0a9a6e,
-            .blue => 0x384bff,
-            .orange => 0xff541e,
-            .glass => 0xdfe4ff,
-        };
-        return .{ @floatFromInt(hex >> 16), @floatFromInt(hex >> 8 & 0xff), @floatFromInt(hex & 0xff) };
-    }
-};
-
-const Point = [2]f64;
-
-const Part = union(enum) {
-    /// A line with round ends.
-    line: struct { a: Point, b: Point, r: f64 },
-    corners: []const Point,
-    ring: struct { at: Point, r: f64, r_line: f64 },
-    dot: struct { at: Point, r: f64 },
-};
-
-/// Something on top of the body, such as the dark line between two fingers. The body's edge cuts it off.
-const Over = struct { Part, Paint };
-
-const Shape = struct {
-    parts: []const Part,
-    /// The later ones lie over the earlier ones.
-    over: []const Over = &.{},
-    /// Only with an ember: a part of the body that glows.
-    ember: ?Part = null,
-    /// The point that clicks.
-    tip: Point = .{ 12, 12 },
-    /// Where its upright side is, if it has one that matters.
-    side: ?f64 = null,
-    /// Turned around the middle, in eighths of a circle.
-    turn: f64 = 0,
-};
-
-const both_ways = [_]Part{
-    .{ .line = .{ .a = .{ 6, 12 }, .b = .{ 18, 12 }, .r = 1 } },
-    .{ .corners = &.{ .{ 2.5, 12 }, .{ 7, 7.8 }, .{ 7, 16.2 } } },
-    .{ .corners = &.{ .{ 21.5, 12 }, .{ 17, 7.8 }, .{ 17, 16.2 } } },
-};
-
-const pull: Shape = .{ .parts = &both_ways, .ember = .{ .dot = .{ .at = .{ 12, 12 }, .r = 2.2 } } };
-
-/// What parts two things that are beside each other, and the ways it can go.
-const bar = [_]Part{.{ .corners = &.{ .{ 11, 4 }, .{ 13, 4 }, .{ 13, 20 }, .{ 11, 20 } } }};
-const divider: Shape = .{ .side = 11, .parts = &(both_ways ++ bar), .over = &.{.{ bar[0], .orange }} };
-
-// All in the middle of a pixel, so that it is sharp at scale 1.
-const ibeam: Shape = .{ .side = 12, .parts = &.{
-    .{ .line = .{ .a = .{ 12.5, 4.5 }, .b = .{ 12.5, 19.5 }, .r = 0.5 } },
-    .{ .line = .{ .a = .{ 10.5, 4.5 }, .b = .{ 14.5, 4.5 }, .r = 0.5 } },
-    .{ .line = .{ .a = .{ 10.5, 19.5 }, .b = .{ 14.5, 19.5 }, .r = 0.5 } },
-} };
-
-fn turned(shape: Shape, eighths: f64) Shape {
-    var s = shape;
-    s.turn = eighths;
-    return s;
-}
-
-/// The arrow, with a small sign beside it.
-fn arrow(comptime sign: []const Part, comptime over: []const Over) Shape {
-    const tail: Part = .{ .corners = &.{ .{ 5.75, 13.9 }, .{ 8.3, 19.7 }, .{ 10.9, 18.55 }, .{ 8.4, 12.9 } } };
-    return .{ .tip = .{ 2, 2 }, .side = 2, .over = over, .ember = tail, .parts = &[_]Part{
-        .{ .corners = &.{ .{ 2, 2 }, .{ 2, 17.4 }, .{ 5.75, 13.9 }, .{ 8.3, 19.7 }, .{ 10.9, 18.55 }, .{ 8.4, 12.9 }, .{ 13.6, 12.9 } } },
-    } ++ sign };
-}
-
-/// The sign is a disc in this colour with white lines in it.
-fn disc(comptime paint: Paint, comptime lines: []const [2]Point) Shape {
-    const round: Part = .{ .dot = .{ .at = .{ 17.5, 17.5 }, .r = 4.5 } };
-    return arrow(&.{round}, &[_]Over{.{ round, paint }} ++ strokes(0.5, .white, lines));
-}
-
-fn strokes(comptime r: f64, comptime paint: Paint, comptime lines: []const [2]Point) []const Over {
-    var all: []const Over = &.{};
-    for (lines) |l| all = all ++ [_]Over{.{ .{ .line = .{ .a = l[0], .b = l[1], .r = r } }, paint }};
-    return all;
-}
-
-/// A round "no" sign, red on white.
-fn no(comptime at: Point, comptime r: f64, comptime r_line: f64) []const Over {
-    const far = (r - r_line) * 0.7071;
-    return &.{
-        .{ .{ .dot = .{ .at = at, .r = r + 1 } }, .white },
-        .{ .{ .ring = .{ .at = at, .r = r - r_line, .r_line = r_line } }, .red },
-        .{ .{ .line = .{ .a = .{ at[0] - far, at[1] - far }, .b = .{ at[0] + far, at[1] + far }, .r = r_line } }, .red },
-    };
-}
-
-/// A magnifying glass: a rim with pale glass in it, and a handle. It clicks in the middle of the glass.
-fn glass(comptime lines: []const [2]Point) Shape {
-    const at: Point = .{ 9.5, 9.5 };
-    return .{ .tip = at, .side = 9, .parts = &.{
-        .{ .dot = .{ .at = at, .r = 7 } },
-        .{ .line = .{ .a = .{ 14.4, 14.4 }, .b = .{ 19.8, 19.8 }, .r = 1.5 } },
-    }, .over = &[_]Over{
-        .{ .{ .dot = .{ .at = at, .r = 5.5 } }, .line },
-        .{ .{ .dot = .{ .at = at, .r = 4.6 } }, .glass },
-    } ++ strokes(0.5, .blue, lines) };
-}
-
-fn shapeOf(kind: Kind) Shape {
-    return switch (kind) {
-        .arrow => comptime arrow(&.{}, &.{}),
-        .copy => comptime disc(.green, &.{ .{ .{ 15.5, 17.5 }, .{ 19.5, 17.5 } }, .{ .{ 17.5, 15.5 }, .{ 17.5, 19.5 } } }),
-        .link => comptime disc(.blue, &.{ .{ .{ 15.7, 19.3 }, .{ 19, 16 } }, .{ .{ 16.4, 15.5 }, .{ 19.5, 15.5 } }, .{ .{ 19.5, 15.5 }, .{ 19.5, 18.6 } } }),
-        .help => comptime disc(.blue, &.{
-            .{ .{ 15.9, 15.9 }, .{ 16.6, 14.9 } }, .{ .{ 16.6, 14.9 }, .{ 18.4, 14.9 } }, .{ .{ 18.4, 14.9 }, .{ 19, 16 } },
-            .{ .{ 19, 16 }, .{ 17.5, 17.4 } },     .{ .{ 17.5, 17.4 }, .{ 17.5, 18 } },   .{ .{ 17.5, 20 }, .{ 17.5, 20 } },
-        }),
-        .busy => comptime disc(.orange, &.{ .{ .{ 17.5, 14.7 }, .{ 17.5, 17.5 } }, .{ .{ 17.5, 17.5 }, .{ 19.5, 18.6 } } }),
-        .no_drop => comptime arrow(&.{.{ .dot = .{ .at = .{ 17.5, 17.5 }, .r = 4.5 } }}, no(.{ 17.5, 17.5 }, 4.5, 0.8)),
-        .menu => comptime arrow(
-            &.{.{ .corners = &.{ .{ 14, 13 }, .{ 22, 13 }, .{ 22, 22 }, .{ 14, 22 } } }},
-            strokes(0.5, .orange, &.{.{ .{ 16, 15.5 }, .{ 20, 15.5 } }}) ++ strokes(0.5, .line, &.{ .{ .{ 16, 17.5 }, .{ 20, 17.5 } }, .{ .{ 16, 19.5 }, .{ 20, 19.5 } } }),
-        ),
-        .no => comptime .{ .tip = .{ 12.5, 12.5 }, .parts = &.{.{ .dot = .{ .at = .{ 12.5, 12.5 }, .r = 8 } }}, .over = no(.{ 12.5, 12.5 }, 8, 1.3) },
-        .wait => comptime .{ .tip = .{ 12.5, 12.5 }, .side = 12, .parts = &.{.{ .dot = .{ .at = .{ 12.5, 12.5 }, .r = 7.5 } }}, .over = &[_]Over{
-            .{ .{ .dot = .{ .at = .{ 12.5, 12.5 }, .r = 9 } }, .orange },
-        } ++ strokes(0.6, .white, &.{ .{ .{ 12.5, 7.5 }, .{ 12.5, 12.5 } }, .{ .{ 12.5, 12.5 }, .{ 15.9, 14.5 } } }) },
-        .zoom_in => comptime glass(&.{ .{ .{ 7.5, 9.5 }, .{ 11.5, 9.5 } }, .{ .{ 9.5, 7.5 }, .{ 9.5, 11.5 } } }),
-        .zoom_out => comptime glass(&.{.{ .{ 7.5, 9.5 }, .{ 11.5, 9.5 } }}),
-        .up => .{ .tip = .{ 12, 2 }, .side = 11, .parts = &.{
-            .{ .corners = &.{ .{ 12, 2 }, .{ 6.5, 9 }, .{ 11, 9 }, .{ 11, 21 }, .{ 13, 21 }, .{ 13, 9 }, .{ 17.5, 9 } } },
-        } },
-        .cell => .{ .side = 10, .parts = &.{
-            .{ .corners = &.{ .{ 10, 5 }, .{ 14, 5 }, .{ 14, 10 }, .{ 19, 10 }, .{ 19, 14 }, .{ 14, 14 }, .{ 14, 19 }, .{ 10, 19 }, .{ 10, 14 }, .{ 5, 14 }, .{ 5, 10 }, .{ 10, 10 } } },
-        } },
-        .column => divider,
-        .row => comptime turned(divider, 2),
-        .hand => comptime .{ .tip = .{ 9.4, 2.4 }, .parts = &.{
-            .{ .line = .{ .a = .{ 9.4, 4 }, .b = .{ 9.4, 15 }, .r = 1.6 } },
-            .{ .line = .{ .a = .{ 12.5, 10 }, .b = .{ 12.5, 15 }, .r = 1.6 } },
-            .{ .line = .{ .a = .{ 15.4, 10.7 }, .b = .{ 15.4, 15 }, .r = 1.5 } },
-            .{ .line = .{ .a = .{ 18.1, 11.8 }, .b = .{ 18.1, 15.5 }, .r = 1.4 } },
-            .{ .line = .{ .a = .{ 5.6, 12.6 }, .b = .{ 9.6, 17.4 }, .r = 1.5 } },
-            .{ .line = .{ .a = .{ 11.6, 17.4 }, .b = .{ 15.8, 17.4 }, .r = 3.7 } },
-        }, .over = strokes(0.4, .line, &.{ .{ .{ 11, 11 }, .{ 11, 14.6 } }, .{ .{ 14, 11.8 }, .{ 14, 14.6 } }, .{ .{ 16.8, 12.8 }, .{ 16.8, 14.8 } } }) },
-        .open_hand => comptime .{ .parts = &.{
-            .{ .line = .{ .a = .{ 8.4, 5.6 }, .b = .{ 9, 14 }, .r = 1.5 } },
-            .{ .line = .{ .a = .{ 11.6, 4 }, .b = .{ 11.7, 14 }, .r = 1.5 } },
-            .{ .line = .{ .a = .{ 14.8, 4.8 }, .b = .{ 14.5, 14 }, .r = 1.5 } },
-            .{ .line = .{ .a = .{ 18, 7.4 }, .b = .{ 17.2, 15 }, .r = 1.4 } },
-            .{ .line = .{ .a = .{ 4.8, 12.4 }, .b = .{ 9.4, 17 }, .r = 1.5 } },
-            .{ .line = .{ .a = .{ 11.6, 16.8 }, .b = .{ 15, 16.8 }, .r = 3.9 } },
-        }, .over = strokes(0.4, .line, &.{ .{ .{ 10.1, 8 }, .{ 10.3, 13 } }, .{ .{ 13.2, 7.4 }, .{ 13.1, 13 } }, .{ .{ 16.2, 9 }, .{ 15.9, 13.4 } } }) },
-        .fist => comptime .{ .parts = &.{
-            .{ .line = .{ .a = .{ 8.6, 10 }, .b = .{ 9, 14 }, .r = 1.6 } },
-            .{ .line = .{ .a = .{ 11.6, 9.2 }, .b = .{ 11.7, 14 }, .r = 1.6 } },
-            .{ .line = .{ .a = .{ 14.7, 9.5 }, .b = .{ 14.5, 14 }, .r = 1.6 } },
-            .{ .line = .{ .a = .{ 17.5, 10.6 }, .b = .{ 17.2, 15 }, .r = 1.5 } },
-            .{ .line = .{ .a = .{ 6.6, 13.6 }, .b = .{ 9.4, 17 }, .r = 1.6 } },
-            .{ .line = .{ .a = .{ 11.6, 16.8 }, .b = .{ 15, 16.8 }, .r = 3.9 } },
-        }, .over = strokes(0.4, .line, &.{ .{ .{ 10.1, 10.2 }, .{ 10.2, 12.4 } }, .{ .{ 13.2, 9.8 }, .{ 13.1, 12.4 } }, .{ .{ 16.1, 10.6 }, .{ 16, 12.6 } } }) },
-        .text => ibeam,
-        .side_text => comptime turned(ibeam, 2),
-        .cross => .{ .parts = &.{
-            .{ .line = .{ .a = .{ 12.5, 4 }, .b = .{ 12.5, 21 }, .r = 0.6 } },
-            .{ .line = .{ .a = .{ 4, 12.5 }, .b = .{ 21, 12.5 }, .r = 0.6 } },
-        } },
-        .move => .{ .parts = &.{
-            .{ .line = .{ .a = .{ 5, 12 }, .b = .{ 19, 12 }, .r = 1 } },
-            .{ .line = .{ .a = .{ 12, 5 }, .b = .{ 12, 19 }, .r = 1 } },
-            .{ .corners = &.{ .{ 2, 12 }, .{ 5.8, 8.8 }, .{ 5.8, 15.2 } } },
-            .{ .corners = &.{ .{ 22, 12 }, .{ 18.2, 8.8 }, .{ 18.2, 15.2 } } },
-            .{ .corners = &.{ .{ 12, 2 }, .{ 8.8, 5.8 }, .{ 15.2, 5.8 } } },
-            .{ .corners = &.{ .{ 12, 22 }, .{ 8.8, 18.2 }, .{ 15.2, 18.2 } } },
-        } },
-        .ew => pull,
-        .ns => comptime turned(pull, 2),
-        .nesw => comptime turned(pull, 1),
-        .nwse => comptime turned(pull, -1),
-    };
-}
-
 /// BGRA pixels, colours multiplied by alpha.
 pub const Image = struct {
     pixels: []u32,
@@ -277,10 +61,9 @@ pub const Image = struct {
     /// The pixel that clicks.
     tip: [2]i32,
 
-    /// `scale` in 120ths.
-    pub fn draw(gpa: Allocator, kind: Kind, body: Body, scale: u32) Allocator.Error!Image {
-        const shape = shapeOf(kind);
-        const ember = if (body.ember()) shape.ember else null;
+    /// `scale` in 120ths. `step` is less than `steps(kind)`.
+    pub fn draw(gpa: Allocator, kind: Kind, step: u32, body: Body, scale: u32) Allocator.Error!Image {
+        const shape = shapes.shapeOf(kind, step);
         const size = ((units + 2 * room) * scale + 119) / 120;
         const pixels = try gpa.alloc(u32, size * size);
         const per: f64 = @as(f64, @floatFromInt(scale)) / 120;
@@ -290,19 +73,23 @@ pub const Image = struct {
         // The line is whole pixels thick, and an upright side lies between two of them: so both are sharp.
         const thick = @max(1, @round(line * per)) / per;
         const aside = if (shape.side) |x| @round((room + x) * per) / per - x else room;
-        const looks = 8;
         for (pixels, 0..) |*pixel, i| {
             var seen: u32 = 0;
             var sum: [3]f64 = @splat(0);
+            // One look is enough where all of a pixel has one colour, and that is nearly everywhere.
+            const middle_x = (@as(f64, @floatFromInt(i % size)) + 0.5) / per - aside - 12;
+            const middle_y = (@as(f64, @floatFromInt(i / size)) + 0.5) / per - aside - 12;
+            const edge = toChange(shape, .{ middle_x * cos - middle_y * sin + 12, middle_x * sin + middle_y * cos + 12 }, thick);
+            const looks: u32 = if (edge * per > @sqrt(0.5)) 1 else 8;
             for (0..looks * looks) |k| {
-                const x = (@as(f64, @floatFromInt(i % size)) + (@as(f64, @floatFromInt(k % looks)) + 0.5) / looks) / per - aside - 12;
-                const y = (@as(f64, @floatFromInt(i / size)) + (@as(f64, @floatFromInt(k / looks)) + 0.5) / looks) / per - aside - 12;
-                const paint = look(shape, ember, .{ x * cos - y * sin + 12, x * sin + y * cos + 12 }, thick) orelse continue;
+                const x = (@as(f64, @floatFromInt(i % size)) + (@as(f64, @floatFromInt(k % looks)) + 0.5) / @as(f64, @floatFromInt(looks))) / per - aside - 12;
+                const y = (@as(f64, @floatFromInt(i / size)) + (@as(f64, @floatFromInt(k / looks)) + 0.5) / @as(f64, @floatFromInt(looks))) / per - aside - 12;
+                const paint = look(shape, .{ x * cos - y * sin + 12, x * sin + y * cos + 12 }, thick) orelse continue;
                 seen += 1;
-                for (&sum, paint.rgb(body)) |*to, c| to.* += c;
+                for (&sum, [_]u5{ 16, 8, 0 }) |*to, by| to.* += @floatFromInt(paint.hex(body) >> by & 0xff);
             }
-            const whole = looks * looks;
-            const alpha: f64 = @as(f64, @floatFromInt(seen)) / whole;
+            const whole: f64 = @floatFromInt(looks * looks);
+            const alpha = @as(f64, @floatFromInt(seen)) / whole;
             const x = (@as(f64, @floatFromInt(i % size)) + 0.5) / per - aside - fall / 2.0 - 12;
             const y = (@as(f64, @floatFromInt(i / size)) + 0.5) / per - aside - fall - 12;
             const away = @max(0, distance(shape.parts, .{ x * cos - y * sin + 12, x * sin + y * cos + 12 }) - thick);
@@ -344,10 +131,13 @@ pub const Image = struct {
 pub const Theme = struct {
     scale: u32,
     body: Body = .white,
-    images: std.EnumArray(Kind, ?Image) = .initFill(null),
+    /// Each kind's first picture, then the other ones of what turns.
+    images: [kinds + 2 * (turn_steps - 1)]?Image = @splat(null),
+
+    const kinds = std.enums.values(Kind).len;
 
     pub fn deinit(t: *Theme, gpa: Allocator) void {
-        for (&t.images.values) |*image| if (image.*) |*i| i.deinit(gpa);
+        for (&t.images) |*image| if (image.*) |*i| i.deinit(gpa);
     }
 
     pub fn become(t: *Theme, gpa: Allocator, scale: u32, body: Body) void {
@@ -355,23 +145,33 @@ pub const Theme = struct {
         t.* = .{ .scale = scale, .body = body };
     }
 
-    pub fn get(t: *Theme, gpa: Allocator, kind: Kind) Allocator.Error!*const Image {
-        const at = t.images.getPtr(kind);
-        if (at.* == null) at.* = try .draw(gpa, kind, t.body, t.scale);
+    pub fn get(t: *Theme, gpa: Allocator, kind: Kind, step: u32) Allocator.Error!*const Image {
+        const more: u32 = if (kind == .wait) turn_steps - 1 else 0;
+        const at = &t.images[if (step == 0) @backingInt(kind) else kinds + more + step - 1];
+        if (at.* == null) at.* = try .draw(gpa, kind, step, t.body, t.scale);
         return &at.*.?;
     }
 };
 
 /// The colour at a place, or null beside the picture.
-fn look(shape: Shape, ember: ?Part, at: Point, thick: f64) ?Paint {
-    const glows = if (ember) |e| distance(&.{e}, at) else std.math.inf(f64);
-    const least = @min(distance(shape.parts, at), glows);
+fn look(shape: Shape, at: Point, thick: f64) ?Paint {
+    const least = distance(shape.parts, at);
     if (least > 0) return if (least <= thick) .line else null;
-    var paint: Paint = if (glows <= 0) .orange else .body;
+    var paint: Paint = .body;
     for (shape.over) |over| if (distance(&.{over[0]}, at) <= 0) {
         paint = over[1];
     };
     return paint;
+}
+
+/// How far it is to the next place with another colour, at least.
+fn toChange(shape: Shape, at: Point, thick: f64) f64 {
+    const body = distance(shape.parts, at);
+    var least = @min(@abs(body), @abs(body - thick));
+    if (body <= least) for (shape.over) |over| {
+        least = @min(least, @abs(distance(&.{over[0]}, at)));
+    };
+    return least;
 }
 
 /// How far a place is from the picture; in it, less than 0.
@@ -385,6 +185,14 @@ fn distance(parts: []const Part, at: Point) f64 {
         },
         .ring => |r| least = @min(least, @abs(std.math.hypot(at[0] - r.at[0], at[1] - r.at[1]) - r.r) - r.r_line),
         .dot => |d| least = @min(least, std.math.hypot(at[0] - d.at[0], at[1] - d.at[1]) - d.r),
+        .arc => |a| {
+            // Turned so that its middle is on the first axis; the other half is a mirror of this one.
+            const x = (at[0] - a.at[0]) * a.to[0] + (at[1] - a.at[1]) * a.to[1];
+            const y = @abs((at[1] - a.at[1]) * a.to[0] - (at[0] - a.at[0]) * a.to[1]);
+            const far = std.math.hypot(x, y);
+            const away = if (x >= far * a.half[0]) @abs(far - a.r) else std.math.hypot(x - a.r * a.half[0], y - a.r * a.half[1]);
+            least = @min(least, away - a.r_line);
+        },
     };
     return least;
 }
@@ -423,8 +231,8 @@ test "every picture is seen, clear at its edge, and clicks inside itself" {
     for ([_]u32{ 120, 150, 240 }) |scale| {
         var theme: Theme = .{ .scale = scale };
         defer theme.deinit(gpa);
-        for (std.enums.values(Kind)) |kind| {
-            const c = try theme.get(gpa, kind);
+        for (std.enums.values(Kind)) |kind| for (0..steps(kind)) |step| {
+            const c = try theme.get(gpa, kind, @intCast(step));
             var whole: usize = 0;
             for (c.pixels) |pixel| whole += @intFromBool(pixel >> 24 == 0xff);
             try std.testing.expect(whole > 16);
@@ -432,8 +240,8 @@ test "every picture is seen, clear at its edge, and clicks inside itself" {
                 for ([_]usize{ i * c.width + c.width - 1, (c.width - 1) * c.width + i }) |at| try std.testing.expectEqual(@as(u32, 0), c.pixels[at]);
             }
             try std.testing.expect(c.tip[0] > 0 and c.tip[0] < c.width and c.tip[1] > 0 and c.tip[1] < c.height);
-        }
-        const plain = try theme.get(gpa, .arrow);
+        };
+        const plain = try theme.get(gpa, .arrow, 0);
         const px = plain.pixels;
         const row = (room + 9) * scale / 120 * plain.width;
         try std.testing.expectEqual(@as(u32, 0xffffffff), px[row + (room + 4) * scale / 120]);
@@ -446,8 +254,8 @@ test "every picture is seen, clear at its edge, and clicks inside itself" {
     }
     try std.testing.expect(kindOf(0) == null and kindOf(37) == null and kindOf(4) == .hand);
     // What a colour says doesn't depend on the arrow's own.
-    for (std.enums.values(Body)) |body| for ([_]struct { Kind, u32 }{ .{ .no, 0xffe3263c }, .{ .no_drop, 0xffe3263c }, .{ .copy, 0xff0a9a6e }, .{ .help, 0xff384bff }, .{ .wait, 0xffff541e } }) |want| {
-        var c: Image = try .draw(gpa, want[0], body, 240);
+    for (std.enums.values(Body)) |body| for ([_]struct { Kind, u32 }{ .{ .no, 0xffbc484d }, .{ .no_drop, 0xffbc484d }, .{ .copy, 0xff338265 }, .{ .help, 0xff586abd }, .{ .wait, 0xffd87246 }, .{ .ew, 0xffd87246 } }) |want| {
+        var c: Image = try .draw(gpa, want[0], 0, body, 240);
         defer c.deinit(gpa);
         var n: usize = 0;
         for (c.pixels) |pixel| n += @intFromBool(pixel == want[1]);
@@ -460,9 +268,31 @@ test "every picture is seen, clear at its edge, and clicks inside itself" {
         const most: u32 = switch (kind) {
             .ew, .ns, .nesw, .nwse, .move => 3,
             .help => 2,
-            .up => 0, // the protocol doesn't know it
+            .up, .down, .left, .right, .center, .right_arrow, .picker, .pencil, .pen, .skull => 0, // the protocol doesn't know them
             else => 1,
         };
         try std.testing.expectEqual(most, used.get(kind));
+    }
+}
+
+test "what turns has another picture at every step, and the last leads back to the first" {
+    const gpa = std.testing.allocator;
+    for ([_]Kind{ .wait, .busy }) |kind| {
+        var theme: Theme = .{ .scale = 240 };
+        defer theme.deinit(gpa);
+        var changes: [turn_steps]usize = @splat(0);
+        for (&changes, 0..) |*n, step| {
+            const one = try theme.get(gpa, kind, @intCast(step));
+            const next = try theme.get(gpa, kind, @intCast((step + 1) % turn_steps));
+            // Only what is in the disc moves; the disc and the arrow stand still.
+            try std.testing.expectEqual(one.tip, next.tip);
+            for (one.pixels, next.pixels) |a, b| {
+                n.* += @intFromBool(a != b);
+                try std.testing.expectEqual(a >> 24, b >> 24);
+            }
+        }
+        // Each step is about as wide as the others, also the one back.
+        const least = std.mem.min(usize, &changes);
+        try std.testing.expect(least > 40 and std.mem.max(usize, &changes) < least + least / 3);
     }
 }

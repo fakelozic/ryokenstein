@@ -172,8 +172,6 @@ pub const Notes = struct {
     /// The deck the mouse is over, and the one whose field has the keys.
     over: ?u8 = null,
     typing: ?u8 = null,
-    /// Something came since the list was open.
-    dot: bool = false,
     groups: std.ArrayList(Group) = .empty,
     hushes: std.ArrayList(Hush) = .empty,
     /// The apps that ever sent one.
@@ -211,6 +209,14 @@ pub const Notes = struct {
         for (s.all.items) |n| if (n.id == id) return n;
         return null;
     }
+
+    /// Something is in the list. The bell says so until it is empty, not only until somebody looked: what one
+    /// wants to read later isn't forgotten. What is only for the moment was never in it.
+    pub fn any(s: *const Notes) bool {
+        for (s.all.items) |n| if (!n.transient) return true;
+        return false;
+    }
+
     pub fn newId(s: *Notes) u32 {
         while (true) {
             const id = s.next;
@@ -312,8 +318,6 @@ pub const Notes = struct {
         while (s.all.items.len > most) s.remove(app, s.surplus(), .expired);
         // A new one is soon on the disk: if we end by accident, it is there again. How far a copy is can wait.
         s.saveIn(app.time, if (again and !n.transient) file.soon else file.rest);
-        // What is only for the moment isn't in the list afterwards.
-        if (app.open != .bell and again and !n.transient) s.dot = true;
 
         if (was) |i| {
             if (again) s.shift(app, s.placeOf(i));
@@ -545,7 +549,6 @@ pub const Notes = struct {
             d.len -= 1;
             if (d.len == 0) s.leave(app, k, .expired) else s.shift(app, s.placeOf(k));
         }
-        if (s.all.items.len == 0) s.dot = false;
         s.save(app.time);
         app.stir();
     }
@@ -623,7 +626,6 @@ pub const Notes = struct {
 
     pub fn opened(s: *Notes, app: *App) void {
         s.leaveAll(app);
-        s.dot = false;
         s.scroll = .{};
         s.groups.clearRetainingCapacity();
         s.save(app.time);

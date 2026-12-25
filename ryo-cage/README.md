@@ -119,7 +119,8 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `x11_share.zig` | copy and paste between older apps and all others |
 | `share.zig` | copy and paste, and the panel's line to the clipboard |
 | `capture.zig` | pictures of the screen: freezing it, choosing, and handing the picture to the panel |
-| `cursor.zig` | Flick, our mouse pointer: the arrow, the hand and the other pictures |
+| `cursor.zig` | Flick, our mouse pointer, painted at the size the screen needs |
+| `cursor_shapes.zig` | its pictures: the arrow, the hand and the others, as plain shapes |
 | `flick.zig` | writes them as a cursor theme, for apps that draw the pointer themselves |
 | `timing.zig` | how long each picture took and when it was seen |
 | `server.zig` | holds it all together; never waits, never asks for the time |
@@ -249,10 +250,13 @@ Once it is open, the desktop is there at once, and the lock's last picture fades
 each other and change how much of each is seen (`wp_alpha_modifier_v1`, for every app): a light can breathe without being
 painted again.
 
+`ryo-password` is what a lock screen asks whether a password is right, and nothing else: [`parts/password`](parts/password). It
+reads one password, asks PAM, and answers with a word. A fault in PAM can't take the lock screen with it.
+
 ## Not there yet
 
 - One monitor, chosen at the start. Plugging and unplugging isn't followed yet.
-- A lock screen, and a login screen. After sleep the desktop is simply there again.
+- A login screen.
 - Sleep that is written to the disk (hibernation).
 - If the panel starts anew, it no longer knows which apps wanted the screen to stay on.
 - Recording the screen or sharing it in a call, and screenshots by other apps: only RyOS's own way works.

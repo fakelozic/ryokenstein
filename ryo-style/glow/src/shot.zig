@@ -377,7 +377,7 @@ test "a picture is copied, saved and told of" {
         const n = app.notes.all.items[0];
         try t.expectEqualStrings("Screenshot taken", n.title.text);
         try t.expectEqualStrings("Copied and saved in Pictures.", n.body.text);
-        try t.expect(n.picture != null and app.notes.shown == 1 and !app.notes.dot);
+        try t.expect(n.picture != null and app.notes.shown == 1 and !app.notes.any());
         // What is saved is what is copied, and what was sent.
         const saved = try private_file.readAlloc(t.allocator, n.file, 1 << 20, null);
         defer t.allocator.free(saved);
@@ -432,7 +432,7 @@ test "a folder nobody can write to, a picture that is too short, and one that is
     try t.expectEqualStrings("Screenshot not saved", n.title.text);
     try t.expectEqualStrings("The Screenshots folder can't be written to. It's copied, so you can still paste it.", n.body.text);
     // This one stays in the list.
-    try t.expect(!n.transient and app.notes.dot and app.clip.offered != null and n.file.len == 0);
+    try t.expect(!n.transient and app.notes.any() and app.clip.offered != null and n.file.len == 0);
     var short = try sent(20, 20, false);
     short.height = 2000;
     app.shots.take(app, short);
