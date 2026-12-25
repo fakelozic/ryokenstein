@@ -39,6 +39,8 @@ pub const Prefs = struct {
     pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" },
     /// Null: the first twelve of `pins`.
     favourites: ?[]const []const u8 = null,
+    /// Those that lie together among the favourites. There a folder stands by its id.
+    folders: []const Folder = &.{},
     notify: Notify = .{},
     /// Which background apps stay on the panel, the rest waits behind the arrow.
     tray: struct { keep: []const []const u8 = &.{} } = .{},
@@ -67,6 +69,8 @@ pub const Prefs = struct {
     /// Tried out for a moment: it counts more than the one with its name in `displays`.
     trial: ?Display = null,
     clip: Clip = .{},
+
+    pub const Folder = struct { id: []const u8, name: []const u8, apps: []const []const u8 };
 
     pub const Wall = struct {
         /// One of ours (walls.zig), or of the person's own: "own:" and the file's name.
@@ -385,6 +389,23 @@ pub const Store = struct {
 };
 
 pub const same = entries.same;
+
+/// The same once more, all of it in `a`.
+pub fn copy(T: type, a: std.mem.Allocator, v: T) !T {
+    switch (@typeInfo(T)) {
+        .pointer => |p| {
+            const out = try a.alloc(p.child, v.len);
+            for (out, v) |*o, i| o.* = try copy(p.child, a, i);
+            return out;
+        },
+        .@"struct" => |s| {
+            var out = v;
+            inline for (s.field_names) |f| @field(out, f) = try copy(@FieldType(T, f), a, @field(v, f));
+            return out;
+        },
+        else => return v,
+    }
+}
 
 fn parse(a: std.mem.Allocator, text: []const u8) ?Prefs {
     const source = a.dupeSentinel(u8, text, 0) catch return null;

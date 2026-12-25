@@ -41,3 +41,48 @@ test "a kind of app brings its everyday words" {
     try std.testing.expectEqualStrings(" files folders explorer", try of(arena.allocator(), "Qt;KDE;System;FileTools;FileManager;"));
     try std.testing.expectEqualStrings("", try of(arena.allocator(), "Qt;Utility"));
 }
+
+/// A few large groups, for a folder of apps for example.
+pub const Kind = enum {
+    games,
+    chat,
+    internet,
+    media,
+    graphics,
+    office,
+    development,
+    tools,
+    other,
+
+    /// The most telling one: a chat app is one of the internet too.
+    pub fn of(categories: []const u8) Kind {
+        const words = [_]struct { []const u8, Kind }{
+            .{ "Game", .games },
+            .{ "InstantMessaging", .chat },
+            .{ "Chat", .chat },
+            .{ "Development", .development },
+            .{ "AudioVideo", .media },
+            .{ "Audio", .media },
+            .{ "Video", .media },
+            .{ "Graphics", .graphics },
+            .{ "Office", .office },
+            .{ "Network", .internet },
+            .{ "Settings", .tools },
+            .{ "System", .tools },
+            .{ "Utility", .tools },
+        };
+        for (words) |w| {
+            var has = std.mem.tokenizeAny(u8, categories, "; ");
+            while (has.next()) |q| if (std.mem.eql(u8, q, w[0])) return w[1];
+        }
+        return .other;
+    }
+};
+
+test "an app belongs to the group that tells most" {
+    const t = std.testing;
+    try t.expectEqual(.chat, Kind.of("Network;InstantMessaging;"));
+    try t.expectEqual(.internet, Kind.of("GTK;Network;WebBrowser"));
+    try t.expectEqual(.tools, Kind.of("Qt;KDE;Utility;"));
+    try t.expectEqual(.other, Kind.of("Gamer;X-Video"));
+}

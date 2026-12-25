@@ -7,6 +7,7 @@ const spawn = zui.os.spawn;
 const linux = std.os.linux;
 pub const who = @import("who.zig");
 const kinds = @import("kinds.zig");
+pub const Kind = kinds.Kind;
 
 fn read(a: std.mem.Allocator, path: [*:0]const u8, most: usize) ?[]u8 {
     return zui.os.private_file.readAlloc(a, path, most, null) catch null;
@@ -31,6 +32,8 @@ pub const App = struct {
     flatpak: bool,
     /// It is a terminal itself.
     emulator: bool = false,
+    /// Which of a few large groups it belongs to.
+    kind: Kind = .other,
 };
 
 pub const Apps = struct {
@@ -187,6 +190,7 @@ fn parse(a: std.mem.Allocator, id: []const u8, file: []const u8, text: []const u
         .terminal = yes(text, "Terminal"),
         .flatpak = entry(text, "X-Flatpak") != null,
         .emulator = std.mem.find(u8, entry(text, "Categories") orelse "", "TerminalEmulator") != null,
+        .kind = .of(entry(text, "Categories") orelse ""),
     };
 }
 

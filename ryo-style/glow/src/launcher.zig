@@ -7,6 +7,8 @@ const zui = @import("zui");
 const kit = @import("kit.zig");
 const look = @import("look.zig");
 const hold = @import("hold.zig");
+const folders = @import("folders.zig");
+const fold_mod = @import("fold.zig");
 const deeds = @import("deeds.zig");
 const app_mod = @import("app.zig");
 const apps_mod = @import("apps");
@@ -29,8 +31,20 @@ const label = 33;
 const line_high = 4 + 36 + 6;
 const empty = "Open All apps and drag one here to have it at hand.";
 
+/// From one row of favourites to the next, also in a folder.
+pub fn stepOf(app: *const App) f32 {
+    return Lay.large(app).high;
+}
+/// How apps lie in an open folder.
+pub fn layOf(app: *const App, cols: usize) Lay {
+    var l: Lay = .large(app);
+    l.cols = cols;
+    if (l.how == .cell) l.gap = 10;
+    return l;
+}
+
 /// How apps lie in one of its lists.
-const Lay = struct {
+pub const Lay = struct {
     cols: usize,
     /// From one row to the next.
     high: f32,
@@ -50,16 +64,25 @@ const Lay = struct {
         const w = (g.w - 2 * @as(f32, @floatFromInt(l.cols - 1))) / @as(f32, @floatFromInt(l.cols));
         return .{ .x = g.x + @as(f32, @floatFromInt(k % l.cols)) * (w + 2), .y = g.y + @as(f32, @floatFromInt(k / l.cols)) * l.high, .w = w, .h = l.high - l.gap };
     }
-    fn rows(l: Lay, n: usize) f32 {
+    pub fn rows(l: Lay, n: usize) f32 {
         return @as(f32, @floatFromInt(std.math.divCeil(usize, n, l.cols) catch 0)) * l.high;
     }
 };
 
 /// A place in one of the grids that apps slide to.
-const Spot = struct { id: u64, x: Track = .{}, y: Track = .{}, seen: bool = true };
+const Spot = struct {
+    id: u64,
+    x: Track = .{},
+    y: Track = .{},
+    /// Another app is held over it.
+    aim: Track = .{},
+    seen: bool = true,
+};
 
 pub const Launcher = struct {
     field: zui.Field = .{},
+    /// The folder that is open over all this.
+    fold: fold_mod.Fold = .{},
     /// What the field finds, the best first: places in `Apps.all`; from `deed_from` on, in `deeds.all`.
     found: std.ArrayList(u16) = .empty,
     /// The one the keys are on, in what is shown. Null: none yet.
@@ -93,6 +116,7 @@ pub const Launcher = struct {
 
     pub fn deinit(l: *Launcher, gpa: std.mem.Allocator) void {
         l.field.deinit(gpa);
+        l.fold.deinit(gpa);
         l.found.deinit(gpa);
         l.spots.deinit(gpa);
         l.shown.deinit(gpa);
@@ -100,6 +124,7 @@ pub const Launcher = struct {
 
     pub fn opened(l: *Launcher, app: *App) void {
         l.field.set(app.gpa, "", 0);
+        l.fold.gone(app);
         l.pick = null;
         l.every = false;
         l.fresh = true;
@@ -125,6 +150,7 @@ pub const Launcher = struct {
     /// All apps, or back to the favourites.
     fn turn(l: *Launcher, app: *App) void {
         l.every = !l.every;
+        l.fold.gone(app);
         l.pick = null;
         l.to = 0;
         l.slide.jump(0) catch {};
@@ -135,6 +161,7 @@ pub const Launcher = struct {
 
     /// Something was typed, or the apps are others now.
     pub fn search(l: *Launcher, app: *App) void {
+        l.fold.shut(app);
         rank(app.gpa, app.apps.all[0..app.apps.shown], l.field.text(), app.settings_at != null, &l.found);
         l.power = false;
         l.way = null;
@@ -161,17 +188,23 @@ pub const Launcher = struct {
         return deeds.all[l.found.items[i] - deed_from];
     }
 
+    /// The app comes to the front, or starts; a folder opens here.
+    pub fn launch(l: *Launcher, app: *App, id: []const u8) void {
+        if (folders.is(id)) l.fold.show(app, id, false) else app.goTo(id);
+    }
+
     pub const Key = enum { up, down, left, right, page_up, page_down, enter };
 
     /// True: it was for the list, not for the field.
     pub fn key(l: *Launcher, app: *App, k: Key) bool {
         if (l.power) return l.keyOff(app, k);
+        if (l.fold.open()) return l.fold.key(app, k);
         const apps = l.count(app);
         const n = apps + @intFromBool(!l.searching());
         const cols = l.lay(app).cols;
         if (k == .enter) {
             const at = l.pick orelse if (l.searching()) 0 else return true;
-            if (at == apps and !l.searching()) l.turn(app) else if (l.idAt(app, at)) |id| app.goTo(id) else if (l.searching()) if (l.deedAt(at)) |d| d.act(app);
+            if (at == apps and !l.searching()) l.turn(app) else if (l.idAt(app, at)) |id| l.launch(app, id) else if (l.searching()) if (l.deedAt(at)) |d| d.act(app);
             return true;
         }
         if ((k == .left or k == .right) and (cols == 1 or l.pick == null)) return false;
@@ -226,6 +259,7 @@ pub const Launcher = struct {
         l.to = std.math.clamp(to, 0, @max(0, l.whole - l.area.h));
     }
     pub fn wheel(l: *Launcher, app: *App, by: f32) void {
+        if (l.fold.open()) return l.fold.scroll.wheel(app, by);
         l.scrollTo(l.to + by);
         app.stir();
     }
@@ -248,10 +282,15 @@ pub const Launcher = struct {
     }
 };
 
+/// It is installed. A folder: something in it is.
+fn there(app: *const App, id: []const u8) bool {
+    var one_: [1][]const u8 = undefined;
+    return app.apps.find(id) != null or fold_mod.inside(app, id, &one_).len > 0;
+}
 /// The favourites that are installed.
-fn favourite(app: *const App, i: usize) ?[]const u8 {
+pub fn favourite(app: *const App, i: usize) ?[]const u8 {
     var n: usize = 0;
-    for (app.favourites()) |id| if (app.apps.find(id) != null) {
+    for (app.favourites()) |id| if (there(app, id)) {
         if (n == i) return id;
         n += 1;
     };
@@ -259,7 +298,7 @@ fn favourite(app: *const App, i: usize) ?[]const u8 {
 }
 fn shelfCount(app: *const App) usize {
     var n: usize = 0;
-    for (app.favourites()) |id| n += @intFromBool(app.apps.find(id) != null);
+    for (app.favourites()) |id| n += @intFromBool(there(app, id));
     return n;
 }
 fn shelfHigh(app: *const App) f32 {
@@ -323,6 +362,9 @@ pub fn cardOf(ui: *Ui, app: *App, r: Rect) Rect {
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const l = &app.launcher;
     const p = &app.pal;
+    // An open folder has all of this step back, and the names most of all.
+    const first = ui.list.commands.items.len;
+    var names: [2]usize = undefined;
     _ = typing(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 38 }, "Search apps and settings", &l.field, .{});
 
     const finds = l.searching();
@@ -346,6 +388,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     kit.clip(ui, list);
     const top = inner.y - moved;
     var changed = false;
+    names[0] = ui.list.commands.items.len;
     if (finds or l.every) {
         const how = l.lay(app);
         const above: f32 = if (finds) 0 else label;
@@ -376,6 +419,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         l.whole = shelfHigh(app);
         changed = shelf(ui, app, .{ .x = inner.x, .y = top, .w = inner.w, .h = l.whole }, list, fade);
     }
+    names[1] = ui.list.commands.items.len;
     kit.unclip(ui);
     if (changed) return ui.refresh();
     var i = l.spots.items.len;
@@ -406,6 +450,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         }
     }
     footer(ui, app, r);
+    if (!finds and !l.every) fold_mod.view(ui, app, r, first, names);
 }
 
 /// The favourites, in `g`. True: a click changed everything.
@@ -435,7 +480,7 @@ fn pulled(ui: *Ui, app: *App, h: zui.ui.drag.Handle) void {
 }
 
 /// One app, at place `k` of the list that begins at `g`. True: a click changed everything.
-fn one(ui: *Ui, app: *App, from: app_mod.Held.From, id: []const u8, k: usize, how: Lay, g: Rect, seen: Rect, soft: f32) bool {
+pub fn one(ui: *Ui, app: *App, from: app_mod.Held.From, id: []const u8, k: usize, how: Lay, g: Rect, seen: Rect, soft: f32) bool {
     const l = &app.launcher;
     const p = &app.pal;
     const cols = how.cols;
@@ -445,8 +490,11 @@ fn one(ui: *Ui, app: *App, from: app_mod.Held.From, id: []const u8, k: usize, ho
     const y = r.y - g.y;
     if (r.bottom() < seen.y - high * 2 or r.y > seen.bottom() + high * 2) return false;
     const key = kit.hash(id) +% @backingInt(from);
+    var aim: f32 = 0;
     if (from == .favourites) if (l.spot(app.gpa, key)) |s| {
         s.seen = true;
+        const aimed = if (app.held) |*h| h.onto.len > 0 and std.mem.eql(u8, h.onto.slice(), id) else false;
+        aim = app.slideIn(ui, &s.aim, if (aimed) 1 else 0, 1);
         // They slide to a new place; the first time, they are simply there.
         if (l.still or std.math.isNan(s.x.target)) {
             s.x.jump(x) catch {};
@@ -474,36 +522,73 @@ fn one(ui: *Ui, app: *App, from: app_mod.Held.From, id: []const u8, k: usize, ho
                 l.grab.state = .none;
                 if (!r.contains(d.x, d.y)) continue;
                 const name: app_mod.Name = .of(id);
-                app.goTo(name.slice());
+                l.launch(app, name.slice());
                 return true;
             },
             .cancel => l.grab.state = .none,
         };
     }
     kit.elementN(ui, "it", key);
-    const known = app.apps.find(id) orelse return false;
+    const folder = if (from == .favourites) folders.find(app.folderList(), id) else null;
+    const known = app.apps.find(id);
+    if (known == null and folder == null) return false;
+    const name = if (folder) |f| f.name else known.?.name;
     const mine = if (app.held) |*q| std.mem.eql(u8, q.id.slice(), id) else false;
     if (mine and from == .favourites) {
         kit.plate(ui, r, p.on);
         return false;
     }
     // The keys walk through what is shown, not through what comes while something is in the hand.
-    const mine_now = l.pick == k and (from == .all) == (l.every or l.searching());
+    const mine_now = if (from == .folder) l.fold.pick == k else l.pick == k and (from == .all) == (l.every or l.searching());
     if (mine_now) kit.plate(ui, r, p.on) else if (over and app.held == null) kit.plate(ui, r, p.over);
     const fade: f32 = soft * if (mine) @as(f32, 0.35) else 1;
     switch (how.how) {
         .cell => {
-            kit.icon(ui, app, known.icon, known.name, r.x + r.w / 2, r.y + 15 + 18, 36, fade);
-            _ = put(ui, style(.text, 13), known.name, r.x + r.w / 2, r.y + 15 + 36 + 10 + 9, .middle, r.w - 10, p.txt.withAlpha(fade));
+            const mid = r.y + 15 + 18;
+            const way = drawn(ui, app, known, id, from, k, r.x + r.w / 2, mid, 36, fold_mod.plate, aim, fade);
+            _ = put(ui, style(.text, 13), name, r.x + r.w / 2 + way.x, r.y + 15 + 36 + 10 + 9 + way.y, .middle, r.w - 10, p.txt.withAlpha(fade * way.words));
         },
         .row => {
             const mid = r.y + r.h / 2;
             if (mine_now) kit.chosen(ui, app, r);
-            kit.icon(ui, app, known.icon, known.name, r.x + 12 + 12, mid, 24, fade);
-            _ = put(ui, style(.text, 14), known.name, r.x + 49, mid, .left, r.w - 58, (if (cols > 1) p.txt else p.ink).withAlpha(fade));
+            const way = drawn(ui, app, known, id, from, k, r.x + 12 + 12, mid, 24, 24, aim, fade);
+            _ = put(ui, style(.text, 14), name, r.x + 49 + way.x, mid + way.y, .left, r.w - 58, (if (cols > 1) p.txt else p.ink).withAlpha(fade * way.words));
+            if (folder != null) {
+                var ids: [fold_mod.most][]const u8 = undefined;
+                var b: [8]u8 = undefined;
+                _ = put(ui, style(.text, 14), std.fmt.bufPrint(&b, "{d}", .{fold_mod.inside(app, id, &ids).len}) catch "", r.right() - 12, mid, .right, null, p.sub.withAlpha(fade));
+            }
         },
     }
     return false;
+}
+
+/// How much of a name is seen, and how far from its place its picture is on the way.
+const Way = struct { words: f32 = 1, x: f32 = 0, y: f32 = 0 };
+/// Its picture, or a folder's plate, in the middle of `x` and `y`. Its name goes with it.
+fn drawn(ui: *Ui, app: *App, known: ?*const apps_mod.App, id: []const u8, from: app_mod.Held.From, k: usize, x: f32, y: f32, size: f32, plate: f32, aim: f32, fade: f32) Way {
+    const l = &app.launcher;
+    const p = &app.pal;
+    const a = known orelse {
+        const side = plate * (1 + 0.18 * aim);
+        const at: Rect = .{ .x = kit.onPixel(ui, x - side / 2), .y = kit.onPixel(ui, y - side / 2), .w = side, .h = side };
+        if (std.mem.eql(u8, l.fold.id.slice(), id)) l.fold.from = at;
+        fold_mod.small(ui, app, id, at, aim, fade);
+        return .{};
+    };
+    if (from == .folder) {
+        const way = l.fold.onWay(app, k, x, y, size);
+        kit.iconAs(ui, app, a.icon, a.name, way.x, way.y, size, way.size, fade);
+        return .{ .words = way.words, .x = way.x - x, .y = way.y - y };
+    }
+    if (aim > 0) {
+        // A folder opens round it.
+        const side = size * (1 + 0.39 * aim);
+        const at: Rect = .{ .x = x - side / 2, .y = y - side / 2, .w = side, .h = side };
+        kit.box(ui, at, .{ .radius = side * 0.24, .exponent = look.exponent, .fill = p.on.fade(aim * fade), .border = .{ .width = 1.5, .color = p.cool.fade(aim * fade) } });
+    }
+    kit.iconAs(ui, app, a.icon, a.name, x, y, size, size * (1 - 0.38 * aim), fade);
+    return .{};
 }
 
 /// Something to do, among the apps that were found. True: a click changed everything.
@@ -630,7 +715,7 @@ pub fn typing(ui: *Ui, app: *App, r: Rect, hint: []const u8, f: *zui.Field, how:
 }
 
 /// Puts the caret where `x` means: between two letters, never inside one.
-fn place(ui: *Ui, face: zui.text.Style, f: *zui.Field, x: f32, select: bool) void {
+pub fn place(ui: *Ui, face: zui.text.Style, f: *zui.Field, x: f32, select: bool) void {
     const text = f.text();
     var before: f32 = 0;
     f.place(0, select);

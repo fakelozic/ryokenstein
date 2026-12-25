@@ -258,6 +258,7 @@ const Main = struct {
         }
         if (app.quick.until > now) loop.wakeAt(app.quick.until);
         if (app.dock.step(app)) |at| loop.wakeAt(at);
+        if (@import("hold.zig").step(app)) |at| loop.wakeAt(at);
         // The session ends: what isn't on the disk yet is written on the way out.
         if (came(loop, m.slots.end)) return loop.stop();
         if (app.sound.line) |l| {
@@ -638,6 +639,8 @@ test {
     _ = @import("job.zig");
     _ = @import("internet.zig");
     _ = @import("gpu.zig");
+    _ = @import("folders.zig");
+    _ = @import("fold.zig");
     _ = @import("launcher.zig");
     _ = @import("admin.zig");
     _ = @import("polkit.zig");

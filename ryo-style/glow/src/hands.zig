@@ -183,7 +183,7 @@ pub fn key(app: *App, k: *const zui.input.KeyEvent) Wants {
         else => null,
     };
     if (move) |m| if (l.key(app, m)) return .nothing;
-    return edit(app, k, &l.field);
+    return edit(app, k, if (l.fold.naming) &l.fold.field else &l.field);
 }
 
 /// A key for a field.
@@ -214,5 +214,7 @@ fn back(app: *App) void {
         app.menu = null;
     } else if (app.launcher.power) {
         app.launcher.power = false;
+    } else if (app.open == .launcher and app.launcher.fold.open()) {
+        app.launcher.fold.shut(app);
     } else app.close();
 }

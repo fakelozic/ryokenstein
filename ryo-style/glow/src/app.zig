@@ -4,6 +4,7 @@
 const std = @import("std");
 const zui = @import("zui");
 const look = @import("look.zig");
+const folders = @import("folders.zig");
 const prefs = @import("prefs.zig");
 const signs = @import("signs.zig");
 const clock = @import("clock.zig");
@@ -41,7 +42,7 @@ pub const Open = enum { none, launcher, memory, calendar, sound, internet, bell,
 /// Names that are kept for a moment: of an app, mostly.
 pub const Name = @import("line").Name;
 
-pub const Deed = enum { open, admin, favourite, pin, folder, new_window, close, monitor, edit, hide_dock };
+pub const Deed = enum { open, admin, favourite, pin, folder, new_window, close, monitor, edit, hide_dock, rename, apart, out };
 
 /// The menu of the right mouse button.
 pub const Menu = struct {
@@ -178,7 +179,12 @@ pub const Held = struct {
     y: f32,
     pins: std.ArrayList([]const u8) = .empty,
     favourites: std.ArrayList([]const u8) = .empty,
-    /// The words of both: the choices may change, and be freed, while it is in the hand.
+    folders: []const folders.Folder = &.{},
+    /// Held over the middle of a favourite for a moment: let go, the two lie together.
+    onto: Name = .{},
+    /// Where it is now, if that counts only when the hand stays there.
+    next: ?Next = null,
+    /// The words of all three: the choices may change, and be freed, while it is in the hand.
     words: std.heap.ArenaAllocator,
     /// Taken in the lower half of the app menu.
     low: bool = false,
@@ -188,13 +194,33 @@ pub const Held = struct {
         h.favourites.clearRetainingCapacity();
         _ = h.words.reset(.retain_capacity);
         const a = h.words.allocator();
+        h.folders = prefs.copy([]const folders.Folder, a, c.folders) catch &.{};
         for ([_]*std.ArrayList([]const u8){ &h.pins, &h.favourites }, [_][]const []const u8{ c.pins, c.favourites orelse c.pins[0..@min(12, c.pins.len)] }) |to, from| {
             for (from) |id| to.append(gpa, a.dupe(u8, id) catch return) catch return;
         }
     }
 
-    pub const From = enum { panel, favourites, all };
-    pub const Over = enum { nothing, panel, favourites, list };
+    /// Does something to the favourites as they would be.
+    fn alter(h: *Held, gpa: Allocator, what: enum { place, without }, k: usize) void {
+        var c: folders.Change = .{ .a = h.words.allocator(), .favourites = h.favourites.items, .folders = h.folders };
+        const id = c.a.dupe(u8, h.id.slice()) catch return;
+        (switch (what) {
+            .place => c.place(id, k),
+            .without => c.without(id),
+        }) catch return;
+        // The new list may be the old one, where nothing changed.
+        if (c.favourites.ptr != h.favourites.items.ptr) {
+            h.favourites.clearRetainingCapacity();
+            h.favourites.appendSlice(gpa, c.favourites) catch return;
+        }
+        h.folders = c.folders;
+    }
+
+    pub const From = enum { panel, favourites, all, folder };
+    /// `within`: the open folder it comes from.
+    pub const Over = enum { nothing, panel, favourites, list, within };
+    /// `leaves`: out of the open folder, which closes then.
+    pub const Next = struct { over: Over, k: usize = 0, onto: Name = .{}, leaves: bool = false, at: u64 = 0 };
 };
 
 pub const Started = struct { pid: zui.os.spawn.pid_t, id: Name };
@@ -389,13 +415,13 @@ pub const App = struct {
     /// The field that has the keys.
     pub fn field(s: *App) ?*zui.Field {
         if (s.ask != null or s.menu != null or s.held != null) return null;
-        if (s.open == .launcher) return &s.launcher.field;
+        if (s.open == .launcher) return if (s.launcher.fold.naming) &s.launcher.fold.field else &s.launcher.field;
         if (s.open == .clipboard) return &s.clip.field;
         return if (s.notes.typing) |i| &s.notes.deck(i).?.field else null;
     }
     /// Something else is in it now.
     pub fn typed(s: *App) void {
-        if (s.open == .launcher) s.launcher.search(s);
+        if (s.open == .launcher) if (s.launcher.fold.naming) s.launcher.fold.typed(s) else s.launcher.search(s);
         if (s.open == .clipboard) s.clip.search(s);
         s.stir();
     }
@@ -429,6 +455,14 @@ pub const App = struct {
         if (s.held) |*h| return h.favourites.items;
         const c = s.choices();
         return c.favourites orelse c.pins[0..@min(12, c.pins.len)];
+    }
+
+    pub fn folderList(s: *const App) []const folders.Folder {
+        return if (s.held) |*h| h.folders else s.choices().folders;
+    }
+    /// Also one that lies in a folder.
+    pub fn isFavourite(s: *const App, id: []const u8) bool {
+        return holds(s.favourites(), id) or folders.holding(s.folderList(), id) != null;
     }
 
     pub fn start(s: *App, id: []const u8) void {
@@ -494,7 +528,10 @@ pub const App = struct {
         s.note("use", id);
     }
     /// As `use`, but it never goes away.
-    pub fn goTo(s: *App, id: []const u8) void {
+    pub fn goTo(s: *App, which: []const u8) void {
+        // A folder's new name may be kept as it closes, and then the lists `which` is from are gone.
+        const kept: Name = .of(which);
+        const id = kept.slice();
         s.close();
         const w = s.windowOf(id) orelse return s.start(id);
         s.desk.raise(w.number);
@@ -586,6 +623,7 @@ pub const App = struct {
         if (s.held != null) s.letGo(false);
         s.menu = null;
         s.notes.type_(s, null);
+        s.launcher.fold.gone(s);
         s.launcher.power = false;
         if (s.open == .internet) s.internet.closed();
         if (s.open == .clipboard) s.clip.closed();
@@ -631,18 +669,26 @@ pub const App = struct {
 
     /// The right button on an app in the launcher, at a place on the screen.
     pub fn menuInLauncher(s: *App, id: []const u8, x: f32, y: f32) void {
-        const app = s.apps.find(id) orelse return;
         var m: Menu = .{ .app = .of(id), .x = x, .y = y };
         m.add(.{ .deed = .open, .words = "Open" });
+        if (folders.is(id)) {
+            m.add(.{ .deed = .rename, .words = "Rename" });
+            m.add(.{ .deed = .apart, .words = "Take the folder apart", .line = true });
+            return s.show(m);
+        }
+        const app = s.apps.find(id) orelse return;
         m.add(.{ .deed = .admin, .words = "Open with sudo", .off = app.flatpak });
-        m.add(.{ .deed = .favourite, .words = if (holds(s.favourites(), id)) "Remove from favourites" else "Add to favourites", .line = true });
+        m.add(.{ .deed = .favourite, .words = if (s.isFavourite(id)) "Remove from favourites" else "Add to favourites", .line = true });
+        if (folders.holding(s.folderList(), id) != null) m.add(.{ .deed = .out, .words = "Take out of its folder" });
         m.add(.{ .deed = .pin, .words = s.keepWords(id) });
         m.add(.{ .deed = .folder, .words = "Show in folder", .line = true });
         s.show(m);
     }
 
     /// The right button on an app on the panel, or, without one, on the panel itself.
-    pub fn menuOnPanel(s: *App, id: ?[]const u8, x: f32, dock: bool) void {
+    pub fn menuOnPanel(s: *App, which: ?[]const u8, x: f32, dock: bool) void {
+        const kept: Name = .of(which orelse "");
+        const id: ?[]const u8 = if (which != null) kept.slice() else null;
         s.close();
         var m: Menu = .{ .app = .of(id orelse ""), .x = x, .y = null, .dock = dock };
         if (id) |i| {
@@ -676,7 +722,9 @@ pub const App = struct {
         s.menu = null;
         s.stir();
         switch (deed) {
-            .open => s.goTo(id),
+            .open => s.launcher.launch(s, id),
+            .rename => s.launcher.fold.show(s, id, true),
+            .apart, .out => s.sort(id, deed),
             .new_window => s.start(id),
             .monitor => s.goTo("watchtower"),
             .edit => s.settings("panel"),
@@ -691,8 +739,8 @@ pub const App = struct {
                 a.* = .{ .app = m.app };
                 s.ask = a;
             },
-            .favourite => s.keep(null, if (holds(s.favourites(), id)) .{ .without = id } else .{ .with = id }),
-            .pin => s.keep(if (holds(s.pins(), id)) .{ .without = id } else .{ .with = id }, null),
+            .favourite => s.sort(id, deed),
+            .pin => s.keep(if (holds(s.pins(), id)) .{ .without = id } else .{ .with = id }),
             .folder => {
                 const app = s.apps.find(id) orelse return;
                 s.note("folder", id);
@@ -708,27 +756,56 @@ pub const App = struct {
 
     const Change = union(enum) { with: []const u8, without: []const u8 };
 
-    fn changed(s: *App, a: Allocator, list: []const []const u8, change: ?Change) ?[]const []const u8 {
+    fn changed(s: *App, a: Allocator, list: []const []const u8, change: Change) ?[]const []const u8 {
         _ = s;
-        const c = change orelse return list;
         var out: std.ArrayList([]const u8) = .empty;
         out.appendSlice(a, list) catch return null;
-        switch (c) {
+        switch (change) {
             .with => |id| out.append(a, id) catch return null,
             .without => |id| takeOut(&out, id),
         }
         return out.items;
     }
 
-    fn keep(s: *App, pinned: ?Change, favourite: ?Change) void {
+    fn keep(s: *App, pinned: Change) void {
         var arena: std.heap.ArenaAllocator = .init(s.gpa);
         defer arena.deinit();
         var next = s.choices().*;
         // What is a favourite because it is on the panel stays one.
-        next.favourites = s.changed(arena.allocator(), s.favourites(), favourite) orelse return;
+        next.favourites = s.favourites();
         next.pins = s.changed(arena.allocator(), s.pins(), pinned) orelse return;
         s.store.set(next);
         s.stir();
+    }
+
+    /// The favourites and their folders, from the menu.
+    fn sort(s: *App, id: []const u8, deed: Deed) void {
+        var arena: std.heap.ArenaAllocator = .init(s.gpa);
+        defer arena.deinit();
+        var c: folders.Change = .{ .a = arena.allocator(), .favourites = s.favourites(), .folders = s.folderList() };
+        (switch (deed) {
+            .favourite => if (s.isFavourite(id)) c.without(id) else c.place(id, c.favourites.len),
+            .apart => c.apart(id),
+            // Beside the folder it was in.
+            .out => c.place(id, if (folders.holding(c.folders, id)) |f| (placeOf(c.favourites, f.id) orelse c.favourites.len) + 1 else 0),
+            else => return,
+        }) catch return;
+        s.sorted(&c);
+    }
+    pub fn sorted(s: *App, c: *const folders.Change) void {
+        var next = s.choices().*;
+        next.favourites = c.favourites;
+        next.folders = c.folders;
+        s.store.set(next);
+        s.stir();
+    }
+    /// What a folder with these two is called by itself.
+    fn nameOf(s: *const App, ids: []const []const u8) []const u8 {
+        var kinds: [2]folders.Kind = @splat(.other);
+        for (ids, &kinds) |id, *k| if (s.apps.find(id)) |a| {
+            k.* = a.kind;
+        };
+        return folders.nameFor(&kinds);
     }
 
     // ── an app in the hand ───────────────────────────────────────────────────────────────────
@@ -753,23 +830,49 @@ pub const App = struct {
         h.fill(s.gpa, s.choices());
         switch (over) {
             .panel => putIn(s.gpa, &h.pins, id, k),
-            .favourites => putIn(s.gpa, &h.favourites, id, k),
-            .list => if (h.from == .favourites) takeOut(&h.favourites, id),
-            .nothing => {},
+            .favourites => h.alter(s.gpa, .place, k),
+            .list => switch (h.from) {
+                .favourites => h.alter(s.gpa, .without, 0),
+                // Out of its folder, and still a favourite.
+                .folder => h.alter(s.gpa, .place, h.favourites.items.len),
+                .panel, .all => {},
+            },
+            .nothing, .within => {},
         }
     }
 
     /// What shows is what stays; or, taken back, all is as it was.
     pub fn letGo(s: *App, stays: bool) void {
         const h = &(s.held orelse return);
-        if (stays and h.over != .nothing) {
-            var next = s.choices().*;
-            next.pins = h.pins.items;
-            next.favourites = h.favourites.items;
-            s.store.set(next);
+        if (stays) {
+            // A quick hand: its place counts, though nothing made way for it yet.
+            if (h.next) |n| if (!n.leaves and h.onto.len == 0) s.carry(.favourites, n.k);
+            if (h.onto.len > 0) return s.together();
+            if (h.over != .nothing and h.over != .within) {
+                var next = s.choices().*;
+                next.pins = h.pins.items;
+                next.favourites = h.favourites.items;
+                next.folders = h.folders;
+                s.store.set(next);
+            }
         }
         s.drop();
         s.stir();
+    }
+    /// The one in the hand and the one it was held over lie in a folder now.
+    fn together(s: *App) void {
+        const h = &s.held.?;
+        const id = h.id;
+        const onto = h.onto;
+        s.drop();
+        var arena: std.heap.ArenaAllocator = .init(s.gpa);
+        defer arena.deinit();
+        var c: folders.Change = .{ .a = arena.allocator(), .favourites = s.favourites(), .folders = s.folderList() };
+        const folder = c.join(id.slice(), onto.slice(), s.nameOf(&.{ onto.slice(), id.slice() })) catch return s.stir();
+        const made: Name = .of(folder);
+        s.sorted(&c);
+        // A new one opens, to be given a name.
+        if (!folders.is(onto.slice()) and !s.launcher.every) s.launcher.fold.show(s, made.slice(), true);
     }
     fn drop(s: *App) void {
         const h = &(s.held orelse return);

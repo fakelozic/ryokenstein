@@ -117,6 +117,29 @@ pub fn unclip(ui: *Ui) void {
     ui.list.popClip() catch |e| ui.fail(e);
 }
 
+/// What was drawn from the command `from` up to `to` is seen so much less.
+pub fn dim(ui: *Ui, from: usize, to: usize, much: f32) void {
+    if (much >= 1) return;
+    for (ui.list.commands.items[from..to]) |*c| switch (c.*) {
+        .box => |*b| {
+            b.style.fill = b.style.fill.fade(much);
+            b.style.border.color = b.style.border.color.fade(much);
+            if (b.style.border.bottom) |*q| q.* = q.fade(much);
+            if (b.shadow) |*q| q.color = q.color.fade(much);
+        },
+        .gradient => |*g| for (g.stops[0..g.stop_count]) |*q| {
+            q.color = q.color.fade(much);
+        },
+        .text => |*q| q.color = q.color.fade(much),
+        .image => |*q| q.opacity *= much,
+        .path => |*q| {
+            q.style.fill = q.style.fill.fade(much);
+            q.style.stroke = q.style.stroke.fade(much);
+        },
+        else => {},
+    };
+}
+
 /// A sign, its middle at `x`, `y`. The coloured part is `blue`.
 pub fn signWith(ui: *Ui, app: *App, name: Sign, x: f32, y: f32, ink: Color, blue: Color) void {
     const px: u32 = @intFromFloat(@round(signs.sizeOf(name) * ui.info.scale.factor()));
@@ -138,14 +161,19 @@ pub fn signAt(ui: *Ui, app: *App, name: Sign, x: f32, y: f32, size: f32, ink: Co
 
 /// An app's own picture, its middle at `x`, `y`. Without one: its first letter on a plate.
 pub fn icon(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y: f32, size: f32, opacity: f32) void {
+    iconAs(ui, app, picture, name, x, y, size, size, opacity);
+}
+/// The picture made for `made`, drawn as large as `size`: while it grows or shrinks, one picture does for all of it.
+pub fn iconAs(ui: *Ui, app: *App, picture: []const u8, name: []const u8, x: f32, y: f32, made: f32, size: f32, opacity: f32) void {
+    if (size < 0.5) return;
     const scale = ui.info.scale.factor();
-    const px: u32 = @intFromFloat(@round(size * scale));
+    const px: u32 = @intFromFloat(@round(made * scale));
     if (app.icons) |icons| switch (icons.get(picture, px)) {
         // It comes with one of the next pictures.
         .coming => return,
         .none => {},
         .image => |image| {
-            const side = @as(f32, @floatFromInt(px)) / scale;
+            const side = if (made == size) @as(f32, @floatFromInt(px)) / scale else size;
             return ui.list.image(.{ .rect = .{ .x = onPixel(ui, x - side / 2), .y = onPixel(ui, y - side / 2), .w = side, .h = side }, .image = image, .opacity = opacity }) catch |e| ui.fail(e);
         },
     };

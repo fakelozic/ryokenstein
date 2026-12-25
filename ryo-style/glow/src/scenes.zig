@@ -73,6 +73,16 @@ pub const scenes = [_]Scene{
     .{ .name = "wifi-failed", .run = wifiFailed },
     .{ .name = "start-power", .run = power },
     .{ .name = "start-menu", .run = menu },
+    .{ .name = "folders", .choices = with_folders, .run = launcher },
+    .{ .name = "folders-light", .choices = light(with_folders), .run = launcher },
+    .{ .name = "folder-open-light", .choices = light(with_folders), .run = openFolder },
+    .{ .name = "folder-open", .choices = with_folders, .run = openFolder },
+    .{ .name = "folder-growing", .choices = with_folders, .run = growing },
+    .{ .name = "folder-name", .choices = with_folders, .run = nameFolder },
+    .{ .name = "folder-aim", .choices = with_folders, .run = aimed },
+    .{ .name = "folder-aim-folder", .choices = with_folders, .run = aimedFolder },
+    .{ .name = "folder-list", .choices = listed(with_folders), .run = launcher },
+    .{ .name = "folder-list-open", .choices = listed(with_folders), .run = openFolder },
     .{ .name = "start-empty", .choices = .{ .favourites = &.{} }, .run = launcher },
     .{ .name = "start-down", .run = down },
     .{ .name = "drag", .run = drag },
@@ -164,8 +174,13 @@ pub const scenes = [_]Scene{
     .{ .name = "clip-low", .screen = .{ 1280, 420 }, .run = clip },
 };
 
+fn kindOf(id: []const u8) @import("folders.zig").Kind {
+    for ([_][]const u8{ "tape", "lull", "vlc" }) |i| if (std.mem.eql(u8, i, id)) return .media;
+    for ([_][]const u8{ "tally", "noon", "watchtower" }) |i| if (std.mem.eql(u8, i, id)) return .tools;
+    return .other;
+}
 fn known(id: []const u8, name: []const u8, icon: []const u8) Known {
-    return .{ .id = id, .name = name, .also = if (std.mem.eql(u8, id, "folio")) "folio Text Editor;stone;" else "", .icon = icon, .file = "/usr/share/applications/x.desktop", .exec = "true", .in = "", .class = "", .terminal = false, .flatpak = std.mem.eql(u8, id, "flat") };
+    return .{ .id = id, .name = name, .also = if (std.mem.eql(u8, id, "folio")) "folio Text Editor;stone;" else "", .icon = icon, .file = "/usr/share/applications/x.desktop", .exec = "true", .in = "", .class = "", .terminal = false, .flatpak = std.mem.eql(u8, id, "flat"), .kind = kindOf(id) };
 }
 pub const installed = [_]Known{
     known("org.kde.ark", "Ark", "ark"),
@@ -266,6 +281,7 @@ pub const Play = struct {
         }
         _ = p.app.notes.step(p.app);
         _ = p.app.dock.step(p.app);
+        _ = @import("hold.zig").step(p.app);
         _ = p.app.asking();
         _ = p.app.tray.due(p.app);
         for (0..12) |_| {
@@ -715,6 +731,52 @@ fn everyApp(p: *Play) !void {
     try p.click(try p.where(.pop, "every"));
     try p.wait(400);
 }
+const some_folders = [_]prefs.Prefs.Folder{
+    .{ .id = "folder:1", .name = "Media", .apps = &.{ "tape", "lull" } },
+    .{ .id = "folder:2", .name = "Tools", .apps = &.{ "tally", "noon", "watchtower", "org.kde.ark", "gimp" } },
+};
+const with_folders: prefs.Prefs = .{
+    .favourites = &.{ "buzz", "folio", "folder:1", "firefox", "com.mitchellh.ghostty", "folder:2", "steam", "glance" },
+    .folders = &some_folders,
+};
+fn listed(p: prefs.Prefs) prefs.Prefs {
+    var out = p;
+    out.launcher = .list;
+    return out;
+}
+fn light(p: prefs.Prefs) prefs.Prefs {
+    var out = p;
+    out.mode = .light;
+    return out;
+}
+fn openFolder(p: *Play) !void {
+    try launcher(p);
+    try p.click(try p.inList(.favourites, "folder:2"));
+    try p.wait(500);
+}
+fn growing(p: *Play) !void {
+    try launcher(p);
+    try p.click(try p.inList(.favourites, "folder:2"));
+    try p.wait(48);
+}
+fn nameFolder(p: *Play) !void {
+    try launcher(p);
+    const c = try p.inList(.favourites, "folder:1");
+    try p.secondary(c[0], c[1]);
+    try p.click(try p.whereN(.menu, "item", 1));
+    try p.wait(500);
+}
+fn heldOver(p: *Play, id: []const u8) !void {
+    try launcher(p);
+    try p.carry(try p.inList(.favourites, "steam"), try p.inList(.favourites, id));
+    try p.wait(500);
+}
+fn aimed(p: *Play) !void {
+    try heldOver(p, "folio");
+}
+fn aimedFolder(p: *Play) !void {
+    try heldOver(p, "folder:2");
+}
 fn found(p: *Play) !void {
     try launcher(p);
     try p.type_("o");
@@ -763,8 +825,9 @@ fn drag(p: *Play) !void {
     const from = try p.inList(.all, "gimp");
     try p.carry(from, .{ from[0] + 20, from[1] + 20 });
     try p.wait(300);
+    // Beside its middle: over that, the two would lie together.
     const to = try p.inList(.favourites, "tally");
-    try p.move(to[0], to[1]);
+    try p.move(to[0] - 45, to[1]);
     try p.wait(400);
 }
 fn ask(p: *Play) !void {
@@ -1857,6 +1920,183 @@ fn inTheHand(side: prefs.Side) !void {
     try p.move(k[0] + 3, k[1] + 3);
     try p.release(k[0] + 3, k[1] + 3);
     try q.did("start org.kde.ark");
+}
+
+test "a folder: held over another app, named, opened, filled, and gone when one is left" {
+    for ([_]@FieldType(prefs.Prefs, "launcher"){ .grid, .list }) |how| try folderByHand(how);
+}
+fn folderByHand(how: @FieldType(prefs.Prefs, "launcher")) !void {
+    var q: Tried = undefined;
+    try q.init(.{ .launcher = how, .favourites = &.{ "buzz", "folio", "tape", "lull", "firefox" } });
+    defer q.deinit();
+    const p = &q.p;
+    const l = &q.app.launcher;
+    try launcher(p);
+    // On the way across nothing makes way, and nothing is aimed at.
+    const tape = try p.inList(.favourites, "tape");
+    try p.carry(try p.inList(.favourites, "lull"), tape);
+    try t.expect(q.app.held.?.onto.len == 0);
+    try t.expectEqualDeep(tape, try p.inList(.favourites, "tape"));
+    try p.wait(400);
+    try t.expectEqualStrings("tape", q.app.held.?.onto.slice());
+    try t.expectEqualDeep(tape, try p.inList(.favourites, "tape"));
+    // Away again: it is no longer meant. Then back.
+    const buzz = try p.inList(.favourites, "buzz");
+    try p.move(buzz[0], buzz[1] - 26);
+    try t.expect(q.app.held.?.onto.len == 0);
+    try p.move(tape[0], tape[1]);
+    try p.wait(400);
+    const back_at = try p.inList(.favourites, "tape");
+    try p.move(back_at[0], back_at[1]);
+    try p.wait(400);
+    try p.release(back_at[0], back_at[1]);
+    try p.wait(500);
+    // Its name comes from what the two are, and can be written over at once.
+    try t.expectEqual(1, q.app.choices().folders.len);
+    const kept: app_mod.Name = .of(q.app.choices().folders[0].id);
+    const id = kept.slice();
+    try t.expectEqualStrings("Media", q.app.choices().folders[0].name);
+    try t.expect(l.fold.naming);
+    try p.type_("Films and much more than can stand there");
+    try p.key(.enter);
+    try t.expectEqualStrings("Films and much more than", q.app.choices().folders[0].name);
+    try t.expect(l.fold.open() and !l.fold.naming and l.field.text().len == 0);
+    try t.expectEqual(4, q.app.favourites().len);
+    // Escape closes the folder, and only it.
+    try p.key(.escape);
+    try p.wait(300);
+    try t.expect(l.fold.id.len == 0 and q.app.open == .launcher);
+    // Another one is laid in; no name is asked for.
+    try p.carry(try p.inList(.favourites, "folio"), try p.inList(.favourites, id));
+    try p.wait(400);
+    const there_ = try p.inList(.favourites, id);
+    try p.move(there_[0], there_[1]);
+    try p.wait(400);
+    try p.release(there_[0], there_[1]);
+    try p.wait(300);
+    try t.expectEqual(3, q.app.choices().folders[0].apps.len);
+    try t.expect(l.fold.id.len == 0);
+    // Out of it again, by hand: beside the folder it closes, and the others make way.
+    try p.click(try p.inList(.favourites, q.app.choices().folders[0].id));
+    try p.wait(500);
+    try t.expect(l.fold.open());
+    const from = try p.inList(.folder, "folio");
+    try p.carry(from, .{ from[0] + 10, from[1] + 10 });
+    try p.wait(400);
+    try t.expect(l.fold.open() and q.app.held.?.over == .within);
+    const first: [2]f32 = .{ l.shelf_grid.x + 4, l.shelf_grid.y + 4 };
+    try p.move(first[0], first[1]);
+    try p.wait(600);
+    try t.expect(!l.fold.open());
+    try t.expectEqualStrings("folio", q.app.favourites()[0]);
+    try p.release(first[0], first[1]);
+    try t.expectEqualStrings("folio", q.app.choices().favourites.?[0]);
+    try t.expectEqual(2, q.app.choices().folders[0].apps.len);
+    // By the menu: of two one is left, and that needs no folder.
+    try p.wait(300);
+    try p.click(try p.inList(.favourites, q.app.choices().folders[0].id));
+    try p.wait(500);
+    const lull = try p.inList(.folder, "lull");
+    try p.secondary(lull[0], lull[1]);
+    for (0..q.app.menu.?.len) |i| if (q.app.menu.?.items[i].deed == .out) break try p.click(try p.whereN(.menu, "item", i));
+    try p.wait(400);
+    try t.expectEqual(0, q.app.choices().folders.len);
+    try t.expect(l.fold.id.len == 0);
+    const now = q.app.favourites();
+    try t.expectEqual(5, now.len);
+    try t.expectEqual(app_mod.placeOf(now, "tape").? + 1, app_mod.placeOf(now, "lull").?);
+}
+
+test "a folder with the keys, its menu, and what may not happen to it" {
+    var q: Tried = undefined;
+    try q.init(with_folders);
+    defer q.deinit();
+    const p = &q.p;
+    const l = &q.app.launcher;
+    try launcher(p);
+    // It counts as one of the favourites for the keys, and Enter opens it.
+    try p.key(.down);
+    for (0..5) |_| try p.key(.right);
+    try p.key(.enter);
+    try p.wait(500);
+    try t.expectEqualStrings("folder:2", l.fold.id.slice());
+    try p.key(.right);
+    try p.key(.right);
+    try t.expectEqual(1, l.fold.pick.?);
+    try p.key(.down);
+    try t.expectEqual(4, l.fold.pick.?);
+    try p.key(.enter);
+    try q.did("go gimp");
+    try t.expect(q.app.open == .none and l.fold.id.len == 0);
+    // To write looks for an app, also from inside.
+    try openFolder(p);
+    try p.type_("ta");
+    try t.expect(!l.fold.open());
+    try t.expectEqualStrings("ta", l.field.text());
+    // An app in a folder is a favourite: the menu says so, and takes it out of both.
+    q.app.close();
+    try p.wait(200);
+    try openFolder(p);
+    const noon = try p.inList(.folder, "noon");
+    try p.secondary(noon[0], noon[1]);
+    try t.expectEqualStrings("Remove from favourites", q.app.menu.?.items[2].words);
+    try p.click(try p.whereN(.menu, "item", 2));
+    try t.expect(!q.app.isFavourite("noon"));
+    try t.expectEqual(4, q.app.choices().folders[1].apps.len);
+    // A name that is being written counts when one presses beside it.
+    try p.wait(300);
+    l.fold.show(&q.app, "folder:1", true);
+    try p.wait(500);
+    try p.type_("Evening");
+    try p.click(.{ l.area.x + 40, l.area.y + 60 });
+    try p.wait(400);
+    try t.expectEqualStrings("Evening", q.app.choices().folders[0].name);
+    // Without one it is called what its apps are.
+    l.fold.show(&q.app, "folder:1", true);
+    try p.wait(500);
+    try p.key(.backspace);
+    try t.expectEqualStrings("", l.fold.field.text());
+    try p.key(.enter);
+    try t.expectEqualStrings("Media", q.app.choices().folders[0].name);
+    try p.key(.escape);
+    try p.wait(400);
+    try p.click(try p.inList(.favourites, "folder:2"));
+    try p.wait(500);
+    // A press beside it closes it, and starts nothing.
+    try p.wait(300);
+    const did = q.app.did;
+    try p.click(.{ l.area.x + 40, l.area.y + 60 });
+    try p.wait(300);
+    try t.expect(l.fold.id.len == 0 and q.app.open == .launcher);
+    try t.expectEqualStrings(did.slice(), q.app.did.slice());
+    // In the hand it goes to another place, never into another folder, onto the panel, or away.
+    try p.carry(try p.inList(.favourites, "folder:1"), try p.inList(.favourites, "folder:2"));
+    try p.wait(400);
+    try t.expect(q.app.held.?.onto.len == 0 and q.app.held.?.over == .favourites);
+    const bar = try p.onBar("tally");
+    try p.move(bar[0], bar[1]);
+    try p.wait(200);
+    try p.release(bar[0], bar[1]);
+    try t.expect(!app_mod.holds(q.app.choices().pins, "folder:1"));
+    try p.carry(try p.inList(.favourites, "folder:1"), .{ l.area.x + 60, l.area.bottom() - 20 });
+    try p.wait(200);
+    try p.release(l.area.x + 60, l.area.bottom() - 20);
+    try t.expect(app_mod.holds(q.app.favourites(), "folder:1"));
+    // Taken apart: its apps stand where it was.
+    const c = try p.inList(.favourites, "folder:1");
+    try p.secondary(c[0], c[1]);
+    try p.click(try p.whereN(.menu, "item", 2));
+    try p.wait(300);
+    try t.expectEqual(1, q.app.choices().folders.len);
+    try t.expectEqual(app_mod.placeOf(q.app.favourites(), "tape").? + 1, app_mod.placeOf(q.app.favourites(), "lull").?);
+    // Of a folder whose apps are all gone nothing is shown, and nothing breaks.
+    var n = q.app.choices().*;
+    n.folders = &.{.{ .id = "folder:9", .name = "Old", .apps = &.{ "gone", "too" } }};
+    n.favourites = &.{ "buzz", "folder:9", "folder:7", "tape" };
+    q.app.store.set(n);
+    q.app.stir();
+    try p.wait(300);
+    try t.expectError(error.NotFound, p.inList(.favourites, "folder:9"));
 }
 
 test "a picture of the screen: the bar asks the window program, and nothing in it moves" {
