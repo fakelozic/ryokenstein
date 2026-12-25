@@ -67,6 +67,11 @@ pub const Note = struct {
     resident: bool = false,
     /// It tells how far something is: news of it don't show again.
     progress: bool = false,
+    /// It makes no sound: its app said so, or makes its own.
+    silent: bool = false,
+    /// The sound its app wants for it: a name of the sound themes, or a file. Empty: ours.
+    sound: []const u8 = "",
+    sound_file: []const u8 = "",
     /// So long it wants to be shown, in thousandths of a second. -1: as we like. 0: until it is closed.
     expire: i32 = -1,
     /// Seconds since 1970.
@@ -332,6 +337,8 @@ pub const Notes = struct {
             return;
         }
         s.show(app, n);
+        // Whoever has the app before them sees it there.
+        if (old == null and !at_work) app.chimes.came(app, n);
     }
 
     /// We are there again, on the same bus: what was waiting for somebody waits on.

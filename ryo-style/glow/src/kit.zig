@@ -238,16 +238,24 @@ pub fn toggle(ui: *Ui, app: *App, name: []const u8, x: f32, mid: f32, track: *Tr
 
 /// Where a slider was put: 0 to `most`. Null: it wasn't touched.
 pub fn slider(ui: *Ui, app: *App, name: []const u8, n: u64, x: f32, mid: f32, w: f32, value: f32, most: f32, quiet: bool) ?f32 {
+    return slides(ui, app, name, n, x, mid, w, value, most, quiet).to;
+}
+/// The same, and whether it was let go.
+pub fn slides(ui: *Ui, app: *App, name: []const u8, n: u64, x: f32, mid: f32, w: f32, value: f32, most: f32, quiet: bool) struct { to: ?f32, let: bool } {
     const h = handleN(ui, name, n, seen(app, .{ .x = x, .y = mid - 12, .w = w, .h = 24 }));
     var new: ?f32 = null;
+    var let = false;
     while (ui.dragged(h)) |d| switch (d.phase) {
-        .grab, .move, .release => new = part(d.x, x, w) * most,
+        .grab, .move, .release => {
+            new = part(d.x, x, w) * most;
+            let = d.phase == .release;
+        },
         else => {},
     };
     const over = app.grip.of(ui, app, n +% hash(name), h.hovered or h.held);
     elementN(ui, name, n);
     _ = rail(ui, &app.pal, .{ .x = x, .mid = mid, .w = w, .at = (new orelse value) / most, .full = if (most > 100) 100 / most else null, .quiet = quiet, .over = over });
-    return new;
+    return .{ .to = new, .let = let };
 }
 /// The part of a slider that a mouse at `x` means.
 pub fn part(x: f32, from: f32, w: f32) f32 {

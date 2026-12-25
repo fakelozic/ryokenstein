@@ -1935,6 +1935,8 @@ test "sound: the slider, devices, apps, the wheel" {
     const c = try p.where(.bar, "sound");
     try p.wheel(c[0], c[1], -1);
     try t.expectEqual(29, s.now.chosen(.out).?.volume);
+    // A wheel has no end of its own: once it rested a moment, it can be heard.
+    try t.expect(s.tap.due.? > q.app.time);
     try t.expect(p.sheets.get(.quick) != null);
     try p.wait(500);
     try p.wheel(c[0], c[1], 1);
@@ -1952,10 +1954,14 @@ test "sound: the slider, devices, apps, the wheel" {
     try t.expect(p.sheets.get(.quick) == null and s.now.chosen(.out).?.volume == 32);
     // The slider: to the end and past it.
     const a = try p.whereN(.pop, "volume", 8);
+    s.tap.forget();
     try p.carry(a, .{ a[0] + 400, a[1] });
     try t.expectEqual(100, s.now.chosen(.out).?.volume);
+    // It can be heard once the slider is let go, and not before.
+    try t.expect(!s.tap.done and s.tap.from.?.volume == 32);
     try p.release(a[0] - 600, a[1]);
     try t.expectEqual(0, s.now.chosen(.out).?.volume);
+    try t.expect(s.tap.done);
     try t.expectEqual(.sound_off, s.sign());
     // Another device; then the one that was chosen, again: nothing.
     try p.click(try p.whereN(.pop, "device", 2));

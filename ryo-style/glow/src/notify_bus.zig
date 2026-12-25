@@ -376,8 +376,8 @@ pub const Bus = struct {
     fn capabilities(_: *anyopaque, call: *bus.Call) wire.Error!void {
         var w = call.reply("as");
         const a = w.beginArray(4);
-        // Not "sound": who hears that leaves its own sound to us, and stays silent.
-        for ([_][]const u8{ "actions", "body", "body-hyperlinks", "body-markup", "icon-static", "inhibitions", "inline-reply", "persistence" }) |c| w.string(c);
+        // "sound": who hears that leaves its own sound to us. Telegram does, and then only one of us makes one.
+        for ([_][]const u8{ "actions", "body", "body-hyperlinks", "body-markup", "icon-static", "inhibitions", "inline-reply", "persistence", "sound" }) |c| w.string(c);
         w.endArray(a);
         _ = call.send(&w);
     }
@@ -443,6 +443,10 @@ pub const Bus = struct {
                         n.picture_file = try a.dupe(u8, v);
                         best = .path;
                     }
+                } else if (eql(u8, key, "sound-name")) {
+                    if (v.len <= 200) n.sound = try a.dupe(u8, v);
+                } else if (eql(u8, key, "sound-file")) {
+                    if (v.len <= 1000) n.sound_file = try a.dupe(u8, v);
                 } else if (eql(u8, key, "x-kde-reply-placeholder-text")) {
                     if (n.reply) |*q| if (v.len > 0) {
                         q.hint = try words.plain(a, v, 60);
@@ -465,7 +469,7 @@ pub const Bus = struct {
                     0 => .low,
                     2 => .critical,
                     else => .normal,
-                } else if (eql(u8, key, "transient")) n.transient = v != 0 else if (eql(u8, key, "resident")) n.resident = v != 0 else if (eql(u8, key, "value")) n.progress = true;
+                } else if (eql(u8, key, "transient")) n.transient = v != 0 else if (eql(u8, key, "suppress-sound")) n.silent = v != 0 else if (eql(u8, key, "resident")) n.resident = v != 0 else if (eql(u8, key, "value")) n.progress = true;
             } else try r.skip(sig);
         }
         if (best == .path) n.picture = null;

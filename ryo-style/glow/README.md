@@ -18,6 +18,7 @@ happens; a ryo-style shows it. This one is called Glow. `ryo-panel`, `ryo-settin
 | `memory.zig`, `stats.zig`, `gpu.zig` | memory, processor and graphics card |
 | `clock.zig` | the clock and the calendar |
 | `sound.zig` | sound and microphone; asks the part [`sound`](../../ryo-cage/parts/README.md) |
+| `chimes.zig` | when the desktop makes a sound: a new message, the volume after a change, the start of the computer; the part [`chime`](../../ryo-cage/parts/README.md) plays it |
 | `tray.zig` | apps in the background, on the panel or behind its arrow, and their menus; asks the part [`tray`](../../ryo-cage/parts/README.md) |
 | `net.zig`, `internet.zig`, `job.zig` | the connection, its speed, DNS and Wi-Fi (through NetworkManager's `nmcli`); running other programs |
 | `admin.zig`, `scopes.zig` | opening an app with sudo; one group per app for systemd |
@@ -67,6 +68,7 @@ downloads from and uploads to speed.cloudflare.com, only after a click.
 
 - `share/ryo/wallpapers` as `/usr/share/ryo/wallpapers`: both programs and ryo-cage look in `$XDG_DATA_DIRS`. A file is called
   `NN-kind-Title.png`, with a `.small.png` beside it (`scripts/wallpapers.sh` makes them). Nobody knows yet whether these photos may be given away.
+- The sound theme `ryos` as `/usr/share/sounds/ryos` ([the sounds of RyOS](https://github.com/fakelozic/ryos/tree/main/sounds)). Without it Glow is silent.
 - The fonts Inter and JetBrains Mono as fontconfig's `sans-serif`, `system-ui` and `monospace`, and as GTK's defaults.
 - Ghostty's settings with `font-family = monospace`, so that it follows the choice.
 - `ryokenstein-portals.conf` (`XDG_CURRENT_DESKTOP=Ryokenstein`), so that apps ask our portal for the look.

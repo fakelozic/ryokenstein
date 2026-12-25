@@ -839,7 +839,7 @@ test "a narrow window: the list closes, and the search box opens over the page" 
         if (q.id.what == .search) break q.r;
     } else return error.NotThere;
     try t.expectEqual(742, box.w);
-    try p.write("sound");
+    try p.write("zzzzz");
     // While there are words in it, a press beside it closes nothing.
     try p.clickAt(400, 690);
     try t.expect(s.scroll.area.y > top and s.field.text().len == 5);
@@ -1080,4 +1080,50 @@ test "the place of messages: choosing one sends a message there, and so does the
     s.focus = .{ .what = .corner };
     try p.press(.left, .{});
     try t.expect(s.choices().notify.place.? == .bottom_right and s.asks.note);
+}
+
+test "how loud it is can be heard after a slider or a key, for the output only" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.sound);
+    try p.draw();
+    const tap = &s.app.sound.tap;
+    s.slid(.{ .what = .out }, 50, false);
+    s.slid(.{ .what = .out }, 55, false);
+    try t.expect(!tap.done and tap.due == null and tap.from.?.volume == 62);
+    s.slid(.{ .what = .out }, 55, true);
+    try t.expect(tap.done and s.app.sound.now.chosen(.out).?.volume == 55);
+    s.app.chimes.listen(&s.app);
+    // Its apps play something here.
+    try t.expect(tap.from == null and s.app.chimes.count == 0);
+    for (s.app.sound.now.slice()) |*o| if (o.kind == .app) {
+        o.muted = true;
+    };
+    s.nudged(.{ .what = .out }, 60);
+    s.nudged(.{ .what = .out }, 65);
+    try t.expect(!tap.done and tap.due != null);
+    s.app.time = tap.due.?;
+    s.app.chimes.listen(&s.app);
+    try t.expectEqual(1, s.app.chimes.count);
+    // The microphone and one app: nothing to hear.
+    s.slid(.{ .what = .in }, 20, true);
+    s.nudged(.{ .what = .in }, 25);
+    for (s.app.sound.now.slice()) |*o| if (o.kind == .app) {
+        s.slid(.{ .what = .volume, .n = o.key }, 20, true);
+        o.muted = true;
+    };
+    s.app.time += second;
+    s.app.chimes.listen(&s.app);
+    try t.expectEqual(1, s.app.chimes.count);
+    // Not so loud as it could be any more: nobody moved a slider.
+    s.app.sound.now.chosen(.out).?.volume = 130;
+    s.set(.{ .what = .loud }, .{ .on = false });
+    s.app.time += second;
+    s.app.chimes.listen(&s.app);
+    try t.expect(s.app.sound.now.chosen(.out).?.volume == 100 and s.app.chimes.count == 1);
+    // The three choices.
+    for ([_]What{ .volume_sound, .message_sound, .start_sound }) |w| s.set(.{ .what = w }, .{ .on = false });
+    const c = s.app.choices().sounds;
+    try t.expect(!c.volume and !c.messages and !c.start);
 }

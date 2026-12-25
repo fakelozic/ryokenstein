@@ -27,6 +27,14 @@ pub const Prefs = struct {
     text: Text = .{},
     /// The sound may go up to 150.
     loud: bool = false,
+    /// What the desktop itself may be heard with.
+    sounds: struct {
+        /// How loud it is, after it was changed.
+        volume: bool = true,
+        messages: bool = true,
+        /// After the computer was started.
+        start: bool = true,
+    } = .{},
     /// Kept on the panel, in this order. The names of their .desktop files, without the ending.
     pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" },
     /// Null: the first twelve of `pins`.

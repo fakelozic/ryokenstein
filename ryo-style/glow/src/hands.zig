@@ -82,7 +82,10 @@ pub fn wheel(app: *App, kind: Kind, x: f32, steps: i32, far: f32) void {
             app.bar.turned += -(if (steps != 0) @as(f32, @floatFromInt(steps)) / 60 else far / 8);
             const whole = @trunc(app.bar.turned);
             app.bar.turned -= whole;
-            if (whole != 0) app.louder(@intFromFloat(std.math.clamp(whole, -100, 100)));
+            if (whole != 0) {
+                app.louder(@intFromFloat(std.math.clamp(whole, -100, 100)));
+                app.sound.tap.soon(app.time);
+            }
         } else if (tray.at(app, true, x, 0)) |i| {
             app.tray.ask(.{ .scroll = .{ .item = i.is.number, .by = if (steps != 0) -steps else @intFromFloat(std.math.clamp(-far * 4, -1200, 1200)) } });
         },

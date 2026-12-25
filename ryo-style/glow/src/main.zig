@@ -105,6 +105,7 @@ const Main = struct {
                 .capture => |c| app.shots.told(app, c),
                 .captured => |c| app.shots.take(app, c),
                 .key => |k| if (!k.down) {
+                    if (m.held != null) app.sound.tap.end();
                     m.held = null;
                 } else switch (k.press) {
                     .louder, .quieter => {
@@ -263,6 +264,8 @@ const Main = struct {
             if (app.sound.take(now)) app.stir();
             loop.wakeAt(l.deadline());
         }
+        app.chimes.listen(app);
+        loop.wakeAt(app.chimes.deadline(app));
         app.tray.take(app);
         loop.wakeAt(app.tray.deadline());
         m.connected(loop, now);
@@ -582,6 +585,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     // Not again when only the panel had to be started anew.
     if (std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1")) _ = @import("apps").begin(gpa, env, &app);
+    app.chimes.began(&app);
     if (app.store.fd >= 0) m.slots.store = try loop.add(app.store.fd, POLL.IN);
     if (app.apps.fd >= 0) m.slots.apps = try loop.add(app.apps.fd, POLL.IN);
     if (icons) |*i| m.slots.icons = try loop.add(i.fd(), POLL.IN);
@@ -629,6 +633,7 @@ test {
     _ = @import("memory.zig");
     _ = @import("stats.zig");
     _ = @import("sound.zig");
+    _ = @import("chimes.zig");
     _ = @import("net.zig");
     _ = @import("job.zig");
     _ = @import("internet.zig");

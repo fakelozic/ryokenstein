@@ -90,6 +90,9 @@ fn read(s: *Bus, n: *Note, r: *wire.Reader, app: []const u8, id: []const u8) !vo
                 marked = true;
             } else if (eql(u8, key, "body") and !marked) {
                 n.body = try words.shown(a, v, bus_mod.most_body);
+            } else if (eql(u8, key, "sound")) {
+                // "default", or a sound of its own, which the portal sends in another way: ours takes its place.
+                n.silent = eql(u8, v, "silent");
             } else if (eql(u8, key, "priority")) {
                 n.urgency = if (eql(u8, v, "urgent")) .critical else if (eql(u8, v, "low")) .low else .normal;
             } else if (eql(u8, key, "default-action") and v.len <= 256) act.key = try a.dupe(u8, v) else if (eql(u8, key, "default-action-target")) act.target = .{ .words = try a.dupe(u8, v[0..@min(v.len, 2000)]) } else if (eql(u8, key, "icon")) try picture(s, n, "", v);

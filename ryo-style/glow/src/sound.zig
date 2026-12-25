@@ -25,6 +25,10 @@ pub const Sound = struct {
     coming: State = .{},
     /// Wishes since the line began.
     sent: u32 = 0,
+    /// So many of them the part had when it spoke last.
+    heard: u32 = 0,
+    /// A change of how loud the output is, until it is over (chimes.zig).
+    tap: @import("chimes.zig").Tap = .{},
     level: f32 = 0,
     listening: bool = false,
     scroll: kit.Scroll = .{},
@@ -52,18 +56,21 @@ pub const Sound = struct {
             // It counts anew, and doesn't know who listens.
             .began => {
                 s.sent = 0;
+                s.heard = 0;
                 if (s.listening) _ = l.ask(Asked{ .listen = .{ .on = true } });
             },
             .ended => {
                 s.coming = .{};
                 s.now = .{};
                 s.level = 0;
+                s.tap.forget();
                 news = true;
             },
             .said => |said| switch (said) {
                 .one => |o| s.coming.add(o),
                 .done => |d| {
                     // What was wished for since is more right than an older answer.
+                    s.heard = d.heard;
                     if (d.heard == s.sent) s.now = s.coming;
                     s.coming = .{};
                     news = true;
@@ -89,6 +96,16 @@ pub const Sound = struct {
         }
         // Nobody there: the next line tells how things are.
         if (!l.ask(numbered)) s.sent = 0;
+    }
+
+    /// What was wished for last is so.
+    pub fn granted(s: *const Sound) bool {
+        return s.line == null or s.heard == s.sent;
+    }
+    /// An app plays something that can be heard.
+    pub fn plays(s: *Sound) bool {
+        for (s.now.slice()) |*o| if (o.kind == .app and !quiet(o)) return true;
+        return false;
     }
 
     /// This device is the one to use.
@@ -120,6 +137,7 @@ pub const Sound = struct {
     /// From the wheel and the keys, for the output in use. False: there is none.
     pub fn louder(s: *Sound, by: i32, top: u16) bool {
         const o = s.now.chosen(.out) orelse return false;
+        s.tap.begin(o);
         // Past the most it may be, it only goes down.
         const high = if (by > 0) @max(top, o.volume) else o.volume;
         s.set(.out, o.key, @intCast(std.math.clamp(@as(i32, o.volume) + by, 0, high)));
@@ -241,11 +259,15 @@ fn gauge(ui: *Ui, app: *App, r: Rect, y: f32, o: *const One) void {
     }
     if (kit.smallN(ui, app, "mute", n, which, if (app_row) r.x + 336 else r.x + 10, mid, if (off and (o.kind != .in or o.muted)) p.hot else null)) return s.mute(o.kind, o.key);
     const top: u16 = if (o.kind == .out and app.choices().loud) 150 else 100;
-    const new = kit.slider(ui, app, "volume", n, at.x, mid, at.w, @floatFromInt(@min(top, o.volume)), @floatFromInt(top), o.muted);
+    const moved = kit.slides(ui, app, "volume", n, at.x, mid, at.w, @floatFromInt(@min(top, o.volume)), @floatFromInt(top), o.muted);
+    const new = moved.to;
     const shown: u16 = if (new) |v| @intFromFloat(@round(v)) else o.volume;
     var b: [8]u8 = undefined;
     _ = put(ui, style(.medium, 14), std.fmt.bufPrint(&b, "{d}", .{shown}) catch "", at.right() + 38, mid, .right, null, p.ink);
+    if (o.kind == .out and new != null) s.tap.begin(o);
     if (new != null) s.set(o.kind, o.key, shown);
+    // Let go: how loud it is now can be heard.
+    if (o.kind == .out and moved.let) s.tap.end();
 }
 
 /// What shows for a moment when the wheel or a key changed it.

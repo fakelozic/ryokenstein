@@ -740,7 +740,11 @@ pub const Settings = struct {
     /// A slider is moved. `let`: it was let go.
     pub fn slid(s: *Settings, id: Id, value: f32, let: bool) void {
         // How loud it is counts while it is moved.
-        if (id.what == .out or id.what == .in or id.what == .volume) return s.set(id, .{ .number = value });
+        if (id.what == .out or id.what == .in or id.what == .volume) {
+            s.louder(id, value);
+            if (let and id.what == .out) s.app.sound.tap.end();
+            return;
+        }
         if (s.held) |h| if (!h.id.eql(id)) s.settle();
         s.held = .{ .id = id, .value = value, .at = if (let) s.app.time else std.math.maxInt(u64) };
         if (let) s.settle();
@@ -748,10 +752,18 @@ pub const Settings = struct {
     }
     /// The same with a key: more of them may follow.
     pub fn nudged(s: *Settings, id: Id, value: f32) void {
-        if (id.what == .out or id.what == .in or id.what == .volume) return s.set(id, .{ .number = value });
+        if (id.what == .out or id.what == .in or id.what == .volume) {
+            s.louder(id, value);
+            if (id.what == .out) s.app.sound.tap.soon(s.app.time);
+            return;
+        }
         if (s.held) |h| if (!h.id.eql(id)) s.settle();
         s.held = .{ .id = id, .value = value, .at = s.app.time + 300 * ms };
         s.stir();
+    }
+    fn louder(s: *Settings, id: Id, value: f32) void {
+        if (id.what == .out) if (s.app.sound.now.chosen(.out)) |o| s.app.sound.tap.begin(o);
+        s.set(id, .{ .number = value });
     }
     /// Writes down what was moved last.
     pub fn settle(s: *Settings) void {
@@ -910,6 +922,9 @@ pub const Settings = struct {
                 if (v == .number) s.app.sound.set(.app, id.n, rounded(u16, v)) else s.app.sound.mute(.app, id.n);
                 return s.stir();
             },
+            .volume_sound => p.sounds.volume = v.on,
+            .message_sound => p.sounds.messages = v.on,
+            .start_sound => p.sounds.start = v.on,
             .loud => {
                 p.loud = v.on;
                 if (!v.on) if (s.app.sound.now.chosen(.out)) |o| if (o.volume > 100) s.app.sound.set(.out, o.key, 100);

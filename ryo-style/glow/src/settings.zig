@@ -364,6 +364,8 @@ const Main = struct {
             if (app.sound.take(now)) s.stir();
             loop.wakeAt(l.deadline());
         }
+        app.chimes.listen(app);
+        loop.wakeAt(app.chimes.deadline(app));
 
         const open = s.online();
         const i = &app.internet;

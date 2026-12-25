@@ -151,6 +151,10 @@ const Stage = struct {
         urgency: ?u8 = null,
         transient: bool = false,
         resident: bool = false,
+        value: ?i32 = null,
+        silent: bool = false,
+        sound: []const u8 = "",
+        sound_file: []const u8 = "",
         expire: i32 = -1,
         picture: ?[6]i32 = null,
         picture_bytes: usize = 0,
@@ -180,6 +184,10 @@ const Stage = struct {
         if (q.urgency) |u| w.entry("urgency", "y", u);
         if (q.transient) w.entry("transient", "b", true);
         if (q.resident) w.entry("resident", "b", true);
+        if (q.value) |v| w.entry("value", "i", v);
+        if (q.silent) w.entry("suppress-sound", "b", true);
+        if (q.sound.len > 0) w.entry("sound-name", "s", q.sound);
+        if (q.sound_file.len > 0) w.entry("sound-file", "s", q.sound_file);
         if (q.picture) |i| {
             w.beginStruct();
             w.string("image-data");
@@ -503,6 +511,76 @@ test "quiet: chosen, asked for, for one app, and under a film" {
         _ = try s.send(.{ .hint = "slack", .urgency = 2 });
         try t.expectEqual(1, n.shown);
     } else return error.NotCovered;
+}
+
+test "one sound for a new message, and for nothing else" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const c = &s.app.chimes;
+    const heard = struct {
+        fn of(q: *Stage, n: usize) !void {
+            defer q.app.chimes.count = 0;
+            try t.expectEqual(n, q.app.chimes.count);
+        }
+    }.of;
+    const a = try s.send(.{ .hint = "slack", .title = "Sam", .body = "one" });
+    try heard(s, 1);
+    try t.expectEqualStrings("message-new-instant", c.last.name.slice());
+    try t.expectEqualStrings("ryos", c.last.theme.slice());
+    // It says something else now, and the same conversation goes on: not each word rings. Somebody else does.
+    _ = try s.send(.{ .hint = "slack", .title = "Sam", .body = "two", .replaces = a });
+    _ = try s.send(.{ .hint = "slack", .title = "Sam", .body = "three" });
+    try heard(s, 0);
+    _ = try s.send(.{ .hint = "slack", .title = "Alex", .body = "hi" });
+    try heard(s, 1);
+    try s.rest(6000);
+    _ = try s.send(.{ .hint = "slack", .title = "Sam", .body = "four" });
+    try heard(s, 1);
+    // An old one gets other words long after it left the screen: it shows again, and that is all.
+    try s.rest(60_000);
+    try t.expect(s.app.notes.shown == 0);
+    _ = try s.send(.{ .hint = "slack", .title = "Sam", .body = "two, corrected", .replaces = a });
+    try t.expect(s.app.notes.shown == 1);
+    try heard(s, 0);
+    // Its app makes its own sound, or wants none; how far something is; what isn't worth it.
+    _ = try s.send(.{ .name = "A", .silent = true, .sound = "bell" });
+    _ = try s.send(.{ .name = "B", .value = 30 });
+    _ = try s.send(.{ .name = "C", .urgency = 0 });
+    // The app somebody has before them.
+    _ = try s.send(.{ .hint = "firefox" });
+    try heard(s, 0);
+    // The sound its app asks for.
+    _ = try s.send(.{ .name = "D", .sound = "message-new-email" });
+    try heard(s, 1);
+    try t.expectEqualStrings("message-new-email", c.last.name.slice());
+    _ = try s.send(.{ .name = "E", .sound_file = "/x/y.wav" });
+    try heard(s, 1);
+    try t.expectEqualStrings("/x/y.wav", c.last.file.slice());
+    // What somebody just asked for tells its end without one. An empty battery doesn't.
+    try s.app.notes.answer(&s.app, .power, "Done", "");
+    try heard(s, 0);
+    const low = try s.app.notes.ours(&s.app, "System", .power, "5% left", "");
+    low.urgency = .critical;
+    s.app.notes.take(&s.app, low);
+    try heard(s, 1);
+    // Quiet, an app that may not, the list that is open, and the choice for sounds.
+    s.app.store.now.notify.quiet = true;
+    _ = try s.send(.{ .name = "F", .urgency = 2 });
+    s.app.store.now.notify.quiet = false;
+    s.app.store.now.notify.muted = &.{"slack"};
+    _ = try s.send(.{ .hint = "slack", .title = "New" });
+    s.app.store.now.notify.muted = &.{};
+    s.app.toggle(.bell, s.app.bar.bell);
+    _ = try s.send(.{ .name = "G" });
+    s.app.close();
+    s.app.store.now.sounds.messages = false;
+    _ = try s.send(.{ .name = "H" });
+    s.app.store.now.sounds.messages = true;
+    try heard(s, 0);
+    // What waited when we ended by accident only shows again.
+    for (s.app.notes.all.items) |n| n.back = true;
+    s.app.notes.comeBack(&s.app);
+    try heard(s, 0);
 }
 
 test "messages through the portal" {

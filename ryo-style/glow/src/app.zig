@@ -259,6 +259,7 @@ pub const App = struct {
     settings_at: ?sys.Path = null,
     /// Words for the clipboard (main.zig).
     copy: ?Name = null,
+    chimes: @import("chimes.zig").Chimes = .{},
     /// How loud it is now, shown for a moment.
     quick: struct { until: u64 = 0, mic: bool = false } = .{},
     /// In a list that moves: the part that is seen (kit.zig).

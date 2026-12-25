@@ -123,6 +123,9 @@ pub const What = enum {
     in,
     volume,
     loud,
+    volume_sound,
+    message_sound,
+    start_sound,
     monitor,
     size,
     rate,
@@ -549,6 +552,10 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 try sounds(m, n, .in, "Input", "Input device", "record microphone");
                 if (n.chosen(.in)) |o| try volume(m, "Microphone", .in, o, 100, "");
             }
+            try m.group("System sounds");
+            try m.toggle("When the volume changes", .volume_sound, c.sounds.volume, "", "feedback tap click");
+            try m.toggle("When a message arrives", .message_sound, c.sounds.messages, "", "notification alert ping");
+            try m.toggle("When the computer starts", .start_sound, c.sounds.start, "", "startup boot chime log in");
             if (n.many(.app) > 0) {
                 try m.group("Volume by app");
                 for (n.slice()) |*o| if (o.kind == .app) {
