@@ -54,12 +54,17 @@ pub const Socket = struct {
 
     /// The next app at the door, or null.
     pub fn accept(s: *Socket) ?sys.fd_t {
-        while (true) {
-            const fd = sys.check(linux.accept4(s.fd, null, null, linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK)) catch |err| {
-                if (err == error.Interrupted) continue;
-                return null;
-            };
-            return @intCast(fd);
-        }
+        return knocked(s.fd);
     }
 };
+
+/// The next one who knocks at a socket that listens, or null.
+pub fn knocked(at: sys.fd_t) ?sys.fd_t {
+    while (true) {
+        const fd = sys.check(linux.accept4(at, null, null, linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK)) catch |err| {
+            if (err == error.Interrupted) continue;
+            return null;
+        };
+        return @intCast(fd);
+    }
+}

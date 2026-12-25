@@ -185,6 +185,22 @@ pub const Pen = struct {
         q.words(&c, style, 10, (box.h - lineHeight(q, style)) / 2, .hex(colors.ink), text, box.w);
     }
 
+    /// A heading and some lines below it, bright on whatever dark is behind them.
+    pub fn note(q: *Pen, at: *?Plate, heading: []const u8, lines: []const []const u8, scale: u32) Allocator.Error!void {
+        const px: zui.draw.Scale = .{ .per120 = scale };
+        const large = q.sized(22);
+        const style = q.sized(15);
+        const first = lineHeight(q, large) + 14;
+        const step = lineHeight(q, style) + 8;
+        var wide = zui.text.measure(&q.faces.fonts, large, heading);
+        for (lines) |line| wide = @max(wide, zui.text.measure(&q.faces.fonts, style, line));
+        const high = first + step * @as(f32, @floatFromInt(lines.len));
+        const to = try q.renew(at, @intFromFloat(@ceil(px.device(wide)) + 1), @intFromFloat(@ceil(px.device(high))), false);
+        var c = canvas(to, scale);
+        q.words(&c, large, 0, 0, .hex(0xf4f5fa), heading, wide + 1);
+        for (lines, 0..) |line, i| q.words(&c, style, 0, first + step * @as(f32, @floatFromInt(i)), .hex(0xc4c7d2), line, wide + 1);
+    }
+
     fn sized(q: *const Pen, size: f32) zui.text.Style {
         return .{ .face = Faces.id, .size = size * q.larger };
     }

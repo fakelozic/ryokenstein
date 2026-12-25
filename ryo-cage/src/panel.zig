@@ -20,6 +20,9 @@ pub const session: spawn.Var = .{ .name = "XDG_SESSION_TYPE", .value = "wayland"
 const long = 20 * std.time.ns_per_s;
 /// A lock program that hasn't taken the lock after this long hangs.
 const hangs = 5 * std.time.ns_per_s;
+/// After so many lock programs that ended early one after the other, the screen says how to get in without one. The next
+/// one is tried all the same.
+const too_often = 3;
 
 pub const Panel = struct {
     /// What it is for.
@@ -41,6 +44,7 @@ pub const Panel = struct {
     /// Starts it if it is time. What went wrong is told, and tried again later.
     pub fn work(q: *Panel, server: *Server, now: u64) ?anyerror {
         if (q.is == .lock) {
+            server.lock.lose(server, q.fails >= too_often);
             if (!server.lock.alone()) return null;
             if (q.running) |r| if (now -| r.since >= hangs) spawn.signalGroup(r.pid, .KILL);
         }

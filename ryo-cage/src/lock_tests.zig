@@ -825,6 +825,48 @@ test "our own program is started only while it is locked, killed when it hangs, 
     try testing.expect(q.running == null);
 }
 
+test "when our program can't start, the screen says how to get in without it" {
+    for ([_]bool{ false, true }) |login| for ([_]u32{ 120, 180 }) |scale| {
+        var d: Desk = try .initWith(testing.allocator, 800, 480, scale, null);
+        defer d.deinit();
+        const v = &d.server;
+        const l = &v.lock;
+        l.own_program = true;
+        l.way = .{ .session = "c2", .screen = 1 };
+        var q: @import("panel.zig").Panel = .{ .is = .lock, .path = "/nothing/here", .environ = .empty, .display = "x" };
+        if (login) l.beginLogin(v) else try testing.expect(l.want(v));
+        var now: u64 = 1000;
+        for (0..3) |_| {
+            try testing.expect(q.work(v, now) != null);
+            pass(&d, patience);
+            try expectAll(&d, ground);
+            now = q.next(v).?;
+        }
+        try testing.expect(q.work(v, now) != null);
+        d.turn();
+        // Words in the middle, and as much ground to the left as to the right.
+        try testing.expect(l.lost);
+        var box = [4]usize{ 800, 480, 0, 0 };
+        for (0..480) |y| for (0..800) |x| if (d.at(x, y) & 0xffffff != ground & 0xffffff) {
+            box = .{ @min(box[0], x), @min(box[1], y), @max(box[2], x), @max(box[3], y) };
+        };
+        try testing.expect(box[2] > box[0] + 150 and box[3] > box[1] + 30);
+        try testing.expect(box[0] > 0 and box[2] < 799 and @max(box[0], 799 - box[2]) - @min(box[0], 799 - box[2]) < 8);
+        try d.checkRedraw();
+        // One that comes in the end is seen, and nothing else.
+        var g: Guard = undefined;
+        try g.init(&d, true);
+        defer g.deinit();
+        try g.ask(&d);
+        try testing.expect(l.lost);
+        try g.app.sync(&d);
+        l.open(v);
+        d.turn();
+        // Of the login screen the last picture stays until the desktop is there.
+        try testing.expect(l.lost == login and l.on == login);
+    };
+}
+
 test "the login screen: locked from the first picture, and its end is the end of all" {
     var d: Desk = try .initWith(testing.allocator, 200, 100, 120, null);
     defer d.deinit();

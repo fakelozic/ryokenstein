@@ -184,6 +184,7 @@ fn run(init: std.process.Init) !void {
         }, .path = path.z(), .environ = env, .display = socket.name(), .older = display };
     }
     server.lock.own_program = own[2] != null;
+    server.lock.way = .of(env);
     if (o.login) server.lock.beginLogin(&server);
     // The parts last: the panel asks them until its end.
     defer for ([_]usize{ 2, 1, 0 }) |i| if (own[i]) |q| if (q.running) |r| endApps(&.{.{ .pid = r.pid, .fd = r.fd }});
@@ -277,6 +278,8 @@ fn run(init: std.process.Init) !void {
         try fds.append(gpa, .{ .fd = server.scene.pen.faces.bell(), .events = linux.POLL.IN, .revents = 0 });
         const own_at = fds.items.len;
         for (own) |maybe| try fds.append(gpa, .{ .fd = if (maybe) |q| (if (q.running) |r| r.fd else -1) else -1, .events = linux.POLL.IN, .revents = 0 });
+        const doors_at = fds.items.len;
+        try server.doors.polls(gpa, &fds);
         const older_at = fds.items.len;
         if (older) |*h| try fds.appendSlice(gpa, &h.polls(&server));
         const first_real = fds.items.len;
@@ -355,6 +358,7 @@ fn run(init: std.process.Init) !void {
         if (fds.items[1].revents != 0) while (socket.accept()) |fd| {
             _ = server.connect(fd) catch |err| say("an app couldn't connect: {s}", .{sys.describe(err)});
         };
+        server.doors.work(&server, fds.items[doors_at..older_at]);
         for (&own, fds.items[own_at..][0..own.len]) |*maybe, fd| if (fd.revents != 0) {
             const q = &maybe.*.?;
             if (q.ended(sys.monoNs())) |exit| if (q.is != .lock or !exit.success()) say("the {t} ended: {f}", .{ q.is, exit });
@@ -581,6 +585,7 @@ test {
     _ = @import("paint.zig");
     _ = @import("options.zig");
     _ = @import("socket.zig");
+    _ = @import("door_tests.zig");
     _ = @import("drm.zig");
     _ = @import("monitor.zig");
     _ = @import("seat.zig");

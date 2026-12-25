@@ -95,6 +95,8 @@ pub const Server = struct {
     rest: Rest = .{},
     /// The locked screen.
     lock: Lock = .{},
+    /// Where apps in a sandbox come in.
+    doors: @import("door.zig").Doors = .{},
     serial: u32 = 1,
     keys: u64 = 0,
     /// Where the cursor is, in pixels.
@@ -176,6 +178,7 @@ pub const Server = struct {
         v.capture.deinit();
         v.rest.deinit(v.gpa);
         v.lock.deinit(v.gpa);
+        v.doors.deinit(v.gpa);
         v.scene.deinit();
         v.screen.deinit();
         v.* = undefined;

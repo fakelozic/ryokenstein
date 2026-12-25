@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const p = @import("zui").wl.protocol;
+const sys = @import("zui").os.sys;
 const Allocator = std.mem.Allocator;
 const Server = @import("server.zig").Server;
 const Client = @import("client.zig").Client;
@@ -43,6 +44,17 @@ pub const Phase = enum {
     over,
 };
 
+/// The way back in from a text screen.
+pub const Way = struct {
+    /// What the login service calls this session, and on which text screen it is. Empty and 0: not known.
+    session: []const u8 = "",
+    screen: u8 = 0,
+
+    pub fn of(env: sys.Environ) Way {
+        return .{ .session = env.get("XDG_SESSION_ID") orelse "", .screen = std.fmt.parseInt(u8, env.get("XDG_VTNR") orelse "", 10) catch 0 };
+    }
+};
+
 pub const Lock = struct {
     on: bool = false,
     /// The desktop itself is to be locked, whatever becomes of the program that asked first.
@@ -71,10 +83,17 @@ pub const Lock = struct {
     plate: ?Plate = null,
     plate_is: u64 = 0,
     plate_key: u64 = 0,
+    /// Our program ended early so often that somebody has to be told how to get in without it.
+    lost: bool = false,
+    way: Way = .{},
+    words: ?Plate = null,
+    words_are: u64 = 0,
+    words_key: u64 = 0,
 
     pub fn deinit(l: *Lock, gpa: Allocator) void {
         std.debug.assert(l.holder == null and l.window == null);
         if (l.plate) |*x| x.deinit(gpa);
+        if (l.words) |*x| x.deinit(gpa);
     }
 
     // ── begin and end ────────────────────────────────────────────────────────────────────────
@@ -112,7 +131,7 @@ pub const Lock = struct {
             return;
         }
         if (l.window != null and l.drawn and !v.rest.dark() and !v.rest.elsewhere) v.scene.unlock(v);
-        l.* = .{ .own_program = l.own_program, .wants = l.wants, .plate = l.plate, .plate_is = l.plate_is, .plate_key = l.plate_key };
+        l.* = .{ .own_program = l.own_program, .wants = l.wants, .plate = l.plate, .plate_is = l.plate_is, .plate_key = l.plate_key, .way = l.way, .words = l.words, .words_are = l.words_are, .words_key = l.words_key };
         // Whoever was in use may have ended meanwhile.
         v.focus.setCursor(v, .{ .kind = .arrow });
         v.changed();
@@ -132,6 +151,14 @@ pub const Lock = struct {
     /// Nobody holds it, so our own program is to be started.
     pub fn alone(l: *const Lock) bool {
         return l.on and l.own_program and l.holder == null and !l.let_in;
+    }
+
+    /// Whether our program ended early again and again.
+    pub fn lose(l: *Lock, v: *Server, is: bool) void {
+        const now = is and l.on;
+        if (l.lost == now) return;
+        l.lost = now;
+        v.changed();
     }
 
     /// The holder's program ended without a word.
@@ -181,7 +208,31 @@ pub const Lock = struct {
         }
         if (l.plate_key == 0) l.plate_key = v.nextKey();
         try list.addPlate(&l.plate.?, .{ .key = l.plate_key, .rect = .of(0, 0, @intCast(v.screen.width), @intCast(v.screen.height)) });
-        if (l.window) |w| try w.collectOwn(list);
+        if (l.window) |w| return w.collectOwn(list);
+        if (l.lost) try l.tell(v, list);
+    }
+
+    /// How to get in without our program: without this there would be only the dark.
+    fn tell(l: *Lock, v: *Server, list: *paint.List) !void {
+        const s = &v.scene;
+        if (l.words == null or l.words_are != s.version) {
+            var b: [3][160]u8 = undefined;
+            // Any text screen but our own.
+            const other: u8 = if (l.way.screen == 3) 4 else 3;
+            const go = std.fmt.bufPrint(&b[0], "{s}Press Ctrl+Alt+F{d} and log in there.", .{ if (l.login) "" else "1.  ", other }) catch unreachable;
+            if (l.login) try s.pen.note(&l.words, "The login screen can\u{2019}t start", &.{go}, v.screen.scale) else {
+                const name = l.way.session[0..@min(l.way.session.len, 40)];
+                const open_it = std.fmt.bufPrint(&b[1], "2.  Type:  loginctl unlock-session{s}{s}", .{ if (name.len > 0) " " else "", name }) catch unreachable;
+                const back = if (l.way.screen > 0) std.fmt.bufPrint(&b[2], "3.  Press Ctrl+Alt+F{d} to come back.", .{l.way.screen}) catch unreachable else "3.  Come back with Ctrl+Alt+F1, or F2.";
+                try s.pen.note(&l.words, "The lock screen can\u{2019}t start", &.{ "Your apps are still open. To get back to them:", go, open_it, back }, v.screen.scale);
+            }
+            l.words_are = s.version;
+        }
+        if (l.words_key == 0) l.words_key = v.nextKey();
+        const pic = &l.words.?.picture;
+        const x = @divTrunc(@as(i32, @intCast(v.screen.width)) - @as(i32, @intCast(pic.width)), 2);
+        const y = @divTrunc(@as(i32, @intCast(v.screen.height)) - @as(i32, @intCast(pic.height)), 2);
+        try list.addPlate(&l.words.?, .{ .key = l.words_key, .rect = .of(x, y, @intCast(pic.width), @intCast(pic.height)) });
     }
 
     // ── what the program says ────────────────────────────────────────────────────────────────

@@ -31,6 +31,7 @@ const Rest = @import("rest.zig").Rest;
 const Hold = @import("hold.zig").Hold;
 const Lock = @import("lock.zig").Lock;
 const foreign = @import("foreign.zig");
+const door = @import("door.zig");
 const layer_mod = @import("layer.zig");
 const Shell = @import("shell.zig").Shell;
 const X11 = @import("x11_wm.zig").Manager;
@@ -76,6 +77,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &more.wp_alpha_modifier_v1.interface, 1 },
     .{ &p.ext_background_effect_manager_v1.interface, 1 },
     .{ &p.ext_session_lock_manager_v1.interface, 1 },
+    .{ &more.wp_security_context_manager_v1.interface, 1 },
     // Only for the panel.
     .{ &more.ryo_desk_v1.interface, 5 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
@@ -90,6 +92,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
 pub fn offeredTo(c: *const Client, interface: *const wl.Interface) bool {
     if (interface == &more.ryo_desk_v1.interface or interface == &more.ext_data_control_manager_v1.interface) return c.is_panel;
     if (interface == &more.xwayland_shell_v1.interface) return c.is_x11;
+    if (c.boxed and door.kept(interface)) return false;
     return offered(c.server, interface);
 }
 
@@ -130,6 +133,8 @@ pub const Client = struct {
     is_panel: bool = false,
     /// We started it to lock the screen.
     is_lock: bool = false,
+    /// It runs in a sandbox, and doesn't get all that others do.
+    boxed: bool = false,
     /// It is the X11 server that shows the windows of older apps, and this is their window manager.
     x11: ?*X11 = null,
     is_x11: bool = false,
@@ -199,6 +204,7 @@ pub const Client = struct {
                 },
                 .timeline => |t| t.unref(),
                 .lent => |e| e.destroy(),
+                .door => |d| d.destroy(g),
                 .taken => |i| i.destroy(),
                 .hold => |h| {
                     c.server.focus.dropHold(c.server, h);
@@ -287,6 +293,8 @@ pub const Client = struct {
             .{ p.ext_session_lock_manager_v1, Lock.onManager },
             .{ p.ext_session_lock_v1, Lock.onLock },
             .{ p.ext_session_lock_surface_v1, Lock.onSurface },
+            .{ more.wp_security_context_manager_v1, door.onManager },
+            .{ more.wp_security_context_v1, door.onDoor },
             .{ more.ryo_frost_manager_v1, onFrostManager },
             .{ more.wp_content_type_manager_v1, onContents },
             .{ more.wp_content_type_v1, onContent },

@@ -83,7 +83,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 
 | File | What it does |
 | --- | --- |
-| `main.zig`, `options.zig`, `socket.zig` | the loop, the command line, the socket apps connect to |
+| `main.zig`, `options.zig`, `socket.zig`, `door.zig` | the loop, the command line, the socket apps connect to, and those of apps in a sandbox |
 | `wire.zig` | one app's connection; checks the form of every message |
 | `client.zig` | what each request does; checks its meaning |
 | `surface.zig`, `window.zig` | what an app shows: pictures, parts, windows, and where a window goes |
@@ -235,6 +235,11 @@ and writes pictures and logs to `out/vm`:
     scripts/vm/faults.sh                            # broken copies and both cursors; every line must say "ok"
     scripts/check-headers.sh                        # our numbers against the system's headers
 
+## Apps in a sandbox
+
+Flatpak gives each app a door of its own (`wp_security_context_v1`, `door.zig`). Whoever comes in there can't lock the screen, lie
+over everything as a panel does, or open further doors.
+
 ## Lock
 
 `--lock PROGRAM` names the lock screen: a program that speaks `ext-session-lock-v1`, the standard one. Ryo-cage starts it when the
@@ -244,7 +249,7 @@ minutes after the screen went dark (the `lock` choices). Without `--lock` other 
 Ryo-cage does the hiding itself, so a fault never opens the screen. From the first moment nothing of the desktop is shown, not
 even in a screenshot or a shared screen, and no key or click reaches an app. If the lock screen is slow, the screen is plain; if
 it ends, or hasn't locked after five seconds, the screen stays locked and the program is started again. Only the program that holds the lock can open it, by
-saying so.
+saying so. If it can't start at all, the screen says so after the third try, and how to get in from a text screen.
 
 Once it is open, the desktop is there at once, and the lock's last picture fades over it. A lock screen may lay pictures over
 each other and change how much of each is seen (`wp_alpha_modifier_v1`, for every app): a light can breathe without being
