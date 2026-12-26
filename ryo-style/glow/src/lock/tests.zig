@@ -196,6 +196,11 @@ test "keys: space only wakes, held ones and shortcuts type nothing" {
     try p.asker(one);
     try p.press(.enter, .{});
     try t.expect(!p.l.job.runs());
+    // The mouse woke it, and no field is there yet: space opens that, and is no letter of the password either.
+    p.l.rest();
+    p.l.wake(p.h.now);
+    try p.write(" ");
+    try t.expect(p.l.open and p.l.ask.secret.len == 0);
     try p.press(.left_shift, .{ .shift = true });
     var e: zui.input.KeyEvent = .{ .key = .c, .state = .pressed, .mods = .{ .ctrl = true }, .text_len = 1 };
     e.text_buf[0] = 'c';

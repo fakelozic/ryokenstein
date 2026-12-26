@@ -295,7 +295,6 @@ pub const Lock = struct {
             else => {},
         }
         const held = k.state == .repeated;
-        const was = l.awake;
         l.wake(now);
         if (l.app.ask != null or l.app.end.way != null) return l.answered(k, held);
         if (k.key == .escape) {
@@ -334,8 +333,8 @@ pub const Lock = struct {
             if (k.isKey(.a)) l.ask.all = l.ask.secret.len > 0;
             return l.app.stir();
         }
-        // Many wake a screen with the space bar: that one isn't the first letter.
-        if (k.key == .space and !was) return l.asks();
+        // Many wake a screen with the space bar: that one isn't the first letter, also when the mouse was moved before.
+        if (k.key == .space and !l.open) return l.asks();
         if (!k.mods.types() or k.text().len == 0) return;
         l.asks();
         const before = l.ask.secret.count();
