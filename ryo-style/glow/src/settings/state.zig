@@ -19,6 +19,7 @@ const walls = @import("walls");
 const pictures = @import("pictures.zig");
 const faces = @import("../face.zig");
 const screens = @import("screens.zig");
+const Lamps = @import("lamps.zig").Lamps;
 const bus = @import("bus.zig");
 const Accounts = @import("accounts.zig").Accounts;
 const Change = @import("change.zig").Change;
@@ -210,6 +211,7 @@ pub const Settings = struct {
     pictures: pictures.Pictures,
     pc: Pc = .{},
     screens: std.ArrayList(screens.Screen) = .empty,
+    lamps: Lamps = .{},
     /// The one the page "Displays" is about.
     screen: usize = 0,
     bus: bus.Bus,
@@ -794,12 +796,13 @@ pub const Settings = struct {
 
     /// A slider is moved. `let`: it was let go.
     pub fn slid(s: *Settings, id: Id, value: f32, let: bool) void {
-        // How loud it is counts while it is moved.
+        // How loud it is counts while it is moved, and how bright.
         if (id.what == .out or id.what == .in or id.what == .volume) {
             s.louder(id, value);
             if (let and id.what == .out) s.app.sound.tap.end();
             return;
         }
+        if (id.what == .brightness) return s.set(id, .{ .number = value });
         if (s.held) |h| if (!h.id.eql(id)) s.settle();
         s.held = .{ .id = id, .value = value, .at = if (let) s.app.time else std.math.maxInt(u64) };
         if (let) s.settle();
@@ -812,6 +815,7 @@ pub const Settings = struct {
             if (id.what == .out) s.app.sound.tap.soon(s.app.time);
             return;
         }
+        if (id.what == .brightness) return s.set(id, .{ .number = value });
         if (s.held) |h| if (!h.id.eql(id)) s.settle();
         s.held = .{ .id = id, .value = value, .at = s.app.time + 300 * ms };
         s.stir();
@@ -1014,9 +1018,9 @@ pub const Settings = struct {
             },
             .size, .rate, .scale => return s.tryDisplay(id.what, v.pick),
             .brightness => {
-                var d = s.displayNow() orelse return;
-                d.brightness = rounded(u8, v);
-                return s.keepDisplay(d);
+                const o = s.screenNow() orelse return;
+                s.lamps.set(o.name.slice(), @min(100, rounded(u8, v)));
+                return s.stir();
             },
             .power => {
                 s.bus.setMode(E.pick(bus.Mode, v.pick));

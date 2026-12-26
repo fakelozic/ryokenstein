@@ -26,6 +26,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`chime`](chime) | Plays one short sound. It ends when nobody asks for one any more. | `ryo-chime` (libcanberra) |
 | [`music`](music) | Which song is playing, and stops it or goes on. It ends when nobody listens. | `ryo-music` (MPRIS) |
 | [`cast`](cast) | Passes one film, of the screen or of one window, on to PipeWire, where calls and recorders get it. The panel starts one for each, once the person said yes. | `ryo-cast` (PipeWire, GBM) |
+| [`lamp`](lamp) | How bright the light behind each display is: a monitor's over its cable (DDC/CI), a laptop's through logind. It ends when nobody listens. | `ryo-lamp` |
 | [`tray`](tray) | Which apps go on in the background, their icons and their menus. | `ryo-tray` |
 
 ## How they fit together

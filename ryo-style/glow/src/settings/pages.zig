@@ -1,7 +1,8 @@
 //! What there is to choose: every page, its groups and its rows, as plain data. The view draws them, the
 //! search looks through them, and the tests press them.
 //!
-//! A row may be grey and stay where it is (`off`): it hangs under the switch that wakes it (`sub`). One that
+//! A row may be grey and stay where it is (`off`): it hangs under the switch that wakes it (`sub`), or this computer
+//! can't do it, and it says why (`reason`). One that
 //! isn't there now (`gone`) is still found by the search, which points to that switch.
 
 const std = @import("std");
@@ -13,6 +14,7 @@ const files = @import("files.zig");
 const shared = @import("../lock/shared.zig");
 const page_names = @import("names.zig");
 const screens = @import("screens.zig");
+const lamps = @import("lamps.zig");
 const walls = @import("walls");
 const fonts = @import("../fonts.zig");
 const Families = @import("families.zig").Families;
@@ -244,6 +246,8 @@ pub const Row = struct {
     full: ?[]const u8 = null,
     sub: bool = false,
     off: bool = false,
+    /// `help` says why it is off, and stays readable.
+    reason: bool = false,
     gone: bool = false,
     sign: ?kit.Sign = null,
     /// Somebody: their face does.
@@ -621,7 +625,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 }
                 try m.row(.{ .label = "Refresh rate", .id = .{ .what = .rate }, .words = "Hz frequency frames per second", .kind = .{ .select = .{ .names = words, .now = now } } });
                 try m.choice("Scale", .scale, &.{ "100%", "125%", "150%", "175%", "200%" }, (d.scale - 100) / 25, "display size dpi");
-                try m.range("Brightness", .brightness, 10, 100, 1, @floatFromInt(d.brightness), "%", "");
+                try brightness(m, s.lamps.find(o.name.slice()));
             }
         },
         .power => {
@@ -818,6 +822,26 @@ fn sounds(m: *Maker, n: *sound.State, kind: sound.Kind, group: []const u8, label
 /// One of the desktop's own sounds.
 fn own(m: *Maker, label: []const u8, what: What, on: bool, now: u8, words: []const u8) !void {
     try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = now, .most = 100, .muted = !on or now == 0 } } });
+}
+/// The display's own light. One that can't be changed from here says so, and why.
+fn brightness(m: *Maker, o: ?*const lamps.One) !void {
+    const how = if (o) |q| q.how else .looking;
+    // How bright one is that has gone silent isn't known.
+    const now: u8 = if (how == .can or how == .looking) (if (o) |q| q.to else 0) else 0;
+    try m.row(.{
+        .label = "Brightness",
+        .id = .{ .what = .brightness },
+        .words = "light dim backlight monitor",
+        .off = how != .can,
+        .reason = how != .can,
+        .help = switch (how) {
+            .can, .looking => "",
+            .none => "Use the buttons on the display. It can't be changed from here.",
+            .silent => "The display doesn't answer. Use its own buttons, or turn on DDC/CI in its menu.",
+            .forbidden => "RyOS has no permission to change it. Use the buttons on the display.",
+        },
+        .kind = .{ .range = .{ .low = 0, .high = 100, .now = @floatFromInt(now), .zero = if (how == .can) null else "" } },
+    });
 }
 fn volume(m: *Maker, label: []const u8, what: What, o: *const sound.One, most: u16, words: []const u8) !void {
     try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = o.volume, .most = most, .muted = sound.quiet(o), .sign = if (o.kind == .in) .mic else .speaker } } });

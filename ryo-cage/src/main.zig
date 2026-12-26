@@ -512,7 +512,7 @@ const Frame = struct {
                 if (d.width > 0 and d.height > 0) wish.size = .{ d.width, d.height };
                 if (d.rate > 0) wish.mhz = d.rate;
             }
-            const is = try it.show(wish, if (wanted) |d| d.brightness else 100);
+            const is = try it.show(wish);
             to.width = is.width;
             to.height = is.height;
             to.mhz = is.mhz;

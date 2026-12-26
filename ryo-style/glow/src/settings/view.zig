@@ -509,7 +509,13 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     if (r.face) |*f| people.draw(v.ui, v.app, f, r.label, v.left + 12, mid, 24, v.dim);
     if (jump and !r.sub) if (r.sign) |g_| v.sign(g_, v.left + 10, mid, v.p.sub);
     const wide = v.put(faces.label, r.label, x, name, .left, if (r.kind == .value or jump) null else room, v.t.key);
-    for (out[0..n], 0..) |l, i| _ = v.put(faces.help, l, x, y + t + 40.6 + 19 * @as(f32, @floatFromInt(i)), .left, null, v.p.sub);
+    {
+        // Why it can't be changed is to be read, whatever else is grey.
+        const grey = v.dim;
+        defer v.dim = grey;
+        if (r.reason) v.dim = was;
+        for (out[0..n], 0..) |l, i| _ = v.put(faces.help, l, x, y + t + 40.6 + 19 * @as(f32, @floatFromInt(i)), .left, null, v.p.sub);
+    }
     const rest = v.right - x - wide - 24;
 
     switch (r.kind) {

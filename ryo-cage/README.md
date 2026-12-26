@@ -30,7 +30,7 @@ It runs the copies in `out/real` (`ryo-cage`, `ryo-panel`, `ryo-settings` with i
 starts it from the desktop. It practises out of sight first, and only takes the screen if every window opens.) **Ctrl+Alt+Backspace always ends it.** Ctrl+Alt+F-keys show the other text screens and desktops.
 
 The virtual machines in `scripts/vm` have a screen nobody sees, a network that isn't there and no sound. `vm.py choices` changes
-the settings of a running one: another size, scale and brightness, a try that ends by itself, a file with a mistake.
+the settings of a running one: another size and scale, a try that ends by itself, a file with a mistake.
 
 ## Keys
 
@@ -67,11 +67,11 @@ A change shows as soon as the file is saved; a file with a mistake is refused, w
 That is in `~/.config/ryo/settings.zon`, or the file after `--settings`. Settings and the panel write it, ryo-cage only reads it.
 It counts at once, without a restart, and a file with a mistake changes nothing. [`src/choices.zig`](src/choices.zig) has the names:
 dark or light (or by the hour: light from 7 to 19), colours, motion, wallpaper, where windows open, what gives them the keys, snapping, mouse,
-touchpad, keyboard, our own keys, and each display's size, beat, scale and brightness.
+touchpad, keyboard, our own keys, and each display's size, beat and scale.
 
 - What the file leaves out is as the design or this computer says.
 - **A display that is only tried out (`trial`) goes back by itself after 17 seconds,** whether Settings is still there or not.
-- Brightness makes the colours darker in the graphics card. The monitor's own light stays as it is.
+- How bright a display is isn't in there: it keeps that itself. [`parts/lamp`](parts/lamp) changes its real light.
 - **The wallpaper** is painted beside all else and then fades in, so nothing stops for it. The person's own pictures are PNG files in `~/.local/share/ryo/walls`.
 - **Windows open where the last one of their app and size was.** That is in `~/.local/state/ryo/places.zon`, written only when a window closes
   somewhere else than before. Empty the file or delete it, and all is forgotten.

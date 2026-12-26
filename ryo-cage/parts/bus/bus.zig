@@ -1,4 +1,4 @@
-//! A part's place on the session bus, where anybody may send anything, as fast as they like: `Link` connects, again
+//! A part's place on a bus, where anybody may send anything, as fast as they like: `Link` connects, again
 //! too, and reads what came a little at a time; `Crowd` counts who sends too much.
 
 const std = @import("std");
@@ -17,6 +17,8 @@ pub const Link = struct {
     /// `in` is the largest message that is read. It is only address space until something so large comes, and
     /// given back after.
     sizes: dbus.conn.Sizes,
+    /// This session's, or the computer's.
+    which: enum { session, system } = .session,
     conn: dbus.Conn = undefined,
     works: bool = false,
     /// More waits than one turn took.
@@ -61,13 +63,17 @@ pub const Link = struct {
     pub fn found(l: *Link, now: u64) bool {
         if (l.works or now < l.again orelse return false) return false;
         l.again = null;
-        const good = if (l.prepare()) |_| (if (l.conn.connectSession(l.env)) |_| true else |_| false) else |_| false;
+        const good = if (l.prepare()) |_| (if (l.connect()) |_| true else |_| false) else |_| false;
         if (!good) {
             l.later(now);
             l.empty();
         }
         l.works = good;
         return good;
+    }
+    fn connect(l: *Link) dbus.conn.Error!void {
+        if (l.which == .session) return l.conn.connectSession(l.env);
+        return l.conn.connect(try dbus.conn.Address.parse(l.env.get("DBUS_SYSTEM_BUS_ADDRESS") orelse "unix:path=/run/dbus/system_bus_socket"));
     }
     /// The bus let us in: should it break, it is looked for at once, as if it was the first time.
     pub fn welcomed(l: *Link) void {

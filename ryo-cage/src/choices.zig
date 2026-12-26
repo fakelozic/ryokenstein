@@ -135,10 +135,9 @@ pub const Choices = struct {
         rate: u32 = 0,
         /// In hundredths.
         scale: u16 = 100,
-        brightness: u8 = 100,
 
         pub fn same(a: Display, b: Display) bool {
-            return a.width == b.width and a.height == b.height and a.rate == b.rate and a.scale == b.scale and a.brightness == b.brightness;
+            return a.width == b.width and a.height == b.height and a.rate == b.rate and a.scale == b.scale;
         }
     };
 
@@ -159,7 +158,6 @@ pub const Choices = struct {
         };
         if (found) |*d| {
             d.scale = std.math.clamp(d.scale, 100, 200);
-            d.brightness = std.math.clamp(d.brightness, 10, 100);
         }
         return found;
     }
@@ -280,7 +278,6 @@ test "the file of Settings is read, what isn't ours is passed over, and a mistak
     try t.expectEqual(null, k.now.keyboard.layout);
     try t.expectEqual(@as(u16, 125), k.now.display("DP-1").?.scale);
     try t.expectEqual(@as(u16, 200), k.now.display("HDMI-A-1").?.scale);
-    try t.expectEqual(@as(u8, 10), k.now.display("HDMI-A-1").?.brightness);
     try t.expectEqual(null, k.now.display("DP-2"));
     for ([_][:0]const u8{ "", ".{", ".{ .focus = .wink }", ".{ .motion = -1 }" }) |bad| {
         try t.expectError(error.Bad, k.take(bad, &why));

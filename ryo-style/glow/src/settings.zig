@@ -22,6 +22,7 @@ const Talk = @import("settings/talk.zig").Talk;
 const one_mod = @import("settings/one.zig");
 const Icons = @import("pictures").icons.Icons;
 const sound = @import("sound");
+const lamp = @import("lamp");
 const Settings = state.Settings;
 
 const text = zui.text;
@@ -70,6 +71,8 @@ const Main = struct {
     pasted: ?input.clipboard.Reading = null,
     /// Asks how loud everything is, from when somebody looks at the page of it.
     loud: ?sound.Client = null,
+    /// And how bright the displays are.
+    bright: ?lamp.Client = null,
     late_fonts: text.desktop.Late,
     fonts: *text.Fonts,
     loaded: Loaded,
@@ -364,6 +367,16 @@ const Main = struct {
             if (app.sound.take(now)) s.stir();
             loop.wakeAt(l.deadline());
         }
+        if (m.bright == null and (s.page == .screen or s.field.text().len > 0)) if (lamp.Client.init(m.gpa, app.env, lamp.name) catch null) |c| {
+            m.bright = c;
+            s.lamps.line = &m.bright.?;
+            _ = try loop.add(c.fd, POLL.IN);
+        };
+        if (m.bright) |*l| {
+            if (s.lamps.take(now)) s.stir();
+            s.lamps.look(if (s.page == .screen and s.active) s.visit else null);
+            loop.wakeAt(l.deadline());
+        }
         app.chimes.listen(app);
         loop.wakeAt(app.chimes.deadline(app));
 
@@ -652,6 +665,10 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer if (m.links >= 0) sys.close(m.links);
     defer if (m.loud) |*l| {
         s.app.sound.line = null;
+        l.deinit();
+    };
+    defer if (m.bright) |*l| {
+        s.lamps.line = null;
         l.deinit();
     };
     for (display.globals.list[0..display.globals.count]) |*g| if (std.mem.eql(u8, g.interface(), p.wl_output.name)) try m.plug(g.name, g.version);

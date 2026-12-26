@@ -366,7 +366,7 @@ pub const Real = struct {
     }
 
     /// The screen as the person wants it, as near as the monitor can. What it is then.
-    pub fn show(real: *Real, wish: monitor_mod.Wish, brightness: u8) !screen_mod.Mode {
+    pub fn show(real: *Real, wish: monitor_mod.Wish) !screen_mod.Mode {
         const m = &real.monitor;
         const mode = m.modeFor(wish);
         if (!std.meta.eql(mode, m.mode)) {
@@ -375,7 +375,6 @@ pub const Real = struct {
             if (real.graphics) |*card| card.quiet();
             if (!try m.change(mode, if (real.graphics) |*card| card else null)) say("the monitor didn't take {d}x{d} at {d} Hz", .{ mode.hdisplay, mode.vdisplay, mode.mhz() / 1000 });
         }
-        m.setBrightness(brightness);
         return .{ .width = m.mode.hdisplay, .height = m.mode.vdisplay, .mhz = m.mode.mhz() };
     }
 

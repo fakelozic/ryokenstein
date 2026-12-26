@@ -245,6 +245,12 @@ pub fn pretend(s: *Settings) !void {
     for ([_]screens.Mode{ .{ .width = 1920, .height = 1080, .rate = 144000 }, .{ .width = 1920, .height = 1080, .rate = 60000 }, .{ .width = 1280, .height = 720, .rate = 60000 } }) |m| try o.modes.append(gpa, m);
     o.now = o.modes.items[1];
     o.best = o.modes.items[0];
+    s.lamps.count = 3;
+    s.lamps.all[0..3].* = .{
+        .{ .screen = .of("DP-1"), .how = .can, .to = 80 },
+        .{ .screen = .of("DP-2"), .how = .silent },
+        .{ .screen = .of("HDMI-A-1"), .how = .none },
+    };
 }
 /// Networks as they are heard when the radio is on.
 pub fn radio(s: *Settings) void {
@@ -480,6 +486,14 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             try o.append(p.s.app.gpa, .{ .id = 3, .name = .of("DP-2") });
             try o.items[2].modes.append(p.s.app.gpa, .{ .width = 3440, .height = 1440, .rate = 100000 });
             p.s.go(.screen);
+        }
+    }.f },
+    .{ "display-none", struct {
+        fn f(p: *Play) !void {
+            try p.s.screens.append(p.s.app.gpa, .{ .id = 2, .name = .of("HDMI-A-1") });
+            try p.s.screens.items[1].modes.append(p.s.app.gpa, .{ .width = 1920, .height = 1080, .rate = 60000 });
+            p.s.go(.screen);
+            p.s.set(.{ .what = .monitor }, .{ .pick = 1 });
         }
     }.f },
     .{ "off", struct {

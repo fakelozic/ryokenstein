@@ -301,6 +301,40 @@ test "a display is only changed when it is said to stay" {
     try t.expectEqual(150, s.choices().displays[0].scale);
 }
 
+test "brightness is the display's own: it counts while it is moved, and is grey with a reason where it can't be changed" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    try s.screens.append(s.app.gpa, .{ .id = 2, .name = .of("HDMI-A-1") });
+    try s.screens.append(s.app.gpa, .{ .id = 3, .name = .of("DP-2") });
+    try s.screens.append(s.app.gpa, .{ .id = 4, .name = .of("DP-7") });
+    s.go(.screen);
+    try p.draw();
+    const id: Id = .{ .what = .brightness };
+    var r = try row(p, .brightness);
+    try t.expect(!r.off and r.help.len == 0);
+    try t.expectEqual(80, r.kind.range.now);
+    s.slid(id, 41.6, false);
+    try t.expect(s.held == null and s.lamps.find("DP-1").?.to == 42);
+    s.nudged(id, 43);
+    s.slid(id, 0, true);
+    try t.expectEqual(0, (try row(p, .brightness)).kind.range.now);
+    try t.expect((try row(p, .brightness)).kind.range.zero == null);
+    // It is nothing that is written down.
+    try t.expectEqual(0, s.choices().displays.len);
+
+    for ([_]struct { usize, []const u8 }{ .{ 1, "buttons on the display" }, .{ 2, "DDC/CI" }, .{ 3, "" } }) |q| {
+        s.set(.{ .what = .monitor }, .{ .pick = q[0] });
+        try p.draw();
+        r = try row(p, .brightness);
+        try t.expect(r.off and std.mem.find(u8, r.help, q[1]) != null and (q[1].len > 0 or r.help.len == 0));
+        s.set(id, .{ .number = 50 });
+        // Neither the mouse nor the keys get at it.
+        for (s.stops.items) |o| try t.expect(!o.id.eql(id));
+    }
+    try t.expectEqual(0, s.lamps.find("HDMI-A-1").?.to);
+}
+
 test "a list: opened, gone through with the keys, letters, the mouse; whatever else is pressed closes it" {
     const p = try play();
     defer done(p);

@@ -204,11 +204,9 @@ pub const Prefs = struct {
         rate: u32 = 0,
         /// In hundredths: 100, 125, 150, 175 or 200.
         scale: u16 = 100,
-        brightness: u8 = 100,
 
         fn sane(d: *Display) void {
             d.scale = std.math.clamp((d.scale +| 12) / 25 * 25, 100, 200);
-            d.brightness = std.math.clamp(d.brightness, 10, 100);
         }
     };
 

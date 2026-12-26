@@ -114,9 +114,6 @@ pub const Monitor = struct {
     modes: []drm.Mode = &.{},
     mode: drm.Mode,
     mode_blob: u32,
-    /// A table for the card that makes all colours darker: its property, its length, the table in
-    /// use (0: none), and whether the card has yet to hear of it.
-    dim: struct { prop: u32 = 0, len: usize = 0, blob: u32 = 0, news: bool = false } = .{},
     connector_crtc: u32,
     /// "Broadcast RGB" and its value for all 256 steps: without it some monitors get washed-out
     /// colours on NVIDIA.
@@ -221,9 +218,6 @@ pub const Monitor = struct {
         const crtc_props: drm.Properties = try .read(arena, fd, m.crtc, drm.object.crtc);
         m.crtc_mode = (crtc_props.find(fd, "MODE_ID") orelse return error.NoAtomic).id;
         m.crtc_active = (crtc_props.find(fd, "ACTIVE") orelse return error.NoAtomic).id;
-        if (crtc_props.find(fd, "GAMMA_LUT")) |lut| if (crtc_props.find(fd, "GAMMA_LUT_SIZE")) |len| if (len.value >= 2 and len.value <= 1 << 16) {
-            m.dim = .{ .prop = lut.id, .len = @intCast(len.value) };
-        };
 
         var picture: ?Plane = null;
         for (all.planes) |p| {
@@ -307,32 +301,6 @@ pub const Monitor = struct {
         if (card) |it| try m.useCard(it) else try m.useProcessor();
     }
 
-    /// 100 is as bright as the monitor is.
-    pub fn setBrightness(m: *Monitor, percent: u8) void {
-        if (m.dim.prop == 0) return;
-        var blob: u32 = 0;
-        if (percent < 100) {
-            const table = m.gpa.alloc([4]u16, m.dim.len) catch return;
-            defer m.gpa.free(table);
-            for (table, 0..) |*o, i| {
-                const v = dimmed(@as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(m.dim.len - 1)), percent);
-                o.* = .{ v, v, v, 0 };
-            }
-            blob = m.makeBlob(std.mem.sliceAsBytes(table)) catch return;
-        }
-        if (blob == 0 and m.dim.blob == 0) return;
-        // The card keeps the old one as long as it needs it.
-        m.dropBlob(m.dim.blob);
-        m.dim.blob = blob;
-        m.dim.news = true;
-    }
-
-    /// Never so dark that nothing can be read.
-    fn dimmed(v: f32, percent: u8) u16 {
-        const much = 0.25 + 0.75 * @as(f32, @floatFromInt(percent)) / 100;
-        return @intFromFloat(@round(v * much * 65535));
-    }
-
     /// The card's canvases go on the screen as they are. The card is asked whether it can show them;
     /// nothing changes yet. After an error, `useProcessor`.
     pub fn useCard(m: *Monitor, card: *Card) (drm.Error || @import("card.zig").Error)!void {
@@ -386,7 +354,6 @@ pub const Monitor = struct {
         if (m.modifiers) |list| m.gpa.free(list);
         m.gpa.free(m.modes);
         m.dropBlob(m.mode_blob);
-        m.dropBlob(m.dim.blob);
         m.* = undefined;
     }
 
@@ -413,8 +380,6 @@ pub const Monitor = struct {
         c.set(m.connector, m.connector_crtc, 0);
         c.set(m.crtc, m.crtc_active, 0);
         c.set(m.crtc, m.crtc_mode, 0);
-        // Whoever comes next starts with the colours as they are.
-        if (m.dim.blob != 0) c.set(m.crtc, m.dim.prop, 0);
         c.send(m.fd, drm.atomic_flag.allow_modeset) catch {};
     }
 
@@ -531,12 +496,6 @@ pub const Monitor = struct {
             m.commit(fb, fence) catch |err| {
                 if (err != error.Refused) return err;
                 m.refusals += 1;
-                if (m.dim.news and m.ready) {
-                    // It stays as bright as it is.
-                    m.dim.prop = 0;
-                    m.dim.news = false;
-                    continue;
-                }
                 if (fence != null) {
                     // Older drivers have the property and fail. Then we wait ourselves.
                     m.picture.fence = 0;
@@ -556,7 +515,6 @@ pub const Monitor = struct {
             };
             if (m.from == .sheets) m.from.sheets.last = sheet;
             m.arrow_shown = m.arrow;
-            m.dim.news = false;
             m.ready = true;
             return;
         }
@@ -597,7 +555,7 @@ pub const Monitor = struct {
 
     fn commit(m: *Monitor, fb: u32, fence: ?sys.fd_t) drm.Error!void {
         var c: drm.Commit = .{};
-        if (!m.ready) try m.setUp(&c) else if (m.dim.news) c.set(m.crtc, m.dim.prop, m.dim.blob);
+        if (!m.ready) try m.setUp(&c);
         m.picture.show(&c, m.crtc, fb, 0, 0, m.mode.hdisplay, m.mode.vdisplay);
         if (!m.ready) m.picture.setUp(&c);
         if (fence) |fd| c.set(m.picture.id, m.picture.fence, @intCast(fd));
@@ -649,8 +607,7 @@ pub const Monitor = struct {
         c.set(m.crtc, m.crtc_active, 1);
         // The last desktop's night colours and changing refresh rate stay behind too.
         const own: drm.Properties = try .read(arena_state.allocator(), m.fd, m.crtc, drm.object.crtc);
-        own.reset(m.fd, c, m.crtc, &.{ "DEGAMMA_LUT", "CTM", "VRR_ENABLED" });
-        if (m.dim.blob != 0) c.set(m.crtc, m.dim.prop, m.dim.blob) else own.reset(m.fd, c, m.crtc, &.{"GAMMA_LUT"});
+        own.reset(m.fd, c, m.crtc, &.{ "DEGAMMA_LUT", "CTM", "GAMMA_LUT", "VRR_ENABLED" });
     }
 
     /// When a picture of ours was shown, in nanoseconds of the monotonic clock. Null: no news.
@@ -818,13 +775,6 @@ test "a time the driver can't mean isn't believed" {
     e.sec = 0;
     e.usec = 0;
     try std.testing.expectEqual(500 * s, timeOf(e, 500 * s));
-}
-
-test "dimmed, black stays black, and the darkest can still be read" {
-    try std.testing.expectEqual(0, Monitor.dimmed(0, 10));
-    try std.testing.expectEqual(65535, Monitor.dimmed(1, 100));
-    try std.testing.expect(Monitor.dimmed(1, 10) > 20000);
-    try std.testing.expect(Monitor.dimmed(1, 50) < Monitor.dimmed(1, 60));
 }
 
 test "the monitor's own size at its fastest, or what was asked for" {

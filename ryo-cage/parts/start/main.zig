@@ -10,6 +10,7 @@ const parts = [_]start.Part{
     .{ .name = "chime" },
     .{ .name = "tray" },
     .{ .name = "music" },
+    .{ .name = "lamp" },
 };
 
 pub fn main(init: std.process.Init.Minimal) u8 {

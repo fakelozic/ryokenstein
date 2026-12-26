@@ -1,5 +1,5 @@
 # Inside the machine: what a person changes in Settings, on a real screen's way of working: another
-# size, the scale, brightness, a try that ends by itself, and a file with a mistake.
+# size, the scale, a try that ends by itself, and a file with a mistake.
 . /out/steps.sh
 udev
 mkdir -p /run/user /run/home && chmod 700 /run/user
@@ -14,7 +14,7 @@ for draw in processor card; do
   ask shot $draw-1-start
   want '.{ .mode = .light, .displays = .{.{ .name = "Virtual-1", .width = 1280, .height = 720, .scale = 100 }} }'
   ask shot $draw-2-small
-  want '.{ .displays = .{.{ .name = "Virtual-1", .width = 1920, .height = 1080, .scale = 150, .brightness = 50 }} }'
+  want '.{ .displays = .{.{ .name = "Virtual-1", .width = 1920, .height = 1080, .scale = 150 }} }'
   ask move 3 2 60
   ask shot $draw-3-scaled
   want '.{ .mode = .li'
@@ -25,11 +25,11 @@ for draw in processor card; do
   finish
 done
 
-# A card that can make colours darker.
+# A card with tables for its colours, as real ones have.
 insmod /out/vkms.ko enable_cursor=1 enable_overlay=0
 sleep 0.3
-want '.{ .displays = .{.{ .name = "Virtual-2", .brightness = 40 }} }' 0
+want '.{ .displays = .{.{ .name = "Virtual-2", .scale = 125 }} }' 0
 start vkms --card /dev/dri/card1 --settings $settings -- lull
-want '.{ .displays = .{.{ .name = "Virtual-2", .width = 1280, .height = 720, .brightness = 70 }} }'
+want '.{ .displays = .{.{ .name = "Virtual-2", .width = 1280, .height = 720 }} }'
 want '.{}'
 finish
