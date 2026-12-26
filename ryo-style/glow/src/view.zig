@@ -147,13 +147,14 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
     var r: Rect = .{ .x = look.margin, .y = look.margin, .w = all[0] - 2 * look.margin, .h = all[1] - 2 * look.margin };
     if (kind == .pop and app.open == .bell) r = notify_view.listRect(ui, app, r);
     if (kind == .pop and app.open == .launcher) r = @import("launcher.zig").cardOf(ui, app, r);
-    kit.ground(ui, app, r, if (kind == .menu or kind == .quick) look.near else look.far);
+    kit.ground(ui, app, r, if (kind == .menu or kind == .quick or kind == .pop and app.open == .power) look.near else look.far);
     switch (kind) {
         .menu => menu.view(ui, app, r),
         .ask => question.panel(ui, app, r),
         .quick => sound.quick(ui, app, r),
         .pop => switch (app.open) {
             .launcher => @import("launcher.zig").view(ui, app, r),
+            .power => @import("power.zig").view(ui, app, r),
             .memory => @import("memory.zig").view(ui, app, r),
             .calendar => @import("calendar.zig").view(ui, app, r),
             .sound => sound.view(ui, app, r),

@@ -7,30 +7,30 @@
         .exponent = 3.3, // 2 is a part of a circle, more bends earlier and softer
     },
     .bar = .{ .height = 36, .text = 13 },
-    .shadow = .{ .size = 40, .down = 12, .strength = 0.42 }, // strength: 0 to 1
+    .shadow = .{ .size = 18, .down = 6, .strength = 0.4 }, // strength: 0 to 1
     .glass = .{ .blur = 60, .saturation = 1.4 }, // below apps that ask for a blur
     .motion = .{ .on = true, .open = 130, .move = 170 }, // thousandths of a second
     .keys = .{ .follow_mouse = true, .after = 240, .rest = 80 }, // the window under the mouse gets the keys: when the mouse rests, or after a while
     .night = .{
-        .paper = 0x1e2143, // the desktop
-        .bar = 0x1c1f34, // the title bar in use, and the others
-        .bar_idle = 0x181c2f,
-        .ink = 0xe8e9f3, // titles
-        .ink_idle = 0x8d91a6,
+        .paper = 0x1b2024, // the desktop
+        .bar = 0x202427, // the title bar in use, and the others
+        .bar_idle = 0x1a1e20,
+        .ink = 0xebedee, // titles
+        .ink_idle = 0x8f979d,
         .hair = 0xffffff, // the fine line around windows
-        .panel = 0x1c1f34, // behind the windows of Alt+Tab
-        .cool = 0x9caaff, // where a window will go
-        .hot = 0xff9560, // the button that closes
+        .panel = 0x202427, // behind the windows of Alt+Tab
+        .cool = 0x7db3e0, // where a window will go. Left as here, both of these are the accent chosen in Settings
+        .hot = 0x7db3e0, // the button that closes
     },
     .day = .{
-        .paper = 0xf1f3f8,
-        .bar = 0xffffff,
-        .bar_idle = 0xf4f5fa,
-        .ink = 0x151720,
-        .ink_idle = 0x858a9e,
-        .hair = 0x151720,
-        .panel = 0xffffff,
-        .cool = 0x364ddc,
-        .hot = 0xd0440f,
+        .paper = 0xf2f4f5,
+        .bar = 0xebeef0,
+        .bar_idle = 0xf4f6f7,
+        .ink = 0x1a1e20,
+        .ink_idle = 0x636b71,
+        .hair = 0x14181a,
+        .panel = 0xfbfcfd,
+        .cool = 0x2a679f,
+        .hot = 0x2a679f,
     },
 }

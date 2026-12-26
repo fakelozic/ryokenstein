@@ -5,6 +5,8 @@
 const std = @import("std");
 const zui = @import("zui");
 const kit = @import("kit.zig");
+const power = @import("power.zig");
+const Row = power.Row;
 const look = @import("look.zig");
 const hold = @import("hold.zig");
 const folders = @import("folders.zig");
@@ -244,19 +246,12 @@ pub const Launcher = struct {
     }
     /// The same in what is open at the foot.
     fn keyFoot(l: *Launcher, app: *App, k: Key) bool {
-        const all = l.rowsOf(app);
-        if (all.len == 0) return true;
-        // Sleep may have gone since.
-        if (l.way) |w| if (w >= all.len) {
-            l.way = null;
-        };
-        switch (k) {
-            .enter => all[l.way orelse return true].act(app),
-            .up => l.way = if (l.way) |w| (w + all.len - 1) % all.len else all.len - 1,
-            .down => l.way = if (l.way) |w| (w + 1) % all.len else 0,
-            else => {},
-        }
-        app.stir();
+        power.key(app, l.rowsOf(app), &l.way, switch (k) {
+            .enter => .enter,
+            .up => .up,
+            .down => .down,
+            else => return true,
+        });
         return true;
     }
 
@@ -270,7 +265,7 @@ pub const Launcher = struct {
             .none => &.{},
             // Without the Settings it only says who it is.
             .me => if (app.settings_at == null) &.{} else &about_me,
-            .power => if (app.end.sleeps.can) &ways else &ways_awake,
+            .power => power.rows(app),
         };
     }
 
@@ -651,36 +646,10 @@ fn deed(ui: *Ui, app: *App, d: deeds.Deed, k: usize, how: Lay, g: Rect, seen: Re
     return h.hit;
 }
 
-/// One row of what is open at the foot. `line`: above it.
-const Row = struct {
-    deed: union(enum) { way: app_mod.Way, page: [:0]const u8 },
-    sign: kit.Sign,
-    words: []const u8,
-    line: bool = false,
-
-    fn act(w: *const Row, app: *App) void {
-        switch (w.deed) {
-            .way => |q| app.power(q),
-            .page => |q| app.settings(q),
-        }
-    }
-};
-/// What turns it off, as on the lock screen.
-const ways = [_]Row{
-    .{ .deed = .{ .way = .lock }, .sign = .padlock, .words = "Lock" },
-    .{ .deed = .{ .way = .sleep }, .sign = .moon, .words = "Sleep" },
-    .{ .deed = .{ .way = .restart }, .sign = .again, .words = "Restart", .line = true },
-    .{ .deed = .{ .way = .off }, .sign = .power, .words = "Shut down" },
-    .{ .deed = .{ .way = .leave }, .sign = .leave, .words = "Log out", .line = true },
-};
-/// The same where the computer can't sleep.
-const ways_awake = [_]Row{ ways[0], ways[2], ways[3], ways[4] };
-/// About who is logged in. Lock and Log out are beside it, where it is turned off.
+/// About who is logged in. Lock and Log out are where the computer is turned off (power.zig).
 const about_me = [_]Row{
     .{ .deed = .{ .page = "users" }, .sign = .person, .words = "User settings", .line = true },
 };
-const row_high = look.Menu.ways.row + 2;
-const line_room = 9 + 2;
 /// Who it is stands above the rows about them.
 const head_high = 56;
 
@@ -694,7 +663,10 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     const is = &app.choices().me;
     // Who it is, as large as the name is.
     const name = l.who.name.slice();
-    const room = r.w - 8 - 96;
+    // With the bar at the top the button is there (power.zig).
+    const off = !app.docked();
+    const end = r.right() - 8 - @as(f32, if (off) 28 + 2 else 0);
+    const room = end - 66 - r.x;
     const long = @min(kit.wide(ui, style(.text, 14), name), room - 46);
     const me: Rect = .{ .x = r.x + 8, .y = r.y + 5, .w = 5 + 24 + 9 + long + 11, .h = 34 };
     const h = kit.press(ui, "me", me);
@@ -703,17 +675,19 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     people.draw(ui, app, is, name, me.x + 5 + 12, mid, 24, 1);
     _ = put(ui, style(.text, 14), name, me.x + 5 + 24 + 9, mid, .left, long + 0.5, p.ink);
     if (h.hit) l.turnFoot(app, .me);
-    if (l.foot == .power) kit.plate(ui, .{ .x = r.right() - 8 - 28, .y = r.y + 8, .w = 28, .h = 28 }, p.on);
-    if (kit.small(ui, app, "power", .power, r.right() - 8 - 28, mid, if (l.foot == .power) p.ink else null)) l.turnFoot(app, .power);
-    if (kit.gear(ui, app, r.right() - 8 - 28 - 2 - 28, mid, "look")) return;
-    pinned(ui, app, me.right() + 10, r.right() - 8 - 28 - 2 - 28 - 10, mid);
+    if (off) {
+        if (l.foot == .power) kit.plate(ui, .{ .x = r.right() - 8 - 28, .y = r.y + 8, .w = 28, .h = 28 }, p.on);
+        if (kit.small(ui, app, "power", .power, r.right() - 8 - 28, mid, if (l.foot == .power) p.ink else null)) l.turnFoot(app, .power);
+    }
+    if (kit.gear(ui, app, end - 28, mid, "look")) return;
+    pinned(ui, app, me.right() + 10, end - 28 - 10, mid);
     if (l.foot == .none) return;
 
     const rows = l.rowsOf(app);
     const about = l.foot == .me;
-    var high: f32 = 8 - 2 + if (about) @as(f32, head_high) else 0;
-    for (rows) |w| high += row_high + if (w.line) @as(f32, line_room) else 0;
-    const wide_: f32 = if (about) 236 else 190;
+    const head: f32 = if (about) head_high else 0;
+    const high = head + power.highOf(rows);
+    const wide_: f32 = if (about) 236 else power.wide;
     const m: Rect = .{ .x = if (about) r.x + 8 else r.right() - 8 - wide_, .y = r.bottom() - 50 - high, .w = wide_, .h = high };
     // A press beside it only closes it.
     const all = kit.press(ui, "beside", .{ .x = r.x, .y = whole.y, .w = r.w, .h = whole.h - foot });
@@ -721,32 +695,14 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     kit.element(ui, "ways");
     ui.list.box(m, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop }, .{ .dy = look.near.down, .blur = look.near.blur, .color = p.shade }) catch |e| ui.fail(e);
     kit.box(ui, m, .{ .radius = look.round, .exponent = look.exponent, .border = .{ .width = 1, .color = p.edge } });
-    var y = m.y + 4;
     if (about) {
-        const at = y + head_high / 2;
+        const at = m.y + 4 + head_high / 2;
         people.draw(ui, app, is, name, m.x + 14 + 18, at, 36, 1);
         const x = m.x + 14 + 36 + 12;
         _ = put(ui, style(.bold, 15), name, x, if (l.who.sudo) at - 9 else at, .left, m.right() - 14 - x, p.ink);
         if (l.who.sudo) _ = put(ui, style(.text, 13.5), "Can use sudo", x, at + 11, .left, null, p.sub);
-        y += head_high;
     }
-    for (rows, 0..) |*w, i| {
-        if (w.line) {
-            kit.level(ui, m.x + 12, y + 4, m.w - 24, p.hair);
-            y += line_room;
-        }
-        const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = look.Menu.ways.row };
-        y += row_high;
-        const k = kit.pressN(ui, "way", i, q);
-        kit.elementN(ui, "way", i);
-        if (l.way == i) {
-            kit.plate(ui, q, p.on);
-            kit.chosen(ui, app, q);
-        } else if (k.over) kit.plate(ui, q, p.over);
-        kit.sign(ui, app, w.sign, q.x + 12 + 10, q.y + q.h / 2, p.ink);
-        _ = put(ui, style(.text, look.Menu.ways.words), w.words, q.x + 12 + 20 + 11, q.y + q.h / 2, .left, null, p.ink);
-        if (k.hit) return w.act(app);
-    }
+    power.list(ui, app, .{ .x = m.x, .y = m.y + head, .w = m.w, .h = m.h - head }, rows, l.way);
     if (all.hit) {
         l.foot = .none;
         app.stir();

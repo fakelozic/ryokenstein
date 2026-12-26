@@ -23,6 +23,7 @@ const Card = @import("card.zig").Card;
 const Rect = @import("region.zig").Rect;
 const trim = @import("trim.zig");
 const Window = @import("window.zig").Window;
+const Style = @import("style.zig").Style;
 const Choices = @import("choices.zig").Choices;
 const scene_mod = @import("scene.zig");
 
@@ -240,7 +241,8 @@ test "a window opens and closes softly, and then nothing is left to do" {
     const some = green(&d, 200, 150);
     try testing.expect(some > (empty >> 8 & 0xff) + 20 and some < 250);
     // It starts a little smaller.
-    try testing.expect(green(&d, 101, 150) < some / 2);
+    const ground = empty >> 8 & 0xff;
+    try testing.expect(green(&d, 101, 150) - ground < (some - ground) / 2);
     // The mouse finds it at its real place from the start.
     try testing.expect(d.server.pick(101, 150) != null);
     try expectRest(&d);
@@ -684,15 +686,15 @@ test "another design is put on at once, and all of it" {
     const w = windowOf(&k);
     const before = w.place();
     const beside = d.at(55, 200);
-    d.server.wear(&.{ .shadow = .{ .strength = 1 } });
+    d.server.wear(&.{ .shadow = .{ .size = 40, .strength = 1 } });
     try expectRest(&d);
     try testing.expect(d.at(55, 200) != beside);
     d.server.choose(&.{ .mode = .light }, &.{ .bar = .{ .height = 50 } }, 0);
     try follow(&k, &d);
     try expectRest(&d);
-    try testing.expect(corner != d.at(1, 1) and d.at(1, 1) & 0xff > 0xe0);
+    try testing.expect(corner != d.at(1, 1) and d.at(1, 1) & 0xff > (corner & 0xff) + 0x40);
     try testing.expectEqual(before.height() + 14, w.place().height());
-    try testing.expectEqual(@as(u32, 0xffffffff), d.at(70, 70));
+    try testing.expectEqual(0xff000000 | @as(u32, (Style.Day{}).bar), d.at(70, 70));
     try d.checkCard(3);
 }
 
@@ -801,7 +803,7 @@ fn anything(card: *Card, rounds: usize) !void {
                     }),
                     4, 5 => d.server.choose(&.{
                         .mode = if (rnd.boolean()) .light else .dark,
-                        .color = .mint,
+                        .accent = .green,
                         .open = if (rnd.boolean()) .smooth else .instant,
                         .motion = rnd.uintLessThan(u16, 300),
                         .snap = rnd.boolean(),

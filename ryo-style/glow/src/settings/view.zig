@@ -153,14 +153,8 @@ fn ground(v: *View) void {
     kit.element(v.ui, "ground");
     const t = v.t;
     const all: Rect = .{ .x = 0, .y = 0, .w = v.w, .h = v.h };
-    if (v.app.glass()) {
-        // Beside each other, not one over the other: what is behind is seen through each just once.
-        kit.box(v.ui, .{ .x = 0, .y = 0, .w = v.rail, .h = v.h }, .{ .fill = t.thin });
-        kit.box(v.ui, .{ .x = v.rail, .y = 0, .w = v.w - v.rail, .h = v.h }, .{ .fill = t.thick });
-    } else {
-        kit.box(v.ui, all, .{ .fill = t.page });
-        kit.box(v.ui, .{ .x = 0, .y = 0, .w = v.rail, .h = v.h }, .{ .fill = t.sidebar });
-    }
+    kit.box(v.ui, all, .{ .fill = t.page });
+    kit.box(v.ui, .{ .x = 0, .y = 0, .w = v.rail, .h = v.h }, .{ .fill = t.sidebar });
     // Where the one ends and the other begins, softly.
     const r: Rect = if (v.p.light) .{ .x = v.rail - 16, .y = 0, .w = 16, .h = v.h } else .{ .x = v.rail, .y = 0, .w = 18, .h = v.h };
     const none = t.shade.withAlpha(0);
@@ -246,7 +240,7 @@ fn list(v: *View) void {
     const some = s.field.text().len > 0;
     kit.element(v.ui, "search ground");
     if (on) v.box(.{ .x = field.x - 1, .y = field.y - 1, .w = field.w + 2, .h = field.h + 2 }, 8, .transparent, v.p.cool);
-    v.box(field, 7, if (v.app.glass()) v.t.well else v.t.content.fade(0.72), if (on) v.p.cool else v.t.rule);
+    v.box(field, 7, v.t.content.fade(0.72), if (on) v.p.cool else v.t.rule);
     v.sign(.lens, 29, field.y + 18, v.p.sub);
     v.dim = seen;
     v.typing("search", field, @min(42, field.w - 1), if (some and seen > 0.9) 36 else if (seen > 0) 9 else 0, faces.search, &s.field, "Search settings", on and seen > 0.5);
@@ -844,9 +838,8 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
 /// Two windows, by day, by night, or one of each.
 fn modePicture(v: *View, c: Rect, which: usize) void {
     var g: draw.Gradient = .{ .rect = c, .radius = pal.card, .exponent = look.exponent, .angle = if (which == 2) 105 else 160, .stop_count = if (which == 2) 4 else 2 };
-    const pond = v.s.choices().color == .pond;
-    const day: [2]u24 = if (pond) @splat(0x3c7ab3) else .{ 0xfbfaff, 0xbcd0ff };
-    const night: [2]u24 = if (pond) @splat(0x203c59) else .{ 0x1e2143, 0x3a3f96 };
+    const day: [2]u24 = @splat(walls.still(true, v.s.choices().accent));
+    const night: [2]u24 = @splat(walls.still(false, v.s.choices().accent));
     if (which == 2) {
         // The two halves meet along a slanted line. It is as wide as a dot and a half, so it has no steps.
         const a = std.math.degreesToRadians(105.0);
@@ -858,9 +851,9 @@ fn modePicture(v: *View, c: Rect, which: usize) void {
     // Where each window is, in hundredths, and its colour.
     const Pane = struct { [4]f32, u24 };
     const panes: [2]Pane = switch (which) {
-        0 => .{ .{ .{ 16, 22, 46, 58 }, 0xffffff }, .{ .{ 40, 36, 44, 50 }, 0xeef1fb } },
-        1 => .{ .{ .{ 16, 22, 46, 58 }, if (pond) 0x2c3b47 else 0x343850 }, .{ .{ 40, 36, 44, 50 }, if (pond) 0x384a58 else 0x454a66 } },
-        else => .{ .{ .{ 9, 22, 36, 58 }, 0xffffff }, .{ .{ 55, 22, 36, 58 }, if (pond) 0x384a58 else 0x454a66 } },
+        0 => .{ .{ .{ 16, 22, 46, 58 }, 0xffffff }, .{ .{ 40, 36, 44, 50 }, 0xeceff1 } },
+        1 => .{ .{ .{ 16, 22, 46, 58 }, 0x2a2f32 }, .{ .{ 40, 36, 44, 50 }, 0x3a4044 } },
+        else => .{ .{ .{ 9, 22, 36, 58 }, 0xffffff }, .{ .{ 55, 22, 36, 58 }, 0x3a4044 } },
     };
     for (panes) |q| {
         const r: Rect = .{ .x = c.x + c.w * q[0][0] / 100, .y = c.y + c.h * q[0][1] / 100, .w = c.w * q[0][2] / 100, .h = c.h * q[0][3] / 100 };

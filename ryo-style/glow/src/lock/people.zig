@@ -211,8 +211,8 @@ pub const People = struct {
         if (d.command.len == 0) return;
         var b: [1200]u8 = undefined;
         if (startx) |x| {
-            // Only what begins with a slash is a program to it, all else belongs to its own.
-            const whole = std.fmt.bufPrint(&b, "exec {s} /usr/bin/env {s}", .{ x, d.command.slice() }) catch return;
+            // Only what begins with a slash is a program to it, all else belongs to its own. No "exec": greetd puts one before it.
+            const whole = std.fmt.bufPrint(&b, "{s} /usr/bin/env {s}", .{ x, d.command.slice() }) catch return;
             if (whole.len > d.command.buf.len) return;
             d.command = .of(whole);
         }
@@ -355,7 +355,7 @@ test "desktops for X11 come with an X server, beside those of the same name" {
     try t.expectEqual(3, q.count);
     try t.expectEqualStrings("Xfce", q.desktops[0].title.slice());
     try t.expectEqualStrings("Xfce (X11)", q.desktops[1].title.slice());
-    try t.expectEqualStrings("exec /usr/bin/startx /usr/bin/env startxfce4", q.desktops[1].command.slice());
+    try t.expectEqualStrings("/usr/bin/startx /usr/bin/env startxfce4", q.desktops[1].command.slice());
     try t.expectEqualStrings("xfce", q.desktops[1].id.slice());
     q.add(1000, "ann", "", "/bin/sh");
     for ([_]usize{ 1, 0 }) |i| {

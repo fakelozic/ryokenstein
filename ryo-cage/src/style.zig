@@ -3,6 +3,7 @@
 //! changes nothing; the old design stays, and `read` says what is wrong and where.
 
 const std = @import("std");
+const Accent = @import("accent").Accent;
 const Allocator = std.mem.Allocator;
 
 pub const Style = struct {
@@ -37,10 +38,10 @@ pub const Style = struct {
 
     pub const Shadow = struct {
         /// How far it reaches, and how far it hangs down, in units.
-        size: f32 = 40,
-        down: f32 = 12,
+        size: f32 = 18,
+        down: f32 = 6,
         /// 0 to 1.
-        strength: f32 = 0.42,
+        strength: f32 = 0.4,
         /// The fine line around windows, in the cool colour around the one in use.
         line: bool = true,
     };
@@ -66,59 +67,42 @@ pub const Style = struct {
         rest: u16 = 80,
     };
 
+    /// Grey, with a trace of blue. The two colours in it are the accent, unless a design says others.
     pub const Colors = struct {
-        paper: u24 = 0x1e2143,
-        bar: u24 = 0x1c1f34,
-        bar_idle: u24 = 0x181c2f,
-        ink: u24 = 0xe8e9f3,
-        ink_idle: u24 = 0x8d91a6,
+        paper: u24 = 0x1b2024,
+        bar: u24 = 0x202427,
+        bar_idle: u24 = 0x1a1e20,
+        ink: u24 = 0xebedee,
+        ink_idle: u24 = 0x8f979d,
         /// The fine line around windows, and what lies under a button with the mouse on it. Both
         /// are mostly see-through.
         hair: u24 = 0xffffff,
         /// Behind the windows to choose from.
-        panel: u24 = 0x1c1f34,
-        cool: u24 = 0x9caaff,
-        hot: u24 = 0xff9560,
+        panel: u24 = 0x202427,
+        cool: u24 = Accent.pond.cool(false),
+        hot: u24 = Accent.pond.hot(false),
     };
 
     /// The same names with the day's own values: a file that changes one of them keeps the others.
     pub const Day = struct {
-        paper: u24 = 0xf1f3f8,
-        bar: u24 = 0xffffff,
-        bar_idle: u24 = 0xf4f5fa,
-        ink: u24 = 0x151720,
-        ink_idle: u24 = 0x858a9e,
-        hair: u24 = 0x151720,
-        panel: u24 = 0xffffff,
-        cool: u24 = 0x364ddc,
-        hot: u24 = 0xd0440f,
+        paper: u24 = 0xf2f4f5,
+        bar: u24 = 0xebeef0,
+        bar_idle: u24 = 0xf4f6f7,
+        ink: u24 = 0x1a1e20,
+        ink_idle: u24 = 0x636b71,
+        hair: u24 = 0x14181a,
+        panel: u24 = 0xfbfcfd,
+        cool: u24 = Accent.pond.cool(true),
+        hot: u24 = Accent.pond.hot(true),
     };
 
-    /// The colours of Pond: quiet blue greys, and shadows that stay small and close. What a file of one's own
-    /// says about shadows counts more.
-    pub fn pond(s: *Style) void {
-        s.night = .{
-            .paper = 0x1e2a34,
-            .bar = 0x182128,
-            .bar_idle = 0x161f26,
-            .ink = 0xe4ebf1,
-            .ink_idle = 0x8e9eab,
-            .panel = 0x182129,
-            .cool = 0x7db3e0,
-            .hot = 0x7db3e0,
-        };
-        s.day = .{
-            .paper = 0xf1f4f7,
-            .bar = 0xedf1f5,
-            .bar_idle = 0xf4f7f9,
-            .ink = 0x1a252e,
-            .ink_idle = 0x64737f,
-            .hair = 0x0c1c2c,
-            .panel = 0xfafbfd,
-            .cool = 0x2a679f,
-            .hot = 0x2a679f,
-        };
-        if (std.meta.eql(s.shadow, Shadow{})) s.shadow = .{ .size = 18, .down = 6, .strength = 0.4 };
+    /// Takes the accent on, where the design left the built in one.
+    pub fn wear(s: *Style, accent: Accent) void {
+        inline for (.{ "cool", "hot" }) |name| {
+            const its = @field(Accent, name);
+            if (@field(s.night, name) == @field(Colors{}, name)) @field(s.night, name) = its(accent, false);
+            if (@field(s.day, name) == @field(Day{}, name)) @field(s.day, name) = its(accent, true);
+        }
     }
 
     pub fn colors(s: *const Style) Colors {

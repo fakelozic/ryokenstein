@@ -574,17 +574,17 @@ test "the login screen looks as it does for whoever is chosen" {
     var b: [16]u8 = undefined;
     const at = try sys.Path.join(&.{ p.dir.slice(), try std.fmt.bufPrint(&b, "{d}", .{std.os.linux.getuid()}) });
     try sys.makePath(at.slice(), 0o755);
-    try zui.os.private_file.replace((try sys.Path.join(&.{ at.slice(), "settings.zon" })).slice(), ".{ .mode = .light, .color = .mint, .keyboard = .{ .layout = \"de\" }, .displays = .{ .{ .name = \"DP-1\", .scale = 150 } } }");
+    try zui.os.private_file.replace((try sys.Path.join(&.{ at.slice(), "settings.zon" })).slice(), ".{ .mode = .light, .accent = .blue_orange, .keyboard = .{ .layout = \"de\" }, .displays = .{ .{ .name = \"DP-1\", .scale = 150 } } }");
     l.wear(true);
     const c = @TypeOf(l.app).choices;
-    try t.expect(l.app.pal.light and c(&l.app).color == .mint and c(&l.app).displays.len == 1);
+    try t.expect(l.app.pal.light and c(&l.app).accent == .blue_orange and c(&l.app).displays.len == 1);
     // The window program reads the keyboard from our own choices.
     const text = try zui.os.private_file.readAlloc(t.allocator, (try sys.Path.join(&.{ p.dir.slice(), ".config/ryo/settings.zon" })).z(), 10_000, null);
     defer t.allocator.free(text);
     try t.expect(std.mem.find(u8, text, "\"de\"") != null);
     // Ben shared nothing. The screens stay as they are while somebody looks at them.
     l.choose(1);
-    try t.expect(!l.app.pal.light and c(&l.app).color == .orange and c(&l.app).displays.len == 1);
+    try t.expect(!l.app.pal.light and c(&l.app).accent == .pond and c(&l.app).displays.len == 1);
     try t.expectEqualStrings("us", c(&l.app).keyboard.layout);
     l.choose(0);
     try t.expect(l.app.pal.light);

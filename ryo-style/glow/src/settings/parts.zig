@@ -8,6 +8,7 @@ const zui = @import("zui");
 const look = @import("../look.zig");
 const kit = @import("../kit.zig");
 const App = @import("../app.zig").App;
+const prefs = @import("../prefs.zig");
 const pal = @import("pal.zig");
 const pages = @import("pages.zig");
 const state = @import("state.zig");
@@ -241,37 +242,42 @@ pub const View = struct {
         if (new) |n| if (n != now) v.does(.{ .set = .{ .id = id, .v = .{ .pick = n } } });
     }
 
-    /// Two circles of colour before each name. They stand apart, and have an edge each.
+    /// A circle of its colour before each name, or two that stand apart.
     pub fn colors(v: *View, id: Id, right: f32, mid: f32, names: []const []const u8, now: ?usize) void {
-        const pairs = [_][2]u24{ .{ 0x6179ff, 0xff8045 }, .{ 0x6179ff, 0xfa519c }, .{ 0x0f9c6d, 0x6ff5bd }, .{ 0x3c7ab3, 0xffcb47 } };
+        const two = id.what == .accents;
+        const all_of: []const prefs.Accent = if (two) &prefs.Accent.twos else &prefs.Accent.ones;
+        // Before a name, and 14 after it.
+        const room: f32 = if (two) 57 else 48;
         var all: f32 = 6 * @as(f32, @floatFromInt(names.len - 1));
-        for (names) |n| all += v.wide(faces.choice, n) + 58;
+        for (names) |n| all += v.wide(faces.choice, n) + room;
         const whole: Rect = .{ .x = right - all, .y = mid - 16, .w = all, .h = 32 };
         if (v.s.stop(id, whole)) |a| {
-            const k = now orelse 0;
-            const next = switch (a) {
-                .less => k -| 1,
-                .more => @min(names.len - 1, k + 1),
+            // With none of these chosen it begins with the first.
+            const next: ?usize = switch (a) {
+                .less => (now orelse 1) -| 1,
+                .more => if (now) |n| @min(names.len - 1, n + 1) else 0,
                 .first => 0,
                 .last => names.len - 1,
-                else => k,
+                else => null,
             };
-            if (next != k) v.does(.{ .set = .{ .id = id, .v = .{ .pick = next } } });
+            if (next) |n| if (n != now) v.does(.{ .set = .{ .id = id, .v = .{ .pick = n } } });
         }
         var x = whole.x;
         for (names, 0..) |n, i| {
-            const r: Rect = .{ .x = x, .y = whole.y, .w = v.wide(faces.choice, n) + 58, .h = 32 };
+            const r: Rect = .{ .x = x, .y = whole.y, .w = v.wide(faces.choice, n) + room, .h = 32 };
             x += r.w + 6;
-            const k = kit.pressN(v.ui, "colour", i, kit.seen(v.app, r));
-            kit.elementN(v.ui, "colour", i);
+            const k = kit.pressN(v.ui, "colour", @backingInt(all_of[i]), kit.seen(v.app, r));
+            kit.elementN(v.ui, "colour", @backingInt(all_of[i]));
             if (k.hit) {
                 v.s.take(id);
                 if (now != i) v.does(.{ .set = .{ .id = id, .v = .{ .pick = i } } });
             }
             const on = now == i;
             v.box(r, 8, if (on) v.p.flat else if (k.over) v.p.over else .transparent, if (on) v.p.hot else v.t.rule);
-            for (pairs[i], 0..) |q, j| kit.circle(v.ui, r.x + 21 + 8 * @as(f32, @floatFromInt(j)), mid, 7, .hex(q));
-            _ = v.put(faces.choice, n, r.x + 44, mid - 0.4, .left, null, if (on or k.over) v.p.ink else v.p.sub);
+            const a = all_of[i];
+            const pair = a.shown(v.p.light);
+            for (pair[0..if (two) 2 else 1], 0..) |q, j| kit.circle(v.ui, r.x + 20 + 9 * @as(f32, @floatFromInt(j)), mid, 7, .hex(q));
+            _ = v.put(faces.choice, n, r.x + room - 14, mid - 0.4, .left, null, if (on or k.over) v.p.ink else v.p.sub);
             if (on) v.ring(id, r, 6);
         }
     }

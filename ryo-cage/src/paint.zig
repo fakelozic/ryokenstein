@@ -212,6 +212,8 @@ pub const List = struct {
         const pic = &s.picture.?;
         const rect: Rect = .of(toPixels(x, list.scale), toPixels(y, list.scale), toPixels(units[0], list.scale), toPixels(units[1], list.scale));
         if (rect.empty() or !(s.opacity > 0)) return;
+        // One clear dot, pulled as large as the screen: how a program catches the mouse. There is nothing to draw.
+        if (pic.pixels.len == 1 and pic.pixels[0] == 0 and !pic.solid) return;
         var element: Element = .{
             .key = s.key,
             .from = .{ .picture = pic },

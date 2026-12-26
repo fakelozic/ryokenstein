@@ -340,14 +340,10 @@ pub const Settings = struct {
     /// The colours, after a choice.
     pub fn dress(s: *Settings) void {
         s.app.dress();
-        s.tint = .of(s.app.pal.light, s.choices().color);
+        s.tint = .of(s.app.pal.light, s.choices().accent);
     }
     pub fn wall(s: *const Settings) walls.Look {
-        const c = s.choices();
-        return .{
-            .light = s.app.pal.light,
-            .scheme = c.color,
-        };
+        return .{ .light = s.app.pal.light, .accent = s.choices().accent };
     }
 
     /// Kept, and seen by everything that reads it. Here first: the file comes after.
@@ -883,7 +879,8 @@ pub const Settings = struct {
         };
         switch (id.what) {
             .mode => p.mode = ([_]prefs.Mode{ .light, .dark, .auto })[v.pick],
-            .color => p.color = E.pick(prefs.Scheme, v.pick),
+            .accent => p.accent = prefs.Accent.ones[@min(v.pick, prefs.Accent.ones.len - 1)],
+            .accents => p.accent = prefs.Accent.twos[@min(v.pick, prefs.Accent.twos.len - 1)],
             .windows => p.windows = E.pick(@TypeOf(p.windows), v.pick),
             .wall => {
                 const all = s.wallsNow();

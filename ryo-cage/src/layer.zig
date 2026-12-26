@@ -15,6 +15,10 @@ const Goal = @import("window.zig").Goal;
 /// From the bottom to the top. The windows lie between `bottom` and `top`.
 pub const Level = enum(u2) { background, bottom, top, overlay };
 
+/// When a layer has the keys: never, as long as it is shown, or once it is clicked, like the desktop's own
+/// things. The numbers are those of the protocol.
+pub const Keys = enum(u2) { none, always, clicked };
+
 /// All that its app says about it. It counts with the next commit.
 pub const State = struct {
     level: Level = .top,
@@ -26,8 +30,7 @@ pub const State = struct {
     margin: [4]i32 = @splat(0),
     /// It keeps so much of its edge for itself. 0: it goes where others leave room. Less: it doesn't care.
     zone: i32 = 0,
-    /// While it is shown it has the keys.
-    keys: bool = false,
+    keys: Keys = .none,
 
     /// Null: a size of 0 needs both edges.
     pub fn complete(s: *const State) bool {

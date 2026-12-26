@@ -82,14 +82,30 @@ pub fn placeOf(app: *const App, size: [2]f32) [2]f32 {
     const bottom = app.low() or m.dock;
     const top: f32 = if (app.low()) 0 else app.high();
     const end = app.screen[1] - if (m.dock) app.dock.head() else if (app.low()) app.high() else 0;
+    // Beside the mouse, on the other side of it where there is no room: never under it, where the next press would choose
+    // something.
     if (m.y) |y| return .{
-        @max(8, @min(m.x + 2, app.screen[0] - size[0] - 8)),
-        @max(top + 8, @min(y + 2, end - size[1] - 8)),
+        beside(m.x, size[0], 8, app.screen[0] - 8),
+        beside(y, size[1], top + 8, end - 8),
     };
     return .{
         @max(8, @min(@round(m.x - size[0] / 2), app.screen[0] - size[0] - 8)),
         if (bottom) end - 8 - size[1] else top + 8,
     };
+}
+
+fn beside(at: f32, size: f32, from: f32, to: f32) f32 {
+    if (at + 2 + size <= to) return @max(from, at + 2);
+    if (at - 2 - size >= from) return @min(to, at - 2) - size;
+    return @max(from, to - size);
+}
+
+test beside {
+    try std.testing.expectEqual(102, beside(100, 50, 8, 200));
+    try std.testing.expectEqual(98, beside(150, 50, 8, 200));
+    // Room on neither side: as far in as it goes.
+    try std.testing.expectEqual(20, beside(100, 180, 8, 200));
+    try std.testing.expectEqual(150, beside(500, 50, 8, 200));
 }
 
 pub fn view(ui: *Ui, app: *App, r: Rect) void {

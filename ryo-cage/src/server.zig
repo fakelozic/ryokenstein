@@ -71,6 +71,8 @@ pub const Server = struct {
     free: Rect,
     /// The one in use: it has the keys. Always one that is in sight.
     in_use: ?*Window = null,
+    /// A layer that was clicked and has the keys since then, until a window comes into use.
+    clicked: ?*Window = null,
     /// Counts how often another window came into use.
     uses: u64 = 0,
     /// The workspace that is shown, and where the halves meet on each.
@@ -355,6 +357,10 @@ pub const Server = struct {
         if (to) |w| {
             v.uses += 1;
             w.used = v.uses;
+            if (v.clicked != null) {
+                v.clicked = null;
+                v.changed();
+            }
         }
         if (v.in_use == to) return;
         if (v.in_use) |old| {
@@ -548,6 +554,10 @@ pub const Server = struct {
         const i = std.mem.findScalar(*Window, v.layers.items, w) orelse return;
         _ = v.layers.orderedRemove(i);
         w.shown = false;
+        if (v.clicked == w) {
+            v.clicked = null;
+            if (v.in_use == null) v.use(v.next());
+        }
         v.arrangeLayers();
     }
 
@@ -600,14 +610,44 @@ pub const Server = struct {
         return null;
     }
 
-    /// The layer that wants the keys: the highest, and of those the newest. One under the windows gets none.
+    /// Who has the keys, but for the lock, a menu or a picture of the screen being taken: a layer that wants
+    /// them, one that was clicked, or the window in use. Without any of these it is the desktop, if it takes
+    /// them: so what is copied can be pasted there without a click first.
+    pub fn keyTaker(v: *const Server) ?*Window {
+        if (v.keyLayer()) |w| return w;
+        if (v.clicked) |w| if (w.shown and w.layer.state.keys != .none) return w;
+        if (v.in_use) |w| return w;
+        var i = v.layers.items.len;
+        while (i > 0) {
+            i -= 1;
+            const w = v.layers.items[i];
+            if (w.shown and w.layer.state.keys != .none and isDesktop(w)) return w;
+        }
+        return null;
+    }
+
+    /// Whether a layer lies under the windows.
+    fn isDesktop(w: *const Window) bool {
+        return w.layer.state.level == .background or w.layer.state.level == .bottom;
+    }
+
+    /// A layer was clicked. If it takes the keys it has them now; and with the desktop in use no window is.
+    pub fn clickLayer(v: *Server, w: *Window) void {
+        if (w.layer.state.keys == .none) return;
+        if (isDesktop(w)) v.use(null);
+        v.clicked = w;
+        v.changed();
+    }
+
+    /// The layer that has the keys as long as it is there: the highest, and of those the newest. One under the
+    /// windows never keeps them from the windows.
     pub fn keyLayer(v: *const Server) ?*Window {
         var i = v.layers.items.len;
         while (i > 0) {
             i -= 1;
             const w = v.layers.items[i];
             const s = &w.layer.state;
-            if (w.shown and s.keys and (s.level == .top or s.level == .overlay)) return w;
+            if (w.shown and s.keys == .always and !isDesktop(w)) return w;
         }
         return null;
     }

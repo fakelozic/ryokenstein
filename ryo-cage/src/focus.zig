@@ -302,7 +302,7 @@ pub const Focus = struct {
             f.follow = null;
             return;
         };
-        if (w == v.in_use or f.button_count > 0 or f.menus.items.len > 0 or f.walking != null or v.keyLayer() != null) {
+        if ((w == v.in_use and v.clicked == null) or f.button_count > 0 or f.menus.items.len > 0 or f.walking != null or v.keyLayer() != null) {
             f.follow = null;
             return;
         }
@@ -525,7 +525,7 @@ pub const Focus = struct {
                     grab = w;
                     send = false;
                 }
-            }
+            } else if (f.under) |s| if (s.topWindow()) |w| if (w.kind == .layer) v.clickLayer(w);
         }
         // Older apps hear only of clicks on their own windows.
         if (first and !(send and f.under.?.client.is_x11)) if (v.x11) |m| m.letGo();
@@ -1044,7 +1044,7 @@ pub const Focus = struct {
     /// Gives the keys to the newest menu, the layer that wants them, or the window in use.
     fn aimKeys(f: *Focus, v: *Server) void {
         const menus = f.menus.items;
-        const to: ?*Surface = if (v.lock.on) (if (v.lock.window) |w| w.surface else null) else if (v.capture.on) null else if (menus.len > 0) menus[menus.len - 1].surface else if (v.keyLayer() orelse v.activeWindow()) |w| w.surface else null;
+        const to: ?*Surface = if (v.lock.on) (if (v.lock.window) |w| w.surface else null) else if (v.capture.on) null else if (menus.len > 0) menus[menus.len - 1].surface else if (v.keyTaker()) |w| w.surface else null;
         if (to == f.keys_on) return;
         const before = f.keyClient();
         if (f.keys_on) |s| {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the window program, the parts, the panel, Settings and the lock screen, and puts them where try.sh takes them from.
+# Builds the window program, the parts, the panel, Settings, the lock screen and the desktop, and puts them where try.sh takes them from.
 set -eu
 cd "$(dirname "$0")/.."
 glow=../ryo-style/glow
@@ -8,7 +8,7 @@ zig build -Doptimize=safe
 (cd "$glow" && zig build -Doptimize=safe)
 mkdir -p out/real/parts
 # In a new file each: one that runs can't be written over.
-for f in zig-out/bin/ryo-cage "$glow/zig-out/bin/ryo-panel" "$glow/zig-out/bin/ryo-settings" "$glow/zig-out/bin/ryo-lock" "$glow"/share/ryo-settings.*; do
+for f in zig-out/bin/ryo-cage "$glow/zig-out/bin/ryo-panel" "$glow/zig-out/bin/ryo-settings" "$glow/zig-out/bin/ryo-lock" "$glow/zig-out/bin/ryo-board" "$glow"/share/ryo-settings.*; do
   cp --remove-destination "$f" out/real/
 done
 # ryo-start and the parts it starts lie side by side. ryo-ask and ryo-part are for people, ryo-password, ryo-passwd and ryo-greet for the lock screen, Settings and the login screen, ryo-cast for the panel.

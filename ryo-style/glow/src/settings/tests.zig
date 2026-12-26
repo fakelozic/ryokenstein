@@ -96,9 +96,18 @@ test "with the keys alone: through the list, a page, its choices and its sliders
     try p.press(.end, .{});
     try t.expectEqual(.auto, s.choices().mode);
     try p.press(.tab, .{});
+    // Pond isn't one of these, so it begins with the first.
+    try t.expect(s.focused(.{ .what = .accent }));
+    try p.press(.right, .{});
+    try t.expectEqual(.blue, s.choices().accent);
     try p.press(.right, .{});
     try p.press(.right, .{});
-    try t.expectEqual(.mint, s.choices().color);
+    try t.expectEqual(.orange, s.choices().accent);
+    // And the two colours together.
+    try p.press(.tab, .{});
+    try t.expect(s.focused(.{ .what = .accents }));
+    try p.press(.right, .{});
+    try t.expectEqual(.pond, s.choices().accent);
     // Wallpapers: the arrows go about, space chooses.
     try p.press(.tab, .{});
     try t.expect(s.focus.?.what == .all);
@@ -772,7 +781,7 @@ test "the three on the first page: they stay where they are until one comes back
     const s = &p.s;
     const all = s.wallsNow();
     const before = s.threeNow()[0..3].*;
-    try t.expectEqualStrings("afterglow", all[before[0]].slice());
+    try t.expectEqualStrings("still", all[before[0]].slice());
     const third: Id = .{ .what = .wall, .n = kit.hash(all[before[2]].slice()) };
     try p.click(third);
     try t.expectEqualStrings(all[before[2]].slice(), s.choices().wallName());
@@ -789,7 +798,7 @@ test "the three on the first page: they stay where they are until one comes back
     s.go(.panel);
     s.go(.look);
     try p.draw();
-    try t.expectEqualStrings("afterglow", all[s.threeNow()[0]].slice());
+    try t.expectEqualStrings("still", all[s.threeNow()[0]].slice());
 }
 
 test "all wallpapers: the parts of the list, the search, the keys, and one's own taken away and brought back" {
@@ -822,7 +831,7 @@ test "all wallpapers: the parts of the list, the search, the keys, and one's own
     const lake: @import("../app.zig").Name = .of(s.choices().wallName());
     try p.press(.delete, .{});
     try t.expectEqual(3, s.shelfNow().len);
-    try t.expectEqualStrings("afterglow", s.choices().wallName());
+    try t.expectEqualStrings("still", s.choices().wallName());
     try t.expect(s.focus.?.what == .wall and s.focus.?.n != kit.hash(lake.slice()));
     try p.click(.{ .what = .undo });
     try t.expectEqual(4, s.shelfNow().len);
@@ -854,7 +863,7 @@ test "all wallpapers: the parts of the list, the search, the keys, and one's own
     // One of ours stays, whatever is pressed.
     s.shelve(.all);
     try p.draw();
-    s.focus = .{ .what = .wall, .n = kit.hash("afterglow") };
+    s.focus = .{ .what = .wall, .n = kit.hash("still") };
     try p.press(.delete, .{});
     try t.expectEqual(ours + 4, s.wallsNow().len);
     // Tab: the pictures are one stop, and never two times.
@@ -960,7 +969,7 @@ test "all wallpapers, for the desktop or for the lock screen: one's own goes fro
     s.focus = .{ .what = .wall, .n = kit.hash(beach.slice()) };
     try p.press(.delete, .{});
     try t.expectEqualStrings("", s.choices().lock.wall);
-    try t.expectEqualStrings("afterglow", s.choices().wallName());
+    try t.expectEqualStrings("still", s.choices().wallName());
     try p.click(.{ .what = .undo });
     try t.expectEqualStrings(beach.slice(), s.choices().lock.wall);
     try t.expectEqualStrings(beach.slice(), s.choices().wallName());
@@ -1332,7 +1341,7 @@ test "without motion nothing slides, and nothing moves at rest" {
 test "all of it is kept for next time, and another Settings sees it" {
     const p = try play();
     defer done(p);
-    p.s.set(.{ .what = .color }, .{ .pick = 1 });
+    p.s.set(.{ .what = .accent }, .{ .pick = 3 });
     p.s.set(.{ .what = .side }, .{ .pick = 1 });
     p.s.set(.{ .what = .keep, .n = kit.hash("slack") }, .{ .on = true });
     p.s.set(.{ .what = .mute, .n = kit.hash("slack") }, .{ .on = false });
@@ -1341,7 +1350,7 @@ test "all of it is kept for next time, and another Settings sees it" {
     try other.init(t.allocator, p.s.app.env);
     defer other.deinit();
     const c = other.choices();
-    try t.expectEqual(.pink, c.color);
+    try t.expectEqual(.pink, c.accent);
     try t.expectEqual(.bottom, c.panel.side);
     try t.expectEqual(.bottom_right, c.notify.place.?);
     try t.expect(pages.has(c.tray.keep, "slack") and pages.has(c.notify.muted, "slack"));

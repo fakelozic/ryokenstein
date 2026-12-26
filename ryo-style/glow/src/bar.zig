@@ -261,9 +261,12 @@ const round = look.round;
 
 // ── left ─────────────────────────────────────────────────────────────────────────────────────
 
-/// Without a dock the ring stands first.
+/// A round button at the left end, with the room after it.
+const first_room = 26 + 2;
+/// The bar at the top begins with what turns the computer off. Without a dock the ring follows.
 fn lead(app: *const App) f32 {
-    return if (app.docked() and !app.docks()) 4 + 26 + 2 else 0;
+    if (!app.docked()) return 0;
+    return 4 + first_room + @as(f32, if (app.docks()) 0 else first_room);
 }
 /// Without workspaces the time stands in their place, so that no corner is empty; not on the bare desktop, where the time
 /// belongs to the signs.
@@ -383,12 +386,25 @@ fn numbers(ui: *Ui, app: *App) void {
     }
 }
 
-/// The ring at the left end of the bar.
+/// The power button. It counts up to the edges of the screen.
+fn powerButton(ui: *Ui, app: *App) void {
+    const p = &app.pal;
+    const d = app.barSize();
+    const x = 4 + 13;
+    const h = kit.press(ui, "power", .{ .x = 0, .y = 0, .w = 4 + first_room, .h = d.high });
+    if (h.hit) app.toggle(.power, x);
+    kit.element(ui, "power");
+    const open = app.open == .power;
+    if (open or h.over) kit.plate(ui, d.ground(x - 13, 26), if (open) p.on else p.over);
+    kit.signBy(ui, app, .power, x, d.mid(), d.signs(), p.ink, p.ink);
+}
+
+/// The ring, where there is no dock to have it.
 fn start(ui: *Ui, app: *App) void {
     const p = &app.pal;
     const d = app.barSize();
-    const h = kit.press(ui, "start", .{ .x = 0, .y = 0, .w = lead(app), .h = d.high });
-    app.bar.start = 4 + 13;
+    const h = kit.press(ui, "start", .{ .x = 4 + first_room, .y = 0, .w = first_room, .h = d.high });
+    app.bar.start = 4 + first_room + 13;
     if (h.hit) app.toggle(.launcher, app.bar.start);
     kit.element(ui, "start");
     const open = app.open == .launcher;
@@ -401,7 +417,10 @@ fn left(ui: *Ui, app: *App, says: Says) void {
     const d = app.barSize();
     const mid = d.mid();
     const c = app.choices();
-    if (lead(app) > 0) start(ui, app);
+    if (app.docked()) {
+        powerButton(ui, app);
+        if (!app.docks()) start(ui, app);
+    }
     if (c.spaces.on) if (c.spaces.show == .dots) dots(ui, app) else numbers(ui, app);
     if (timeLeft(app)) timeAt(ui, app, lead(app) + 4);
     const there = remembers(app) and says != .nothing;

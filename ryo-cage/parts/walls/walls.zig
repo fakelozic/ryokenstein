@@ -1,7 +1,8 @@
 //! The wallpapers that are ours: painted, not files. The window program paints the one that is chosen,
-//! Settings all of them, small. This file needs nothing but the standard library, so both can use it.
+//! Settings all of them, small.
 
 const std = @import("std");
+const Accent = @import("accent").Accent;
 
 pub const Name = enum {
     afterglow,
@@ -62,27 +63,37 @@ pub fn solidTitle(words: []const u8) []const u8 {
     return words;
 }
 
-/// The desktop's colours that can be chosen (Settings, Appearance).
-pub const Scheme = enum { orange, pink, mint, pond };
+/// The light in the painted ones: quiet blues, or the two colours a person chose.
+const Tone = enum {
+    pond,
+    orange,
+    pink,
 
-/// The one colour of "Still": each choice of colours has its own, a calm one by day and a deep one by night. White words
-/// can be read on all of them.
-pub fn still(day: bool, scheme: Scheme) u24 {
-    return switch (scheme) {
+    fn of(accent: Accent) Tone {
+        return switch (accent) {
+            .blue_orange => .orange,
+            .blue_pink => .pink,
+            else => .pond,
+        };
+    }
+};
+
+/// The one colour of "Still": a calm one by day and a deep one by night. White words can be read on all of them.
+pub fn still(day: bool, accent: Accent) u24 {
+    return switch (Tone.of(accent)) {
+        .pond => if (day) 0x3c7ab3 else 0x203c59,
         .orange => if (day) 0x4f6bd0 else 0x2d3567,
         .pink => if (day) 0x8a55b0 else 0x3d3654,
-        .mint => if (day) 0x2f8163 else 0x1f4638,
-        .pond => if (day) 0x3c7ab3 else 0x203c59,
     };
 }
-/// The wallpaper that comes with a choice of colours, until somebody chooses another one.
-pub fn first(scheme: Scheme) Name {
-    return if (scheme == .pond) .still else .afterglow;
+/// The wallpaper that is there until somebody chooses another one. Two colours are to be seen, so they bring their light.
+pub fn first(accent: Accent) Name {
+    return if (Tone.of(accent) == .pond) .still else .afterglow;
 }
 
 pub const Look = struct {
     light: bool = false,
-    scheme: Scheme = .orange,
+    accent: Accent = .pond,
     /// The colour of `plain`.
     plain: u24 = 0x222634,
     /// How far up its light reaches. The lock screen's breathes.
@@ -107,11 +118,6 @@ fn own(c: u24) Ink {
 
 /// The uppermost first. The light rests at the edge of the desktop, away from the work.
 const lights = struct {
-    const afterglow_day_mint = [_]Layer{
-        .{ .round = .{ .{ 44, 32 }, .{ 17, 105 }, &.{ .{ 0, .warm }, .{ 94, .clear } } } },
-        .{ .round = .{ .{ 79, 58 }, .{ 39, 115 }, &.{ .{ 10, own(0x3fc49a) }, .{ 45, own(0x8adfc0) }, .{ 98, .clear } } } },
-        .{ .straight = .{ 160, &.{ .{ 0, own(0xf6fcf9) }, .{ 100, own(0xc4ecdb) } } } },
-    };
     const afterglow_day = [_]Layer{
         .{ .round = .{ .{ 44, 32 }, .{ 17, 105 }, &.{ .{ 0, .warm }, .{ 94, .clear } } } },
         .{ .round = .{ .{ 79, 58 }, .{ 39, 115 }, &.{ .{ 10, own(0x7767ed) }, .{ 45, own(0x708fff) }, .{ 98, .clear } } } },
@@ -132,11 +138,6 @@ const lights = struct {
         .{ .round = .{ .{ 44, 32 }, .{ 17, 105 }, &.{ .{ 0, .warm }, .{ 94, .clear } } } },
         .{ .round = .{ .{ 79, 58 }, .{ 39, 115 }, &.{ .{ 10, own(0x716ef5) }, .{ 45, .blue }, .{ 98, .clear } } } },
         .{ .straight = .{ 160, &.{ .{ 0, own(0x1e1c2e) }, .{ 100, own(0x333163) } } } },
-    };
-    const afterglow_mint = [_]Layer{
-        .{ .round = .{ .{ 44, 32 }, .{ 17, 105 }, &.{ .{ 0, .warm }, .{ 94, .clear } } } },
-        .{ .round = .{ .{ 79, 58 }, .{ 39, 115 }, &.{ .{ 10, own(0x32b386) }, .{ 45, .blue }, .{ 98, .clear } } } },
-        .{ .straight = .{ 160, &.{ .{ 0, own(0x141d1b) }, .{ 100, own(0x1a4537) } } } },
     };
     const afterglow_pond = [_]Layer{
         .{ .round = .{ .{ 44, 32 }, .{ 17, 105 }, &.{ .{ 0, .warm }, .{ 94, .clear } } } },
@@ -170,14 +171,12 @@ const lights = struct {
 };
 fn layersOf(name: Name, look: *const Look) []const Layer {
     return switch (name) {
-        .afterglow => if (look.light) switch (look.scheme) {
+        .afterglow => if (look.light) switch (Tone.of(look.accent)) {
             .orange, .pink => &lights.afterglow_day,
-            .mint => &lights.afterglow_day_mint,
             .pond => &lights.afterglow_day_pond,
-        } else switch (look.scheme) {
+        } else switch (Tone.of(look.accent)) {
             .orange => &lights.afterglow,
             .pink => &lights.afterglow_pink,
-            .mint => &lights.afterglow_mint,
             .pond => &lights.afterglow_pond,
         },
         inline .glow, .dawn, .side, .two, .deep => |k| &@field(lights, @tagName(k)),
@@ -202,15 +201,13 @@ fn colorOf(ink: Ink, look: *const Look) [4]f32 {
 }
 const Colors = struct { warm: u24, blue: u24, deep: u24, paper: u24 };
 fn colorsOf(look: *const Look) Colors {
-    return if (look.light) switch (look.scheme) {
+    return if (look.light) switch (Tone.of(look.accent)) {
         .orange => .{ .warm = 0xff541e, .blue = 0x4a5cff, .deep = 0xaab6ff, .paper = 0xe9ecf5 },
         .pink => .{ .warm = 0xf6207c, .blue = 0x4a5cff, .deep = 0xaab6ff, .paper = 0xe9ecf5 },
-        .mint => .{ .warm = 0x12c98a, .blue = 0x4cc79c, .deep = 0xaee6d0, .paper = 0xe4f0ea },
         .pond => .{ .warm = 0xfff0c9, .blue = 0xb4d8f3, .deep = 0x79b0dc, .paper = 0x3c7ab3 },
-    } else switch (look.scheme) {
+    } else switch (Tone.of(look.accent)) {
         .orange => .{ .warm = 0xff7440, .blue = 0x5868ff, .deep = 0x33378c, .paper = 0x1e2143 },
         .pink => .{ .warm = 0xf573ad, .blue = 0x5868ff, .deep = 0x383674, .paper = 0x262338 },
-        .mint => .{ .warm = 0x7df5c4, .blue = 0x22a97c, .deep = 0x165240, .paper = 0x1a2522 },
         .pond => .{ .warm = 0xc9d6de, .blue = 0x6d9fca, .deep = 0x33618a, .paper = 0x203c59 },
     };
 }
@@ -222,7 +219,7 @@ fn parts(c: u24) [3]f32 {
 pub fn paint(pixels: []u32, width: u32, height: u32, name: Name, look: *const Look) void {
     std.debug.assert(pixels.len >= @as(usize, width) * height);
     switch (name) {
-        .plain, .still => @memset(pixels[0 .. @as(usize, width) * height], 0xff000000 | @as(u32, if (name == .still) still(look.light, look.scheme) else look.plain)),
+        .plain, .still => @memset(pixels[0 .. @as(usize, width) * height], 0xff000000 | @as(u32, if (name == .still) still(look.light, look.accent) else look.plain)),
         .horizon => horizon(pixels, width, height, look),
         .fold => fold(pixels, width, height),
         else => light(pixels, width, height, layersOf(name, look), look),
@@ -403,24 +400,20 @@ fn horizon(pixels: []u32, width: u32, height: u32, look: *const Look) void {
     const h: f32 = @floatFromInt(height);
     const day = look.light;
     const its = colorsOf(look);
-    const paper = parts(if (day) switch (look.scheme) {
+    const paper = parts(if (day) switch (Tone.of(look.accent)) {
         .orange, .pink => 0xf1f3f8,
-        .mint => 0xf4fbf7,
         .pond => 0xf1f4f7,
     } else its.paper);
-    const cool = parts(switch (look.scheme) {
+    const cool = parts(switch (Tone.of(look.accent)) {
         .orange, .pink => if (day) 0x2639d7 else its.blue,
-        .mint => if (day) 0x0a8760 else its.blue,
         .pond => if (day) 0x3c7ab3 else its.blue,
     });
-    const deep = parts(switch (look.scheme) {
+    const deep = parts(switch (Tone.of(look.accent)) {
         .orange, .pink => if (day) 0x0d0f3e else its.deep,
-        .mint => if (day) 0x043e2e else its.deep,
         .pond => if (day) 0x1c3754 else its.deep,
     });
-    const hot = parts(switch (look.scheme) {
+    const hot = parts(switch (Tone.of(look.accent)) {
         .orange, .pink => its.warm,
-        .mint => if (day) 0x3cd698 else its.warm,
         .pond => if (day) 0xffd97a else its.warm,
     });
     const strong: f32 = if (day) 0.96 else 1;
@@ -574,8 +567,8 @@ test "every one is solid at any width, and each design has its own" {
     for (std.enums.values(Name)) |name| for ([_]u32{ 1, 7, 8, 333 }) |w| {
         const pixels = try gpa.alloc(u32, w * 90);
         defer gpa.free(pixels);
-        var seen: [5]u64 = undefined;
-        for ([_]Look{ .{}, .{ .light = true }, .{ .scheme = .mint }, .{ .scheme = .pink }, .{ .scheme = .pond } }, &seen) |look, *print| {
+        var seen: [4]u64 = undefined;
+        for ([_]Look{ .{}, .{ .light = true }, .{ .accent = .blue_orange }, .{ .accent = .blue_pink } }, &seen) |look, *print| {
             @memset(pixels, 0);
             paint(pixels, w, 90, name, &look);
             for (pixels) |p| try t.expectEqual(@as(u32, 0xff), p >> 24);
@@ -600,25 +593,23 @@ test "a colour is called by its number" {
 test "colours lie where the design has them" {
     const w = 482;
     var pixels: [w * 236]u32 = undefined;
-    const day: Look = .{ .light = true };
-    const mint: Look = .{ .scheme = .mint };
+    const day: Look = .{ .light = true, .accent = .blue_orange };
+    const orange: Look = .{ .accent = .blue_orange };
+    const pink: Look = .{ .accent = .blue_pink };
     // Read from the design's own pictures of this size.
     const places = [3][2]u32{ .{ 100, 225 }, .{ 240, 150 }, .{ 440, 60 } };
     for ([_]struct { Name, Look, [3]u24 }{
-        .{ .afterglow, .{}, .{ 0xc9707e, 0x2b3175, 0x222658 } },
-        .{ .afterglow, .{ .scheme = .pink }, .{ 0xc370c8, 0x313268, 0x292749 } },
-        .{ .afterglow, mint, .{ 0x60dcad, 0x194638, 0x183229 } },
-        .{ .afterglow, .{ .scheme = .pond }, .{ 0xacc4d8, 0x305476, 0x234464 } },
-        .{ .afterglow, .{ .light = true, .scheme = .pond }, .{ 0xd6ce9b, 0xc6dff1, 0xd5e7f4 } },
-        .{ .afterglow, .{ .light = true, .scheme = .mint }, .{ 0x36cf9a, 0xccefe0, 0xdbf3e8 } },
-        .{ .glow, .{ .scheme = .pink }, .{ 0xc969af, 0x302d59, 0x262338 } },
+        .{ .afterglow, orange, .{ 0xc9707e, 0x2b3175, 0x222658 } },
+        .{ .afterglow, pink, .{ 0xc370c8, 0x313268, 0x292749 } },
+        .{ .afterglow, .{ .accent = .grey }, .{ 0xacc4d8, 0x305476, 0x234464 } },
+        .{ .afterglow, .{ .light = true }, .{ 0xd6ce9b, 0xc6dff1, 0xd5e7f4 } },
+        .{ .glow, pink, .{ 0xc969af, 0x302d59, 0x262338 } },
         .{ .dawn, day, .{ 0xb484b3, 0xc2cbfb, 0xe9ecf5 } },
-        .{ .side, mint, .{ 0x1a2522, 0x1a2522, 0x165743 } },
         .{ .two, day, .{ 0xf2af9f, 0xe9ecf5, 0x9aa7ff } },
-        .{ .deep, .{}, .{ 0x3d44ab, 0x303482, 0x1e2143 } },
-        .{ .fold, .{}, .{ 0x332e77, 0x24245e, 0x5253d5 } },
-        .{ .two, .{ .light = true, .scheme = .pond }, .{ 0x8aaabc, 0x3c7ab3, 0x82b6df } },
-        .{ .still, .{ .scheme = .pond }, @splat(0x203c59) },
+        .{ .deep, orange, .{ 0x3d44ab, 0x303482, 0x1e2143 } },
+        .{ .fold, orange, .{ 0x332e77, 0x24245e, 0x5253d5 } },
+        .{ .two, .{ .light = true }, .{ 0x8aaabc, 0x3c7ab3, 0x82b6df } },
+        .{ .still, .{ .accent = .grey }, @splat(0x203c59) },
         .{ .plain, .{ .plain = 0x123456 }, @splat(0x123456) },
     }) |c| {
         paint(&pixels, w, 236, c[0], &c[1]);

@@ -9,8 +9,8 @@ const walls = @import("walls");
 const sys = zui.os.sys;
 const linux = std.os.linux;
 
-/// The colours of everything, and the wallpaper that comes with them.
-pub const Scheme = walls.Scheme;
+/// The colour, or the two, of what can be chosen. Everything else is grey.
+pub const Accent = @import("accent").Accent;
 pub const Mode = enum { dark, light, auto };
 /// Where the panel is. `dock`: a thin bar at the top, and the apps in a dock at the bottom.
 pub const Side = enum { dock, bottom };
@@ -22,7 +22,7 @@ pub const most_spaces = 10;
 
 pub const Prefs = struct {
     mode: Mode = .dark,
-    color: Scheme = .orange,
+    accent: Accent = .pond,
     /// What opens: frosted glass, or solid.
     windows: Windows = .glass,
     /// Thousandths of a second. 0: nothing moves.
@@ -98,7 +98,7 @@ pub const Prefs = struct {
     }
     /// The one the colours come with. It is there also when all others are gone.
     pub fn firstWall(p: *const Prefs) []const u8 {
-        return @tagName(walls.first(p.color));
+        return @tagName(walls.first(p.accent));
     }
     /// What the lock screen shows: its own, or the desktop's.
     pub fn lockWall(p: *const Prefs) []const u8 {
@@ -546,37 +546,24 @@ test "what is chosen is kept, and another's change is seen once" {
 
     // What is left out is as built in; numbers that make no sense are pulled in; a mistake changes nothing.
     const file = try sys.Path.join(&.{ dir.slice(), "ryo", "settings.zon" });
-    try zui.os.private_file.replace(file.slice(), ".{ .spaces = .{ .count = 99 }, .motion = 60000, .color = .mint }");
+    try zui.os.private_file.replace(file.slice(), ".{ .spaces = .{ .count = 99 }, .motion = 60000, .accent = .green }");
     try t.expect(b.again());
-    try t.expect(b.now.spaces.count == 10 and b.now.motion == 1000 and b.now.color == .mint and b.now.panel.side == .dock);
-    try zui.os.private_file.replace(file.slice(), ".{ .color = .mint, ");
+    try t.expect(b.now.spaces.count == 10 and b.now.motion == 1000 and b.now.accent == .green and b.now.panel.side == .dock);
+    try zui.os.private_file.replace(file.slice(), ".{ .accent = .green, ");
     try t.expect(!b.again());
-    try t.expect(b.now.color == .mint and b.now.motion == 1000);
+    try t.expect(b.now.accent == .green and b.now.motion == 1000);
     // One that nobody can read is put aside, and what was chosen before stays with what is chosen now.
     next = b.now;
     next.pins = &.{"one"};
     b.set(next);
-    try t.expect(b.now.color == .mint and b.now.motion == 1000 and b.now.pins.len == 1);
+    try t.expect(b.now.accent == .green and b.now.motion == 1000 and b.now.pins.len == 1);
     const aside = try zui.os.private_file.readAlloc(t.allocator, (try sys.Path.join(&.{ dir.slice(), "ryo", "settings.zon.broken" })).z(), 1000, null);
     defer t.allocator.free(aside);
-    try t.expectEqualStrings(".{ .color = .mint, ", aside);
+    try t.expectEqualStrings(".{ .accent = .green, ", aside);
     // A word this version doesn't know costs only itself, and stays.
-    try zui.os.private_file.replace(file.slice(), ".{ .color = .violet, .motion = 200 }");
+    try zui.os.private_file.replace(file.slice(), ".{ .accent = .violet, .motion = 200 }");
     try t.expect(b.again());
-    try t.expect(b.now.color == (Prefs{}).color and b.now.motion == 200);
-}
-
-test "colours bring their wallpaper, until another one is chosen" {
-    var p: Prefs = .{};
-    try t.expectEqualStrings("afterglow", p.wallName());
-    p.setWall("afterglow");
-    p.color = .pond;
-    try t.expectEqualStrings("still", p.wallName());
-    p.setWall("dawn");
-    p.color = .mint;
-    try t.expectEqualStrings("dawn", p.wallName());
-    p.setWall(p.firstWall());
-    try t.expect(p.wall.name.len == 0);
+    try t.expect(b.now.accent == (Prefs{}).accent and b.now.motion == 200);
 }
 
 test "what nobody chose isn't written, and what a newer version wrote stays" {
@@ -597,14 +584,14 @@ test "what nobody chose isn't written, and what a newer version wrote stays" {
     var text = try zui.os.private_file.readAlloc(a, file.z(), 4000, null);
     // The compositor takes "us" for a choice, and a German keyboard would type English.
     try t.expect(std.mem.find(u8, text, "folio") != null and std.mem.find(u8, text, "layout") == null and std.mem.find(u8, text, "motion") == null);
-    try zui.os.private_file.replace(file.slice(), ".{ .tomorrow = .{ .x = 3 }, .color = .violet, .displays = .{.{ .name = \"A\", .scale = 65530 }} }");
+    try zui.os.private_file.replace(file.slice(), ".{ .tomorrow = .{ .x = 3 }, .accent = .violet, .displays = .{.{ .name = \"A\", .scale = 65530 }} }");
     try t.expect(s.again());
     try t.expectEqual(200, s.now.displays[0].scale);
     next = s.now;
     next.keyboard.layout = "de";
     s.set(next);
     text = try zui.os.private_file.readAlloc(a, file.z(), 4000, null);
-    for ([_][]const u8{ ".tomorrow = .{ .x = 3 }", ".color = .violet", "\"de\"" }) |w| try t.expect(std.mem.find(u8, text, w) != null);
+    for ([_][]const u8{ ".tomorrow = .{ .x = 3 }", ".accent = .violet", "\"de\"" }) |w| try t.expect(std.mem.find(u8, text, w) != null);
 }
 
 test "two programs change different things, and nothing is lost" {
@@ -641,9 +628,9 @@ test "two programs change different things, and nothing is lost" {
 
     // One that is newer than this program may say more than it knows.
     const file = try sys.Path.join(&.{ dir.slice(), "ryo", "settings.zon" });
-    try zui.os.private_file.replace(file.slice(), ".{ .color = .pink, .tomorrow = 3, .notify = .{ .stay = 7 }, .panel = .{ .memory = .graph, .memory_when = .never }, .mouse = .{ .double = 9000 } }");
+    try zui.os.private_file.replace(file.slice(), ".{ .accent = .pink, .tomorrow = 3, .notify = .{ .stay = 7 }, .panel = .{ .memory = .graph, .memory_when = .never }, .mouse = .{ .double = 9000 } }");
     try t.expect(panel.again());
-    try t.expect(panel.now.color == .pink and panel.now.notify.stay == 6 and panel.now.panel.memory == .graph and panel.now.mouse.double == 800);
+    try t.expect(panel.now.accent == .pink and panel.now.notify.stay == 6 and panel.now.panel.memory == .graph and panel.now.mouse.double == 800);
     // Not shown, it is remembered how it was.
     try t.expect(panel.now.panel.memory_when == .never);
 }
@@ -698,20 +685,17 @@ test "a font is a name and nothing else, or it is ours" {
     try t.expectEqualStrings(long[1..], x.mono);
 }
 
-test "every colour brings its wallpaper, until another one is chosen" {
+test "two colours bring their wallpaper until another one is chosen, and the lock screen shows the desktop's until it has its own" {
     var p: Prefs = .{};
+    p.accent = .blue_orange;
     try t.expectEqualStrings("afterglow", p.wallName());
-    p.color = .pond;
+    p.accent = .green;
     try t.expectEqualStrings("still", p.wallName());
-    try t.expectEqualStrings("still", p.lockWall());
     p.setWall("dawn");
-    p.color = .mint;
     try t.expectEqualStrings("dawn", p.wallName());
-    try t.expectEqualStrings("afterglow", p.firstWall());
-    // Its own again: from now on it changes with the colour.
-    p.setWall("afterglow");
-    p.color = .pond;
-    try t.expectEqualStrings("still", p.wallName());
+    try t.expectEqualStrings("dawn", p.lockWall());
+    p.setWall("still");
+    try t.expect(p.wall.name.len == 0);
     p.lock.wall = "#336698";
     try t.expectEqualStrings("#336698", p.lockWall());
 }

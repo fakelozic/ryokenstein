@@ -1,6 +1,6 @@
 //! Settings: what the panel, the windows and this PC do, and how they look. `ryo-settings [page]` opens it, or
 //! brings the one that is open to that page; `ryo-settings walls` is the window with all wallpapers. settings/state.zig knows what there is, settings/view.zig draws it,
-//! and this file is the window: its loop, its glass, and all it hears from outside.
+//! and this file is the window: its loop, and all it hears from outside.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -53,9 +53,6 @@ const button = struct {
     const forward = 0x114;
 };
 
-/// The glass behind the window, as it was asked for last.
-const Glass = struct { on: bool = false, size: [2]u32 = .{ 0, 0 }, round: bool = false, light: bool = false };
-
 const Main = struct {
     gpa: std.mem.Allocator,
     env: sys.Environ,
@@ -80,11 +77,8 @@ const Main = struct {
     cache: *text.GlyphCache,
     /// Where the kernel says that the connection changed, or -1.
     links: sys.fd_t = -1,
-    frosts: u32 = 0,
     /// Says what the display can do.
     shows: u32 = 0,
-    frost: u32 = 0,
-    glass: Glass = .{},
     /// It was asked to be as large as the screen, for a wallpaper.
     whole: bool = false,
     /// Lets every key come here while a shortcut is chosen.
@@ -121,12 +115,6 @@ const Main = struct {
     pub fn handle(m: *Main, msg: zui.wl.Message) !void {
         // The last turn may be long ago, and what is done now is timed from now.
         m.s.app.time = sys.monoNs();
-        if (m.frosts != 0 and msg.id == m.frosts) {
-            switch (try msg.decode(wire.ryo_frost_manager_v1)) {
-                .can => |e| m.s.app.soft = e.on != 0,
-            }
-            return m.s.stir();
-        }
         if (m.shows != 0 and msg.id == m.shows) {
             switch (try msg.decode(wire.ryo_display_v1)) {
                 .can => |e| m.s.can_warm = e.warm != 0,
@@ -314,7 +302,7 @@ const Main = struct {
         if (ready and (fresh or m.ui.needsFrameAt(now))) {
             if (m.build(size, scale, now)) |_| {
                 m.built = .{ size[0], size[1], scale.per120 };
-                try m.pour(size);
+                try m.chrome.markOpaque(&m.window, true);
             } else |e| {
                 if (e != error.OutOfMemory) return e;
                 // The last picture stays, and it tries again.
@@ -544,8 +532,6 @@ const Main = struct {
             .decorations = .client,
             .surface = .{ .format = .argb8888 },
         });
-        if (m.frosts != 0) m.frost = try wire.ryo_frost_manager_v1.get_frost(&m.display.conn, m.frosts, m.window.surface.id);
-        m.glass = .{};
         m.chrome = own;
         m.built = .{ 0, 0, 0 };
         m.edge = 0;
@@ -553,30 +539,7 @@ const Main = struct {
     }
     fn hide(m: *Main) void {
         m.letKeys() catch {};
-        if (m.frost != 0) wire.ryo_frost_v1.destroy(&m.display.conn, m.frost) catch {};
-        m.frost = 0;
         m.window.deinit();
-    }
-
-    /// The glass, as the settings are now. It counts with the next picture.
-    fn pour(m: *Main, size: [2]u32) !void {
-        const app = &m.s.app;
-        // The window with the pictures is solid: their colours are to be seen as they are.
-        const glass = app.glass() and m.s.window == .settings;
-        try m.chrome.markOpaque(&m.window, !glass);
-        if (m.frost == 0) return;
-        const want: Glass = .{ .on = glass, .size = size, .round = !m.s.square, .light = app.pal.light };
-        if (std.meta.eql(want, m.glass)) return;
-        m.glass = want;
-        const F = wire.ryo_frost_v1;
-        const c = &m.display.conn;
-        m.window.surface.damageAll();
-        if (!want.on) return F.set_shape(c, m.frost, 0, 0, 0, 0, .fromFloat(0), .fromFloat(2));
-        const film = m.s.tint.film;
-        try F.set_shape(c, m.frost, 0, 0, @intCast(size[0]), @intCast(size[1]), .fromFloat(if (want.round) m.chrome.radius else 0), .fromFloat(m.chrome.exponent));
-        // What lies behind other windows too: it is the desktop that shines through.
-        try F.set_glass(c, m.frost, .fromFloat(film.blur), .fromFloat(film.saturation), .fromFloat(film.brightness), 1);
-        try F.set_bounds(c, m.frost, .fromFloat(film.least), .fromFloat(film.most));
     }
 
     fn build(m: *Main, size: [2]u32, scale: draw.Scale, now: u64) !void {
@@ -688,7 +651,6 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .fonts = &fonts,
         .loaded = .of(&s.choices().text),
         .cache = &cache,
-        .frosts = try display.bindRange(wire.ryo_frost_manager_v1, 2, 2) orelse 0,
         .shows = try display.bindRange(wire.ryo_display_v1, 1, 1) orelse 0,
         .all_keys = try display.bindRange(wire.zwp_keyboard_shortcuts_inhibit_manager_v1, 1, 1) orelse 0,
     };
@@ -740,6 +702,7 @@ test {
     _ = view;
     _ = hands;
     _ = pictures;
+    _ = @import("photo.zig");
     _ = one_mod;
     _ = @import("settings/search.zig");
     _ = @import("settings/fonts.zig");

@@ -1,9 +1,9 @@
-//! The design's colours and sizes, as they were settled on 2026-12-24.
+//! The design's colours and sizes, as they were settled on 2026-12-24, and in one grey since 2026-12-26.
 
 const std = @import("std");
 const zui = @import("zui");
 const Color = zui.draw.Color;
-const prefs = @import("prefs.zig");
+const Accent = @import("prefs.zig").Accent;
 const walls = @import("walls");
 
 /// How large the panel is: the bar at the top, or the one at the bottom with the apps in it.
@@ -174,16 +174,16 @@ pub const Pal = struct {
     off: Color,
     good: Color,
     /// Something is wrong, or nearly: words, lines and signs.
-    warn: Color = undefined,
+    warn: Color,
     /// What waits: a dot, or a number in `note_ink` on it.
-    note: Color = undefined,
-    note_ink: Color = undefined,
+    note: Color,
+    note_ink: Color,
     /// Where one is: the app in use, and what nobody may overlook.
-    sun: Color = undefined,
-    sun_ink: Color = undefined,
+    sun: Color,
+    sun_ink: Color,
     /// The workspace one is on, and the ground under its number.
-    mark: Color = undefined,
-    mark_ground: Color = undefined,
+    mark: Color,
+    mark_ground: Color,
     /// Under an app that is open, but not the one in use.
     seat: Color = undefined,
     shade: Color,
@@ -203,164 +203,27 @@ pub const Pal = struct {
     light_deep: Color,
     light_warm: Color,
 
-    pub fn of(light: bool, scheme: prefs.Scheme) Pal {
-        if (scheme == .pond) return pond(light);
+    /// Cool grey, the same whatever the wallpaper and the accent are. What can be chosen and where one is have the
+    /// accent, and only what waits is always orange.
+    pub fn of(light: bool, accent: Accent) Pal {
         var p: Pal = if (light) .{
             .light = true,
-            .paper = .hex(0xe9ecf5),
-            .bar = .hex(0xf7f8fc),
-            .pop = .hex(0xfafbfe),
-            .ink = .hex(0x151720),
-            .txt = .hex(0x353945),
-            .sub = .hex(0x525a6d),
-            .dim = .hex(0x606879),
-            .hair = over(0x101632, 0x21),
-            .on = over(0x101632, 0x1f),
-            .over = over(0x101632, 0x0f),
-            .flat = over(0x101632, 0x0b),
-            .hot = .hex(0xbb3d0e),
-            .hot_ink = .hex(0xffffff),
-            .cool = .hex(0x364ddc),
-            .track = .hex(0xc4cbd9),
-            .off = .hex(0x8790a5),
-            .good = .hex(0x007657),
-            .shade = over(0x101632, 0x30),
-            .edge = over(0x101632, 0x21),
-            .glass = .rgba(248, 250, 255, 0.8),
-            .film = .{ .blur = 110, .saturation = 1.9, .brightness = 1.04, .least = 0.7 },
-            .bar_tint = 0.86,
-            .light_blue = .rgba(38, 57, 215, 1),
-            .light_deep = .rgba(13, 15, 62, 1),
-            .light_warm = .rgba(255, 84, 30, 1),
-        } else .{
-            .light = false,
-            .paper = .hex(0x13152b),
-            .bar = .hex(0x191d32),
-            .pop = .hex(0x1c1f34),
-            .ink = .hex(0xe8e9f3),
-            .txt = .hex(0xcccedd),
-            .sub = .hex(0xacb0c3),
-            .dim = .hex(0x989cb1),
-            .hair = over(0xffffff, 0x17),
-            .on = over(0xffffff, 0x21),
-            .over = over(0xffffff, 0x12),
-            .flat = over(0xffffff, 0x0c),
-            .hot = .hex(0xff9560),
-            .hot_ink = .hex(0x16100c),
-            .cool = .hex(0x9caaff),
-            .track = .hex(0x485079),
-            .off = .hex(0x485079),
-            .good = .hex(0x62d5ac),
-            .shade = over(0x08091a, 0x73),
-            .edge = over(0xffffff, 0x1f),
-            .glass = .rgba(28, 31, 52, 0.89),
-            .film = .{ .blur = 110, .saturation = 1.6, .brightness = 0.75, .most = 0.25 },
-            .bar_tint = 0.7,
-            .light_blue = .rgba(56, 75, 255, 1),
-            .light_deep = .rgba(18, 13, 70, 1),
-            .light_warm = .rgba(255, 84, 30, 1),
-        };
-        switch (scheme) {
-            .orange, .pond => {},
-            .pink => {
-                p.hot = if (light) .hex(0xdb146d) else .hex(0xff7ab8);
-                // By night grey with a little plum in it.
-                if (!light) {
-                    p.paper = .hex(0x181624);
-                    p.bar = .hex(0x201d25);
-                    p.pop = .hex(0x231f28);
-                    p.ink = .hex(0xebe9ed);
-                    p.txt = .hex(0xd1ced4);
-                    p.sub = .hex(0xb4b0b7);
-                    p.dim = .hex(0x9f9ba4);
-                    p.hot_ink = .hex(0x1c0b14);
-                    p.track = .hex(0x575060);
-                    p.off = p.track;
-                    p.shade = over(0x0a080e, 0x73);
-                    p.glass = .rgba(35, 31, 40, 0.89);
-                }
-                p.light_warm = if (light) .rgba(246, 32, 124, 1) else .rgba(255, 56, 143, 1);
-            },
-            .mint => if (light) {
-                p.paper = .hex(0xe4f0ea);
-                p.bar = .hex(0xf4fbf7);
-                p.pop = .hex(0xf8fdfa);
-                p.ink = .hex(0x10201a);
-                p.txt = .hex(0x2e4038);
-                p.sub = .hex(0x4a5f55);
-                p.dim = .hex(0x5e7368);
-                p.hair = over(0x0a3525, 0x21);
-                p.on = over(0x0a3525, 0x1f);
-                p.over = over(0x0a3525, 0x0f);
-                p.flat = over(0x0a3525, 0x0b);
-                p.hot = .hex(0x007a55);
-                p.cool = .hex(0x0c776c);
-                p.track = .hex(0xbccfc5);
-                p.off = .hex(0x7c9287);
-                p.good = .hex(0x007a55);
-                p.shade = over(0x0a3525, 0x30);
-                p.edge = p.hair;
-                p.glass = .rgba(247, 252, 249, 0.8);
-                p.light_blue = .rgba(10, 135, 96, 1);
-                p.light_deep = .rgba(4, 62, 46, 1);
-                p.light_warm = .rgba(60, 214, 152, 1);
-            } else {
-                p.paper = .hex(0x111816);
-                p.bar = .hex(0x1d1f1e);
-                p.pop = .hex(0x1f2121);
-                p.ink = .hex(0xeaedec);
-                p.txt = .hex(0xcfd4d2);
-                p.sub = .hex(0xacb2b0);
-                p.dim = .hex(0x979e9c);
-                p.hot = .hex(0x5fe4ad);
-                p.hot_ink = .hex(0x04140d);
-                p.cool = .hex(0x74d6c3);
-                p.track = .hex(0x4f5553);
-                p.off = p.track;
-                p.shade = over(0x080c0a, 0x73);
-                p.glass = .rgba(31, 33, 33, 0.89);
-                p.light_blue = .rgba(20, 158, 112, 1);
-                p.light_deep = .rgba(5, 48, 37, 1);
-                p.light_warm = .rgba(132, 255, 204, 1);
-            },
-        }
-        p.warn = p.hot;
-        p.note = p.hot;
-        p.note_ink = p.hot_ink;
-        p.sun = p.hot;
-        p.sun_ink = p.hot_ink;
-        p.mark = p.ink;
-        p.mark_ground = p.on;
-        p.under();
-        return p;
-    }
-    fn under(p: *Pal) void {
-        p.seat = p.ink.withAlpha(0.5);
-        p.sheets = if (p.light) .{ p.pop.mix(p.ink, 0.09), p.pop.mix(p.ink, 0.15) } else .{ p.pop, p.pop };
-        p.sheet_edge = if (p.light) p.ink.withAlpha(0.17) else p.hair;
-    }
-
-    /// Quiet blue greys. All that can be chosen is blue; yellow is only where one is, and orange only
-    /// what waits.
-    fn pond(light: bool) Pal {
-        var p: Pal = if (light) .{
-            .light = true,
-            .paper = .hex(0xf1f4f7),
-            .bar = .hex(0xf2f5f8),
-            .pop = .hex(0xfafbfd),
-            .ink = .hex(0x1a252e),
-            .txt = .hex(0x33414d),
-            .sub = .hex(0x50606d),
-            .dim = .hex(0x616f7c),
-            .hair = over(0x1a252e, 0x1f),
-            .on = over(0x1a252e, 0x1f),
-            .over = over(0x1a252e, 0x0f),
-            .flat = over(0x1a252e, 0x0b),
-            .hot = .hex(0x2a679f),
-            .hot_ink = .hex(0xffffff),
-            .cool = .hex(0x2a679f),
-            .track = .hex(0xc3ccd3),
-            .off = .hex(0x80909d),
+            .paper = .hex(0xf2f4f5),
+            .bar = .hex(0xf3f5f6),
+            .pop = .hex(0xfbfcfd),
+            .ink = .hex(0x1a1e20),
+            .txt = .hex(0x353b3f),
+            .sub = .hex(0x535a60),
+            .dim = .hex(0x636b71),
+            .hair = .hexAlpha(0x1a1e20, 0.12),
+            .on = .hexAlpha(0x1a1e20, 0.12),
+            .over = .hexAlpha(0x1a1e20, 0.06),
+            .flat = .hexAlpha(0x1a1e20, 0.045),
+            .hot = .hex(accent.hot(light)),
+            .hot_ink = .hex(Accent.ink(true)),
+            .cool = .hex(accent.cool(light)),
+            .track = .hex(0xc5cbcf),
+            .off = .hex(0x858d93),
             .good = .hex(0x2c7d37),
             .warn = .hex(0xa35200),
             .note = .hex(0xff9f43),
@@ -368,33 +231,33 @@ pub const Pal = struct {
             .sun = .hex(0xffcb47),
             .sun_ink = .hex(0x3a2a00),
             .mark = .hex(0x7a4e00),
-            .mark_ground = over(0x1a252e, 0x1f),
-            .shade = over(0x0b1a2a, 0x3d),
-            .edge = over(0x0c1c2c, 0x42),
-            .glass = .rgba(248, 250, 252, 0.84),
-            .film = .{ .blur = 110, .saturation = 1.5, .brightness = 1.04, .least = 0.7 },
+            .mark_ground = .hexAlpha(0x1a1e20, 0.12),
+            .shade = over(0x0d1216, 0x3d),
+            .edge = .hexAlpha(0x1a1e20, 0.2),
+            .glass = .hexAlpha(0xf9fafb, 0.92),
+            .film = .{ .blur = 110, .saturation = 1.1, .brightness = 1.04, .least = 0.7 },
             .bar_tint = 0.86,
             .light_blue = .hex(0x79b0dc),
             .light_deep = .hex(0xb4d8f3),
             .light_warm = .hex(0xfff0c9),
         } else .{
             .light = false,
-            .paper = .hex(0x131b21),
-            .bar = .hex(0x161f26),
-            .pop = .hex(0x182129),
-            .ink = .hex(0xe4ebf1),
-            .txt = .hex(0xc6d1da),
-            .sub = .hex(0xa0afbb),
-            .dim = .hex(0x8e9eab),
+            .paper = .hex(0x131617),
+            .bar = .hex(0x1a1e20),
+            .pop = .hex(0x202427),
+            .ink = .hex(0xebedee),
+            .txt = .hex(0xcdd2d5),
+            .sub = .hex(0xa6adb2),
+            .dim = .hex(0x8f979d),
             .hair = over(0xffffff, 0x17),
             .on = over(0xffffff, 0x20),
             .over = over(0xffffff, 0x11),
             .flat = over(0xffffff, 0x0c),
-            .hot = .hex(0x7db3e0),
-            .hot_ink = .hex(0x0b1a26),
-            .cool = .hex(0x7db3e0),
-            .track = .hex(0x435463),
-            .off = .hex(0x4f6171),
+            .hot = .hex(accent.hot(light)),
+            .hot_ink = .hex(Accent.ink(false)),
+            .cool = .hex(accent.cool(light)),
+            .track = .hex(0x484f54),
+            .off = .hex(0x585f65),
             .good = .hex(0x7fcf86),
             .warn = .hex(0xffa95a),
             .note = .hex(0xff9f43),
@@ -405,24 +268,44 @@ pub const Pal = struct {
             .mark_ground = over(0xffffff, 0x20),
             .shade = over(0, 0x77),
             .edge = over(0xffffff, 0x21),
-            .glass = .rgba(22, 29, 36, 0.83),
-            .film = .{ .blur = 110, .saturation = 1.5, .brightness = 0.7, .most = 0.25 },
+            .glass = .hexAlpha(0x1c2022, 0.92),
+            .film = .{ .blur = 110, .saturation = 1.1, .brightness = 0.7, .most = 0.25 },
             .bar_tint = 0.7,
             .light_blue = .hex(0x6d9fca),
             .light_deep = .hex(0x33618a),
             .light_warm = .hex(0xc9d6de),
         };
-        p.under();
+        // Pond has yellow for where one is, all others their own colour.
+        if (accent != .pond) {
+            p.sun = p.hot;
+            p.sun_ink = p.hot_ink;
+            p.mark = p.ink;
+            p.mark_ground = p.on;
+        }
+        // The light has both of two colours.
+        const warm: ?u24 = switch (accent) {
+            .blue_orange => 0xff541e,
+            .blue_pink => if (light) 0xf6207c else 0xff388f,
+            else => null,
+        };
+        if (warm) |w| {
+            p.light_blue = .hex(if (light) 0x2639d7 else 0x384bff);
+            p.light_deep = .hex(if (light) 0x0d0f3e else 0x120d46);
+            p.light_warm = .hex(w);
+        }
+        p.seat = p.ink.withAlpha(0.5);
+        p.sheets = if (light) .{ p.pop.mix(p.ink, 0.09), p.pop.mix(p.ink, 0.15) } else .{ p.pop, p.pop };
+        p.sheet_edge = if (light) p.ink.withAlpha(0.17) else p.hair;
         return p;
     }
 
     /// For what stands right on the desktop's picture: white, or dark where it is bright. Where one is has the warm
     /// colour, pale on a dark picture and deep on a bright one.
-    pub fn bare(light: bool, scheme: prefs.Scheme, bright: bool) Pal {
-        var p: Pal = .of(light, scheme);
+    pub fn bare(light: bool, accent: Accent, bright: bool) Pal {
+        var p: Pal = .of(light, accent);
         const note = p.note;
         const note_ink = p.note_ink;
-        const base: u24 = if (bright) 0x1a252e else 0xffffff;
+        const base: u24 = if (bright) 0x1a1e20 else 0xffffff;
         p.light = bright;
         p.ink = .hex(base);
         p.txt = p.ink;
@@ -434,17 +317,15 @@ pub const Pal = struct {
         p.flat = p.ink.withAlpha(0.08);
         p.track = p.ink.withAlpha(if (bright) 0.24 else 0.27);
         p.cool = p.ink;
-        p.sun = .hex(if (bright) @as(u24, switch (scheme) {
-            .orange => 0x9c3408,
-            .pink => 0xa50f50,
-            .mint => 0x006546,
-            .pond => 0x7a4e00,
-        }) else switch (scheme) {
-            .orange => 0xffc0a0,
-            .pink => 0xffb0d7,
-            .mint => 0x7de8bd,
-            .pond => 0xffcb47,
-        });
+        const seen: [2]u24 = switch (accent) {
+            .pond => .{ 0x7a4e00, 0xffcb47 },
+            .blue => .{ 0x174a92, 0xc4dbff },
+            .green => .{ 0x155c33, 0xa6e3bb },
+            .orange, .blue_orange => .{ 0x9c3408, 0xffd0b8 },
+            .pink, .blue_pink => .{ 0xa50f50, 0xffc4e1 },
+            .grey => .{ 0x3a4046, 0xe6e8ea },
+        };
+        p.sun = .hex(seen[@intFromBool(!bright)]);
         p.sun_ink = if (bright) .white else .hex(0x241206);
         p.hot = p.sun;
         p.hot_ink = p.sun_ink;
@@ -520,7 +401,7 @@ fn enough(what: []const u8, c: Color, ground: Color, least: f32) bool {
 
 test "all words can be read" {
     var good = true;
-    for ([_]bool{ false, true }) |light| for (std.enums.values(prefs.Scheme)) |s| {
+    for ([_]bool{ false, true }) |light| for (std.enums.values(Accent)) |s| {
         const p: Pal = .of(light, s);
         for ([_]Color{ p.bar, p.pop }) |ground| {
             var b: [60]u8 = undefined;
@@ -542,7 +423,7 @@ test "all words can be read" {
 test "what stands right on the desktop can be read" {
     var good = true;
     // By itself where the picture is well on one side; in the middle it has a shadow of its own.
-    for (std.enums.values(prefs.Scheme)) |s| for ([_]bool{ false, true }) |light| for ([_]bool{ false, true }) |bright| {
+    for (std.enums.values(Accent)) |s| for ([_]bool{ false, true }) |light| for ([_]bool{ false, true }) |bright| {
         const p: Pal = .bare(light, s, bright);
         const ground: Color = if (bright) .hex(0xb9cfff) else .hex(walls.still(false, s));
         var b: [60]u8 = undefined;
@@ -551,7 +432,7 @@ test "what stands right on the desktop can be read" {
         good = enough("bare sun_ink", p.sun_ink, p.sun, 4.5) and good;
     };
     // And on every "Still".
-    for ([_]bool{ false, true }) |light| for (std.enums.values(prefs.Scheme)) |s| {
+    for ([_]bool{ false, true }) |light| for (std.enums.values(Accent)) |s| {
         const ground: Color = .hex(walls.still(light, s));
         const p: Pal = .bare(light, s, false);
         var b: [60]u8 = undefined;
@@ -562,7 +443,7 @@ test "what stands right on the desktop can be read" {
 
 test "a switch shows how it is, and what lies over something else has an edge" {
     const contrast = zui.draw.color.contrast;
-    for ([_]bool{ false, true }) |light| for (std.enums.values(prefs.Scheme)) |s| {
+    for ([_]bool{ false, true }) |light| for (std.enums.values(Accent)) |s| {
         const p: Pal = .of(light, s);
         for ([_]f32{ 0, 1 }) |t| {
             const ground, const knob = p.switched(t);

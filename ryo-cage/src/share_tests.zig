@@ -366,7 +366,7 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     const Pick = struct {
         /// The pop-up opens, something is picked in it, and it closes.
         fn pick(q: *Keeper, desk: *Desk, layers: u32, window: u32, how: u32) !void {
-            var pop: Plate = try .show(&q.app, desk, layers, .{ .size = .{ 50, 50 }, .on = 0, .keys = true });
+            var pop: Plate = try .show(&q.app, desk, layers, .{ .size = .{ 50, 50 }, .on = 0, .keys = .always });
             defer pop.deinit();
             try testing.expect(desk.server.focus.keyClient() == q.app.client);
             _ = try q.put(&.{"kept"});
@@ -431,7 +431,7 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     // The panel takes the keyboard once more meanwhile: nothing turns in circles, and it is asked again.
     b.app.answers = true;
     {
-        var pop: Plate = try .show(&k.app, &d, shell, .{ .size = .{ 50, 50 }, .on = 0, .keys = true });
+        var pop: Plate = try .show(&k.app, &d, shell, .{ .size = .{ 50, 50 }, .on = 0, .keys = .always });
         defer pop.deinit();
         v.time += 25;
         d.turn();

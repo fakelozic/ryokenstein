@@ -1,12 +1,12 @@
 # Glow, the first ryo-style
 
 A ryo-style is a complete design for RyOS: the panel, what opens from it, and its colours. ryo-cage does the windows and says what
-happens; a ryo-style shows it. This one is called Glow. `ryo-panel`, `ryo-settings` and `ryo-lock` are its programs, made with zui.
+happens; a ryo-style shows it. This one is called Glow. `ryo-panel`, `ryo-settings`, `ryo-lock` and `ryo-board` are its programs, made with zui.
 
     zig build -Doptimize=safe       # zig-out/bin/ryo-panel, for `ryo-cage --panel`, zig-out/bin/ryo-settings [page], and
-                                    # zig-out/bin/ryo-lock, for `ryo-cage --lock`
+                                    # zig-out/bin/ryo-lock, for `ryo-cage --lock`, and zig-out/bin/ryo-board
     zig build test                  # every window of it is used by a script and compared with what it must do
-    zig build test-settings         # only Settings; test-lock: only the lock screen
+    zig build test-settings         # only Settings; test-lock: only the lock screen, test-board: only the desktop
     zig build test -Dmeant=gear     # that sign was meant to look different (see below)
     zig build settings-shots -- DIR # a picture of every page of Settings, in four looks
 
@@ -19,6 +19,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `main.zig`, `app.zig`, `view.zig`, `sheet.zig` | the loop, what is open, which surfaces there are and what each shows |
 | `look.zig`, `kit.zig`, `field.zig`, `signs.zig` | the colours and sizes; buttons, sliders and lists; the field to type in; the small signs |
 | `bar.zig`, `launcher.zig`, `menu.zig`, `hold.zig`, `hands.zig` | the panel; the apps; right-click menus; dragging; the mouse |
+| `power.zig` | the button at the left of the bar: lock, sleep, restart, shut down, log out |
 | `question.zig`, `end.zig` | every question, also those of Settings; restart, shut down and log out |
 | `memory.zig`, `stats.zig`, `gpu.zig` | memory, processor and graphics card |
 | `clock.zig` | the clock and the calendar |
@@ -85,3 +86,14 @@ downloads from and uploads to speed.cloudflare.com, only after a click.
 - The fonts Inter and JetBrains Mono as fontconfig's `sans-serif`, `system-ui` and `monospace`, and as GTK's defaults.
 - Ghostty's settings with `font-family = monospace`, so that it follows the choice.
 - `ryokenstein-portals.conf` (`XDG_CURRENT_DESKTOP=Ryokenstein`), so that apps ask our portal for the look.
+
+The desktop is `board.zig` (its surfaces and all it hears) and the folder `board/`: a place under the windows where pictures are
+pasted, moved and made larger or smaller, and the menu of the right mouse button there. It is a program of its own: without it the
+desktop is only the wallpaper, and when it breaks it is started again without anything else noticing.
+
+| File | What it does |
+| --- | --- |
+| `state.zig` | which pictures there are and where; what the mouse does to them; undo; `~/.local/share/ryo/board` |
+| `shelf.zig` | their dots, only as large as they are shown |
+| `view.zig` | drawing them |
+| `../photo.zig` | reads PNG, JPEG and WebP; Settings has it for wallpapers too |

@@ -237,8 +237,8 @@ pub const Scene = struct {
 pub const scenes = [_]Scene{
     .{ .name = "rest" },
     .{ .name = "rest-light", .choices = .{ .mode = .light } },
-    .{ .name = "rest-mint", .choices = .{ .color = .mint } },
-    .{ .name = "rest-pink", .choices = .{ .color = .pink, .lock = .{ .seconds = true } } },
+    .{ .name = "rest-green", .choices = .{ .accent = .green } },
+    .{ .name = "rest-two", .choices = .{ .accent = .blue_orange, .lock = .{ .seconds = true } } },
     .{ .name = "large", .choices = .{ .lock = .{ .layout = .large } } },
     .{ .name = "small", .choices = .{ .lock = .{ .layout = .small, .wall = "ryo:03-landscape-Ridgeline.png" } }, .run = typed },
     .{ .name = "photo", .choices = .{ .lock = .{ .wall = "ryo:02-landscape-Blue hour.png" } }, .run = typed },

@@ -417,7 +417,7 @@ test "a new window, a menu, a dialog or a panel comes up behind the lock" {
     // A layer over everything, which wants all keys.
     const over = @import("layer_tests.zig").Plate;
     const shell = try b.app.bind(p.zwlr_layer_shell_v1, 3);
-    var plate: over = try .show(&b.app, d, shell, .{ .level = p.zwlr_layer_shell_v1.Layer.overlay, .size = .{ 200, 100 }, .keys = true });
+    var plate: over = try .show(&b.app, d, shell, .{ .level = p.zwlr_layer_shell_v1.Layer.overlay, .size = .{ 200, 100 }, .keys = .always });
     defer plate.deinit();
     d.rest();
     try expectAll(d, blue);

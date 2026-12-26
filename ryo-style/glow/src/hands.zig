@@ -175,6 +175,15 @@ pub fn key(app: *App, k: *const zui.input.KeyEvent) Wants {
         if (move) |m| if (c.key(app, m)) return .nothing;
         return edit(app, k, &c.field);
     }
+    if (app.open == .power) {
+        @import("power.zig").key(app, @import("power.zig").rows(app), &app.way, switch (k.key) {
+            .up => .up,
+            .down => .down,
+            .enter, .kp_enter => if (again) return .nothing else .enter,
+            else => return .nothing,
+        });
+        return .nothing;
+    }
     if (app.open != .launcher or app.menu != null) return .nothing;
     const l = &app.launcher;
     const words = k.mods.shift or k.mods.ctrl;

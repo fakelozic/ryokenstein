@@ -26,7 +26,7 @@ const most_text = 64 << 10;
 fn told(p: *const Prefs) Prefs {
     return .{
         .mode = p.mode,
-        .color = p.color,
+        .accent = p.accent,
         .windows = p.windows,
         .motion = p.motion,
         .text = p.text,
@@ -237,7 +237,7 @@ test "the login screen looks as the person chose, and takes nothing else" {
     var teller: Teller = .{};
     defer teller.deinit();
     const secret: Prefs = .{
-        .color = .mint,
+        .accent = .green,
         .mode = .light,
         .me = .{ .hue = 3 },
         .keyboard = .{ .layout = "de" },
@@ -255,25 +255,25 @@ test "the login screen looks as the person chose, and takes nothing else" {
     const at = try folder(base, uid);
     const file = try sys.Path.join(&.{ at.slice(), "settings.zon" });
     const text = try private_file.readAlloc(a, file.z(), 10_000, null);
-    try t.expect(std.mem.find(u8, text, "private") == null and std.mem.find(u8, text, "mint") != null);
+    try t.expect(std.mem.find(u8, text, "private") == null and std.mem.find(u8, text, "green") != null);
     var st: linux.Statx = undefined;
     _ = try sys.check(linux.statx(linux.AT.FDCWD, file.z(), 0, .{ .MODE = true }, &st));
     try t.expectEqual(0o644, st.mode & 0o777);
     const got = lookOf(a, base, uid);
-    try t.expect(got.color == .mint and got.mode == .light and got.me.hue == 3 and got.displays[0].scale == 150);
+    try t.expect(got.accent == .green and got.mode == .light and got.me.hue == 3 and got.displays[0].scale == 150);
     try t.expectEqualStrings("de", got.keyboard.layout);
     try t.expectEqualStrings("horizon", got.wall.name);
     // Somebody else's file says nothing.
     try t.expect(entries.same(Prefs, told(&.{}), told(&(theirs(a, base, uid + 1) catch .{}))));
     try t.expectError(error.NotTheirs, openOf(&file, uid + 1));
     // Nor one that only leads somewhere, more than was asked for, or a photo we didn't lay there.
-    try private_file.replace(file.slice(), ".{ .pins = .{\"x\"}, .color = .pink, .wall = .{ .name = \"shared:/etc/passwd\" } }");
+    try private_file.replace(file.slice(), ".{ .pins = .{\"x\"}, .accent = .pink, .wall = .{ .name = \"shared:/etc/passwd\" } }");
     const other = lookOf(a, base, uid);
-    try t.expect(other.color == .pink and other.pins.len == (Prefs{}).pins.len);
-    try t.expectEqualStrings("afterglow", other.wallName());
+    try t.expect(other.accent == .pink and other.pins.len == (Prefs{}).pins.len);
+    try t.expectEqualStrings("still", other.wallName());
     try sys.unlink(file.z());
     _ = try sys.check(linux.symlink("/etc/passwd", file.z()));
-    try t.expect(lookOf(a, base, uid).color == .orange);
+    try t.expect(lookOf(a, base, uid).accent == .pond);
     try sys.unlink(file.z());
 
     // A photo of their own, for the lock screen only.
@@ -325,7 +325,7 @@ test "the login screen looks as the person chose, and takes nothing else" {
     try t.expectError(error.Another, photoOf(a, base, uid, "wall", "own:other.png"));
     const whole = try private_file.readAlloc(a, wall.z(), 1000, null);
     try private_file.replace(wall.slice(), whole[0 .. whole.len - 1]);
-    try t.expectEqualStrings("afterglow", lookOf(a, base, uid).wallName());
+    try t.expectEqualStrings("still", lookOf(a, base, uid).wallName());
     try t.expect(!Pictures.into(t.allocator, env, with.wall.name, &.{}, &out, 8, 4));
     // One of ours again: their photo isn't kept there.
     teller.tell(t.allocator, env, base, &secret, .{ 8, 4 });

@@ -41,12 +41,34 @@ const sys = zui.os.sys;
 const Allocator = std.mem.Allocator;
 
 /// What hangs at the panel. One at a time.
-pub const Open = enum { none, launcher, memory, calendar, sound, internet, bell, more, clipboard, sharing };
+pub const Open = enum { none, launcher, power, memory, calendar, sound, internet, bell, more, clipboard, sharing };
 
 /// Names that are kept for a moment: of an app, mostly.
 pub const Name = @import("line").Name;
 
-pub const Deed = enum { open, admin, favourite, pin, folder, new_window, close, monitor, edit, hide_dock, rename, apart, out };
+pub const Deed = enum {
+    open,
+    admin,
+    favourite,
+    pin,
+    folder,
+    new_window,
+    close,
+    monitor,
+    edit,
+    hide_dock,
+    rename,
+    apart,
+    out,
+    /// These are of the desktop's own menus: board.zig does them.
+    paste,
+    undo,
+    wallpaper,
+    displays,
+    show,
+    copy,
+    remove,
+};
 
 /// The menu of the right mouse button.
 pub const Menu = struct {
@@ -65,7 +87,7 @@ pub const Menu = struct {
 
     pub const Item = struct { deed: Deed, words: []const u8, off: bool = false, line: bool = false };
 
-    fn add(m: *Menu, i: Item) void {
+    pub fn add(m: *Menu, i: Item) void {
         m.items[m.len] = i;
         m.len += 1;
     }
@@ -268,11 +290,15 @@ pub const App = struct {
     time: u64 = 0,
 
     open: Open = .none,
+    /// The row of the power menu that the keys are on.
+    way: ?usize = null,
     /// The middle of the button it hangs at.
     at: f32 = 0,
     /// Where its surface begins on the screen.
     pop: [2]f32 = .{ 0, 0 },
     menu: ?Menu = null,
+    /// What was chosen in a menu of the desktop, for board.zig.
+    wish: ?Deed = null,
     menus: u8 = 0,
     ask: ?*Ask = null,
     held: ?Held = null,
@@ -428,8 +454,8 @@ pub const App = struct {
             .dark => false,
             .light => true,
             .auto => s.now.hour >= 7 and s.now.hour < 19,
-        }, c.color);
-        for (&s.bare_pals, [_]bool{ false, true }) |*p, bright| p.* = .bare(s.pal.light, c.color, bright);
+        }, c.accent);
+        for (&s.bare_pals, [_]bool{ false, true }) |*p, bright| p.* = .bare(s.pal.light, c.accent, bright);
         kit.setLarger(c.text.factor());
         s.stir();
     }
@@ -661,6 +687,10 @@ pub const App = struct {
         s.at = at;
         switch (what) {
             .launcher => s.launcher.opened(s),
+            .power => {
+                s.way = null;
+                s.end.sleeps.ask(s.env, s.live);
+            },
             .memory => s.memory.opened(),
             .calendar => s.month = 0,
             .sound => {
@@ -693,6 +723,7 @@ pub const App = struct {
     pub fn popRect(s: *App) Rect {
         const size: [2]f32 = switch (s.open) {
             .launcher => @import("launcher.zig").sizeOf(s),
+            .power => @import("power.zig").sizeOf(s),
             .memory => @import("memory.zig").sizeOf(s),
             .calendar => @import("calendar.zig").sizeOf(s),
             .sound => @import("sound.zig").sizeOf(s),
@@ -808,6 +839,7 @@ pub const App = struct {
             .close => for (s.desk.windows.items) |*w| {
                 if (std.mem.eql(u8, s.ownerOf(w), id)) s.desk.close(w.number);
             },
+            .paste, .undo, .wallpaper, .displays, .show, .copy, .remove => s.wish = deed,
         }
     }
 

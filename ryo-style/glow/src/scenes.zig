@@ -47,14 +47,12 @@ const double: zui.draw.Scale = .{ .per120 = 240 };
 pub const scenes = [_]Scene{
     .{ .name = "rest" },
     .{ .name = "rest-light", .choices = .{ .mode = .light } },
-    .{ .name = "rest-mint", .choices = .{ .color = .mint } },
-    .{ .name = "rest-pink", .choices = .{ .color = .pink } },
-    .{ .name = "rest-pond", .choices = .{ .color = .pond } },
-    .{ .name = "rest-pond-light", .choices = .{ .color = .pond, .mode = .light } },
-    .{ .name = "bright", .choices = .{ .mode = .light, .color = .pond }, .run = brightWall },
+    .{ .name = "rest-green", .choices = .{ .accent = .green } },
+    .{ .name = "rest-two", .choices = .{ .accent = .blue_orange } },
+    .{ .name = "bright", .choices = .{ .mode = .light }, .run = brightWall },
     .{ .name = "bright-bottom", .choices = .{ .panel = .{ .side = .bottom, .low = .clear }, .spaces = .{ .show = .numbers } }, .run = brightWall },
     .{ .name = "solid", .choices = .{ .panel = .{ .bar = .solid, .memory_when = .always, .dock = .{ .fill = .solid } }, .spaces = .{ .show = .numbers } } },
-    .{ .name = "solid-light", .choices = .{ .mode = .light, .color = .pond, .panel = .{ .bar = .solid, .memory_when = .always, .memory = .number, .dock = .{ .fill = .solid } } } },
+    .{ .name = "solid-light", .choices = .{ .mode = .light, .panel = .{ .bar = .solid, .memory_when = .always, .memory = .number, .dock = .{ .fill = .solid } } } },
     .{ .name = "time-left", .choices = .{ .panel = .{ .bar = .solid, .memory_when = .always }, .spaces = .{ .on = false } } },
     .{ .name = "no-dock", .choices = .{ .panel = .{ .memory_when = .always, .dock = .{ .on = false } } } },
     .{ .name = "no-dock-start", .choices = .{ .panel = .{ .bar = .solid, .dock = .{ .on = false } }, .spaces = .{ .on = false } }, .run = launcher },
@@ -92,7 +90,9 @@ pub const scenes = [_]Scene{
     .{ .name = "start-nothing", .run = nothing },
     .{ .name = "didnt", .run = didNot },
     .{ .name = "wifi-failed", .run = wifiFailed },
-    .{ .name = "start-power", .run = power },
+    .{ .name = "power", .run = power },
+    .{ .name = "power-light", .choices = .{ .mode = .light }, .run = power },
+    .{ .name = "start-power-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = powerAtFoot },
     .{ .name = "start-me", .run = aboutMe },
     .{ .name = "start-me-bottom", .choices = .{ .panel = .{ .side = .bottom }, .mode = .light, .me = .{ .hue = 3 } }, .run = aboutMe },
     .{ .name = "start-menu", .run = menu },
@@ -124,8 +124,8 @@ pub const scenes = [_]Scene{
     .{ .name = "net-silent", .run = netSilent },
     .{ .name = "ask-off", .run = askOff },
     .{ .name = "ask-stuck", .run = askStuck },
-    .{ .name = "ask-stuck-light", .choices = .{ .mode = .light, .color = .mint }, .run = askStuck },
-    .{ .name = "ask-off-light", .choices = .{ .mode = .light, .color = .mint }, .run = askOff },
+    .{ .name = "ask-stuck-light", .choices = .{ .mode = .light, .accent = .green }, .run = askStuck },
+    .{ .name = "ask-off-light", .choices = .{ .mode = .light, .accent = .green }, .run = askOff },
     .{ .name = "ask-busy", .run = askBusy },
     .{ .name = "ask-keys", .run = askKeys },
     .{ .name = "ask-none", .choices = .{ .mode = .light }, .run = askNone },
@@ -139,7 +139,7 @@ pub const scenes = [_]Scene{
     .{ .name = "end-failed", .choices = .{ .panel = .{ .side = .bottom } }, .run = endFailed },
     .{ .name = "memory", .choices = .{ .panel = .{ .memory_when = .always } }, .run = memorySeen },
     .{ .name = "memory-light", .choices = .{ .mode = .light, .panel = .{ .memory_when = .always } }, .run = memorySeen },
-    .{ .name = "memory-mint", .choices = .{ .color = .mint, .panel = .{ .memory_when = .always } }, .run = memorySeen },
+    .{ .name = "memory-green", .choices = .{ .accent = .green, .panel = .{ .memory_when = .always } }, .run = memorySeen },
     .{ .name = "calendar", .run = calendar },
     .{ .name = "calendar-light", .choices = .{ .mode = .light }, .run = calendar },
     .{ .name = "panel-menu", .run = panelMenu },
@@ -149,23 +149,23 @@ pub const scenes = [_]Scene{
     .{ .name = "glass-dock-menu", .soft = true, .run = dockMenu },
     .{ .name = "sound-light", .choices = .{ .mode = .light, .loud = true }, .run = soundSeen },
     .{ .name = "sound-pins", .choices = .{ .sounds = .{ .pins = &.{ "speakers", "webcam" } } }, .run = soundSeen },
-    .{ .name = "sound-pins-light", .choices = .{ .mode = .light, .color = .pond, .sounds = .{ .pins = &.{ "speakers", "monitor", "webcam" } } }, .run = soundSeen },
+    .{ .name = "sound-pins-light", .choices = .{ .mode = .light, .sounds = .{ .pins = &.{ "speakers", "monitor", "webcam" } } }, .run = soundSeen },
     .{ .name = "sound-small", .screen = .{ 1280, 420 }, .run = soundSmall },
     .{ .name = "sound-off", .run = soundOff },
     .{ .name = "quick", .run = quick },
     .{ .name = "quick-light", .run = quickLight },
-    .{ .name = "quick-light-none", .choices = .{ .mode = .light, .color = .pond }, .run = quickNoLight },
+    .{ .name = "quick-light-none", .choices = .{ .mode = .light }, .run = quickNoLight },
     .{ .name = "net", .run = netSeen },
-    .{ .name = "net-light", .choices = .{ .mode = .light, .color = .mint }, .run = netSeen },
+    .{ .name = "net-light", .choices = .{ .mode = .light, .accent = .green }, .run = netSeen },
     .{ .name = "net-off", .run = netOff },
     .{ .name = "net-ask", .run = netAsk },
     .{ .name = "message", .run = message },
     .{ .name = "messages", .run = messages },
     .{ .name = "memory-low", .run = memoryLow },
-    .{ .name = "memory-low-light", .choices = .{ .mode = .light, .color = .pond }, .run = memoryLow },
+    .{ .name = "memory-low-light", .choices = .{ .mode = .light }, .run = memoryLow },
     .{ .name = "memory-put-away", .run = memoryPutAway },
     .{ .name = "messages-light", .choices = .{ .mode = .light }, .run = messages },
-    .{ .name = "messages-mint", .choices = .{ .color = .mint }, .run = messages },
+    .{ .name = "messages-green", .choices = .{ .accent = .green }, .run = messages },
     .{ .name = "messages-open", .run = messagesOpen },
     .{ .name = "messages-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = messagesOpen },
     .{ .name = "messages-top-right", .choices = .{ .notify = .{ .place = .top_right } }, .run = messagesOpen },
@@ -178,7 +178,7 @@ pub const scenes = [_]Scene{
     .{ .name = "message-answer", .run = messageAnswer },
     .{ .name = "bell", .run = bell },
     .{ .name = "bell-light", .choices = .{ .mode = .light }, .run = bell },
-    .{ .name = "bell-mint", .choices = .{ .color = .mint }, .run = bell },
+    .{ .name = "bell-green", .choices = .{ .accent = .green }, .run = bell },
     .{ .name = "bell-open", .run = bellOpen },
     .{ .name = "bell-flat", .choices = .{ .notify = .{ .group = false, .quiet = true }, .panel = .{ .twelve = true } }, .run = bell },
     .{ .name = "bell-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = bellOpen },
@@ -191,10 +191,10 @@ pub const scenes = [_]Scene{
     .{ .name = "tray-under", .run = trayUnder },
     .{ .name = "clip", .run = clip },
     .{ .name = "clip-light", .choices = .{ .mode = .light }, .run = clip },
-    .{ .name = "clip-mint", .choices = .{ .color = .mint }, .run = clip },
+    .{ .name = "clip-green", .choices = .{ .accent = .green }, .run = clip },
     .{ .name = "clip-keys", .run = clipKeys },
     .{ .name = "clip-mouse", .run = clipMouse },
-    .{ .name = "clip-mouse-light", .choices = .{ .mode = .light, .color = .pink }, .run = clipMouse },
+    .{ .name = "clip-mouse-light", .choices = .{ .mode = .light, .accent = .pink }, .run = clipMouse },
     .{ .name = "clip-end", .run = clipEnd },
     .{ .name = "clip-found", .run = clipFound },
     .{ .name = "clip-nothing", .run = clipNothing },
@@ -206,7 +206,7 @@ pub const scenes = [_]Scene{
     .{ .name = "clip-2x", .scale = double, .screen = .{ 1200, 700 }, .run = clip },
     .{ .name = "shot", .run = shotBar },
     .{ .name = "shot-light", .choices = .{ .mode = .light }, .run = shotReady },
-    .{ .name = "shot-mint", .choices = .{ .color = .mint }, .run = shotReady },
+    .{ .name = "shot-green", .choices = .{ .accent = .green }, .run = shotReady },
     .{ .name = "shot-window", .run = shotWindow },
     .{ .name = "shot-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = shotBar },
     .{ .name = "shot-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = shotReady },
@@ -926,10 +926,13 @@ fn aboutMe(p: *Play) !void {
     try p.move(c[0], c[1]);
 }
 fn power(p: *Play) !void {
-    try launcher(p);
-    try p.click(try p.where(.pop, "power"));
+    try p.click(try p.where(.bar, "power"));
     const c = try p.whereN(.pop, "way", 1);
     try p.move(c[0], c[1]);
+}
+fn powerAtFoot(p: *Play) !void {
+    try launcher(p);
+    try p.click(try p.where(.pop, "power"));
 }
 fn menu(p: *Play) !void {
     try everyApp(p);
@@ -1087,8 +1090,7 @@ fn tooMany(p: *Play) !void {
     try p.wait(3300);
 }
 fn askOff(p: *Play) !void {
-    try launcher(p);
-    try p.click(try p.where(.pop, "power"));
+    if (p.app.low()) try powerAtFoot(p) else try p.click(try p.where(.bar, "power"));
     try p.click(try p.whereN(.pop, "way", 2));
     try p.wait(200);
 }
@@ -1378,7 +1380,7 @@ pub fn main(init: std.process.Init) !void {
 /// The wallpaper that is chosen.
 fn behind(app: *const App, pixels: []u32, w: u32, h: u32) void {
     const c = app.choices();
-    walls.paint(pixels, w, h, walls.Name.of(c.wallName()) orelse .afterglow, &.{ .light = app.pal.light, .scheme = c.color, .plain = walls.solid(c.wallName()) orelse 0 });
+    walls.paint(pixels, w, h, walls.Name.of(c.wallName()) orelse walls.first(c.accent), &.{ .light = app.pal.light, .accent = c.accent, .plain = walls.solid(c.wallName()) orelse 0 });
 }
 /// All surfaces over the wallpaper, as a PNG.
 fn together(gpa: std.mem.Allocator, p: *Play) ![]u8 {
@@ -1779,31 +1781,54 @@ test "the launcher: finding, keys, and closing one thing at a time" {
     try t.expectEqual(0, l.to);
     try p.click(try p.where(.pop, "every"));
     try p.wait(400);
-    // Escape: the menu, what turns it off, then the launcher.
+    // Escape: the menu, what is open at the foot, then the launcher.
     const d = try p.inList(.favourites, "buzz");
     try p.secondary(d[0], d[1]);
     try t.expect(q.app.menu != null);
     try p.key(.escape);
     try t.expect(q.app.menu == null and q.app.open == .launcher);
-    try p.click(try p.where(.pop, "power"));
-    try t.expect(l.foot == .power);
+    try p.click(try p.where(.pop, "me"));
+    try t.expect(l.foot == .me);
     try p.key(.escape);
     try t.expect(l.foot == .none and q.app.open == .launcher);
     try p.key(.escape);
     try t.expectEqual(.none, q.app.open);
-    // Sleep and the rest: the keys walk through them, and words close it.
-    try launcher(p);
-    try p.click(try p.where(.pop, "power"));
-    for ([_]struct { zui.input.Key, usize }{ .{ .up, 4 }, .{ .down, 0 }, .{ .down, 1 } }) |step| {
-        try p.key(step[0]);
-        try t.expectEqual(step[1], l.way);
+}
+
+test "what turns it off: a button of its own in the bar at the top, or at the foot of the app menu" {
+    for ([_]@FieldType(prefs.Prefs.Panel, "side"){ .dock, .bottom }) |side| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = side } });
+        defer q.deinit();
+        const p = &q.p;
+        const l = &q.app.launcher;
+        const top = side == .dock;
+        if (!top) try launcher(p);
+        const where: @import("view.zig").Kind = if (top) .bar else .pop;
+        if (top) try t.expectError(error.NotFound, p.sheets.get(.bar).?.h.handle("start"));
+        try p.click(try p.where(where, "power"));
+        try t.expectEqual(@as(@TypeOf(q.app.open), if (top) .power else .launcher), q.app.open);
+        const way = if (top) &q.app.way else &l.way;
+        // The keys walk through the rows.
+        for ([_]struct { zui.input.Key, usize }{ .{ .up, 4 }, .{ .down, 0 }, .{ .down, 1 } }) |step| {
+            try p.key(step[0]);
+            try t.expectEqual(step[1], way.*);
+        }
+        try p.key(.escape);
+        try t.expect(l.foot == .none and (q.app.open == .none) == top);
+        try p.click(try p.where(where, "power"));
+        // It opens as if for the first time.
+        try t.expectEqual(null, way.*);
+        if (!top) {
+            // Words close it.
+            try p.type_("a");
+            try t.expect(l.foot == .none);
+            try p.click(try p.where(.pop, "power"));
+        }
+        try p.click(try p.whereN(.pop, "way", 1));
+        try q.did("end sleep");
+        try t.expect(q.app.ask == null and q.app.open == .none);
     }
-    try p.type_("a");
-    try t.expect(l.foot == .none);
-    try p.click(try p.where(.pop, "power"));
-    try p.click(try p.whereN(.pop, "way", 1));
-    try q.did("end sleep");
-    try t.expect(q.app.ask == null);
 }
 
 test "the start menu finds what there is to do" {
@@ -1835,6 +1860,83 @@ test "the start menu finds what there is to do" {
     try launcher(p);
     try p.type_("displ");
     for (0..l.found.items.len) |i| try t.expectEqual(null, l.deedAt(i));
+}
+
+test "a surface of the panel shows all of what changes, also one that is drawn smaller than the rest" {
+    const Sheet = @import("sheet.zig").Sheet;
+    const surface = zui.surface;
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    q.app.power(.off);
+    try q.p.frame();
+
+    // What the scenes above draw goes around sheet.zig. This is sheet.zig itself, with a window program that is played.
+    var comp: surface.testing.Compositor = .{};
+    const conn = try comp.start();
+    var display: surface.Display = undefined;
+    try display.initConn(conn);
+    var cache: zui.text.GlyphCache = try .init(t.allocator, .{});
+    defer cache.deinit();
+    var renderer: zui.text.Renderer = .{ .fonts = &q.fonts, .cache = &cache };
+    {
+        defer comp.join() catch {};
+        defer display.deinit();
+        var loop: surface.Loop = .init(&display.conn);
+        const want = view_mod.wanted(&q.app, &q.fonts, .ask).?;
+        try t.expect(want.place.k != view_mod.Place.usual);
+        var s: Sheet = undefined;
+        try s.init(t.allocator, &display, &q.fonts, 0, .ask, want.what, want.place, &q.app, true, q.app.screen);
+        defer s.deinit(&display);
+        const Step = struct {
+            fn all(c: *surface.testing.Compositor, d: *surface.Display, sheet: *Sheet, app: *App, r: *zui.text.Renderer, l: *surface.Loop) !void {
+                // Its movements are over long before.
+                for (0..40) |i| {
+                    try c.sync(&d.conn);
+                    while (try d.next()) |msg| {
+                        _ = try d.handle(msg);
+                        _ = try sheet.layer.handle(msg);
+                    }
+                    try sheet.step(app, &d.conn, r, l, zui.os.sys.monoNs() + i * 100 * std.time.ns_per_ms);
+                }
+                try c.sync(&d.conn);
+            }
+            fn dots(c: *surface.testing.Compositor, id: u32) ![]u32 {
+                const size = c.bufferSize(id).?;
+                const out = try t.allocator.alloc(u32, @intCast(size[0] * size[1]));
+                for (out, 0..) |*o, i| o.* = c.pixel(id, i % @as(usize, @intCast(size[0])), i / @as(usize, @intCast(size[0]))).?;
+                return out;
+            }
+        };
+        try Step.all(&comp, &display, &s, &q.app, &renderer, &loop);
+        const first = try Step.dots(&comp, s.id());
+        defer t.allocator.free(first);
+        // The ring goes to one answer and then to the other, a part of the surface each time. There are two buffers in
+        // turn, and each is drawn whole the first time. One more whole one in between, and the second ring comes to that
+        // which has the first.
+        try q.p.key(.tab);
+        try Step.all(&comp, &display, &s, &q.app, &renderer, &loop);
+        const there = try Step.dots(&comp, s.id());
+        defer t.allocator.free(there);
+        try t.expect(!std.mem.eql(u32, first, there));
+        s.layer.surface.damageAll();
+        try Step.all(&comp, &display, &s, &q.app, &renderer, &loop);
+        try q.p.key(.tab);
+        try Step.all(&comp, &display, &s, &q.app, &renderer, &loop);
+        const part = try Step.dots(&comp, s.id());
+        defer t.allocator.free(part);
+        s.layer.surface.damageAll();
+        try Step.all(&comp, &display, &s, &q.app, &renderer, &loop);
+        const whole = try Step.dots(&comp, s.id());
+        defer t.allocator.free(whole);
+        try t.expect(std.mem.eql(u32, whole, part));
+        // Its shadow has the same room on both sides.
+        const size = comp.bufferSize(s.id()).?;
+        const w: usize = @intCast(size[0]);
+        const row = first[@as(usize, @intCast(@divTrunc(size[1], 2))) * w ..][0..w];
+        for (row[0 .. w / 2], 0..) |dot, i| try t.expectApproxEqAbs(@as(f32, @floatFromInt(dot >> 24)), @as(f32, @floatFromInt(row[w - 1 - i] >> 24)), 40);
+    }
+    try t.expectEqual(0, comp.problem_count);
 }
 
 test "restart: asked first, every window may answer, and nothing is forced" {
@@ -1951,7 +2053,7 @@ test "an app that hangs: one is asked once, nothing ends by itself, and the ques
 
 test "the menu behind the name: with the keys and the mouse, and only what there is" {
     var q: Tried = undefined;
-    try q.init(.{});
+    try q.init(.{ .panel = .{ .side = .bottom } });
     defer q.deinit();
     const p = &q.p;
     const l = &q.app.launcher;
@@ -2009,13 +2111,13 @@ test "a computer that can't sleep offers it nowhere" {
     const l = &q.app.launcher;
     // The keys are on the last row when the answer comes.
     try p.key(.up);
-    try t.expectEqual(4, l.way);
+    try t.expectEqual(4, q.app.way);
     q.app.end.sleeps.can = false;
     q.app.stir();
     try p.frame();
     try t.expectError(error.NotFound, p.sheets.get(.pop).?.h.handle("way4"));
     try p.key(.up);
-    try t.expectEqual(3, l.way);
+    try t.expectEqual(3, q.app.way);
     try p.click(try p.whereN(.pop, "way", 1));
     try q.did("power restart");
     q.app.answer(false);

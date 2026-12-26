@@ -28,14 +28,23 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 
 - Crisp and precise. No haze, blur or darkening around what is open; a thin line and a small, close shadow set it apart.
 - What lies on top is lighter than what is under it, by day and by night.
-- On coloured glass a surface takes a tint of the glass's colour. Plain grey or black on it looks dirty.
 
 ## Colours
 
-- **Blue & orange, Blue & pink, Mint, Pond.** Each is one colour with a light and a dark side, and each has a flat wallpaper of its own
-  ("Still"). Pond is a colour like the others, not a style; only its shadows are smaller and closer.
-- By night nothing is black: grounds are a dark blue-grey, and Blue & pink is quieter then than by day.
+- **One grey, everywhere.** Windows, menus, the bar and the dock are a cool grey, the same with every choice of colour and over
+  every wallpaper. A coloured ground is what makes a desktop look put together from parts: there is none.
+- **The accent is the only colour**: what is chosen, where one is, what is on. One of Blue, Green, Orange, Pink, Grey, or two
+  together: Pond (blue with a little yellow, how RyOS begins), Blue & orange, Blue & pink. They are in `ryo-cage/parts/accent`, and
+  everything takes them from there. Each has a flat wallpaper of its own ("Still").
+- What waits for somebody is always orange, and what is wrong always the same red or amber: a choice of colour never hides that.
+- By night nothing is black: grounds are a dark grey.
 - Every word can be read on what it stands on. The tests in `glow/src/look.zig` name every colour that can't.
+
+## The desktop
+
+- It is a place to put things, not only a picture: what is copied is pasted there with Ctrl+V, and stays (`ryo-board`). Pictures
+  there have small round corners, a fine line and a small shadow; the picked one has a ring in the accent colour.
+- A right click there opens a small menu of what one does with a desktop, and no more.
 
 ## The bar, the dock and the bottom panel
 

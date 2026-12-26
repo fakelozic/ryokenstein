@@ -5,7 +5,6 @@ const std = @import("std");
 const zui = @import("zui");
 const kit = @import("kit.zig");
 const Pal = @import("look.zig").Pal;
-const Scheme = @import("prefs.zig").Scheme;
 const Me = @import("prefs.zig").Prefs.Me;
 const pictures = @import("settings/pictures.zig");
 const sys = zui.os.sys;
@@ -16,7 +15,7 @@ const Color = zui.draw.Color;
 const Ui = zui.Ui;
 
 /// The low light at the left, and the wide one behind it.
-const skies = [_][2]u24{ .{ 0xff541e, 0x384bff }, .{ 0xff55a3, 0x5b45e8 }, .{ 0xffc26b, 0xd8417f }, .{ 0x5cf0b0, 0x0f7a8f }, .{ 0x7fd0ff, 0x3a3fe0 }, .{ 0xc9ccdb, 0x565b78 } };
+const skies = [_][2]u24{ .{ 0x86bbe2, 0x2a679f }, .{ 0xff55a3, 0x5b45e8 }, .{ 0xffc26b, 0xd8417f }, .{ 0x5cf0b0, 0x0f7a8f }, .{ 0x7fd0ff, 0x3a3fe0 }, .{ 0xc9ccdb, 0x565b78 } };
 pub const many = skies.len;
 
 /// `photo`: which picture, or 0.
@@ -65,20 +64,14 @@ pub const Faces = struct {
     }
 };
 
-fn skyOf(hue: u8, scheme: Scheme) [2]u24 {
-    if (hue > 0 and hue < skies.len) return skies[hue];
-    return switch (scheme) {
-        .orange => skies[0],
-        .pink => .{ 0xff388f, 0x5b45e8 },
-        .mint => .{ 0x45dc9c, 0x0f6f7f },
-        .pond => .{ 0x86bbe2, 0x2a679f },
-    };
+fn skyOf(hue: u8) [2]u24 {
+    return skies[if (hue < skies.len) hue else 0];
 }
 
 /// One, with its middle at `x` and `y`.
 pub fn draw(ui: *Ui, app: *App, who: *const Me, name: []const u8, x: f32, y: f32, size: f32, opacity: f32) void {
     if (picture(ui, app, who, x, y, size, opacity)) return;
-    const image = app.faces.get(app.gpa, .{ .sky = skyOf(who.hue, app.choices().color), .px = pixelsOf(ui, size), .light = app.pal.light }) catch |e| return ui.fail(e);
+    const image = app.faces.get(app.gpa, .{ .sky = skyOf(who.hue), .px = pixelsOf(ui, size), .light = app.pal.light }) catch |e| return ui.fail(e);
     lay(ui, image, x, y, opacity);
     var b: [4]u8 = undefined;
     kit.letter(ui, kit.style(.bold, size * 0.417), first(name, &b), x, y, Color.white.withAlpha(opacity));
@@ -137,12 +130,11 @@ const t = std.testing;
 test "each face has a sky of its own, and a white letter can be read on it" {
     var f: Faces = .{};
     defer f.deinit(t.allocator);
-    var seen: [many + 2]u64 = undefined;
+    var seen: [many]u64 = undefined;
     var n: usize = 0;
-    for ([_]Scheme{ .orange, .pink, .mint }) |scheme| for (0..many) |hue| {
-        if (scheme != .orange and hue > 0) continue;
+    for (0..many) |hue| {
         for ([_]bool{ false, true }) |light| {
-            const image = try f.get(t.allocator, .{ .sky = skyOf(@intCast(hue), scheme), .px = 36, .light = light });
+            const image = try f.get(t.allocator, .{ .sky = skyOf(@intCast(hue)), .px = 36, .light = light });
             // In the middle, where the letter is.
             for (12..24) |y| for (13..23) |x| {
                 const c = image.pixels[y * 36 + x];
@@ -154,7 +146,7 @@ test "each face has a sky of its own, and a white letter can be read on it" {
             seen[n] = sum;
             n += 1;
         }
-    };
+    }
     // The same again isn't painted again, and what was painted long ago makes room.
     const one = try f.get(t.allocator, .{ .sky = skies[0], .px = 20, .light = false });
     try t.expectEqual(one.id, (try f.get(t.allocator, .{ .sky = skies[0], .px = 20, .light = false })).id);

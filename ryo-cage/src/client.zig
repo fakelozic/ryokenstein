@@ -67,7 +67,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &more.zwp_relative_pointer_manager_v1.interface, 1 },
     .{ &more.zwp_pointer_constraints_v1.interface, 1 },
     .{ &more.wp_presentation.interface, 2 },
-    .{ &p.zwlr_layer_shell_v1.interface, 3 },
+    .{ &p.zwlr_layer_shell_v1.interface, 4 },
     .{ &more.ryo_frost_manager_v1.interface, 2 },
     .{ &more.ryo_display_v1.interface, 1 },
     .{ &more.zwp_keyboard_shortcuts_inhibit_manager_v1.interface, 1 },
@@ -973,8 +973,8 @@ pub const Client = struct {
             op(I, "set_exclusive_zone") => next.zone = r.int(0),
             op(I, "set_margin") => next.margin = .{ r.int(0), r.int(1), r.int(2), r.int(3) },
             op(I, "set_keyboard_interactivity") => {
-                if (r.uint(0) > I.KeyboardInteractivity.exclusive) return conn.fail(r.id, E.invalid_keyboard_interactivity, "keyboard interactivity {d}", .{r.uint(0)});
-                next.keys = r.uint(0) == I.KeyboardInteractivity.exclusive;
+                const keys = std.enums.fromInt(layer_mod.Keys, r.uint(0)) orelse return conn.fail(r.id, E.invalid_keyboard_interactivity, "keyboard interactivity {d}", .{r.uint(0)});
+                next.keys = keys;
             },
             op(I, "set_layer") => next.level = std.enums.fromInt(layer_mod.Level, r.uint(0)) orelse return conn.fail(r.id, p.zwlr_layer_shell_v1.Error.invalid_layer, "layer {d}", .{r.uint(0)}),
             op(I, "ack_configure") => if (!w.ack(r.uint(0))) conn.fail(r.id, E.invalid_surface_state, "serial {d} was never sent", .{r.uint(0)}),

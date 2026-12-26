@@ -759,7 +759,7 @@ test "apps hear whether it is dark or light" {
     s.told.clearRetainingCapacity();
     // Another colour is no news about dark and light.
     var c = s.app.choices().*;
-    c.color = .mint;
+    c.accent = .green;
     s.app.store.now = c;
     s.app.dress();
     try s.turn();

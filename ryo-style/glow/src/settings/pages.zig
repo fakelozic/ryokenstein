@@ -57,7 +57,8 @@ pub fn there(s: *const Settings, p: Page) bool {
 pub const What = enum {
     // Appearance
     mode,
-    color,
+    accent,
+    accents,
     windows,
     wall,
     motion,
@@ -375,6 +376,12 @@ const Maker = struct {
     }
 };
 
+/// What they are called, for a row of choices.
+fn titles(comptime all: []const prefs.Accent) [all.len][]const u8 {
+    var out: [all.len][]const u8 = undefined;
+    for (all, &out) |a, *n| n.* = a.title();
+    return out;
+}
 const dock_sizes = prefs.Prefs.Panel.Dock.sizes;
 /// What the bar, the dock or the panel stands on.
 fn fill(m: *Maker, what: What, now: prefs.Fill, full: []const u8) !void {
@@ -401,12 +408,13 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 .auto => 2,
             } } } });
             try m.group("");
-            try m.row(.{ .label = "Colours", .id = .{ .what = .color }, .words = "accent palette color pair theme", .kind = .{ .choice = .{ .names = &.{ "Blue & orange", "Blue & pink", "Mint", "Pond" }, .style = .colors, .now = at(c.color) } } });
+            try m.row(.{ .label = "Accent colour", .id = .{ .what = .accent }, .words = "colours color palette theme highlight", .kind = .{ .choice = .{ .names = &comptime titles(&prefs.Accent.ones), .style = .colors, .now = std.mem.findScalar(prefs.Accent, &prefs.Accent.ones, c.accent) } } });
+            try m.row(.{ .label = "Two colours", .id = .{ .what = .accents }, .words = "accent dual color palette theme pair", .kind = .{ .choice = .{ .names = &comptime titles(&prefs.Accent.twos), .style = .colors, .now = std.mem.findScalar(prefs.Accent, &prefs.Accent.twos, c.accent) } } });
             try m.group("");
             try m.row(.{ .label = "Wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background desktop image photo picture color custom import add preview gallery collection solid colour" });
             try m.group("");
             m.low = true;
-            try m.choice("Windows and menus", .windows, &.{ "See-through", "Solid" }, at(c.windows), "transparency transparent translucent blur glass effects");
+            try m.choice("Menus", .windows, &.{ "See-through", "Solid" }, at(c.windows), "transparency transparent translucent blur glass effects");
             try m.jump("Motion", .effects, speed_names[nearest(&speeds, c.motion)], "animations effects reduce");
             try m.jump("Text", .type, fontNow(s), "font size typeface letters");
         },

@@ -684,7 +684,7 @@ pub fn shots(gpa: std.mem.Allocator, io: std.Io, env: sys.Environ, args: []const
     // The apps' own pictures; the words with the faces every PC has.
     var icons: Icons = try .init(gpa, env);
     defer icons.deinit();
-    const looks = [_]struct { []const u8, prefs.Mode, prefs.Scheme, bool }{ .{ "large", .dark, .orange, true }, .{ "dark-orange", .dark, .orange, true }, .{ "light-orange", .light, .orange, true }, .{ "dark-mint", .dark, .mint, true }, .{ "light-solid", .light, .orange, false }, .{ "dark-pink", .dark, .pink, false }, .{ "dark-pond", .dark, .pond, false }, .{ "light-pond", .light, .pond, false } };
+    const looks = [_]struct { []const u8, prefs.Mode, prefs.Accent, bool }{ .{ "large", .dark, .pond, true }, .{ "dark", .dark, .pond, true }, .{ "light", .light, .pond, true }, .{ "dark-green", .dark, .green, false }, .{ "light-orange", .light, .orange, false }, .{ "dark-pink", .dark, .pink, false }, .{ "light-grey", .light, .grey, false }, .{ "dark-two", .dark, .blue_orange, true }, .{ "light-two", .light, .blue_pink, true } };
     const p = try gpa.create(Play);
     defer gpa.destroy(p);
     const here = try std.Io.Dir.cwd().realPathFileAlloc(io, "../share", gpa);
@@ -699,7 +699,7 @@ pub fn shots(gpa: std.mem.Allocator, io: std.Io, env: sys.Environ, args: []const
         p.s.app.icons = &icons;
         var c = p.s.choices().*;
         c.mode = l[1];
-        c.color = l[2];
+        c.accent = l[2];
         c.windows = if (l[3]) .glass else .solid;
         if (large) c.text = .{ .font = "Noto Sans", .size = .large };
         p.s.app.store.set(c);
@@ -741,7 +741,7 @@ test "every page can be drawn, and looks as it did" {
     defer all.deinit();
     const p = try t.allocator.create(Play);
     defer t.allocator.destroy(p);
-    for ([_]struct { []const u8, prefs.Mode, prefs.Scheme, bool }{ .{ "dark", .dark, .orange, true }, .{ "solid", .light, .mint, false }, .{ "pond", .light, .pond, false }, .{ "pink", .dark, .pink, false } }) |l| {
+    for ([_]struct { []const u8, prefs.Mode, prefs.Accent, bool }{ .{ "dark", .dark, .pond, true }, .{ "light", .light, .pond, false }, .{ "green", .light, .green, false }, .{ "two", .dark, .blue_orange, false } }) |l| {
         var names: looks.Names = undefined;
         all.listen(&names);
         defer names.deinit();
@@ -749,7 +749,7 @@ test "every page can be drawn, and looks as it did" {
         defer p.deinit();
         var c = p.s.choices().*;
         c.mode = l[1];
-        c.color = l[2];
+        c.accent = l[2];
         c.windows = if (l[3]) .glass else .solid;
         p.s.app.store.set(c);
         p.s.dress();

@@ -9,12 +9,13 @@ const zui = @import("zui");
 const Allocator = std.mem.Allocator;
 const Style = @import("style.zig").Style;
 const walls = @import("walls");
+const Accent = @import("accent").Accent;
 const Wish = @import("wallpaper.zig").Wish;
 const Folder = @import("wallpaper.zig").Folder;
 
 pub const Choices = struct {
     mode: ?enum { dark, light, auto } = null,
-    color: walls.Scheme = .orange,
+    accent: Accent = .pond,
     /// Thousandths of a second that things need to open. 0: nothing moves.
     motion: ?u16 = null,
     /// How windows open: slowly growing, at once but softly, or without any motion.
@@ -200,42 +201,17 @@ pub const Choices = struct {
             .instant => s.motion.appear = false,
         }
         if (c.focus) |f| s.keys.follow_mouse = f == .hover;
-        switch (c.color) {
-            .orange => {},
-            .pond => s.pond(),
-            .pink => {
-                s.night.paper = 0x262338;
-                s.night.bar = 0x36313d;
-                s.night.bar_idle = 0x312b37;
-                s.night.ink = 0xebe9ed;
-                s.night.ink_idle = 0x949099;
-                s.night.panel = 0x37313e;
-                s.night.hot = 0xff7ab8;
-                s.day.hot = 0xdb146d;
-            },
-            .mint => {
-                s.night.paper = 0x1a2522;
-                s.night.bar = 0x303332;
-                s.night.bar_idle = 0x2b2e2d;
-                s.night.ink = 0xeaedec;
-                s.night.ink_idle = 0x8e9593;
-                s.night.panel = 0x313433;
-                s.night.hot = 0x5fe4ad;
-                s.night.cool = 0x74d6c3;
-                s.day.hot = 0x007a55;
-                s.day.cool = 0x0c776c;
-            },
-        }
+        s.wear(c.accent);
         return s;
     }
 
     /// The wallpaper, in this look.
     pub fn wallpaper(c: *const Choices, light_look: bool) Wish {
-        const first = walls.first(c.color);
+        const first = walls.first(c.accent);
         const name = if (c.wall.name.len > 0) c.wall.name else @tagName(first);
         var w: Wish = .{ .name = walls.Name.of(name) orelse first, .look = .{
             .light = light_look,
-            .scheme = c.color,
+            .accent = c.accent,
             .plain = walls.solid(name) orelse 0,
         } };
         for ([_]struct { []const u8, Folder }{ .{ "own:", .own }, .{ "ryo:", .ours } }) |m| {
@@ -288,7 +264,7 @@ test "the file of Settings is read, what isn't ours is passed over, and a mistak
     var why: std.Io.Writer = .fixed(&buf);
     try k.take(
         \\.{
-        \\    .mode = .light, .color = .mint, .windows = .glass, .motion = 9999, .panel = .{ .icons = 24 },
+        \\    .mode = .light, .accent = .green, .windows = .glass, .motion = 9999, .panel = .{ .icons = 24 },
         \\    .pins = .{ "buzz", "folio" }, .favourites = null, .focus = .hover, .place = .middle,
         \\    .mouse = .{ .speed = 200, .double = 1 },
         \\    .displays = .{ .{ .name = "DP-1", .scale = 150 }, .{ .name = "HDMI-A-1", .width = 1920, .height = 1080, .rate = 60000, .scale = 900, .brightness = 0 } },
@@ -322,14 +298,19 @@ test "the sliders begin at what the mouse says" {
 test "a wish goes over the design, and what nobody wished for stays the design's" {
     const plain: Style = .{ .motion = .{ .open = 200, .move = 300 } };
     try t.expectEqualDeep(plain, (Choices{}).over(&plain, 12));
-    const c: Choices = .{ .mode = .auto, .motion = 100, .open = .smooth, .focus = .click, .color = .mint };
+    const c: Choices = .{ .mode = .auto, .motion = 100, .open = .smooth, .focus = .click, .accent = .green };
     const day = c.over(&plain, 7);
     try t.expectEqual(.day, day.look);
     try t.expectEqual(.night, c.over(&plain, 19).look);
     try t.expectEqual(@as(u16, 160), day.motion.open);
     try t.expectEqual(@as(u16, 150), day.motion.move);
     try t.expect(!day.keys.follow_mouse and day.motion.on and day.motion.appear);
-    try t.expectEqual(@as(u24, 0x5fe4ad), c.over(&plain, 0).colors().hot);
+    try t.expectEqual(Accent.green.cool(false), c.over(&plain, 0).colors().hot);
+    try t.expectEqual(Accent.green.cool(true), day.colors().cool);
+    const two = (Choices{ .accent = .blue_orange }).over(&plain, 0).colors();
+    try t.expect(two.cool == Accent.blue_orange.cool(false) and two.hot == Accent.blue_orange.hot(false));
+    // A colour of somebody's own design counts more.
+    try t.expectEqual(@as(u24, 0x123456), c.over(&.{ .night = .{ .hot = 0x123456 } }, 0).colors().hot);
     try t.expect(!(Choices{ .motion = 0 }).over(&plain, 0).motion.on);
     try t.expect(!(Choices{ .open = .instant }).over(&plain, 0).motion.appear);
 }
@@ -344,39 +325,31 @@ test "a design that opens at once doesn't make every window glide for two second
     }
 }
 
-test "colours bring their wallpaper, until another one is chosen" {
-    const plain: Style = .{};
-    var c: Choices = .{ .mode = .light, .color = .pond };
-    var w = c.wallpaper(true);
-    try t.expect(w.name == .still and w.look.scheme == .pond);
-    try t.expectEqual(@as(u24, 0x2a679f), c.over(&plain, 12).colors().hot);
-    try t.expect(c.over(&plain, 12).shadow.size < plain.shadow.size);
-    // Somebody's own design keeps the shadow it says.
-    try t.expectEqual(@as(f32, 50), c.over(&.{ .shadow = .{ .size = 50 } }, 12).shadow.size);
-    c.color = .mint;
-    try t.expect(c.wallpaper(true).name == .afterglow);
-    c.wall.name = "#336698";
-    try t.expectEqual(@as(u24, 0x336698), c.wallpaper(true).look.plain);
+test "two colours bring their wallpaper, until another one is chosen" {
+    var c: Choices = .{};
+    try t.expectEqual(.still, c.wallpaper(true).name);
+    c.accent = .blue_pink;
+    const w = c.wallpaper(true);
+    try t.expect(w.name == .afterglow and w.look.accent == .blue_pink);
     c.wall.name = "dawn";
-    c.color = .pond;
-    w = c.wallpaper(true);
-    try t.expect(w.name == .dawn and w.look.scheme == .pond);
+    try t.expectEqual(.dawn, c.wallpaper(true).name);
 }
 
 test "a wallpaper is painted, a photo of ours, or the person's own" {
     for ([_]struct { []const u8, walls.Name, Folder, []const u8 }{
         .{ "dawn", .dawn, .own, "" },
-        .{ "gone", .afterglow, .own, "" },
+        .{ "", .still, .own, "" },
+        .{ "gone", .still, .own, "" },
         .{ "#336698", .plain, .own, "" },
-        .{ "own:a.png", .afterglow, .own, "a.png" },
-        .{ "ryo:02-landscape-Blue hour.png", .afterglow, .ours, "02-landscape-Blue hour.png" },
-        .{ "ryo:../a.png", .afterglow, .ours, "" },
+        .{ "own:a.png", .still, .own, "a.png" },
+        .{ "ryo:02-landscape-Blue hour.png", .still, .ours, "02-landscape-Blue hour.png" },
+        .{ "ryo:../a.png", .still, .ours, "" },
     }) |x| {
-        const w = (Choices{ .wall = .{ .name = x[0] }, .color = .mint }).wallpaper(true);
+        const w = (Choices{ .wall = .{ .name = x[0] } }).wallpaper(true);
         try t.expectEqual(x[1], w.name);
         try t.expectEqual(x[2], w.from);
         try t.expectEqualStrings(x[3], std.mem.sliceTo(&w.file, 0));
-        try t.expect(w.look.light and w.look.scheme == .mint);
+        try t.expect(w.look.light);
         try t.expectEqual(@as(u24, if (w.name == .plain) 0x336698 else 0), w.look.plain);
     }
 }

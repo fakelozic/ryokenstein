@@ -25,6 +25,7 @@ const Window = @import("window.zig").Window;
 const L = p.zwlr_layer_surface_v1;
 const A = L.Anchor;
 const Level = p.zwlr_layer_shell_v1.Layer;
+const Keys = @import("layer.zig").Keys;
 
 /// A layer of an app. Its picture is as large as it was told.
 pub const Plate = struct {
@@ -39,7 +40,7 @@ pub const Plate = struct {
         on: u32 = 0,
         zone: i32 = 0,
         margin: [4]i32 = @splat(0),
-        keys: bool = false,
+        keys: Keys = .none,
         color: u32 = 0xff0000ff,
     };
 
@@ -64,7 +65,7 @@ pub const Plate = struct {
         try L.set_anchor(c, q.id, what.on);
         try L.set_exclusive_zone(c, q.id, what.zone);
         try L.set_margin(c, q.id, what.margin[0], what.margin[1], what.margin[2], what.margin[3]);
-        try L.set_keyboard_interactivity(c, q.id, @intFromBool(what.keys));
+        try L.set_keyboard_interactivity(c, q.id, @backingInt(what.keys));
     }
 
     /// Answers the size it was told, with a picture of it.
@@ -116,7 +117,7 @@ const Room = struct {
     fn init(r: *Room, card: ?*Card) !void {
         r.d = try .initWith(testing.allocator, 1000, 600, 120, card);
         r.a = try .init(&r.d);
-        r.shell = try r.a.bind(p.zwlr_layer_shell_v1, 3);
+        r.shell = try r.a.bind(p.zwlr_layer_shell_v1, 4);
         r.bar = try .show(&r.a, &r.d, r.shell, panel);
         try r.k.init(&r.d, 100, 100, 300, 200, 0x00ff00);
     }
@@ -272,16 +273,16 @@ test "a layer that wants the keys has them, and then the window again" {
     const d = &r.d;
     const v = &d.server;
     try testing.expectEqual(@as(?*@import("surface.zig").Surface, windowOf(&r.k).surface), v.focus.keys_on);
-    var pop: Plate = try .show(&r.a, d, r.shell, .{ .size = .{ 200, 100 }, .on = A.bottom, .keys = true });
+    var pop: Plate = try .show(&r.a, d, r.shell, .{ .size = .{ 200, 100 }, .on = A.bottom, .keys = .always });
     try testing.expectEqual(@as(?*@import("surface.zig").Surface, pop.window(&r.a).surface), v.focus.keys_on);
     // The window stays the one in use, and says so in its title bar.
     try testing.expect(windowOf(&r.k).active);
     // One below the windows gets none.
-    var under: Plate = try .show(&r.a, d, r.shell, .{ .level = Level.bottom, .size = .{ 200, 100 }, .keys = true });
+    var under: Plate = try .show(&r.a, d, r.shell, .{ .level = Level.bottom, .size = .{ 200, 100 }, .keys = .always });
     try testing.expectEqual(@as(?*@import("surface.zig").Surface, pop.window(&r.a).surface), v.focus.keys_on);
     // A newer one of a lower level doesn't take them away.
-    var lock: Plate = try .show(&r.a, d, r.shell, .{ .level = Level.overlay, .size = .{ 200, 100 }, .keys = true });
-    var late: Plate = try .show(&r.a, d, r.shell, .{ .size = .{ 200, 100 }, .keys = true });
+    var lock: Plate = try .show(&r.a, d, r.shell, .{ .level = Level.overlay, .size = .{ 200, 100 }, .keys = .always });
+    var late: Plate = try .show(&r.a, d, r.shell, .{ .size = .{ 200, 100 }, .keys = .always });
     try testing.expectEqual(@as(?*@import("surface.zig").Surface, lock.window(&r.a).surface), v.focus.keys_on);
     try lock.close(&r.a, d);
     try testing.expectEqual(@as(?*@import("surface.zig").Surface, late.window(&r.a).surface), v.focus.keys_on);
@@ -289,6 +290,84 @@ test "a layer that wants the keys has them, and then the window again" {
     try pop.close(&r.a, d);
     try testing.expectEqual(@as(?*@import("surface.zig").Surface, windowOf(&r.k).surface), v.focus.keys_on);
     try under.close(&r.a, d);
+}
+
+test "the desktop has the keys once it is clicked, and while no window is in sight" {
+    var r: Room = undefined;
+    try r.init(null);
+    defer r.deinit();
+    const d = &r.d;
+    const v = &d.server;
+    const window = windowOf(&r.k);
+    var desk: Plate = try .show(&r.a, d, r.shell, .{ .level = Level.bottom, .on = A.left | A.right | A.top | A.bottom, .zone = -1, .keys = .clicked });
+    const its = desk.window(&r.a);
+    // It being there changes nothing.
+    try testing.expect(v.focus.keys_on == window.surface and window.active);
+    // A click on it, and no window is in use.
+    const at = window.place();
+    go(d, @floatFromInt(at.x1 + 60), 300);
+    click(d);
+    d.turn();
+    try testing.expect(v.focus.keys_on == its.surface and !window.active and v.activeWindow() == null);
+    // One that asks for the keys has them, and gives them back to it.
+    var pop: Plate = try .show(&r.a, d, r.shell, .{ .size = .{ 200, 100 }, .on = A.bottom, .keys = .always });
+    try testing.expect(v.focus.keys_on == pop.window(&r.a).surface);
+    try pop.close(&r.a, d);
+    try testing.expect(v.focus.keys_on == its.surface);
+    // The window is clicked.
+    go(d, @floatFromInt(at.x0 + 60), @floatFromInt(at.y0 + 60));
+    click(d);
+    d.turn();
+    try testing.expect(v.focus.keys_on == window.surface and window.active);
+    // With all windows out of the way it has them without a click.
+    v.act(.bare);
+    d.turn();
+    try testing.expect(v.focus.keys_on == its.surface);
+    v.act(.bare);
+    d.turn();
+    try testing.expect(v.focus.keys_on == window.surface);
+    // It ends while it has them.
+    v.clickLayer(its);
+    d.turn();
+    try desk.close(&r.a, d);
+    try testing.expect(v.clicked == null and v.focus.keys_on == window.surface);
+}
+
+test "one clear dot catches the mouse, and isn't drawn" {
+    var r: Room = undefined;
+    try r.init(null);
+    defer r.deinit();
+    const d = &r.d;
+    const before = d.at(120, 60);
+    var dot: Plate = try .show(&r.a, d, r.shell, .{ .level = Level.overlay, .size = .{ 1, 1 }, .on = A.top | A.left, .margin = .{ 60, 0, 0, 120 }, .color = 0 });
+    try testing.expectEqual(before, d.at(120, 60));
+    try testing.expect(d.server.pick(120.5, 60.5).?.surface == dot.window(&r.a).surface);
+    const s = dot.window(&r.a).surface;
+    var list: @import("paint.zig").List = .{ .gpa = testing.allocator, .scale = 120 };
+    defer list.items.deinit(testing.allocator);
+    try d.server.scene.collect(&d.server, &list);
+    try testing.expect(list.items.items.len > 0);
+    for (list.items.items) |*e| try testing.expect(e.key != s.key);
+    try dot.close(&r.a, d);
+}
+
+test "a panel that takes the keys once clicked leaves the window in use" {
+    var r: Room = undefined;
+    try r.init(null);
+    defer r.deinit();
+    const d = &r.d;
+    const v = &d.server;
+    const window = windowOf(&r.k);
+    var box: Plate = try .show(&r.a, d, r.shell, .{ .size = .{ 200, 100 }, .on = A.top | A.right, .keys = .clicked });
+    try testing.expect(v.focus.keys_on == window.surface);
+    v.clickLayer(box.window(&r.a));
+    d.turn();
+    try testing.expect(v.focus.keys_on == box.window(&r.a).surface and window.active);
+    // Used again, though it never stopped being the one in use.
+    v.use(window);
+    d.turn();
+    try testing.expect(v.focus.keys_on == window.surface);
+    try box.close(&r.a, d);
 }
 
 test "a layer hides without a picture and comes again" {
@@ -381,7 +460,7 @@ test "layers that break the rules are told" {
     for (cases) |case| {
         var a: App = try .init(&d);
         defer a.deinit();
-        const shell = try a.bind(p.zwlr_layer_shell_v1, 3);
+        const shell = try a.bind(p.zwlr_layer_shell_v1, 4);
         t.reason_len = 0;
         try case[1](&a, shell, &d);
         try a.sync(&d);

@@ -6,7 +6,6 @@ const zui = @import("zui");
 const look = @import("look.zig");
 const view_mod = @import("view.zig");
 const App = @import("app.zig").App;
-const prefs = @import("prefs.zig");
 const wire = @import("desk");
 
 const surface = zui.surface;
@@ -19,7 +18,6 @@ const Glass = struct {
     on: bool = false,
     size: [2]u32 = .{ 0, 0 },
     light: bool = false,
-    scheme: prefs.Scheme = .orange,
     shape: [4]i32 = @splat(0),
 };
 
@@ -167,7 +165,6 @@ pub const Sheet = struct {
             },
             .size = size,
             .light = app.pal.light,
-            .scheme = app.choices().color,
             .shape = if (view_mod.seen(app, s.kind)) |parts| whole(s.place.part(parts[1])) else if (s.kind == .bar) .{ 0, 0, @intCast(size[0]), @intCast(size[1]) } else whole(s.place.body(size)),
         };
         if (std.meta.eql(want, s.glass)) return;
@@ -212,6 +209,8 @@ pub const Sheet = struct {
         f.animate(s.ui.animating);
         if (s.layer.wantsFrame()) if (try s.layer.begin()) |frame| {
             var canvas = frame.canvas();
+            // As large as it was laid out, which isn't the screen's scale for all of them (`density`).
+            canvas.scale = s.ui.info.scale;
             zui.draw.replay(&canvas, &s.ui.list, frame.redraw.items(), .{ .background = .transparent, .text = renderer.textRenderer() });
             try s.layer.present(&frame);
         };
