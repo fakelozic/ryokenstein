@@ -123,6 +123,8 @@ pub const scenes = [_]Scene{
     .{ .name = "ask-locked", .run = askLocked },
     .{ .name = "net-silent", .run = netSilent },
     .{ .name = "ask-off", .run = askOff },
+    .{ .name = "ask-stuck", .run = askStuck },
+    .{ .name = "ask-stuck-light", .choices = .{ .mode = .light, .color = .mint }, .run = askStuck },
     .{ .name = "ask-off-light", .choices = .{ .mode = .light, .color = .mint }, .run = askOff },
     .{ .name = "ask-busy", .run = askBusy },
     .{ .name = "ask-keys", .run = askKeys },
@@ -316,13 +318,14 @@ pub const Play = struct {
             }
             if (p.sheets.get(k)) |s| {
                 s.place = q.place;
-                try s.h.resize(q.place.size);
+                try s.h.resize(q.place.inside(q.place.size));
                 continue;
             }
             const s = try p.gpa.create(One);
             errdefer p.gpa.destroy(s);
             s.* = .{ .h = undefined, .app = p.app, .kind = k, .what = q.what, .place = q.place };
-            try s.h.init(p.gpa, .{ .size = q.place.size, .scale = p.scale, .fonts = p.fonts, .format = .argb8888 });
+            // As sheet.zig does it.
+            try s.h.init(p.gpa, .{ .size = q.place.inside(q.place.size), .scale = q.place.scaled(p.scale), .fonts = p.fonts, .format = .argb8888 });
             p.sheets.set(k, s);
         }
     }
@@ -377,7 +380,7 @@ pub const Play = struct {
     /// The surface at a place of the screen, the uppermost, and where in it that is.
     fn at(p: *Play, x: f32, y: f32) ?*One {
         for ([_]Kind{ .capture, .ask, .menu, .pop, .deck_a, .deck_b, .deck_c, .dock, .bar }) |k| if (p.sheets.get(k)) |s| {
-            const m: f32 = if (k == .bar) 0 else look.margin;
+            const m: f32 = if (k == .bar) 0 else view_mod.dense(look.margin, s.place.k);
             if (view_mod.seen(p.app, k)) |part| {
                 const q = in(s, x, y);
                 if (part[0].contains(q[0], q[1])) return s;
@@ -389,7 +392,7 @@ pub const Play = struct {
         return null;
     }
     fn in(s: *One, x: f32, y: f32) [2]f32 {
-        return .{ x - @as(f32, @floatFromInt(s.place.at[0])), y - @as(f32, @floatFromInt(s.place.at[1])) };
+        return .{ s.place.into(x - @as(f32, @floatFromInt(s.place.at[0]))), s.place.into(y - @as(f32, @floatFromInt(s.place.at[1]))) };
     }
 
     // The mouse, at places on the screen.
@@ -453,7 +456,7 @@ pub const Play = struct {
             std.debug.print("nothing called \"{s}\"\n", .{name});
             return e;
         }).center();
-        return .{ c[0] + @as(f32, @floatFromInt(s.place.at[0])), c[1] + @as(f32, @floatFromInt(s.place.at[1])) };
+        return .{ view_mod.dense(c[0], s.place.k) + @as(f32, @floatFromInt(s.place.at[0])), view_mod.dense(c[1], s.place.k) + @as(f32, @floatFromInt(s.place.at[1])) };
     }
     pub fn whereN(p: *Play, k: Kind, name: []const u8, n: u64) ![2]f32 {
         var b: [64]u8 = undefined;
@@ -963,6 +966,18 @@ fn wrong(p: *Play) !void {
     p.app.stir();
     try p.wait(600);
 }
+/// The window in use hangs.
+fn hangs(p: *Play, number: u32, is: bool) !void {
+    const w = p.app.desk.find(number).?;
+    var state = w.state;
+    state.stuck = is;
+    try p.app.desk.take(number, w.desk, state, w.app, w.title);
+    p.app.stir();
+    try p.wait(400);
+}
+fn askStuck(p: *Play) !void {
+    try hangs(p, 1, true);
+}
 fn askFailed(p: *Play, h: fault.Heard) !void {
     p.app.ask.?.failed(h, p.now);
     p.app.stir();
@@ -1373,7 +1388,9 @@ fn together(gpa: std.mem.Allocator, p: *Play) ![]u8 {
     var c: zui.draw.Canvas = .init(pixels, whole[0], whole[1], .argb8888, p.scale);
     behind(p.app, pixels, whole[0], whole[1]);
     for ([_]Kind{ .bar, .dock, .deck_a, .deck_b, .deck_c, .pop, .menu, .ask, .held, .quick, .capture }) |k| if (p.sheets.get(k)) |s| {
-        c.image(.{ .x = @floatFromInt(s.place.at[0]), .y = @floatFromInt(s.place.at[1]), .w = @floatFromInt(s.place.size[0]), .h = @floatFromInt(s.place.size[1]) }, 0, 2, .{ .pixels = s.h.pixels, .width = @intCast(s.h.width), .height = @intCast(s.h.height), .id = 0 }, 1);
+        // Pixel for pixel.
+        const f = p.scale.factor();
+        c.image(.{ .x = @floatFromInt(s.place.at[0]), .y = @floatFromInt(s.place.at[1]), .w = @as(f32, @floatFromInt(s.h.width)) / f, .h = @as(f32, @floatFromInt(s.h.height)) / f }, 0, 2, .{ .pixels = s.h.pixels, .width = @intCast(s.h.width), .height = @intCast(s.h.height), .id = 0 }, 1);
     };
     const rgba = try zui.draw.golden.toRgba(gpa, &c);
     defer gpa.free(rgba);
@@ -1900,6 +1917,38 @@ test "restart: asked first, every window may answer, and nothing is forced" {
     try q.asked(.leave, 0);
 }
 
+test "an app that hangs: one is asked once, nothing ends by itself, and the question goes when it wakes up" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    try hangs(p, 1, true);
+    try t.expect(q.app.ask.?.what == .stuck and q.app.ask.?.number == 1);
+    // Typed for another window: that ends nothing.
+    q.app.desk.asked = .{};
+    try p.type_("a");
+    try p.key(.enter);
+    try t.expect(q.app.ask == null and q.app.desk.asked.what == .none);
+    // They wait. Another one that hangs is another question.
+    try hangs(p, 1, true);
+    try t.expect(q.app.ask == null);
+    try hangs(p, 2, true);
+    try t.expectEqual(2, q.app.ask.?.number);
+    // It woke up.
+    try hangs(p, 2, false);
+    try t.expect(q.app.ask == null and p.sheets.get(.ask) == null);
+    // The X once more, after it woke up and hangs again.
+    try hangs(p, 1, false);
+    try hangs(p, 1, true);
+    try p.click(try p.where(.ask, "go"));
+    try q.asked(.end, 1);
+    try t.expect(q.app.ask == null);
+    try hangs(p, 2, true);
+    q.app.desk.drop(2);
+    try p.frame();
+    try t.expect(q.app.ask == null);
+}
+
 test "the menu behind the name: with the keys and the mouse, and only what there is" {
     var q: Tried = undefined;
     try q.init(.{});
@@ -2391,6 +2440,38 @@ test "a folder with the keys, its menu, and what may not happen to it" {
     q.app.stir();
     try p.wait(300);
     try t.expectError(error.NotFound, p.inList(.favourites, "folder:9"));
+}
+
+test "the bar for a picture of the screen stays where it is, though the mouse calls the dock behind it" {
+    for ([_]bool{ true, false }) |hidden| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .dock = .{ .show = .adaptive } } });
+        defer q.deinit();
+        const p = &q.p;
+        const rectOf = @import("shot_view.zig").rectOf;
+        p.covered = hidden;
+        try p.move(960, 500);
+        try p.wait(900);
+        try t.expectEqual(!hidden, q.app.dock.here);
+        q.app.shots.told(p.app, .{ .way = .area });
+        try p.wait(300);
+        const at = rectOf(p.app);
+        try t.expect((at.bottom() == p.app.screen[1] - 24) == hidden);
+        // Down to the edge, and off it again.
+        for ([_]f32{ 1079, 300 }) |y| {
+            try p.move(960, y);
+            try p.wait(900);
+            try t.expectEqual(at, rectOf(p.app));
+        }
+        // The next one looks anew.
+        q.app.shots.told(p.app, .{});
+        p.covered = !hidden;
+        try p.move(960, 400);
+        try p.wait(900);
+        q.app.shots.told(p.app, .{ .way = .area });
+        try p.wait(300);
+        try t.expect(!std.meta.eql(at, rectOf(p.app)));
+    }
 }
 
 test "a picture of the screen: the bar asks the window program, and nothing in it moves" {

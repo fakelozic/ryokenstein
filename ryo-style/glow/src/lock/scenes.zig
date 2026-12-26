@@ -70,9 +70,9 @@ pub const Play = struct {
     /// Before anybody is in: this many can log in, and the first one did the last time.
     pub fn login(p: *Play, many: usize) void {
         const q = &p.people;
-        q.init(.{ .block = &p.block }, &.{});
+        q.init(.{ .block = &p.block }, &.{}, null);
         q.looks = p.dir.slice();
-        q.offer("ryokenstein", "[Desktop Entry]\nName=RyOS\nExec=/usr/lib/ryo/session\nDesktopNames=Ryokenstein\n");
+        q.offer("ryokenstein", "[Desktop Entry]\nName=RyOS\nExec=/usr/lib/ryo/session\nDesktopNames=Ryokenstein\n", null);
         std.mem.swap(@import("people.zig").Desktop, &q.desktops[0], &q.desktops[1]);
         const names = [_][2][]const u8{ .{ "ann", "Ann Lee" }, .{ "ben", "Ben" }, .{ "guest", "" }, .{ "maximilian", "Maximilian Alexander von der Hohenstaufen-Weissenburg" }, .{ "zoe", "Zoë" }, .{ "li", "李小龍" } };
         for (0..many) |i| {

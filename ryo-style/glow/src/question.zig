@@ -371,6 +371,7 @@ pub fn now(app: *App, b: *[600]u8) ?Question {
     const name = short(a.app.slice());
     var q: Question = switch (a.what) {
         .restart, .off, .leave => return app.end.question(app, a, b),
+        .stuck => return @import("stuck.zig").question(app, a, b),
         .wifi => .{
             .art = .{ .sign = .wifi },
             .title = std.fmt.bufPrint(b, "{s} to {s}{s}", if (a.state == .trying) .{ "Connecting", name, "…" } else .{ "Connect", name, "?" }) catch "Connect?",

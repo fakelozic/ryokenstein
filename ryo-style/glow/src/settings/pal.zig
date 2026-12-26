@@ -32,6 +32,9 @@ pub const Tint = struct {
     content: Color,
     sidebar: Color,
     page: Color,
+    /// What belongs together lies on this, over the page: a quiet step, not a card. And its edge.
+    section: Color = undefined,
+    section_edge: Color = undefined,
     /// Over the glass, at the list and at the page.
     thin: Color,
     thick: Color,
@@ -62,37 +65,44 @@ pub const Tint = struct {
             .rule = over(0xffffff, 0x14),
             .press = over(0xffffff, 0x18),
             .plate = over(0xffffff, 0x18),
-            .content = .hex(0x222744),
-            .sidebar = .hex(0x262b4a),
-            .page = .hex(0x222744),
-            .thin = .rgba(38, 43, 74, 0.74),
-            .thick = .rgba(34, 39, 68, 0.8),
+            .content = .hex(0x16192c),
+            .sidebar = .hex(0x181c2f),
+            .page = .hex(0x16192c),
+            .thin = .rgba(24, 28, 47, 0.83),
+            .thick = .rgba(22, 25, 44, 0.89),
             .film = .{ .blur = 84, .saturation = 1.6, .brightness = 0.75, .most = 0.38 },
             .rim = over(0xffffff, 0x12),
             .shade = .rgba(8, 9, 26, 0.07),
         };
         t.well = if (light) over(0xffffff, 0x8c) else over(0, 0x33);
+        const tone: u24 = if (!light) 0xffffff else switch (scheme) {
+            .orange, .pink => 0x0e1423,
+            .mint => 0x0a3525,
+            .pond => 0x1a252e,
+        };
+        t.section = .hexAlpha(tone, if (light) 0.026 else 0.032);
+        t.section_edge = .hexAlpha(tone, if (light) 0.045 else 0.03);
         switch (scheme) {
             .orange => {},
             .mint => t.mint(light),
             .pink => if (!light) {
                 t.key = .hex(0xebe9ed);
-                t.content = .hex(0x2c2732);
-                t.sidebar = .hex(0x312b37);
-                t.page = .hex(0x2c2732);
-                t.thin = .rgba(49, 43, 55, 0.74);
-                t.thick = .rgba(44, 39, 50, 0.8);
+                t.content = .hex(0x1c1920);
+                t.sidebar = .hex(0x1f1c23);
+                t.page = .hex(0x1c1920);
+                t.thin = .rgba(31, 28, 35, 0.83);
+                t.thick = .rgba(28, 25, 32, 0.89);
             },
             .pond => {
                 t.key = .hex(if (light) 0x24313b else 0xe4ebf1);
                 t.link = .hex(if (light) 0x205a90 else 0x9ccaf0);
                 t.rule = if (light) over(0x1a252e, 0x1a) else over(0xffffff, 0x14);
                 t.press = if (light) over(0x1a252e, 0x19) else over(0xffffff, 0x1a);
-                t.content = .hex(if (light) 0xffffff else 0x1e2a34);
-                t.sidebar = .hex(if (light) 0xf1f4f7 else 0x212e39);
+                t.content = .hex(if (light) 0xffffff else 0x131b21);
+                t.sidebar = .hex(if (light) 0xf1f4f7 else 0x151d24);
                 t.page = t.content;
-                t.thin = if (light) .rgba(238, 242, 246, 0.8) else .rgba(33, 46, 57, 0.74);
-                t.thick = if (light) .rgba(252, 253, 254, 0.88) else .rgba(30, 42, 52, 0.8);
+                t.thin = if (light) .rgba(238, 242, 246, 0.8) else .rgba(21, 29, 36, 0.83);
+                t.thick = if (light) .rgba(252, 253, 254, 0.88) else .rgba(19, 27, 33, 0.89);
                 t.film.saturation = 1.5;
             },
         }
@@ -112,11 +122,11 @@ pub const Tint = struct {
         } else {
             t.key = .hex(0xeaedec);
             t.link = .hex(0x7fe0bb);
-            t.content = .hex(0x272a29);
-            t.sidebar = .hex(0x2b2e2d);
-            t.page = .hex(0x272a29);
-            t.thin = .rgba(43, 46, 45, 0.74);
-            t.thick = .rgba(39, 42, 41, 0.8);
+            t.content = .hex(0x191b1a);
+            t.sidebar = .hex(0x1c1d1d);
+            t.page = .hex(0x191b1a);
+            t.thin = .rgba(28, 29, 29, 0.83);
+            t.thick = .rgba(25, 27, 26, 0.89);
         }
     }
 };
@@ -130,11 +140,11 @@ test "all words of a page can be read" {
     for ([_]bool{ false, true }) |light| for (std.enums.values(prefs.Scheme)) |s| {
         const t: Tint = .of(light, s);
         const p: look.Pal = .of(light, s);
-        for ([_]Color{ t.page, t.sidebar }) |ground| {
+        for ([_]Color{ t.page, t.sidebar, t.page.mix(t.section.withAlpha(1), t.section.a) }) |ground| {
             for ([_]Color{ t.key, p.txt, p.sub }) |c| try std.testing.expect(contrast(c, ground) > 5.5);
             for ([_]Color{ t.link, p.dim }) |c| try std.testing.expect(contrast(c, ground) >= 4.5);
         }
         // Glass over the hardest wallpaper.
-        for ([_]Color{ t.thin, t.thick }) |tint| try std.testing.expect(t.film.hardest(t.key, &.{tint}) > 7 and t.film.hardest(p.sub, &.{tint}) >= 4.5);
+        for ([_][]const Color{ &.{t.thin}, &.{t.thick}, &.{ t.thick, t.section } }) |tints| try std.testing.expect(t.film.hardest(t.key, tints) > 7 and t.film.hardest(p.sub, tints) >= 4.5);
     };
 }

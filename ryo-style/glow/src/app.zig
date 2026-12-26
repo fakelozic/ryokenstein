@@ -71,9 +71,10 @@ pub const Menu = struct {
     }
 };
 
-/// "Open it with sudo?", a network's password, what an app may see, or whether the computer should be turned off.
+/// "Open it with sudo?", a network's password, what an app may see, whether one that hangs should be ended, or whether the
+/// computer should be turned off.
 pub const Ask = struct {
-    what: enum { admin, wifi, root, share, restart, off, leave } = .admin,
+    what: enum { admin, wifi, root, share, stuck, restart, off, leave } = .admin,
     /// The app, or the network.
     app: Name = .{},
     /// What a program wants root for (polkit_words.zig), which of those that wait it is, and whose password it takes:
@@ -105,12 +106,12 @@ pub const Ask = struct {
             .restart => .restart,
             .off => .off,
             .leave => .leave,
-            .admin, .wifi, .root, .share => null,
+            .admin, .wifi, .root, .share, .stuck => null,
         };
     }
     /// It wants something typed.
     pub fn typed(a: *const Ask) bool {
-        return a.way() == null and a.what != .share;
+        return a.way() == null and a.what != .share and a.what != .stuck;
     }
     /// Letters go in, in place of those that are picked.
     pub fn add(a: *Ask, words: []const u8) void {
@@ -974,6 +975,7 @@ pub const App = struct {
     /// Time went by for a question, and for the end of the session. Gives back when it does again.
     pub fn asking(s: *App) ?u64 {
         s.end.step(s);
+        @import("stuck.zig").step(s);
         var at: u64 = s.end.deadline(s) orelse std.math.maxInt(u64);
         if (s.ask) |a| {
             if (a.waited(s.time)) s.stir();
@@ -992,6 +994,9 @@ pub const App = struct {
             if (s.end.busy.len > 0) return;
             s.answer(false);
             return s.end.begin(s, way);
+        } else if (a.what == .stuck) {
+            s.desk.end(a.number);
+            return s.answer(false);
         };
         if (go) {
             if (a.can()) {

@@ -13,12 +13,12 @@
     .keys = .{ .follow_mouse = true, .after = 240, .rest = 80 }, // the window under the mouse gets the keys: when the mouse rests, or after a while
     .night = .{
         .paper = 0x1e2143, // the desktop
-        .bar = 0x2b3151, // the title bar in use, and the others
-        .bar_idle = 0x262b4a,
+        .bar = 0x1c1f34, // the title bar in use, and the others
+        .bar_idle = 0x181c2f,
         .ink = 0xe8e9f3, // titles
         .ink_idle = 0x8d91a6,
         .hair = 0xffffff, // the fine line around windows
-        .panel = 0x2b3152, // behind the windows of Alt+Tab
+        .panel = 0x1c1f34, // behind the windows of Alt+Tab
         .cool = 0x9caaff, // where a window will go
         .hot = 0xff9560, // the button that closes
     },

@@ -173,6 +173,8 @@ pub const Settings = struct {
     title_held: bool = false,
     /// How high the whole page is, and where its bar was taken.
     page_high: f32 = 0,
+    /// How high what is in each of its sections is.
+    section_high: [24]f32 = @splat(0),
     bar_from: f32 = 0,
     /// The words that are typed on a page, and which row they are in.
     edit: zui.Field = .{},

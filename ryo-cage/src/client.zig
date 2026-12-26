@@ -81,7 +81,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &p.ext_session_lock_manager_v1.interface, 1 },
     .{ &more.wp_security_context_manager_v1.interface, 1 },
     // Only for the panel.
-    .{ &more.ryo_desk_v1.interface, 7 },
+    .{ &more.ryo_desk_v1.interface, 8 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
     // Only while the card draws.
     .{ &more.zwp_linux_dmabuf_v1.interface, 5 },
@@ -723,7 +723,11 @@ pub const Client = struct {
 
     fn onWmBase(c: *Client, r: *Request) Allocator.Error!void {
         const I = p.xdg_wm_base;
-        if (r.opcode == op(I, "pong")) return c.server.focus.answered(c.server, c, r.uint(0));
+        if (r.opcode == op(I, "pong")) {
+            c.server.focus.answered(c.server, c, r.uint(0));
+            for (c.server.windows.items) |w| if (w.surface.client == c) w.closing.answered(r.uint(0));
+            return;
+        }
         if (r.opcode == op(I, "create_positioner")) {
             const rules = try c.gpa().create(Positioner);
             rules.* = .{};

@@ -17,18 +17,18 @@ eye 446,633,466,653 b999d62e photo spark typed
 eye 439,626,473,660 27c8c063 shown
 eye 1063,909,1083,929 2a86ee6c small
 eye 446,633,466,653 6a5e603a typed-light
-field 173,658,598,715 6e801e22 1.25x
-field 230,926,910,1018 cc0ba73d 2x
-field 173,620,513,666 dc85e70a ask caps login-open
-field 790,896,1130,942 747f9cc8 locked
+field 173,658,598,715 c09cec23 1.25x
+field 230,926,910,1018 808d0984 2x
+field 173,620,513,666 65304b15 ask caps login-open
+field 790,896,1130,942 b22b75c9 locked
 field 790,896,1130,942 02beb3f2 login-open-large
-field 92,334,432,380 03a4e745 low
-field 173,620,513,666 33ecb9b0 photo typed
-field 173,620,513,666 c9dd9baa shown
-field 790,896,1130,942 340fe8f2 small
-field 173,618,513,668 9bb1b93a spark
+field 92,334,432,380 3d994209 low
+field 173,620,513,666 7587ae7d photo typed
+field 173,620,513,666 21266274 shown
+field 790,896,1130,942 6c5597b7 small
+field 173,618,513,668 603d3eba spark
 field 173,620,513,666 94f07dae typed-light
-field 173,620,513,666 16ee9fbb wrong
+field 173,620,513,666 b8c9b522 wrong
 field 173,620,513,666 420482ff wrong-light
 go 559,676,579,696 7e9ab80d 1.25x
 go 848,956,880,988 a4d7701e 2x
@@ -36,7 +36,7 @@ go 964,492,1126,528 553979b0 off
 go 482,635,498,651 d4b42bd5 photo shown spark typed
 go 1099,911,1115,927 7ee4d317 small
 go 482,635,498,651 21391ab1 typed-light
-ground 739,374,1181,590 32ec24fe off
+ground 739,374,1181,590 35a01e2f off
 layout 1731,1037,1769,1073 3c02ab5a 1.25x
 layout 2258,1373,2317,1427 55fc36ef 2x
 layout 1768,1046,1799,1074 9140e946 ask awake caps face locked login login-list login-list-large login-many login-open menu off photo shown small song-awake song-previews-awake spark typed wrong
@@ -171,6 +171,6 @@ waits#2 1015,538,1066,570 e0092528 song-large
 way#0 1718,916,1900,952 2cd9c47e menu
 way#1 1730,958,1816,986 b7687304 menu
 way#2 1730,996,1841,1024 a73192a1 menu
-ways 1691,892,1927,1058 75b11506 menu
+ways 1691,892,1927,1058 116a2fa8 menu
 who 168,706,261,734 c2384360 login-open
 who 851,982,944,1010 095f427b login-open-large

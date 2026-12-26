@@ -317,8 +317,8 @@ fn leftEnd(ui: *Ui, app: *App, says: Says) f32 {
 
 /// The dot of the workspace one is on is so much longer than its place would be.
 const long = 12;
-/// The workspaces as dots: the one that somebody is on is long, those with windows are bright. Going from one to the
-/// next, the long one gets short while the other grows, and nothing beside them moves.
+/// The workspaces as dots: the one that somebody is on is long, those with windows are large, the empty ones small.
+/// Going from one to the next, the long one gets short while the other grows, and nothing beside them moves.
 fn dots(ui: *Ui, app: *App) void {
     const p = &app.pal;
     const d = app.barSize();
@@ -341,16 +341,20 @@ fn dots(ui: *Ui, app: *App) void {
         const k = app.slideIn(ui, t, if (now) 1 else 0, 1);
         kit.elementN(ui, "space", i);
         const all = d.points + long * k;
-        const size = d.point + (d.points - d.point) * k;
-        const seen: f32 = if (h.over) 1 else if (app.desk.onDesk(@intCast(i))) 0.9 else if (veil != null) 0.5 else 0.34;
-        ui.list.box(.{ .x = x + (all - size) / 2, .y = d.mid() - d.point / 2, .w = size, .h = d.point }, .{
-            .radius = d.point / 2,
+        const used = app.desk.onDesk(@intCast(i));
+        const own: f32 = if (used) d.point else look.empty.size;
+        const size = own + (d.points - own) * k;
+        const high = own + (d.point - own) * k;
+        const seen: f32 = if (h.over) 1 else if (used) 0.9 else look.empty.strength;
+        ui.list.box(.{ .x = x + (all - size) / 2, .y = d.mid() - high / 2, .w = size, .h = high }, .{
+            .radius = high / 2,
             .exponent = zui.draw.circle_exponent,
             .fill = p.ink.withAlpha(seen).mix(p.mark, k),
         }, veil) catch |e| ui.fail(e);
         x += all;
     }
 }
+/// The workspaces as numbers. An empty one is the same small dot as above: one sees where windows are without reading.
 fn numbers(ui: *Ui, app: *App) void {
     const p = &app.pal;
     const d = app.barSize();
@@ -367,10 +371,15 @@ fn numbers(ui: *Ui, app: *App) void {
         kit.elementN(ui, "space", i);
         const now = i == app.desk.now;
         const used = app.desk.onDesk(@intCast(i));
-        if (now or h.over) kit.plate(ui, d.ground(x, d.space), if (now) p.mark_ground else p.over);
+        if (now or h.over) kit.plate(ui, .{ .x = x, .y = mid - d.space / 2, .w = d.space, .h = d.space }, if (now) p.mark_ground else p.over);
+        if (!now and !used) {
+            const q = look.empty.size;
+            kit.box(ui, .{ .x = x + (d.space - q) / 2, .y = mid - q / 2, .w = q, .h = q }, .{ .radius = q / 2, .exponent = zui.draw.circle_exponent, .fill = p.ink.withAlpha(if (h.over) 1 else look.empty.strength) });
+            continue;
+        }
         var buf: [4]u8 = undefined;
         const words = std.fmt.bufPrint(&buf, "{d}", .{i + 1}) catch unreachable;
-        _ = put(ui, style(if (now) .bold else .text, d.text), words, x + d.space / 2, mid, .middle, null, if (now) p.mark else if (used) p.ink else p.sub);
+        _ = put(ui, style(if (now) .bold else .text, d.text), words, x + d.space / 2, mid, .middle, null, if (now) p.mark else p.ink);
     }
 }
 

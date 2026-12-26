@@ -160,6 +160,54 @@ test "a panel hears of every window once, and may move them" {
     try q.expect(&d, "{d}@0:13:one:y .", .{na});
 }
 
+test "an app that doesn't answer when it is asked to close is stuck, until it answers, and may be ended" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var a: Person = undefined;
+    try a.init(&d, 10, 10, 200, 100, 0xff0000);
+    defer a.deinit();
+    var b: Person = undefined;
+    try b.init(&d, 300, 10, 200, 100, 0x00ff00);
+    defer b.deinit();
+    var q: Panel = undefined;
+    try q.initAs(&d, 8);
+    defer q.deinit();
+    const na = windowOf(&a).number;
+    const nb = windowOf(&b).number;
+    try q.expect(&d, "desks:0/6 way0 {d}@0:0:: {d}@0:1:: .", .{ na, nb });
+    const s = &q.app.conn;
+    // This one answers. That it stays open is its own business.
+    try D.close(s, q.id, nb);
+    try q.app.sync(&d);
+    // Once to be asked, once for its answer to arrive.
+    try b.app.sync(&d);
+    try b.app.sync(&d);
+    try testing.expectEqual(1, b.app.closes);
+    try testing.expectEqual(null, windowOf(&b).closing.number);
+    // This one doesn't.
+    a.app.answers = false;
+    try D.close(s, q.id, na);
+    try q.app.sync(&d);
+    try a.app.sync(&d);
+    try testing.expectEqual(5000, v.due(v.time).?);
+    v.time +%= 4999;
+    try q.expect(&d, "", .{});
+    v.time +%= 1;
+    try q.expect(&d, "{d}@0:32:: .", .{na});
+    try testing.expect(windowOf(&a).closing.stuck);
+    // It wakes up.
+    try p.xdg_wm_base.pong(&a.app.conn, a.app.shell, a.app.pinged);
+    try a.app.sync(&d);
+    try q.expect(&d, "{d}@0:0:: .", .{na});
+    // Ended by hand, and the other one lives on.
+    try D.end(s, q.id, na);
+    try D.end(s, q.id, 12345);
+    try q.expect(&d, "gone{d} .", .{na});
+    try testing.expectEqual(1, v.windows.items.len);
+    try testing.expect(!q.app.broken and !b.app.broken);
+}
+
 test "the panel counts a dialog to the app of its window, whoever shows it" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();

@@ -981,8 +981,7 @@ pub const Focus = struct {
                 .app => |hit| .{ hit.surface, hit.surface.topWindow() },
                 .ours => |o| .{ o.window.surface, o.window },
             };
-            // X11 apps have one client together.
-            if (if (w) |it| it.xwin else null) |x| x.kill() else v.cutOff(s.client);
+            if (w) |it| v.endApp(it) else v.cutOff(s.client);
         };
         f.endKill(v);
     }

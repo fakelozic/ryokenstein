@@ -351,9 +351,7 @@ fn page(v: *View) void {
     const top = area.y - at;
     var y = title(v, top + 31);
     if (searching) y = results(v, top + 62) else for (groups, 0..) |*g, i| {
-        // The first page has more air than the others.
-        y += if (i > 0) g.gap else if (s.page == .look) 3 else 0;
-        y = group(v, g, y);
+        y = group(v, g, i, if (i > 0) y + between else y - 4);
     }
     const high = @ceil(y - top) + 28;
     v.app.seen = null;
@@ -431,18 +429,47 @@ fn title(v: *View, mid: f32) f32 {
     return mid + 31;
 }
 
-fn group(v: *View, g: *const Group, top: f32) f32 {
-    var y = top;
-    if (g.name.len > 0) {
+/// From one section to the next.
+const between = 16;
+/// What belongs together: its name, and its rows, on a ground of their own, which begins at `top`. Gives back where that
+/// ends.
+fn group(v: *View, g: *const Group, at: usize, top: f32) f32 {
+    if (g.rows.len == 0) return top;
+    const named = g.name.len > 0;
+    const above: f32 = if (named) 46 else edged(&g.rows[0]);
+    const below = edged(&g.rows[g.rows.len - 1]);
+    var y = top + above;
+    // How high it is, is known once its rows are drawn: another height is right with the next picture.
+    const high = &v.s.section_high[@min(at, v.s.section_high.len - 1)];
+    // In a narrow window it keeps off the list.
+    const beside = @min(16, v.left - v.rail - 8);
+    kit.elementN(v.ui, "section", at);
+    v.box(.{ .x = v.left - beside, .y = top, .w = v.right - v.left + 2 * beside, .h = high.* }, look.round, v.t.section, v.t.section_edge);
+    if (named) {
         kit.elementN(v.ui, "group", kit.hash(g.name));
-        _ = v.put(faces.head, g.name, v.left, y + 10, .left, null, v.p.ink);
-        y += 26.78;
+        _ = v.put(faces.head, g.name, v.left, top + 22, .left, null, v.p.ink);
     }
     for (g.rows, 0..) |*r, i| {
         const next_sub = i + 1 < g.rows.len and g.rows[i + 1].sub;
+        // The devices stand close together. What comes after them doesn't.
+        if (i > 0 and g.rows[i - 1].kind == .device and r.kind != .device and r.kind != .note) y += 8;
         y += row(v, g, r, y, i == 0, next_sub, i > 0 and g.rows[i - 1].help.len > 0);
     }
+    y += below;
+    if (high.* != y - top) {
+        high.* = y - top;
+        v.ui.refresh();
+    }
     return y;
+}
+
+/// A row has air above and below its words. What fills its whole height needs some.
+fn edged(r: *const Row) f32 {
+    return switch (r.kind) {
+        .walls, .minis, .monitors, .brand, .me, .sample => 14,
+        .device => 8,
+        else => 0,
+    };
 }
 
 /// How wide what is at the right of a row is.
@@ -511,12 +538,14 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     };
     const was = v.dim;
     defer v.dim = was;
+    // What lies under it with the mouse on it keeps off the lines, and off the edge of its section.
+    const plate: Rect = .{ .x = whole.x, .y = y + t + 4, .w = whole.w, .h = high - t - 8 };
     const pressed: parts.Press = if (jump and !r.off) v.press(r.id, whole) else .{};
     if (!(jump and !r.off)) kit.elementN(v.ui, "row", rowKey(r));
-    if (pressed.over or pressed.down) v.box(whole, look.inner, v.p.over, null);
-    if (jump and !r.off) v.ring(r.id, whole, look.inner);
+    if (pressed.over or pressed.down) v.box(plate, look.inner, v.p.over, null);
+    if (jump and !r.off) v.ring(r.id, plate, look.inner);
     if (pressed.hit) v.does(.{ .go = r.kind.jump.page });
-    if (lined) if (jump and !first) v.line(v.left - 10, y, whole.w) else v.line(v.left, y, v.right - v.left);
+    if (lined) v.line(v.left, y, v.right - v.left);
     if (r.sub) branch(v, y, if (n > 0) 19 else 23, if (next_sub) high else null, after_help);
 
     if (r.off) v.dim *= 0.4;

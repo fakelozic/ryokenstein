@@ -15,7 +15,7 @@ pub const Bar = struct {
     sign: f32,
     /// Where the dot of what waits lies, from a sign's middle.
     dot: [2]f32,
-    /// A workspace's ground, and from one to the next.
+    /// A workspace's ground, a square, and from one to the next.
     space: f32,
     spaces: f32,
     /// The same for dots, as even as the bar is high, or each would lie between two pixels. The one of the workspace
@@ -50,6 +50,11 @@ pub const Bar = struct {
     pub fn signs(b: *const Bar) f32 {
         return b.sign / 20;
     }
+};
+/// A workspace without windows is a dot of this size, among larger dots and among numbers alike, and so strong.
+pub const empty = struct {
+    pub const size = 4;
+    pub const strength = 0.62;
 };
 pub const bar_top: Bar = .{ .high = 30, .button = 24, .step = 30, .sign = 18, .dot = .{ 7.5, -8 }, .space = 22, .spaces = 25, .point = 8, .points = 20, .text = 13, .clock = 13, .tray = 17, .cell = 36, .ring = 34, .circle = 18, .end = 10, .strip = 9 };
 pub const bar_low: Bar = .{ .high = 36, .button = 30, .step = 32, .sign = 19, .dot = .{ 8, -8.5 }, .space = 24, .spaces = 27, .point = 8, .points = 20, .text = 14, .clock = 15, .tray = 20, .cell = 38, .ring = 36, .circle = 20, .end = 13, .strip = 10 };
@@ -229,9 +234,9 @@ pub const Pal = struct {
             .light_warm = .rgba(255, 84, 30, 1),
         } else .{
             .light = false,
-            .paper = .hex(0x1e2143),
-            .bar = .hex(0x272d4e),
-            .pop = .hex(0x2b3152),
+            .paper = .hex(0x13152b),
+            .bar = .hex(0x191d32),
+            .pop = .hex(0x1c1f34),
             .ink = .hex(0xe8e9f3),
             .txt = .hex(0xcccedd),
             .sub = .hex(0xacb0c3),
@@ -248,7 +253,7 @@ pub const Pal = struct {
             .good = .hex(0x62d5ac),
             .shade = over(0x08091a, 0x73),
             .edge = over(0xffffff, 0x1f),
-            .glass = .rgba(43, 49, 82, 0.8),
+            .glass = .rgba(28, 31, 52, 0.89),
             .film = .{ .blur = 110, .saturation = 1.6, .brightness = 0.75, .most = 0.25 },
             .bar_tint = 0.7,
             .light_blue = .rgba(56, 75, 255, 1),
@@ -261,9 +266,9 @@ pub const Pal = struct {
                 p.hot = if (light) .hex(0xdb146d) else .hex(0xff7ab8);
                 // By night grey with a little plum in it.
                 if (!light) {
-                    p.paper = .hex(0x262338);
-                    p.bar = .hex(0x322d3a);
-                    p.pop = .hex(0x37313e);
+                    p.paper = .hex(0x181624);
+                    p.bar = .hex(0x201d25);
+                    p.pop = .hex(0x231f28);
                     p.ink = .hex(0xebe9ed);
                     p.txt = .hex(0xd1ced4);
                     p.sub = .hex(0xb4b0b7);
@@ -272,7 +277,7 @@ pub const Pal = struct {
                     p.track = .hex(0x575060);
                     p.off = p.track;
                     p.shade = over(0x0a080e, 0x73);
-                    p.glass = .rgba(55, 49, 62, 0.8);
+                    p.glass = .rgba(35, 31, 40, 0.89);
                 }
                 p.light_warm = if (light) .rgba(246, 32, 124, 1) else .rgba(255, 56, 143, 1);
             },
@@ -300,9 +305,9 @@ pub const Pal = struct {
                 p.light_deep = .rgba(4, 62, 46, 1);
                 p.light_warm = .rgba(60, 214, 152, 1);
             } else {
-                p.paper = .hex(0x1a2522);
-                p.bar = .hex(0x2d302f);
-                p.pop = .hex(0x313433);
+                p.paper = .hex(0x111816);
+                p.bar = .hex(0x1d1f1e);
+                p.pop = .hex(0x1f2121);
                 p.ink = .hex(0xeaedec);
                 p.txt = .hex(0xcfd4d2);
                 p.sub = .hex(0xacb2b0);
@@ -313,7 +318,7 @@ pub const Pal = struct {
                 p.track = .hex(0x4f5553);
                 p.off = p.track;
                 p.shade = over(0x080c0a, 0x73);
-                p.glass = .rgba(49, 52, 51, 0.8);
+                p.glass = .rgba(31, 33, 33, 0.89);
                 p.light_blue = .rgba(20, 158, 112, 1);
                 p.light_deep = .rgba(5, 48, 37, 1);
                 p.light_warm = .rgba(132, 255, 204, 1);
@@ -374,9 +379,9 @@ pub const Pal = struct {
             .light_warm = .hex(0xfff0c9),
         } else .{
             .light = false,
-            .paper = .hex(0x1e2a34),
-            .bar = .hex(0x22303c),
-            .pop = .hex(0x263440),
+            .paper = .hex(0x131b21),
+            .bar = .hex(0x161f26),
+            .pop = .hex(0x182129),
             .ink = .hex(0xe4ebf1),
             .txt = .hex(0xc6d1da),
             .sub = .hex(0xa0afbb),
@@ -400,7 +405,7 @@ pub const Pal = struct {
             .mark_ground = over(0xffffff, 0x20),
             .shade = over(0, 0x77),
             .edge = over(0xffffff, 0x21),
-            .glass = .rgba(34, 46, 57, 0.74),
+            .glass = .rgba(22, 29, 36, 0.83),
             .film = .{ .blur = 110, .saturation = 1.5, .brightness = 0.7, .most = 0.25 },
             .bar_tint = 0.7,
             .light_blue = .hex(0x6d9fca),

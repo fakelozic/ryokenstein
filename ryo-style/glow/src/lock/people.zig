@@ -32,7 +32,23 @@ pub const Desktop = struct {
     command: @import("line").Short(1024) = .of("exec \"${SHELL:-/bin/sh}\" -l"),
     /// What apps ask it by: "GNOME", or "ubuntu:GNOME".
     known_as: Name = .{},
+    /// For X11, as Cinnamon, MATE and i3 are. It brings an X server of its own.
+    x11: bool = false,
+
+    /// By this it is remembered: both kinds have an "xfce", and only one of them ends so.
+    fn mark(d: *const Desktop) []const u8 {
+        return if (d.x11) " x11" else "";
+    }
+    fn is(d: *const Desktop, id: []const u8, x11: bool) bool {
+        return d.x11 == x11 and std.mem.eql(u8, d.id.slice(), id);
+    }
 };
+
+/// It starts an X server and then a desktop in it. Null: it isn't installed, and no desktop for X11 can start.
+pub fn starter() ?[]const u8 {
+    const at = "/usr/bin/startx";
+    return if (linux.errno(linux.access(at, linux.X_OK)) == .SUCCESS) at else null;
+}
 
 pub const People = struct {
     all: [most]Person = undefined,
@@ -51,10 +67,12 @@ pub const People = struct {
     /// Where they lay down how it looks for them (shared.zig).
     looks: []const u8 = @import("shared.zig").place,
 
-    /// `data`: the folders with "wayland-sessions" in them, the one that counts most first.
-    pub fn init(q: *People, env: sys.Environ, data: []const []const u8) void {
+    /// `data`: the folders with "wayland-sessions" and "xsessions" in them, the one that counts most first. `startx`: see
+    /// `starter`.
+    pub fn init(q: *People, env: sys.Environ, data: []const []const u8, startx: ?[]const u8) void {
         q.* = .{ .folder = sys.appFolder(env, "XDG_STATE_HOME", ".local/state", "ryo") catch null };
-        for (data) |folder| q.look(folder);
+        for (data) |folder| q.look(folder, null);
+        if (startx) |x| for (data) |folder| q.look(folder, x);
         // By their names, however the disk has them.
         std.mem.sort(Desktop, q.desktops[0..q.count], {}, struct {
             fn before(_: void, a: Desktop, b: Desktop) bool {
@@ -122,9 +140,9 @@ pub const People = struct {
         q.who = if (q.len > 0) q.at else null;
         q.desktop = for (q.desktops[0..q.count], 0..) |*d, i| {
             // "Terminal only" was for once: nobody finds back from a black screen by themselves.
-            if (d.id.len > 0 and std.mem.eql(u8, d.id.slice(), desktop)) break i;
+            if (d.id.len > 0 and std.mem.startsWith(u8, desktop, d.id.slice()) and std.mem.eql(u8, desktop[d.id.len..], d.mark())) break i;
         } else for (q.desktops[0..q.count], 0..) |*d, i| {
-            if (std.mem.eql(u8, d.id.slice(), "ryokenstein")) break i;
+            if (d.is("ryokenstein", false)) break i;
         } else 0;
     }
     pub fn keep(q: *const People) void {
@@ -132,7 +150,7 @@ pub const People = struct {
         const at = q.path() orelse return;
         sys.makePath(q.folder.?.slice(), 0o700) catch {};
         var b: [600]u8 = undefined;
-        private_file.replace(at.slice(), std.fmt.bufPrint(&b, "{s}\n{s}\n", .{ p.login.slice(), q.desktops[q.desktop].id.slice() }) catch return) catch {};
+        private_file.replace(at.slice(), std.fmt.bufPrint(&b, "{s}\n{s}{s}\n", .{ p.login.slice(), q.desktops[q.desktop].id.slice(), q.desktops[q.desktop].mark() }) catch return) catch {};
     }
     fn path(q: *const People) ?sys.Path {
         const folder = &(q.folder orelse return null);
@@ -141,8 +159,8 @@ pub const People = struct {
 
     // ── the desktops ─────────────────────────────────────────────────────────────────────────
 
-    fn look(q: *People, data: []const u8) void {
-        const folder = sys.Path.join(&.{ data, "wayland-sessions" }) catch return;
+    fn look(q: *People, data: []const u8, startx: ?[]const u8) void {
+        const folder = sys.Path.join(&.{ data, if (startx == null) "wayland-sessions" else "xsessions" }) catch return;
         const fd = sys.open(folder.z(), .{ .DIRECTORY = true }, 0) catch return;
         defer sys.close(fd);
         var buf: [8192]u8 align(8) = undefined;
@@ -158,14 +176,14 @@ pub const People = struct {
                 if (id.len == 0 or id.len > 200) continue;
                 const file = sys.Path.join(&.{ folder.slice(), name }) catch continue;
                 var text: [32 << 10]u8 = undefined;
-                q.offer(id, readFile(file.z(), &text) orelse continue);
+                q.offer(id, readFile(file.z(), &text) orelse continue, startx);
             }
         }
     }
-    pub fn offer(q: *People, id: []const u8, text: []const u8) void {
+    pub fn offer(q: *People, id: []const u8, text: []const u8, startx: ?[]const u8) void {
         if (q.count == most_desktops - 1) return;
-        for (q.desktops[0..q.count]) |*d| if (std.mem.eql(u8, d.id.slice(), id)) return;
-        var d: Desktop = .{ .id = .of(id), .title = .of(id), .command = .{} };
+        for (q.desktops[0..q.count]) |*d| if (d.is(id, startx != null)) return;
+        var d: Desktop = .{ .id = .of(id), .title = .of(id), .command = .{}, .x11 = startx != null };
         var in = false;
         var lines = std.mem.splitScalar(u8, text, '\n');
         while (lines.next()) |raw| {
@@ -191,6 +209,18 @@ pub const People = struct {
             }
         }
         if (d.command.len == 0) return;
+        var b: [1200]u8 = undefined;
+        if (startx) |x| {
+            // Only what begins with a slash is a program to it, all else belongs to its own.
+            const whole = std.fmt.bufPrint(&b, "exec {s} /usr/bin/env {s}", .{ x, d.command.slice() }) catch return;
+            if (whole.len > d.command.buf.len) return;
+            d.command = .of(whole);
+        }
+        // Two with one name are told apart.
+        for (q.desktops[0..q.count]) |*o| if (d.x11 and std.mem.eql(u8, o.title.slice(), d.title.slice())) {
+            d.title = .of(std.fmt.bufPrint(&b, "{s} (X11)", .{o.title.slice()}) catch return);
+            break;
+        };
         q.desktops[q.count] = d;
         q.count += 1;
     }
@@ -265,7 +295,7 @@ test "the desktops that are installed, and always a text screen" {
     const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&word, "XDG_STATE_HOME={s}/state", .{dir.slice()}, 0)).ptr};
     const env: sys.Environ = .{ .block = &block };
     var q: People = undefined;
-    q.init(env, &.{ "/nowhere", dir.slice(), dir.slice() });
+    q.init(env, &.{ "/nowhere", dir.slice(), dir.slice() }, null);
     try t.expectEqual(3, q.count);
     try t.expectEqualStrings("GNOME", q.desktops[0].title.slice());
     try t.expectEqualStrings("gnome-session --a \"b c\"", q.desktops[0].command.slice());
@@ -297,8 +327,43 @@ test "the desktops that are installed, and always a text screen" {
     q.remember();
     try t.expect(q.who == 0 and q.desktop == 0);
     // Nobody at all.
-    q.init(.{ .block = &.{null} }, &.{});
+    q.init(.{ .block = &.{null} }, &.{}, null);
     q.remember();
     q.keep();
     try t.expect(q.who == null and q.person() == null and q.count == 1);
+}
+
+test "desktops for X11 come with an X server, beside those of the same name" {
+    const wayland = "[Desktop Entry]\nName=Xfce\nExec=startxfce4 --wayland\n";
+    const x11 = "[Desktop Entry]\nName=Xfce\nExec=startxfce4\nDesktopNames=XFCE\n";
+    const Dir = private_file.testing_dir;
+    const dir = try Dir.make("ryo-x11");
+    defer Dir.removeTree(dir.slice()) catch {};
+    for ([_][2][]const u8{ .{ "wayland-sessions", wayland }, .{ "xsessions", x11 } }) |f| {
+        const at = try sys.Path.join(&.{ dir.slice(), f[0] });
+        try sys.makePath(at.slice(), 0o700);
+        try private_file.replace((try sys.Path.join(&.{ at.slice(), "xfce.desktop" })).slice(), f[1]);
+    }
+    var word: [600]u8 = undefined;
+    const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&word, "XDG_STATE_HOME={s}/state", .{dir.slice()}, 0)).ptr};
+    const env: sys.Environ = .{ .block = &block };
+    var q: People = undefined;
+    // Without an X server there is only the one that can start.
+    q.init(env, &.{dir.slice()}, null);
+    try t.expectEqual(2, q.count);
+    q.init(env, &.{ dir.slice(), dir.slice() }, "/usr/bin/startx");
+    try t.expectEqual(3, q.count);
+    try t.expectEqualStrings("Xfce", q.desktops[0].title.slice());
+    try t.expectEqualStrings("Xfce (X11)", q.desktops[1].title.slice());
+    try t.expectEqualStrings("exec /usr/bin/startx /usr/bin/env startxfce4", q.desktops[1].command.slice());
+    try t.expectEqualStrings("xfce", q.desktops[1].id.slice());
+    q.add(1000, "ann", "", "/bin/sh");
+    for ([_]usize{ 1, 0 }) |i| {
+        q.who = 0;
+        q.desktop = i;
+        q.keep();
+        q.desktop = 2;
+        q.remember();
+        try t.expectEqual(i, q.desktop);
+    }
 }

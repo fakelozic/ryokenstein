@@ -738,10 +738,23 @@ pub const Server = struct {
         w.become(.{ .maximized = !w.want.maximized }, null);
     }
 
-    /// Asks the app to close it. It may ask back, or do nothing.
-    pub fn close(_: *Server, w: *Window) void {
-        if (w.xwin) |x| return x.close();
-        w.surface.client.conn.send(p.xdg_toplevel, w.toplevel_id, .{ .close = .{} });
+    /// Asks the app to close it. It may ask back, or do nothing. Whether it is still there at all is asked too
+    /// (closing.zig).
+    pub fn close(v: *Server, w: *Window) void {
+        // An X11 app sends the time of the question back.
+        const number = if (w.xwin != null) v.time else v.nextSerial();
+        const asked = if (w.xwin) |x| x.close() else asked: {
+            const c = w.surface.client;
+            c.conn.send(p.xdg_toplevel, w.toplevel_id, .{ .close = .{} });
+            break :asked c.ping(number);
+        };
+        if (asked) w.closing.ask(number, v.time);
+    }
+
+    /// Ends its app without asking it.
+    pub fn endApp(v: *Server, w: *Window) void {
+        // X11 apps have one client together.
+        if (w.xwin) |x| x.kill() else v.cutOff(w.surface.client);
     }
 
     /// Out of sight, with its dialogs, until it is raised again.
@@ -950,6 +963,7 @@ pub const Server = struct {
         // Before the picture, so an app that ended isn't in it.
         v.reap();
         v.focus.settle(v);
+        for (v.windows.items) |w| w.closing.look(v.time);
         v.scene.spare(v);
         for (v.clients.items) |c| v.configure(c);
         const drew = may_draw and !v.rest.dark() and v.screen.pace.draw();
@@ -1012,6 +1026,9 @@ pub const Server = struct {
     pub fn due(v: *Server, now: u32) ?u32 {
         var least = v.focus.due(now);
         if (v.capture.due(now)) |left| least = @min(least orelse left, left);
+        for (v.windows.items) |w| if (w.closing.due(now)) |left| {
+            least = @min(least orelse left, left);
+        };
         if (v.lock.due(now)) |left| least = @min(least orelse left, left);
         if (v.rest.due(v)) |left| least = @min(least orelse left, left);
         if (v.x11) |m| if (m.due(now)) |left| {

@@ -402,7 +402,7 @@ pub const Lock = struct {
         inline for (.{
             .{ "{s}", .{who.login.slice()} },
             .{ "{s}", .{d.command.slice()} },
-            .{ "XDG_SESSION_TYPE={s}", .{if (text) "tty" else "wayland"} },
+            .{ "XDG_SESSION_TYPE={s}", .{if (text) "tty" else if (d.x11) "x11" else "wayland"} },
             .{ "XDG_SESSION_DESKTOP={s}", .{d.id.slice()} },
             .{ "XDG_CURRENT_DESKTOP={s}", .{d.known_as.slice()} },
         }, argv[1..]) |one, *arg| {

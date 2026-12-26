@@ -489,6 +489,40 @@ test "an X11 window is one like all others, with its name and our bar" {
     try d.checkRedraw();
 }
 
+test "an X11 app that can be asked whether it is still there is stuck when it doesn't answer" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var f: Fake = undefined;
+    try f.init(&d);
+    defer f.deinit();
+    const id = 0x400001;
+    try f.create(id, .of(0, 0, 300, 200), false);
+    try f.setAtoms(id, "WM_PROTOCOLS", &.{"WM_DELETE_WINDOW"});
+    _ = try f.map(id, 0x00ff0000);
+    const w = v.windows.items[0];
+    wt.press(&d, &.{ key.alt, key.f4 });
+    try f.run();
+    // Many old ones can't: nobody knows more of them than before.
+    try testing.expect(v.due(v.time) == null and try f.told(id, "_NET_WM_PING") == null);
+    try f.setAtoms(id, "WM_PROTOCOLS", &.{ "WM_DELETE_WINDOW", "_NET_WM_PING" });
+    try f.run();
+    v.time +%= 10;
+    wt.press(&d, &.{ key.alt, key.f4 });
+    try f.run();
+    const asked = (try f.told(id, "_NET_WM_PING")).?;
+    try testing.expectEqualSlices(u32, &.{ v.time, id }, asked[1..3]);
+    const answer = [5]u32{ asked[0], asked[1], id, 0, 0 };
+    v.time +%= 5000;
+    try f.run();
+    try testing.expect(w.closing.stuck);
+    // Its answer goes to the root, and may come late.
+    try f.message(root, "WM_PROTOCOLS", answer);
+    try testing.expect(!w.closing.stuck and w.closing.number == null);
+    // About a window that isn't there any more.
+    try f.message(root, "WM_PROTOCOLS", .{ answer[0], 1, 0x99, 0, 0 });
+}
+
 test "size and picture of an X11 window come together" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();

@@ -55,8 +55,8 @@ test "the hours in both ways, and the seconds only when they are wanted" {
     const t = std.testing;
     var now: clock.Local = .{ .year = 2026, .month = 12, .day = 26, .weekday = 5, .hour = 21, .minute = 5, .second = 9 };
     for ([_]struct { u8, bool, bool, []const u8, []const u8 }{
-        .{ 21, false, false, "21:05", "" }, .{ 21, true, true, "9:05", ":09" }, .{ 0, true, false, "12:05", "" },
-        .{ 0, false, true, "00:05", ":09" }, .{ 12, true, false, "12:05", "" }, .{ 9, false, true, "09:05", ":09" },
+        .{ 21, false, false, "21:05", "" },  .{ 21, true, true, "9:05", ":09" }, .{ 0, true, false, "12:05", "" },
+        .{ 0, false, true, "00:05", ":09" }, .{ 12, true, false, "12:05", "" },  .{ 9, false, true, "09:05", ":09" },
     }) |q| {
         now.hour = q[0];
         const got: Time = .of(&now, q[1], q[2]);

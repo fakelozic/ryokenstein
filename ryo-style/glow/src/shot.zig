@@ -43,6 +43,9 @@ const most_jobs = 8;
 pub const Shots = struct {
     gpa: Allocator,
     now: Told = .{},
+    /// How much room the panel or the dock takes at the bottom of the frozen picture. The dock can come and go behind it
+    /// when the mouse is at the edge: its place in the picture stays what it was.
+    foot: f32 = 0,
     slide: kit.Slide = .{},
     knob: zui.motion.Track = .{},
     jobs: std.ArrayList(*Job) = .empty,
@@ -72,6 +75,7 @@ pub const Shots = struct {
         if (s.now.way == .none and new.way != .none) {
             // What was open is in the frozen picture. It doesn't come back.
             app.close();
+            s.foot = if (app.docked() and !app.dock.here) 0 else app.foot();
             s.slide = .{};
             s.knob.jump(if (new.pointer) 1 else 0) catch {};
         }

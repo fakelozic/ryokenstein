@@ -273,8 +273,6 @@ pub const Row = struct {
 pub const Group = struct {
     name: []const u8 = "",
     rows: []const Row,
-    /// How far under the one before.
-    gap: f32 = 24,
     /// Its rows are lower: only what the first page ends with.
     low: bool = false,
 };
@@ -334,7 +332,6 @@ const Maker = struct {
     rows: std.ArrayList(Row) = .empty,
     /// What the rows since then belong to.
     name: []const u8 = "",
-    gap: f32 = 24,
     low: bool = false,
 
     fn group(m: *Maker, name: []const u8) !void {
@@ -342,8 +339,7 @@ const Maker = struct {
         m.name = name;
     }
     fn close(m: *Maker) !void {
-        if (m.rows.items.len > 0) try m.groups.append(m.a, .{ .name = m.name, .rows = try m.rows.toOwnedSlice(m.a), .gap = m.gap, .low = m.low });
-        m.gap = 24;
+        if (m.rows.items.len > 0) try m.groups.append(m.a, .{ .name = m.name, .rows = try m.rows.toOwnedSlice(m.a), .low = m.low });
         m.low = false;
     }
     fn row(m: *Maker, r: Row) !void {
@@ -405,13 +401,10 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 .auto => 2,
             } } } });
             try m.group("");
-            m.gap = 26;
             try m.row(.{ .label = "Colours", .id = .{ .what = .color }, .words = "accent palette color pair theme", .kind = .{ .choice = .{ .names = &.{ "Blue & orange", "Blue & pink", "Mint", "Pond" }, .style = .colors, .now = at(c.color) } } });
             try m.group("");
-            m.gap = 26;
             try m.row(.{ .label = "Wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background desktop image photo picture color custom import add preview gallery collection solid colour" });
             try m.group("");
-            m.gap = 26;
             m.low = true;
             try m.choice("Windows and menus", .windows, &.{ "See-through", "Solid" }, at(c.windows), "transparency transparent translucent blur glass effects");
             try m.jump("Motion", .effects, speed_names[nearest(&speeds, c.motion)], "animations effects reduce");
@@ -432,7 +425,6 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.toggle("Use the desktop wallpaper", .lock_same, l.wall.len == 0, "", "background picture image");
             if (l.wall.len > 0) {
                 try m.group("");
-                m.gap = 12;
                 try m.row(.{ .label = "Lock screen wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background picture image photo" });
             }
             try m.group("Show");
@@ -454,7 +446,6 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         .type => {
             try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .sample });
             try m.group("");
-            m.gap = 25;
             const f = &s.families;
             try m.choice("Text size", .text_size, &size_names, at(c.text.size), "larger smaller bigger scale letters read");
             if (f.sans.len > 0) try m.row(.{ .label = "System font", .id = .{ .what = .font }, .words = "typeface family interface letters", .kind = .{ .select = .{ .names = f.sans, .now = Families.now(f.sans, c.text.font, &fonts.inter) } } });

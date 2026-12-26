@@ -72,7 +72,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="7">
+  <interface name="ryo_desk_v1" version="8">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -88,6 +88,7 @@
       <entry name="maximized" value="4"/>
       <entry name="fullscreen" value="8"/>
       <entry name="dialog" value="16" summary="it belongs to another window"/>
+      <entry name="stuck" value="32" since="8" summary="it was asked to close, and its app doesn't answer"/>
     </enum>
     <enum name="press">
       <entry name="launcher" value="0" summary="the Windows key alone"/>
@@ -199,6 +200,10 @@
       </description>
       <arg name="line" type="fd" summary="our end of a socket"/>
       <arg name="window" type="uint" summary="0: the whole screen"/>
+    </request>
+    <request name="end" since="8">
+      <description summary="end the app of a window, without asking it">What isn't saved in it is lost.</description>
+      <arg name="window" type="uint"/>
     </request>
     <event name="desks">
       <arg name="count" type="uint"/>

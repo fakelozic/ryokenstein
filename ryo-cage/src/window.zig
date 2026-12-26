@@ -124,6 +124,8 @@ pub const Window = struct {
     /// as before, unless somebody moved or resized it since.
     pushed: ?struct { from: Rect, to: Rect } = null,
 
+    closing: @import("closing.zig").Closing = .{},
+
     /// It and its page wait for each other.
     pair: ?Pair = null,
     /// While somebody pulls at it: its page. The window is as large as that is, whatever its frame says,
@@ -245,6 +247,7 @@ pub const Window = struct {
         w.limits = .{};
         w.next_limits = .{};
         w.placed = false;
+        w.closing = .{};
         w.size = .{ 0, 0 };
         w.before = null;
         w.frame = null;

@@ -626,6 +626,7 @@ test {
     _ = @import("wallpaper.zig");
     _ = @import("face.zig");
     _ = @import("choices.zig");
+    _ = @import("closing.zig");
     _ = @import("places.zig");
     _ = @import("file.zig");
     _ = @import("wishes.zig");

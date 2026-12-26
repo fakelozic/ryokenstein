@@ -296,7 +296,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     var all: people.People = undefined;
     if (login) {
         var room: [16][]const u8 = undefined;
-        all.init(env, dataFolders(env, &room));
+        all.init(env, dataFolders(env, &room), people.starter());
         all.load();
         l.people = &all;
         l.name = if (all.person()) |p| p.name else .of("Nobody can log in");

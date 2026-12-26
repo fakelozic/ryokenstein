@@ -113,6 +113,7 @@ pub const Shell = struct {
             op(D, "raise") => if (find(v, r.uint(0))) |w| v.raise(w),
             op(D, "minimize") => if (find(v, r.uint(0))) |w| v.minimize(w),
             op(D, "close") => if (find(v, r.uint(0))) |w| v.close(w),
+            op(D, "end") => if (find(v, r.uint(0))) |w| v.endApp(w),
             op(D, "move_to") => if (find(v, r.uint(0))) |w| v.sendTo(w, std.math.lossyCast(u8, r.uint(1))),
             // Not from a locked screen: what comes after it may be open.
             op(D, "leave") => if (!v.lock.on) {
@@ -246,6 +247,7 @@ pub const Shell = struct {
         if (w.minimized) bits |= S.minimized;
         if (w.want.maximized) bits |= S.maximized;
         if (w.want.fullscreen) bits |= S.fullscreen;
+        if (w.closing.stuck) bits |= S.stuck;
         if (w.over) |up| if (up.shown) {
             bits |= S.dialog;
         };

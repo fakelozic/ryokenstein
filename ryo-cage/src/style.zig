@@ -68,15 +68,15 @@ pub const Style = struct {
 
     pub const Colors = struct {
         paper: u24 = 0x1e2143,
-        bar: u24 = 0x2b3151,
-        bar_idle: u24 = 0x262b4a,
+        bar: u24 = 0x1c1f34,
+        bar_idle: u24 = 0x181c2f,
         ink: u24 = 0xe8e9f3,
         ink_idle: u24 = 0x8d91a6,
         /// The fine line around windows, and what lies under a button with the mouse on it. Both
         /// are mostly see-through.
         hair: u24 = 0xffffff,
         /// Behind the windows to choose from.
-        panel: u24 = 0x2b3152,
+        panel: u24 = 0x1c1f34,
         cool: u24 = 0x9caaff,
         hot: u24 = 0xff9560,
     };
@@ -99,11 +99,11 @@ pub const Style = struct {
     pub fn pond(s: *Style) void {
         s.night = .{
             .paper = 0x1e2a34,
-            .bar = 0x26343f,
-            .bar_idle = 0x22303b,
+            .bar = 0x182128,
+            .bar_idle = 0x161f26,
             .ink = 0xe4ebf1,
             .ink_idle = 0x8e9eab,
-            .panel = 0x263440,
+            .panel = 0x182129,
             .cool = 0x7db3e0,
             .hot = 0x7db3e0,
         };

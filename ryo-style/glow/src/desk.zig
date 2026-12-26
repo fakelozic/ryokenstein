@@ -16,6 +16,8 @@ pub const Window = struct {
     title: []const u8,
     /// When it was last in use: a count that only grows.
     used: u64,
+    /// Its app hangs, and the person knows and waits (stuck.zig).
+    asked: bool = false,
 };
 
 pub const Dock = struct { x: i32 = 0, width: u32 = 0, height: u32 = 0, reach: u32 = 0, keep: u32 = 0 };
@@ -26,7 +28,9 @@ pub const State = packed struct(u32) {
     maximized: bool = false,
     fullscreen: bool = false,
     dialog: bool = false,
-    _: u27 = 0,
+    /// It was asked to close, and its app doesn't answer.
+    stuck: bool = false,
+    _: u26 = 0,
 };
 
 pub const News = union(enum) {
@@ -76,7 +80,7 @@ pub const Desk = struct {
     /// Null: it never said. An older window program doesn't.
     bright: ?walls.Bright = null,
     /// What was asked for last, for the tests.
-    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
+    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, end, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
 
     pub fn deinit(d: *Desk) void {
         for (d.windows.items) |*w| d.free(w);
@@ -130,6 +134,7 @@ pub const Desk = struct {
         }
         w.desk = desk;
         w.state = state;
+        if (!state.stuck) w.asked = false;
         d.clock += 1;
         if (state.active or w.used == 0) w.used = d.clock;
     }
@@ -140,6 +145,11 @@ pub const Desk = struct {
             _ = d.windows.orderedRemove(i);
             return;
         };
+    }
+
+    pub fn find(d: *const Desk, number: u32) ?*const Window {
+        for (d.windows.items) |*w| if (w.number == number) return w;
+        return null;
     }
 
     /// The window in use, if it is seen.
@@ -191,6 +201,12 @@ pub const Desk = struct {
     pub fn close(d: *Desk, number: u32) void {
         d.asked = .{ .what = .close, .value = number };
         if (d.conn) |c| line.close(c, d.id, number) catch {};
+    }
+    /// Ends its app without asking it.
+    pub fn end(d: *Desk, number: u32) void {
+        d.asked = .{ .what = .end, .value = number };
+        const c = d.conn orelse return;
+        if (c.version(d.id) >= 8) line.end(c, d.id, number) catch {};
     }
     /// Has this window paste what is on the clipboard, as with Ctrl+V; a terminal wants Shift too.
     pub fn paste(d: *Desk, number: u32, terminal: bool) void {

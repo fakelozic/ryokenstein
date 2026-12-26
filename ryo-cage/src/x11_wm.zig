@@ -46,6 +46,7 @@ pub const Name = enum {
     WM_S0,
     WM_PROTOCOLS,
     WM_DELETE_WINDOW,
+    _NET_WM_PING,
     WM_TAKE_FOCUS,
     WM_STATE,
     WM_CHANGE_STATE,
@@ -130,6 +131,7 @@ pub const Name = enum {
         ._NET_WM_WINDOW_TYPE_POPUP_MENU,   ._NET_WM_WINDOW_TYPE_DROPDOWN_MENU, ._NET_WM_WINDOW_TYPE_TOOLTIP,
         ._NET_WM_WINDOW_TYPE_COMBO,        ._NET_WM_WINDOW_TYPE_DND,           ._GTK_FRAME_EXTENTS,
         ._NET_WM_WINDOW_TYPE_NOTIFICATION, ._NET_WM_USER_TIME,                 ._NET_STARTUP_ID,
+        ._NET_WM_PING,
     };
 };
 
@@ -266,6 +268,8 @@ pub const XWin = struct {
     input: bool = true,
     takes_focus: bool = false,
     deletes: bool = false,
+    /// It says whether it is still there, when it is asked.
+    answers: bool = false,
     syncs: bool = false,
     starts_small: bool = false,
     group: u32 = 0,
@@ -418,6 +422,7 @@ pub const XWin = struct {
             .protocols => {
                 x.takes_focus = q.has(m.a(.WM_TAKE_FOCUS));
                 x.deletes = q.has(m.a(.WM_DELETE_WINDOW));
+                x.answers = q.has(m.a(._NET_WM_PING));
                 x.syncs = q.has(m.a(._NET_WM_SYNC_REQUEST));
             },
             .motif => {
@@ -1027,11 +1032,17 @@ pub const XWin = struct {
         x.m.conn.setProperty(x.id, x.m.a(._NET_WM_DESKTOP), x11.atom.cardinal, &.{desk});
     }
 
-    /// Asks the app to close it. One that doesn't know how is ended.
-    pub fn close(x: *XWin) void {
+    /// Asks the app to close it, and to say that it is still there: false if it can't do that. One that doesn't know
+    /// how to close is ended.
+    pub fn close(x: *XWin) bool {
         const m = x.m;
-        if (!x.deletes) return m.conn.request(op.kill_client, 0, &.{x.id});
+        if (!x.deletes) {
+            m.conn.request(op.kill_client, 0, &.{x.id});
+            return false;
+        }
         m.conn.message(x.id, 0, x.id, m.a(.WM_PROTOCOLS), .{ m.a(.WM_DELETE_WINDOW), m.server.time, 0, 0, 0 });
+        if (x.answers) m.conn.message(x.id, 0, x.id, m.a(.WM_PROTOCOLS), .{ m.a(._NET_WM_PING), m.server.time, x.id, 0, 0 });
+        return x.answers;
     }
 
     /// It is shown exactly as it is: no shadow, no round corners.
@@ -1465,6 +1476,12 @@ pub const Manager = struct {
         const about = b.word(8);
         const first = b.word(12);
         const second = b.word(16);
+        // It sends the question back to the root, and says in it which window it is about.
+        if (about == m.a(.WM_PROTOCOLS) and first == m.a(._NET_WM_PING)) {
+            const x = m.windows.get(b.word(20)) orelse return;
+            if (x.window) |w| w.closing.answered(second);
+            return;
+        }
         const x = m.windows.get(b.word(4)) orelse return;
         if (about == m.a(.WL_SURFACE_SERIAL)) {
             const serial = @as(u64, second) << 32 | first;

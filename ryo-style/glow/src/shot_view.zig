@@ -36,9 +36,7 @@ fn sizes(fonts: *const zui.text.Fonts) Sizes {
 /// Where it is on the screen: over the panel, if that is at the bottom.
 pub fn rectOf(app: *const App) Rect {
     const w = sizes(app.fonts.?).all;
-    // The dock is only in the frozen picture if it was there.
-    const foot = if (app.docked() and !app.dock.here) 0 else app.foot();
-    const below: f32 = if (foot > 0) foot + 16 else 24;
+    const below: f32 = if (app.shots.foot > 0) app.shots.foot + 16 else 24;
     return .{ .x = @round((app.screen[0] - w) / 2), .y = app.screen[1] - below - high, .w = w, .h = high };
 }
 

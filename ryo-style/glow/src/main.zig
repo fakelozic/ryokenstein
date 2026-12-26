@@ -636,7 +636,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .cache = &cache,
     };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 7)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 8)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -708,6 +708,7 @@ test {
     _ = @import("prefs.zig");
     _ = @import("desk.zig");
     _ = @import("lights.zig");
+    _ = @import("stuck.zig");
     _ = @import("clock.zig");
     _ = @import("memory.zig");
     _ = @import("pins.zig");
