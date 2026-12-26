@@ -1,11 +1,14 @@
 #!/bin/sh
 # Builds the window program, the parts, the panel, Settings, the lock screen and the desktop, and puts them where try.sh takes them from.
+# They are given away as they lie there (RyOS's os/pack.sh), so they are for any PC since about 2009, not only for this one:
+# Zig alone builds for the processor it runs on, and then a program ends at once on another ("illegal instruction").
 set -eu
+cpu=-Dcpu=x86_64_v2
 cd "$(dirname "$0")/.."
 glow=../ryo-style/glow
-zig build -Doptimize=safe
-(cd parts && zig build -Doptimize=safe)
-(cd "$glow" && zig build -Doptimize=safe)
+zig build -Doptimize=safe $cpu
+(cd parts && zig build -Doptimize=safe $cpu)
+(cd "$glow" && zig build -Doptimize=safe $cpu)
 mkdir -p out/real/parts
 # In a new file each: one that runs can't be written over.
 for f in zig-out/bin/ryo-cage "$glow/zig-out/bin/ryo-panel" "$glow/zig-out/bin/ryo-settings" "$glow/zig-out/bin/ryo-lock" "$glow/zig-out/bin/ryo-board" "$glow"/share/ryo-settings.*; do
