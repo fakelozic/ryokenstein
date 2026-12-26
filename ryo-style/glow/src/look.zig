@@ -384,6 +384,40 @@ fn slope(t: f64) f64 {
     return (settled(@min(1, t + h)) - settled(@max(0, t - h))) / (@min(1, t + h) - @max(0, t - h));
 }
 
+/// The colours our own apps hear of (looks_portal.zig): what is chosen, and the light many of them have at their foot.
+pub fn told(light: bool, accent: Accent) zui.dbus.portal.Colors {
+    const p: Pal = .of(light, accent);
+    const c = p.cool;
+    // The light's body, its depth, and the colour low in it. Of one colour it is all made from that: in the dark it
+    // glows, and on a pale window it is like ink in water.
+    const parts: [3]Color = if (accent == .pond)
+        .{ p.light_blue, p.light_deep, .hex(accent.shown(light)[1]) }
+    else if (!std.meta.eql(p.hot, c))
+        .{ p.light_blue, p.light_deep, p.light_warm }
+    else if (light)
+        .{ c.mix(.white, 0.38), c.mix(.white, 0.68), c }
+    else
+        .{ c.mix(.black, 0.16), c.mix(.black, 0.6), c.mix(.white, 0.55) };
+    return .{ .hot = rgb(p.hot), .hot_ink = rgb(p.hot_ink), .cool = rgb(c), .blue = rgb(parts[0]), .deep = rgb(parts[1]), .warm = rgb(parts[2]) };
+}
+
+fn rgb(c: Color) u24 {
+    return @truncate(c.pixel());
+}
+
+test "every colour our apps hear can be read on their windows" {
+    const contrast = zui.draw.color.contrast;
+    for (std.enums.values(Accent)) |accent| for ([_]bool{ false, true }) |light| {
+        const c = told(light, accent);
+        const w = zui.draw.glow.with(!light, .from(c));
+        errdefer std.debug.print("{s}, light {}\n", .{ accent.title(), light });
+        for ([_]Color{ w.bg, w.pop }) |under| for ([_]Color{ w.hot, w.cool }) |word| try std.testing.expect(contrast(word, under) >= 4.5);
+        try std.testing.expect(contrast(w.hot_ink, w.hot) >= 4.5);
+        // The light has a colour low in it that is not its own.
+        try std.testing.expect(c.warm != c.blue and c.deep != c.blue);
+    };
+}
+
 test "the curve is the design's" {
     const t = std.testing;
     // Worked out apart from this: cubic-bezier(.2,.8,.2,1).

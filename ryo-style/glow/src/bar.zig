@@ -151,6 +151,8 @@ pub const Bar = struct {
         var next: std.ArrayList(Cell) = .empty;
         errdefer next.deinit(gpa);
         try next.ensureTotalCapacity(gpa, ids.items.len + old.len);
+        // The names of the new ones are only ours as long as `b` hasn't taken them.
+        errdefer for (next.items) |c| if (b.find(c.id) == null) gpa.free(c.id);
         for (ids.items) |id| {
             var c: Cell = if (b.find(id)) |c| c.* else .{ .id = try gpa.dupe(u8, id) };
             c.going = false;
@@ -778,4 +780,35 @@ pub fn pulled(ui: *Ui, app: *App, h: zui.ui.drag.Handle) void {
 /// A place on the panel, or on the dock if the apps are there, on the screen.
 fn onScreen(app: *const App, x: f32, y: f32) [2]f32 {
     return .{ x, y + if (app.docked()) app.screen[1] - app.dock.high(app) else if (app.low()) app.screen[1] - app.high() else 0 };
+}
+
+test "memory that runs out while the cells are put in order loses nothing and leaves the old ones" {
+    const t = std.testing;
+    var app: App = try .init(t.allocator, .{ .block = &.{null} });
+    defer app.deinit();
+    const b = &app.bar;
+    const names = [_][]const u8{ "one", "two", "three" };
+    for (names, 1..) |n, i| {
+        const its = try t.allocator.dupe(u8, n);
+        errdefer t.allocator.free(its);
+        const title = try t.allocator.dupe(u8, n);
+        errdefer t.allocator.free(title);
+        try app.desk.windows.append(t.allocator, .{ .number = @intCast(i), .desk = 0, .state = .{}, .app = its, .title = title, .used = i });
+        if (i == 1) try b.arrange(&app);
+    }
+    const before = b.cells.items.len;
+    var fail: usize = 0;
+    while (true) : (fail += 1) {
+        var failing: t.FailingAllocator = .init(t.allocator, .{ .fail_index = fail });
+        app.gpa = failing.allocator();
+        defer app.gpa = t.allocator;
+        // What is lost is told by the test's own allocator.
+        b.arrange(&app) catch {
+            try t.expectEqual(before, b.cells.items.len);
+            continue;
+        };
+        break;
+    }
+    try t.expect(fail > 2);
+    for (names) |n| try t.expect(b.find(n) != null);
 }

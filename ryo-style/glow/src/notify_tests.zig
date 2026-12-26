@@ -763,7 +763,15 @@ test "apps hear whether it is dark or light" {
     s.app.store.now = c;
     s.app.dress();
     try s.turn();
-    try s.expect(" SettingChanged org.freedesktop.appearance accent-color\n");
+    try s.expect(" SettingChanged org.freedesktop.appearance accent-color\n SettingChanged org.ryokenstein.appearance colors\n");
+    // Our own apps hear all six, as they read them.
+    m = try s.call(":1.50", portal.path, its, "Read", "ss", .{ @as([]const u8, "org.ryokenstein.appearance"), @as([]const u8, "colors") });
+    r = m.body();
+    try t.expectEqualStrings("au", try r.variant());
+    const end = try r.arrayEnd(4);
+    const green = @import("look.zig").told(false, .green);
+    for ([_]u24{ green.hot, green.hot_ink, green.cool, green.blue, green.deep, green.warm }) |c6| try t.expectEqual(c6, try r.uint32());
+    try t.expectEqual(end, r.pos);
     c.mode = .light;
     s.app.store.now = c;
     s.app.dress();

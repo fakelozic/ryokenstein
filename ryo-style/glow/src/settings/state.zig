@@ -762,7 +762,8 @@ pub const Settings = struct {
 
     pub fn say(s: *Settings, comptime words: []const u8, args: anytype) void {
         var b: [256]u8 = undefined;
-        s.snack = .{ .words = .of(std.fmt.bufPrint(&b, words, args) catch return), .until = s.app.time + 2700 * ms };
+        const line = std.fmt.bufPrint(&b, words, args) catch return;
+        s.snack = .{ .words = .of(line), .until = s.app.time + 2700 * ms };
         s.stir();
     }
     /// For so many seconds: there is more to read, or something to do about it.

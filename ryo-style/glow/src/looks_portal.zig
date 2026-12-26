@@ -1,6 +1,8 @@
 //! Tells apps whether RyOS is dark or light, its colour, and how words look. They ask the portal
 //! (`org.freedesktop.portal.Settings`), and the portal asks us, so browsers and Flatpaks follow too.
-//! For the fonts there is no name all desktops agree on: apps know GNOME's, so these are told by it.
+//! For the fonts there is no name all desktops agree on: apps know GNOME's, so these are told by it. The one
+//! accent colour there is a name for is not enough for our own apps, which have two and a light: these hear all of
+//! them under a name of ours (`colors`), and dress as RyOS does.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -13,6 +15,8 @@ const eql = std.mem.eql;
 const its = "org.freedesktop.impl.portal.Settings";
 const space = "org.freedesktop.appearance";
 const gnome = "org.gnome.desktop.interface";
+const ours = zui.dbus.portal.ryokenstein_namespace;
+const spaces = [_][]const u8{ space, gnome, ours };
 /// In points, as GNOME has it. How large words really are is told as a part of it.
 pub const points = 11;
 
@@ -20,13 +24,14 @@ pub const points = 11;
 pub const Look = struct {
     light: bool,
     hot: [3]f64,
+    colors: zui.dbus.portal.Colors,
     font: Font,
     mono: Font,
     larger: f64,
 
     pub fn of(app: *const @import("app.zig").App) Look {
         const t = &app.choices().text;
-        return .{ .light = app.pal.light, .hot = .{ app.pal.hot.r, app.pal.hot.g, app.pal.hot.b }, .font = .of(t.font), .mono = .of(t.mono), .larger = t.factor() };
+        return .{ .light = app.pal.light, .hot = .{ app.pal.hot.r, app.pal.hot.g, app.pal.hot.b }, .colors = @import("look.zig").told(app.pal.light, app.choices().accent), .font = .of(t.font), .mono = .of(t.mono), .larger = t.factor() };
     }
 
     const Font = struct {
@@ -53,10 +58,12 @@ const Key = enum {
     @"document-font-name",
     @"monospace-font-name",
     @"text-scaling-factor",
+    colors,
 
     fn in(k: Key) []const u8 {
         return switch (k) {
             .@"color-scheme", .@"accent-color", .contrast => space,
+            .colors => ours,
             else => gnome,
         };
     }
@@ -81,6 +88,7 @@ const Key = enum {
                 w.variant("d");
                 w.double(look.larger);
             },
+            .colors => look.colors.write(w),
         }
     }
 };
@@ -114,7 +122,6 @@ fn read(ctx: *anyopaque, call: *bus.Call) wire.Error!void {
 fn readAll(ctx: *anyopaque, call: *bus.Call) wire.Error!void {
     const s: *Bus = @ptrCast(@alignCast(ctx));
     // None named: all are wanted. "org.freedesktop.*" is all that begin so.
-    const spaces = [_][]const u8{ space, gnome };
     const end = try call.args.arrayEnd(4);
     var wanted: [spaces.len]bool = @splat(call.args.pos >= end);
     while (call.args.pos < end) {
@@ -144,6 +151,7 @@ fn readAll(ctx: *anyopaque, call: *bus.Call) wire.Error!void {
 pub fn changed(s: *Bus, old: Look, new: Look) void {
     if (old.light != new.light) tell(s, .@"color-scheme", new);
     if (!std.meta.eql(old.hot, new.hot)) tell(s, .@"accent-color", new);
+    if (!std.meta.eql(old.colors, new.colors)) tell(s, .colors, new);
     if (!std.meta.eql(old.font, new.font)) for ([_]Key{ .@"font-name", .@"document-font-name" }) |k| tell(s, k, new);
     if (!std.meta.eql(old.mono, new.mono)) tell(s, .@"monospace-font-name", new);
     if (old.larger != new.larger) tell(s, .@"text-scaling-factor", new);

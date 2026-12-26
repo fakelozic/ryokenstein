@@ -679,6 +679,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
 
 test {
     _ = @import("fonts.zig");
+    _ = @import("bar.zig");
     _ = @import("who.zig");
     _ = @import("entries.zig");
     _ = outside;
