@@ -15,6 +15,7 @@ const portal = @import("notify_portal.zig");
 const looks = @import("looks_portal.zig");
 const awake = @import("awake.zig");
 const share = @import("share.zig");
+const loads = @import("loads.zig");
 const Tickets = @import("notify_ticket.zig").Tickets;
 const app_mod = @import("app.zig");
 const App = app_mod.App;
@@ -50,7 +51,7 @@ const most_senders = 48;
 
 pub const Tag = union(enum) {
     /// Whether a name is ours.
-    name: enum { notify, portal, screen, power },
+    name: enum { notify, portal, screen, power, loads },
     guid,
     /// Who the desktop portal is.
     front,
@@ -204,11 +205,14 @@ pub const Bus = struct {
         _ = s.pending.expectFromBus(c.call(bus.bus_name, bus.bus_path, bus.bus_name, "GetId", "", .{}), .guid);
         // Who leaves is known at once: their wish for quiet goes with them.
         _ = bus.addMatch(c, .{ .sender = bus.bus_name, .interface = bus.bus_name, .member = "NameOwnerChanged" });
+        // Any app may say how far it is with something.
+        _ = bus.addMatch(c, .{ .interface = loads.interface, .member = "Update" });
         _ = s.pending.expectFromBus(bus.getNameOwner(c, share.front), .front);
         _ = s.pending.expectFromBus(bus.requestName(c, name, bus.name_flags.allow_replacement), .{ .name = .notify });
         _ = s.pending.expectFromBus(bus.requestName(c, portal.name, 0), .{ .name = .portal });
         _ = s.pending.expectFromBus(bus.requestName(c, awake.screen_name, 0), .{ .name = .screen });
         _ = s.pending.expectFromBus(bus.requestName(c, awake.power_name, 0), .{ .name = .power });
+        _ = s.pending.expectFromBus(bus.requestName(c, loads.name, 0), .{ .name = .loads });
     }
 
     fn end(s: *Bus, now: u64) void {
@@ -225,6 +229,7 @@ pub const Bus = struct {
         s.awake.clear(s.gpa);
         if (s.app.ask) |a| if (a.what == .share) s.app.answer(false);
         s.app.shares.clear(s.gpa);
+        s.app.loads.clear(s.app);
         s.front = .{};
         s.empty();
         s.later(now);
@@ -288,6 +293,7 @@ pub const Bus = struct {
             }
             return;
         }
+        if (m.kind == .signal and m.is(loads.interface, "Update")) return s.app.loads.hear(s.app, m);
         const tag = s.pending.take(m) orelse return;
         s.answered(m, tag);
     }
@@ -348,6 +354,7 @@ pub const Bus = struct {
         s.app.notes.unhush(s.app, null, unique);
         s.awake.left(s, unique);
         s.app.shares.left(s.app, unique);
+        s.app.loads.left(s.app, unique);
     }
 
     pub fn nextNumber(s: *Bus) u32 {

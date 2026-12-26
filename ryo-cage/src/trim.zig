@@ -14,34 +14,23 @@ const Faces = @import("face.zig").Faces;
 
 const Area = zui.draw.Rect;
 
-pub const Button = enum { minimize, maximize, close };
+const window_buttons = zui.ui.window_buttons;
+pub const Button = window_buttons.Button;
 
-/// The buttons of a title bar keep this far from its edge and from each other, so two that light up
-/// never touch.
-const gap = 4;
+/// The buttons are where our apps with a title bar of their own have them.
+fn buttonsOf(width: i32, height: i32, can_grow: bool) window_buttons.WindowButtons {
+    return .{ .width = @floatFromInt(width), .high = @floatFromInt(height), .can_grow = can_grow };
+}
 
 /// Where a button is, from the bar's corner, in units. Null: this window hasn't got it.
 pub fn buttonAt(b: Button, width: i32, height: i32, can_grow: bool) ?Rect {
-    const tall = height - 2 * gap;
-    const wide = tall + 6;
-    // A very narrow window keeps the most important ones.
-    const room = @divFloor(width - gap, wide + gap);
-    const place: i32 = switch (b) {
-        .close => 0,
-        .maximize => if (can_grow) 1 else return null,
-        .minimize => if (can_grow) 2 else 1,
-    };
-    if (place >= room) return null;
-    return .of(width - (place + 1) * (wide + gap), gap, wide, tall);
+    const r = buttonsOf(width, height, can_grow).at(b) orelse return null;
+    return .of(@intFromFloat(r.x), @intFromFloat(r.y), @intFromFloat(r.w), @intFromFloat(r.h));
 }
 
 /// Which button is at a place, or null for the rest of the bar.
 pub fn pickButton(x: f64, y: f64, width: i32, height: i32, can_grow: bool) ?Button {
-    for (std.enums.values(Button)) |b| {
-        const r = buttonAt(b, width, height, can_grow) orelse continue;
-        if (holds(r, x, y)) return b;
-    }
-    return null;
+    return buttonsOf(width, height, can_grow).under(@floatCast(x), @floatCast(y));
 }
 
 pub fn holds(r: Rect, x: f64, y: f64) bool {
@@ -138,28 +127,22 @@ pub const Pen = struct {
         const h: f32 = @floatFromInt(s.bar.height);
         c.clear(c.whole(), back);
         // A fine line towards the app's own part.
-        const line: f32 = c.scale.fromDevice(1);
         c.fillRect(.{ .x0 = 0, .y0 = @intCast(b.size[1] - 1), .x1 = @intCast(b.size[0]), .y1 = @intCast(b.size[1]) }, Color.hex(colors.hair).withAlpha(0.05));
 
         var limit = b.width - 12;
         for (std.enums.values(Button)) |button| {
             const r = buttonAt(button, b.width, s.bar.height, b.can_grow) orelse continue;
             limit = @min(limit, r.x0 - 8);
-            const lit = b.lit[@backingInt(button)];
             const down = b.pressed == button;
-            const warm = button == .close;
             const area: Area = .{ .x = @floatFromInt(r.x0), .y = @floatFromInt(r.y0), .w = @floatFromInt(r.width()), .h = @floatFromInt(r.height()) };
-            if (lit > 0) c.box(area, .{
-                .radius = @max(3, s.corner.radius - gap),
-                .exponent = s.corner.exponent,
-                .fill = Color.hex(if (warm) colors.hot else colors.hair).withAlpha((if (warm) @as(f32, 0.20) else 0.09) * lit * (if (down) @as(f32, 1.7) else 1)),
+            try window_buttons.draw(&c, button, area, .{
+                .ink = if (b.active) ink.withAlpha(0.82) else ink,
+                .lit = ink,
+                .plate = Color.hex(colors.hair).withAlpha(if (down) 0.15 else 0.09),
+                .active = b.active,
+                .maximized = b.full,
+                .over = b.lit[@backingInt(button)],
             });
-            const plain = ink.withAlpha(if (b.active) 0.82 else 1);
-            const color = plain.mix(if (warm) .hex(colors.hot) else ink, lit);
-            // On whole pixels, so that straight lines are sharp.
-            const x = c.scale.fromDevice(@intFromFloat(@round(c.scale.device(area.x + (area.w - 10) / 2))));
-            const y = c.scale.fromDevice(@intFromFloat(@round(c.scale.device(area.y + (area.h - 10) / 2))));
-            icon(&c, button, b.full, .{ .x = x, .y = y, .w = 10, .h = 10 }, color, line);
         }
 
         const style: zui.text.Style = q.sized(s.bar.text);
@@ -212,19 +195,6 @@ pub const Pen = struct {
     fn words(q: *Pen, c: *Canvas, style: zui.text.Style, x: f32, top: f32, color: Color, text: []const u8, most: f32) void {
         var pen: zui.text.Renderer = .{ .fonts = &q.faces.fonts, .cache = &q.cache };
         _ = pen.drawText(c, style, x, top, color, text, most);
-    }
-
-    fn icon(c: *Canvas, b: Button, full: bool, at: Area, color: Color, line: f32) void {
-        const thick = @max(1.15, line);
-        const view = [2]f32{ 10, 10 };
-        switch (b) {
-            .minimize => c.stroke(at, view, &.{ .{ 0.5, 5 }, .{ 9.5, 5 } }, &.{2}, false, thick, color),
-            .close => c.stroke(at, view, &.{ .{ 1, 1 }, .{ 9, 9 }, .{ 9, 1 }, .{ 1, 9 } }, &.{ 2, 4 }, false, thick, color),
-            .maximize => if (full) {
-                c.stroke(at, view, &.{ .{ 0.6, 3 }, .{ 7, 3 }, .{ 7, 9.4 }, .{ 0.6, 9.4 } }, &.{4}, true, thick, color);
-                c.stroke(at, view, &.{ .{ 3, 0.6 }, .{ 9.4, 0.6 }, .{ 9.4, 7 } }, &.{3}, false, thick, color);
-            } else c.stroke(at, view, &.{ .{ 0.8, 0.8 }, .{ 9.2, 0.8 }, .{ 9.2, 9.2 }, .{ 0.8, 9.2 } }, &.{4}, true, thick, color),
-        }
     }
 
     /// The line around a window: the one in use has the cool colour.
@@ -398,19 +368,19 @@ test "the buttons lie in the bar and never touch" {
     for ([_]bool{ true, false }) |grow| {
         var last: ?Rect = null;
         for (std.enums.values(Button)) |b| {
-            const r = buttonAt(b, 300, 34, grow) orelse {
+            const r = buttonAt(b, 300, 36, grow) orelse {
                 try std.testing.expect(b == .maximize and !grow);
                 continue;
             };
-            try std.testing.expect(r.x0 >= 0 and r.y0 == gap and r.y1 == 34 - gap and r.x1 <= 300 - gap);
-            if (last) |l| try std.testing.expect(r.x0 >= l.x1 + gap);
+            try std.testing.expect(r.x0 >= 0 and r.y0 == 5 and r.y1 == 31 and r.x1 <= 300 - window_buttons.WindowButtons.side);
+            if (last) |l| try std.testing.expect(r.x0 >= l.x1 + window_buttons.WindowButtons.gap);
             last = r;
-            try std.testing.expectEqual(b, pickButton(@floatFromInt(r.x0), @floatFromInt(r.y1 - 1), 300, 34, grow).?);
+            try std.testing.expectEqual(b, pickButton(@floatFromInt(r.x0), @floatFromInt(r.y1 - 1), 300, 36, grow).?);
         }
     }
-    try std.testing.expectEqual(null, pickButton(100, 10, 300, 34, true));
+    try std.testing.expectEqual(null, pickButton(100, 10, 300, 36, true));
     // Hardly any room: only the one that closes is left.
-    try std.testing.expect(buttonAt(.close, 45, 34, true) != null and buttonAt(.maximize, 45, 34, true) == null);
+    try std.testing.expect(buttonAt(.close, 45, 36, true) != null and buttonAt(.maximize, 45, 36, true) == null);
 }
 
 test "the windows to choose from stay on the screen and apart" {

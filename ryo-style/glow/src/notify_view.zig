@@ -255,7 +255,7 @@ pub fn wanted(app: *App, i: u8) ?view_mod.Wanted {
         .y = if (bottom) app.screen[1] - edge - y - h else edge + y,
         .w = card_wide,
         .h = h,
-    });
+    }, view_mod.Place.usual);
     place.edge = if (bottom) .bottom else .top;
     return .{ .what = d.number, .place = place };
 }

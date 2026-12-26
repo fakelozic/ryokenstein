@@ -12,6 +12,7 @@ const memory = @import("memory.zig");
 const internet = @import("internet.zig");
 const tray = @import("tray.zig");
 const app_mod = @import("app.zig");
+const prefs = @import("prefs.zig");
 
 const App = app_mod.App;
 const Ui = zui.Ui;
@@ -21,42 +22,13 @@ const Track = zui.motion.Track;
 const put = kit.put;
 const style = kit.style;
 
-/// How large everything is: on the panel, and on the thin bar.
-const Dim = struct {
-    high: f32,
-    /// A button's ground, and from one sign to the next.
-    button: f32,
-    step: f32,
-    /// A workspace's ground, and from one to the next.
-    space: f32,
-    spaces: f32,
-    text: f32,
-    clock: f32,
-    tray: f32,
-
-    const panel: Dim = .{ .high = look.high, .button = 32, .step = 34, .space = 28, .spaces = 30, .text = 15, .clock = 17, .tray = look.waiting };
-    const thin: Dim = .{ .high = look.thin, .button = 26, .step = 32, .space = 26, .spaces = 28, .text = 14, .clock = 15, .tray = 18 };
-
-    fn of(app: *const App) *const Dim {
-        return if (app.docked()) &thin else &panel;
-    }
-    fn mid(d: *const Dim) f32 {
-        return d.high / 2;
-    }
-    /// The ground of a button that begins at `x`.
-    fn ground(d: *const Dim, x: f32, w: f32) Rect {
-        return .{ .x = x, .y = (d.high - d.button) / 2, .w = w, .h = d.button };
-    }
-    fn sign(d: *const Dim, x: f32) Rect {
-        return d.ground(x, d.step - 2);
-    }
-};
-
-/// The ring, before the first app.
-const ring_wide = 40;
-/// Cells are so wide at most, and at least.
-const cell_most = 40;
+/// Cells are so wide at least.
 const cell_least = 22;
+
+/// So much of its surface is below the bar at the top, for the shadow of the corner.
+pub fn below(app: *const App) f32 {
+    return if (app.docked()) 8 else 0;
+}
 
 /// How much the panel says about memory.
 const Says = enum(u8) { all, short, nothing };
@@ -69,18 +41,26 @@ pub const Cell = struct {
     ground: Track = .{},
     /// The line at the edge: 0 none, 1 it is open, 2 it is in use.
     line: Track = .{},
+    /// How far the app is with what it loads, and how much of that is seen.
+    part: Track = .{},
+    loads: Track = .{},
     going: bool = false,
 };
 
 pub const Bar = struct {
     cells: std.ArrayList(Cell) = .empty,
     /// How wide a cell is now, and where the first one begins.
-    cell: f32 = cell_most,
+    cell: f32 = 40,
     first: f32 = 0,
     /// So many have room.
     fit: usize = 0,
     ring: Track = .{},
     drawn: bool = false,
+    /// How much of the memory is seen: it may come only when it runs low.
+    says: Track = .{},
+    /// How much a workspace's dot is the long one.
+    dots: [prefs.most_spaces]Track = @splat(.{}),
+    begun: bool = false,
     /// 1: solid. In between: on its way.
     solid: Track = .{},
     /// The app the mouse went down on, and whether it is in the hand since.
@@ -122,7 +102,7 @@ pub const Bar = struct {
     /// The background app at `x`.
     pub fn trayAt(b: *const Bar, app: *const App, x: f32) ?*tray.Item {
         if (x < b.kept) return null;
-        var k: usize = @intFromFloat((x - b.kept) / Dim.of(app).step);
+        var k: usize = @intFromFloat((x - b.kept) / app.barSize().step);
         for (app.tray.items.items) |i| if (tray.Tray.kept(app, i)) {
             if (k == 0) return i;
             k -= 1;
@@ -131,7 +111,7 @@ pub const Bar = struct {
     }
     /// The middle of its button, or of the arrow it is behind.
     pub fn middleOfTray(b: *const Bar, app: *const App, number: u32) f32 {
-        const d = Dim.of(app);
+        const d = app.barSize();
         var x = b.kept + d.step / 2 - 1;
         for (app.tray.items.items) |i| if (tray.Tray.kept(app, i)) {
             if (i.is.number == number) return x;
@@ -190,7 +170,7 @@ pub const Bar = struct {
 /// Opens what hangs at the button, or closes it.
 fn opener(ui: *Ui, app: *App, name: []const u8, r: Rect, what: app_mod.Open) kit.Press {
     // The whole height counts, up to the screen's edge.
-    const p = kit.press(ui, name, .{ .x = r.x, .y = 0, .w = r.w, .h = Dim.of(app).high });
+    const p = kit.press(ui, name, .{ .x = r.x, .y = 0, .w = r.w, .h = app.high() });
     if (p.hit) app.toggle(what, r.x + r.w / 2);
     kit.element(ui, name);
     if (app.open == what) kit.plate(ui, r, app.pal.on) else if (p.over) kit.plate(ui, r, app.pal.over);
@@ -199,27 +179,42 @@ fn opener(ui: *Ui, app: *App, name: []const u8, r: Rect, what: app_mod.Open) kit
 
 pub fn view(ui: *Ui, app: *App) void {
     const b = &app.bar;
-    const p = &app.pal;
     const wide: f32 = @floatFromInt(ui.info.size[0]);
     ui.column(.{});
     defer ui.end();
-    const high = Dim.of(app).high;
-    _ = ui.place(wide, high);
+    const d = app.barSize();
+    const high = d.high;
+    _ = ui.place(wide, high + below(app));
+    defer b.begun = true;
 
+    const fill = app.fill(.bar);
+    const solid = app.slideIn(ui, &b.solid, if (fill == .solid) 1 else 0, 1.3);
+    const usual = app.pal;
+    defer app.pal = usual;
     kit.element(ui, "ground");
-    const solid = app.slideIn(ui, &b.solid, if (app.barGlass()) 0 else 1, 1.3);
-    kit.box(ui, .{ .x = 0, .y = 0, .w = wide, .h = high }, .{ .fill = p.bar.withAlpha(p.bar_tint + (1 - p.bar_tint) * solid) });
-    kit.level(ui, 0, if (app.low()) 0 else high - kit.thin(ui), wide, p.hair);
+    if (fill != .clear) {
+        kit.box(ui, .{ .x = 0, .y = 0, .w = wide, .h = high }, .{ .fill = usual.bar.withAlpha(usual.bar_tint + (1 - usual.bar_tint) * solid) });
+        kit.level(ui, 0, if (app.low()) 0 else high - kit.thin(ui), wide, usual.hair);
+    }
 
     // A click where nothing is closes what is open. It lies under everything else.
     if (kit.press(ui, "bare", .{ .x = 0, .y = 0, .w = wide, .h = high }).hit) app.close();
 
+    const end = d.end + rightWidth(ui, app) + 12;
+    // Right on the desktop only the signs at the right have a ground, and not while an app fills the screen.
+    const boxed = fill == .clear and !app.desk.full();
+    if (boxed) {
+        kit.element(ui, "ground");
+        corner(ui, app, @round(wide - d.end - rightWidth(ui, app) - 4), wide + round);
+    }
+    const at_left, const at_middle, const at_right = if (fill == .clear) if (app.low()) .{ app.bare(.bottom_left), app.bare(.bottom), app.bare(.bottom_right) } else .{ app.bare(.top_left), app.bare(.top), app.bare(.top_right) } else .{ &usual, &usual, &usual };
     // The apps lie in the dock.
-    const end = 16 + rightWidth(ui, app) + 12;
     if (app.docked()) {
         var says: Says = .all;
         while (says != .nothing and leftEnd(ui, app, says) + 12 + end > wide) says = @fromBackingInt(@backingInt(says) + 1);
+        app.pal = at_left.*;
         left(ui, app, says);
+        app.pal = if (boxed) usual else at_right.*;
         return right(ui, app, wide);
     }
 
@@ -235,28 +230,58 @@ pub fn view(ui: *Ui, app: *App) void {
     // The apps lie in the middle. When it gets tight, memory says less, then nothing; then they move out of
     // the middle, and at last get closer together.
     var says: Says = .all;
-    while (says != .nothing and wide - 2 * @max(leftEnd(ui, app, says) + 12, end) < ring_wide + n * cell_most) says = @fromBackingInt(@backingInt(says) + 1);
+    while (says != .nothing and wide - 2 * @max(leftEnd(ui, app, says) + 12, end) < d.ring + n * d.cell) says = @fromBackingInt(@backingInt(says) + 1);
     const from = leftEnd(ui, app, says) + 12;
+    app.pal = at_left.*;
     left(ui, app, says);
+    app.pal = if (boxed) usual else at_right.*;
     right(ui, app, wide);
-    const room = @max(1, wide - end - from - ring_wide);
-    b.cell = std.math.clamp(@floor(room / @max(1, n)), cell_least, cell_most);
+    app.pal = at_middle.*;
+    const room = @max(1, wide - end - from - d.ring);
+    b.cell = std.math.clamp(@floor(room / @max(1, n)), cell_least, d.cell);
     // Past that, the last ones don't fit.
     b.fit = @min(count, @as(usize, @intFromFloat(room / b.cell)));
     const row = @as(f32, @floatFromInt(b.fit)) * b.cell;
-    b.first = ring_wide + @round(std.math.clamp((wide - ring_wide - row) / 2, from, @max(from, wide - end - row - ring_wide)));
+    b.first = d.ring + @round(std.math.clamp((wide - d.ring - row) / 2, from, @max(from, wide - end - row - d.ring)));
     ring(ui, app);
     apps(ui, app);
     b.drawn = true;
 }
 
+/// The ground of the signs at the right, round only where the screen doesn't end.
+fn corner(ui: *Ui, app: *App, from: f32, to: f32) void {
+    const p = &app.pal;
+    const line = kit.thin(ui);
+    const low = app.low();
+    const r: Rect = .{ .x = from, .y = if (low) line else -round, .w = to - from, .h = app.high() + round - if (low) line else 0 };
+    ui.list.box(r, .{ .radius = round, .exponent = look.exponent, .fill = p.bar }, .{ .dy = if (low) 0 else 1, .blur = 5, .color = p.shade.withAlpha(p.shade.a * 0.7) }) catch |e| ui.fail(e);
+    kit.box(ui, .{ .x = r.x - line, .y = r.y - line, .w = r.w + 2 * line, .h = r.h + 2 * line }, .{ .radius = round + line, .exponent = look.exponent, .border = .{ .width = line, .color = p.edge } });
+}
+const round = look.round;
+
 // ── left ─────────────────────────────────────────────────────────────────────────────────────
 
-fn spacesEnd(app: *App) f32 {
+/// Without a dock the ring stands first.
+fn lead(app: *const App) f32 {
+    return if (app.docked() and !app.docks()) 4 + 26 + 2 else 0;
+}
+/// Without workspaces the time stands in their place, so that no corner is empty; not on the bare desktop, where the time
+/// belongs to the signs.
+fn timeLeft(app: *const App) bool {
+    return app.docked() and !app.choices().spaces.on and app.fill(.bar) != .clear;
+}
+fn spacesEnd(ui: *Ui, app: *App) f32 {
     const c = app.choices().spaces;
-    if (!c.on) return 8;
+    const from = lead(app);
+    if (!c.on) {
+        if (!timeLeft(app)) return @max(8, from);
+        var buf: [64]u8 = undefined;
+        return from + 4 + time(ui, app, &buf).w + 18 + 4;
+    }
     const n: f32 = @floatFromInt(app.desk.count);
-    return 8 + n * Dim.of(app).spaces - 2 + 6 + 2;
+    const d = app.barSize();
+    if (c.show == .dots) return from + 6 + n * d.points + long + 6;
+    return from + 8 + n * d.spaces - 2 + 6 + 2;
 }
 
 const Amount = struct { big: []const u8, rest: []const u8, w: f32, part: f32 };
@@ -264,32 +289,76 @@ fn amount(ui: *Ui, app: *App, says: Says, buf: *[48]u8) Amount {
     const m = &app.memory;
     const big = std.fmt.bufPrint(buf[0..16], "{d:.1}", .{memory.gb(m.used)}) catch "";
     const rest = if (says == .short) " GB" else std.fmt.bufPrint(buf[16..], " of {d} GB", .{@ceil(memory.gb(m.total))}) catch "";
-    const size = Dim.of(app).text;
+    const size = app.barSize().text;
     const w = kit.wide(ui, style(.medium, size), big) + kit.wide(ui, style(.text, size), rest);
     const part: f32 = switch (app.choices().panel.memory) {
         .meter => 12 * 5 - 2 + 8,
         .graph => 24 * 4 - 2 + 8,
-        .number, .off => 0,
+        .number => 0,
     };
     return .{ .big = big, .rest = rest, .w = @max(w, if (says == .short) @as(f32, 36) else 6.8 * size), .part = part };
 }
 
-fn leftEnd(ui: *Ui, app: *App, says: Says) f32 {
-    if (app.choices().panel.memory == .off or says == .nothing) return spacesEnd(app);
-    var buf: [48]u8 = undefined;
-    const a = amount(ui, app, says, &buf);
-    return spacesEnd(app) + 9 + 20 + 8 + a.part + a.w + 9;
+/// It is there always, or while it runs low and no message says so; then also as long as somebody looks at what it opens.
+fn remembers(app: *const App) bool {
+    return switch (app.choices().panel.memory_when) {
+        .always => true,
+        .never => false,
+        .low => app.open == .memory or app.memory.low and !app.memory.card.speaks(app),
+    };
 }
 
-fn left(ui: *Ui, app: *App, says: Says) void {
+fn leftEnd(ui: *Ui, app: *App, says: Says) f32 {
+    if (!remembers(app) or says == .nothing) return spacesEnd(ui, app);
+    var buf: [48]u8 = undefined;
+    const a = amount(ui, app, says, &buf);
+    return spacesEnd(ui, app) + 9 + 20 + 8 + a.part + a.w + 9;
+}
+
+/// The dot of the workspace one is on is so much longer than its place would be.
+const long = 12;
+/// The workspaces as dots: the one that somebody is on is long, those with windows are bright. Going from one to the
+/// next, the long one gets short while the other grows, and nothing beside them moves.
+fn dots(ui: *Ui, app: *App) void {
     const p = &app.pal;
-    const d = Dim.of(app);
+    const d = app.barSize();
+    var x: f32 = 6 + lead(app);
+    var place = x;
+    // On a picture nobody knows what is behind them.
+    const veil: ?zui.draw.canvas.Shadow = if (app.fill(.bar) == .clear and !p.light) .{ .dy = 0, .blur = 3, .color = .hexAlpha(0x040e1a, 0.42) } else null;
+    for (0..app.desk.count) |i| {
+        const now = i == app.desk.now;
+        const w = d.points + if (now) @as(f32, long) else 0;
+        const from: f32 = if (i == 0 and lead(app) == 0) 0 else place;
+        const h = kit.pressN(ui, "space", i, .{ .x = from, .y = 0, .w = place + w - from, .h = d.high });
+        place += w;
+        if (h.hit) {
+            app.close();
+            app.desk.go(@intCast(i));
+        }
+        const t = &app.bar.dots[i];
+        if (!app.bar.begun) t.jump(if (now) 1 else 0) catch {};
+        const k = app.slideIn(ui, t, if (now) 1 else 0, 1);
+        kit.elementN(ui, "space", i);
+        const all = d.points + long * k;
+        const size = d.point + (d.points - d.point) * k;
+        const seen: f32 = if (h.over) 1 else if (app.desk.onDesk(@intCast(i))) 0.9 else if (veil != null) 0.5 else 0.34;
+        ui.list.box(.{ .x = x + (all - size) / 2, .y = d.mid() - d.point / 2, .w = size, .h = d.point }, .{
+            .radius = d.point / 2,
+            .exponent = zui.draw.circle_exponent,
+            .fill = p.ink.withAlpha(seen).mix(p.mark, k),
+        }, veil) catch |e| ui.fail(e);
+        x += all;
+    }
+}
+fn numbers(ui: *Ui, app: *App) void {
+    const p = &app.pal;
+    const d = app.barSize();
     const mid = d.mid();
-    const c = app.choices();
-    if (c.spaces.on) for (0..app.desk.count) |i| {
-        const x = 8 + @as(f32, @floatFromInt(i)) * d.spaces;
+    for (0..app.desk.count) |i| {
+        const x = lead(app) + 8 + @as(f32, @floatFromInt(i)) * d.spaces;
         // The first one counts up to the edge of the screen.
-        const from: f32 = if (i == 0) 0 else x - 1;
+        const from: f32 = if (i == 0 and lead(app) == 0) 0 else x - 1;
         const h = kit.pressN(ui, "space", i, .{ .x = from, .y = 0, .w = x + d.spaces - 1 - from, .h = d.high });
         if (h.hit) {
             app.close();
@@ -298,21 +367,49 @@ fn left(ui: *Ui, app: *App, says: Says) void {
         kit.elementN(ui, "space", i);
         const now = i == app.desk.now;
         const used = app.desk.onDesk(@intCast(i));
-        if (now or h.over) kit.plate(ui, d.ground(x, d.space), if (now) p.on else p.over);
+        if (now or h.over) kit.plate(ui, d.ground(x, d.space), if (now) p.mark_ground else p.over);
         var buf: [4]u8 = undefined;
         const words = std.fmt.bufPrint(&buf, "{d}", .{i + 1}) catch unreachable;
-        _ = put(ui, style(if (now) .bold else .text, d.text), words, x + d.space / 2, mid, .middle, null, if (now or used) p.ink else p.sub);
-    };
-    if (c.panel.memory == .off or says == .nothing) return;
+        _ = put(ui, style(if (now) .bold else .text, d.text), words, x + d.space / 2, mid, .middle, null, if (now) p.mark else if (used) p.ink else p.sub);
+    }
+}
+
+/// The ring at the left end of the bar.
+fn start(ui: *Ui, app: *App) void {
+    const p = &app.pal;
+    const d = app.barSize();
+    const h = kit.press(ui, "start", .{ .x = 0, .y = 0, .w = lead(app), .h = d.high });
+    app.bar.start = 4 + 13;
+    if (h.hit) app.toggle(.launcher, app.bar.start);
+    kit.element(ui, "start");
+    const open = app.open == .launcher;
+    if (open or h.over) kit.box(ui, d.ground(app.bar.start - d.button / 2, d.button), .{ .radius = d.button / 2, .exponent = zui.draw.circle_exponent, .fill = if (open) p.on else p.over });
+    kit.box(ui, .{ .x = app.bar.start - d.circle / 2, .y = d.mid() - d.circle / 2, .w = d.circle, .h = d.circle }, .{ .radius = d.circle / 2, .exponent = zui.draw.circle_exponent, .border = .{ .width = 2, .color = if (open) p.sun else p.ink } });
+}
+
+fn left(ui: *Ui, app: *App, says: Says) void {
+    const p = &app.pal;
+    const d = app.barSize();
+    const mid = d.mid();
+    const c = app.choices();
+    if (lead(app) > 0) start(ui, app);
+    if (c.spaces.on) if (c.spaces.show == .dots) dots(ui, app) else numbers(ui, app);
+    if (timeLeft(app)) timeAt(ui, app, lead(app) + 4);
+    const there = remembers(app) and says != .nothing;
+    if (!app.bar.begun) app.bar.says.jump(if (there) 1 else 0) catch {};
+    const seen = app.slide(ui, &app.bar.says, if (there) 1 else 0);
+    if (seen == 0) return;
+    const first = ui.list.commands.items.len;
+    defer kit.dim(ui, first, ui.list.commands.items.len, seen);
     var buf: [48]u8 = undefined;
     const a = amount(ui, app, says, &buf);
-    const x = spacesEnd(app);
+    const x = spacesEnd(ui, app);
     const w = 9 + 20 + 8 + a.part + a.w + 9;
     app.bar.memory = x + w / 2;
     _ = opener(ui, app, "memory", d.ground(x, w), .memory);
-    kit.sign(ui, app, .memory, x + 9 + 10, mid, p.txt);
+    kit.signBy(ui, app, .memory, x + 9 + 10, mid, d.signs(), p.txt, p.cool);
     const m = &app.memory;
-    const ink = if (m.tight()) p.hot else p.cool;
+    const ink = if (m.tight()) p.warn else p.cool;
     const from = x + 9 + 20 + 8;
     switch (c.panel.memory) {
         .meter => for (0..12) |i| {
@@ -335,7 +432,7 @@ fn left(ui: *Ui, app: *App, says: Says) void {
                 kit.box(ui, .{ .x = from + @as(f32, @floatFromInt(i)) * 4, .y = mid + 9 - h, .w = 2, .h = h }, .{ .radius = 1, .fill = ink });
             }
         },
-        .number, .off => {},
+        .number => {},
     }
     const at = put(ui, style(.medium, d.text), a.big, from + a.part, mid, .left, null, p.ink);
     _ = put(ui, style(.text, d.text), a.rest, from + a.part + at, mid, .left, null, p.sub);
@@ -345,7 +442,7 @@ fn left(ui: *Ui, app: *App, says: Says) void {
 
 /// The hours and minutes are what one looks for.
 fn timeFace(app: *App, part: usize) zui.text.Style {
-    const size = Dim.of(app).clock;
+    const size = app.barSize().clock;
     return switch (app.choices().panel.clock) {
         .mono => style(if (part == 1) .mono_bold else .mono, size),
         .text => style(if (part == 1) .bold else .text, size),
@@ -374,7 +471,8 @@ fn time(ui: *Ui, app: *App, buf: *[64]u8) Time {
 
 fn rightWidth(ui: *Ui, app: *App) f32 {
     var buf: [64]u8 = undefined;
-    return 18 + time(ui, app, &buf).w + 4 + signs(app) * Dim.of(app).step;
+    const w = if (timeLeft(app)) 0 else 18 + time(ui, app, &buf).w;
+    return w + 4 + signs(app) * app.barSize().step;
 }
 /// So many of the signs beside the clock are there. Without a microphone there is nothing to turn off.
 fn signs(app: *App) f32 {
@@ -382,41 +480,54 @@ fn signs(app: *App) f32 {
     return 4 + @as(f32, @floatFromInt(@intFromBool(app.shares.running() > 0) + @as(usize, @intFromBool(app.sound.now.many(.in) > 0)) + app.tray.count(app, true) + more));
 }
 
-/// Something waits here.
+/// The date and the time. Pressed, they open the calendar.
+fn timeAt(ui: *Ui, app: *App, from: f32) void {
+    const p = &app.pal;
+    const d = app.barSize();
+    var buf: [64]u8 = undefined;
+    const t = time(ui, app, &buf);
+    app.bar.clock = from + (t.w + 18) / 2;
+    _ = opener(ui, app, "clock", d.ground(from, t.w + 18), .calendar);
+    var x = from + 9;
+    for (t.parts, 0..) |part, i| x += put(ui, timeFace(app, i), part, x, d.mid(), .left, null, if (i == 1) p.ink else p.sub);
+}
+
+/// Something waits here: at the sign whose place begins at `x`.
 fn dot(ui: *Ui, app: *App, x: f32) void {
-    const d = Dim.of(app);
-    const at = x + d.step - 9.5;
-    const y = d.mid() - 8.5;
-    kit.circle(ui, at, y, 5.5, app.pal.bar);
-    kit.circle(ui, at, y, 3.5, app.pal.hot);
+    const d = app.barSize();
+    const at = x + d.step / 2 - 1 + d.dot[0];
+    const y = d.mid() + d.dot[1];
+    // It is cut out of the sign, where the ground is of one colour.
+    if (app.fill(.bar) != .clear or !app.desk.full()) kit.circle(ui, at, y, 5.5, app.pal.bar);
+    kit.circle(ui, at, y, 3.5, app.pal.note);
 }
 
 fn right(ui: *Ui, app: *App, wide: f32) void {
     const p = &app.pal;
-    const d = Dim.of(app);
+    const d = app.barSize();
     const mid = d.mid();
     const half = d.step / 2 - 1;
+    const by = d.signs();
     var buf: [64]u8 = undefined;
-    const t = time(ui, app, &buf);
-    var x = wide - 16 - 18 - t.w;
+    const x = wide - d.end - if (timeLeft(app)) 0 else 18 + time(ui, app, &buf).w;
     {
         const s = &app.sound;
         var at = x - 4 - signs(app) * d.step;
         // Somebody sees the screen: nothing else in the panel is as loud.
         if (app.shares.running() > 0) {
-            const r = d.sign(at);
+            const r = d.place(at);
             app.bar.share = at + half;
             const h = kit.press(ui, "sharing", .{ .x = r.x, .y = 0, .w = d.step, .h = d.high });
             if (h.hit) app.toggle(.sharing, app.bar.share);
             kit.element(ui, "sharing");
-            kit.plate(ui, r, if (h.over or app.open == .sharing) p.hot.mix(p.ink, 0.12) else p.hot);
-            kit.signAt(ui, app, .screen, at + half, mid, 20, p.hot_ink, p.hot_ink);
+            kit.plate(ui, r, if (h.over or app.open == .sharing) p.sun.mix(p.ink, 0.12) else p.sun);
+            kit.signAt(ui, app, .screen, at + half, mid, d.sign, p.sun_ink, p.sun_ink);
             at += d.step;
         }
         app.bar.kept = at;
         for (app.tray.items.items) |i| {
             if (!tray.Tray.kept(app, i)) continue;
-            const r: Rect = d.sign(at);
+            const r: Rect = d.place(at);
             const h = kit.pressN(ui, "kept", i.is.number, .{ .x = r.x, .y = 0, .w = d.step, .h = d.high });
             kit.elementN(ui, "kept", i.is.number);
             if (h.over) kit.plate(ui, r, p.over);
@@ -430,46 +541,43 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
         }
         if (app.tray.count(app, false) > 0) {
             app.bar.more = at + half;
-            _ = opener(ui, app, "more", d.sign(at), .more);
-            kit.sign(ui, app, if (app.low()) .up else .down, at + half, mid, p.sub);
+            _ = opener(ui, app, "more", d.place(at), .more);
+            kit.signBy(ui, app, if (app.low()) .up else .down, at + half, mid, by, p.sub, p.cool);
             at += d.step;
         }
         app.bar.clip = at + half;
-        _ = opener(ui, app, "clip", d.sign(at), .clipboard);
-        kit.sign(ui, app, .clipboard, at + half, mid, p.txt);
+        _ = opener(ui, app, "clip", d.place(at), .clipboard);
+        kit.signBy(ui, app, .clipboard, at + half, mid, by, p.txt, p.cool);
         at += d.step;
         if (s.now.many(.in) > 0) {
-            const r: Rect = d.sign(at);
+            const r: Rect = d.place(at);
             const h = kit.press(ui, "mic", .{ .x = r.x, .y = 0, .w = d.step, .h = d.high });
             const o = s.now.chosen(.in);
             const off = o == null or o.?.muted;
             kit.element(ui, "mic");
             if (h.over) kit.plate(ui, r, p.over);
-            kit.sign(ui, app, if (off) .mic_off else .mic, at + half, mid, if (off) p.dim else p.txt);
+            kit.signBy(ui, app, if (off) .mic_off else .mic, at + half, mid, by, if (off) p.dim else p.txt, p.cool);
             if (h.hit) app.muteMic(false);
             at += d.step;
         }
         app.bar.sound = at + half;
-        _ = opener(ui, app, "sound", d.sign(at), .sound);
-        s.draw(ui, app, at + half, mid, p.txt, p.dim);
+        _ = opener(ui, app, "sound", d.place(at), .sound);
+        s.draw(ui, app, at + half, mid, d.sign, p.txt, p.dim);
         at += d.step;
-        _ = opener(ui, app, "net", d.sign(at), .internet);
+        _ = opener(ui, app, "net", d.place(at), .internet);
         app.bar.net = at;
         const way = internet.sign(&app.internet);
-        kit.sign(ui, app, way, at + half, mid, if (way == .net_off) p.dim else p.txt);
+        kit.signBy(ui, app, way, at + half, mid, by, if (way == .net_off) p.dim else p.txt, p.cool);
         at += d.step;
         app.bar.bell = at + half;
-        _ = opener(ui, app, "bell", d.sign(at), .bell);
+        _ = opener(ui, app, "bell", d.place(at), .bell);
         const quiet = app.notes.hushed(app);
-        kit.sign(ui, app, if (quiet) .bell_off else .bell, at + half, mid, if (quiet) p.dim else p.txt);
+        kit.signBy(ui, app, if (quiet) .bell_off else .bell, at + half, mid, by, if (quiet) p.dim else p.txt, p.cool);
         if (app.notes.any()) dot(ui, app, at);
     }
-    app.bar.clock = x + (t.w + 18) / 2;
-    _ = opener(ui, app, "clock", d.ground(x, t.w + 18), .calendar);
-    x += 9;
-    for (t.parts, 0..) |part, i| x += put(ui, timeFace(app, i), part, x, mid, .left, null, if (i == 1) p.ink else p.sub);
+    if (!timeLeft(app)) timeAt(ui, app, x);
 
-    const strip: Rect = .{ .x = wide - 12, .y = 0, .w = 12, .h = d.high };
+    const strip: Rect = .{ .x = wide - d.strip, .y = 0, .w = d.strip, .h = d.high };
     const h = kit.press(ui, "desktop", strip);
     if (h.hit) {
         app.close();
@@ -477,7 +585,7 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
     }
     kit.element(ui, "desktop");
     if (h.over) kit.box(ui, strip, .{ .fill = p.on });
-    kit.box(ui, .{ .x = strip.x, .y = 0, .w = kit.thin(ui), .h = d.high }, .{ .fill = p.hair });
+    if (app.fill(.bar) != .clear) kit.box(ui, .{ .x = strip.x, .y = 0, .w = kit.thin(ui), .h = d.high }, .{ .fill = p.hair });
 }
 
 // ── the apps ─────────────────────────────────────────────────────────────────────────────────
@@ -486,18 +594,19 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
 fn ring(ui: *Ui, app: *App) void {
     const b = &app.bar;
     const p = &app.pal;
-    const d = Dim.of(app);
-    const to = b.first - ring_wide;
+    const d = app.barSize();
+    const size = d.circle;
+    const to = b.first - d.ring;
     if (!b.drawn) b.ring.jump(to) catch {};
     const x = app.slideIn(ui, &b.ring, to, 1.3);
-    b.start = to + ring_wide / 2;
-    const h = kit.press(ui, "start", .{ .x = x, .y = 0, .w = ring_wide, .h = d.high });
+    b.start = to + d.ring / 2;
+    const h = kit.press(ui, "start", .{ .x = x, .y = 0, .w = d.ring, .h = d.high });
     if (h.hit) app.toggle(.launcher, b.start);
     kit.element(ui, "start");
     const open = app.open == .launcher;
     // Round as the ring itself.
-    if (open or h.over) kit.box(ui, d.ground(x + (ring_wide - d.button) / 2, d.button), .{ .radius = d.button / 2, .exponent = zui.draw.circle_exponent, .fill = if (open) p.on else p.over });
-    kit.box(ui, .{ .x = x + ring_wide / 2 - 10.5, .y = d.mid() - 10.5, .w = 21, .h = 21 }, .{ .radius = 10.5, .exponent = zui.draw.circle_exponent, .border = .{ .width = 2, .color = if (open) p.hot else p.ink } });
+    if (open or h.over) kit.box(ui, d.ground(x + (d.ring - d.button) / 2, d.button), .{ .radius = d.button / 2, .exponent = zui.draw.circle_exponent, .fill = if (open) p.on else p.over });
+    kit.box(ui, .{ .x = x + (d.ring - size) / 2, .y = d.mid() - size / 2, .w = size, .h = size }, .{ .radius = size / 2, .exponent = zui.draw.circle_exponent, .border = .{ .width = 2, .color = if (open) p.sun else p.ink } });
 }
 
 /// Goes over the cells: each slides to its place, and one that went is taken out.
@@ -547,23 +656,24 @@ pub fn badge(ui: *Ui, app: *App, unread: usize, right_end: f32, y: f32, h: f32, 
     const face = style(.bold, size);
     const w = @max(h, @ceil(kit.wide(ui, face, words)) + h / 2);
     const r: Rect = .{ .x = kit.onPixel(ui, right_end - w), .y = kit.onPixel(ui, y), .w = w, .h = h };
-    kit.box(ui, r, .{ .radius = h / 2, .exponent = zui.draw.circle_exponent, .fill = app.pal.hot });
-    _ = put(ui, face, words, r.x + w / 2, r.y + h / 2, .middle, null, app.pal.hot_ink);
+    kit.box(ui, r, .{ .radius = h / 2, .exponent = zui.draw.circle_exponent, .fill = app.pal.note });
+    _ = put(ui, face, words, r.x + w / 2, r.y + h / 2, .middle, null, app.pal.note_ink);
 }
 
 /// The line of an app that is open (1), or in use (2).
 pub fn mark(ui: *Ui, app: *App, middle: f32, y: f32, line: f32, size: f32) void {
     const w = if (line > 1) 10 * line else 10;
-    const color = app.pal.sub.mix(app.pal.hot, std.math.clamp(line - 1, 0, 1));
+    const color = app.pal.seat.mix(app.pal.sun, std.math.clamp(line - 1, 0, 1));
     kit.box(ui, .{ .x = middle - w / 2, .y = y, .w = w, .h = 2 }, .{ .fill = color.withAlpha(color.a * @min(1, line) * size) });
 }
 
 fn apps(ui: *Ui, app: *App) void {
     const b = &app.bar;
     const p = &app.pal;
-    const high = look.high;
+    const d = app.barSize();
+    const high = d.high;
     const active: []const u8 = if (app.desk.active()) |w| app.ownerOf(w) else "";
-    const icon: f32 = @floatFromInt(@min(app.choices().panel.icons, @as(u8, @intFromFloat(b.cell - 2))));
+    const icon: f32 = @floatFromInt(@min(app.choices().panel.icons, @as(u8, @intFromFloat(@min(b.cell - 2, high - 8)))));
     var walk: Walk = .{ .x = b.first };
     while (walk.next(ui, app)) |q| {
         const c = q.cell;
@@ -586,14 +696,14 @@ fn apps(ui: *Ui, app: *App) void {
         const middle = q.at + b.cell / 2;
         if (ground > 0) {
             const w = (b.cell - 4) * q.size;
-            kit.plate(ui, .{ .x = middle - w / 2, .y = 4, .w = w, .h = 32 }, p.on.withAlpha(p.on.a * ground * q.size));
+            kit.plate(ui, .{ .x = middle - w / 2, .y = (high - d.button) / 2, .w = w, .h = d.button }, p.on.withAlpha(p.on.a * ground * q.size));
         }
         if (!mine) {
             const known = app.apps.find(c.id);
             kit.icon(ui, app, if (known) |a| a.icon else c.id, if (known) |a| a.name else c.id, middle, high / 2, icon, q.size);
         }
         const unread = if (mine) 0 else app.notes.unreadOf(c.id);
-        if (unread > 0 and q.size == 1) badge(ui, app, unread, q.at + b.cell, 3, 16, 11);
+        if (unread > 0 and q.size == 1) badge(ui, app, unread, q.at + b.cell, (high - d.button) / 2 - 1, 16, 11);
         if (line > 0) mark(ui, app, middle, if (app.low()) high - 2 else 0, line, q.size);
     }
 }
@@ -639,5 +749,5 @@ pub fn pulled(ui: *Ui, app: *App, h: zui.ui.drag.Handle) void {
 
 /// A place on the panel, or on the dock if the apps are there, on the screen.
 fn onScreen(app: *const App, x: f32, y: f32) [2]f32 {
-    return .{ x, y + if (app.docked()) app.screen[1] - app.dock.high(app) else if (app.low()) app.screen[1] - look.high else 0 };
+    return .{ x, y + if (app.docked()) app.screen[1] - app.dock.high(app) else if (app.low()) app.screen[1] - app.high() else 0 };
 }

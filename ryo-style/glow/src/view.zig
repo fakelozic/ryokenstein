@@ -9,6 +9,7 @@ const look = @import("look.zig");
 const sound = @import("sound.zig");
 const notify_view = @import("notify_view.zig");
 const shot_view = @import("shot_view.zig");
+const bar = @import("bar.zig");
 const App = @import("app.zig").App;
 const Rect = zui.draw.Rect;
 
@@ -30,16 +31,56 @@ pub const Place = struct {
     at: [2]i32,
     /// Where it hangs. At an edge it can grow away from it, and what was drawn stays where it is.
     edge: enum { none, top, bottom } = .none,
+    /// How large what is in it is drawn (`density`).
+    k: u32 = usual,
 
-    /// With room for the shadow around it.
-    pub fn around(r: Rect) Place {
-        const m = look.margin;
+    pub const usual = 120;
+
+    /// With room for the shadow around it. `r` is on the screen.
+    pub fn around(r: Rect, k: u32) Place {
+        const m = dense(look.margin, k);
         return .{
-            .size = .{ @intFromFloat(r.w + 2 * m), @intFromFloat(r.h + 2 * m) },
+            .size = .{ @intFromFloat(if (k == usual) r.w + 2 * m else @ceil(r.w + 2 * m)), @intFromFloat(if (k == usual) r.h + 2 * m else @ceil(r.h + 2 * m)) },
             .at = .{ @intFromFloat(@round(r.x - m)), @intFromFloat(@round(r.y - m)) },
+            .k = k,
         };
     }
+    /// So much room there is for what is drawn in it: a surface of `size`, in the sizes of the design.
+    pub fn inside(p: *const Place, size: [2]u32) [2]u32 {
+        if (p.k == usual) return size;
+        return .{ (size[0] * usual + p.k / 2) / p.k, (size[1] * usual + p.k / 2) / p.k };
+    }
+    /// The scale it is drawn with on a screen of `scale`.
+    pub fn scaled(p: *const Place, scale: zui.draw.Scale) zui.draw.Scale {
+        return .{ .per120 = (scale.per120 * p.k + usual / 2) / usual };
+    }
+    /// A place on the surface, in the sizes of the design.
+    pub fn into(p: *const Place, v: f32) f32 {
+        return v * usual / @as(f32, @floatFromInt(p.k));
+    }
+    /// A part of what is drawn, on the surface.
+    pub fn part(p: *const Place, r: Rect) Rect {
+        return .{ .x = dense(r.x, p.k), .y = dense(r.y, p.k), .w = dense(r.w, p.k), .h = dense(r.h, p.k) };
+    }
+    /// All but the room for the shadow.
+    pub fn body(p: *const Place, size: [2]u32) Rect {
+        const m = dense(look.margin, p.k);
+        return .{ .x = m, .y = m, .w = @as(f32, @floatFromInt(size[0])) - 2 * m, .h = @as(f32, @floatFromInt(size[1])) - 2 * m };
+    }
 };
+
+/// How large what a surface shows is drawn, in 120ths, as the scale of a screen is counted: every size in it and every
+/// distance alike, so nothing has to be designed twice. Some are to be a little smaller than they were drawn.
+pub fn density(kind: Kind) u32 {
+    return switch (kind) {
+        .ask => 114,
+        else => Place.usual,
+    };
+}
+/// A size of the design, as large as it is with such a density.
+pub fn dense(v: f32, k: u32) f32 {
+    return if (k == Place.usual) v else v * @as(f32, @floatFromInt(k)) / Place.usual;
+}
 
 /// Another `what` gets another surface, so that the window program lets it come and go.
 pub const Wanted = struct { what: u8, place: Place };
@@ -49,15 +90,15 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
     app.fonts = fonts;
     switch (kind) {
         .deck_a, .deck_b, .deck_c => return notify_view.wanted(app, deckOf(kind).?),
-        .bar => return .{ .what = @backingInt(app.choices().panel.side), .place = .{ .size = .{ 0, @intFromFloat(app.high()) }, .at = .{ 0, 0 } } },
+        .bar => return .{ .what = @backingInt(app.choices().panel.side), .place = .{ .size = .{ 0, @intFromFloat(app.high() + bar.below(app)) }, .at = .{ 0, 0 } } },
         .dock => return if (app.dock.seen(app)) .{ .what = 0, .place = .{ .size = .{ 0, @intFromFloat(app.dock.high(app)) }, .at = .{ 0, 0 } } } else null,
         .pop => {
             if (app.open == .more and app.tray.count(app, false) == 0) app.close();
             if (app.open == .sharing and app.shares.running() == 0) app.close();
             if (app.open == .none) return null;
             const r = app.popRect();
+            var place: Place = .around(r, Place.usual);
             app.pop = .{ r.x - look.margin, r.y - look.margin };
-            var place: Place = .around(r);
             if (app.open == .bell) place.edge = if (app.low()) .bottom else .top;
             return .{ .what = @backingInt(app.open), .place = place };
         },
@@ -65,22 +106,22 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
             const m = &(app.menu orelse return null);
             const size = menu.sizeOf(app, fonts, m);
             const at = menu.placeOf(app, size);
-            return .{ .what = m.number, .place = .around(.{ .x = at[0], .y = at[1], .w = size[0], .h = size[1] }) };
+            return .{ .what = m.number, .place = .around(.{ .x = at[0], .y = at[1], .w = size[0], .h = size[1] }, Place.usual) };
         },
         .ask => {
             const r = question.place(app, fonts) orelse return null;
-            return .{ .what = if (app.ask != null) 0 else if (app.waits()) 1 else 2, .place = .around(r) };
+            return .{ .what = if (app.ask != null) 0 else if (app.waits()) 1 else 2, .place = .around(r, density(kind)) };
         },
         .quick => {
             if (app.time >= app.quick.until) return null;
             const s = sound.quick_size;
             const at = app.bar.sound;
-            const y = if (app.low()) app.screen[1] - look.high - look.gap - s[1] else app.high() + look.gap;
-            return .{ .what = 0, .place = .around(.{ .x = @round(@min(app.screen[0] - s[0] - look.gap, at - s[0] / 2)), .y = y, .w = s[0], .h = s[1] }) };
+            const y = if (app.low()) app.screen[1] - app.high() - look.gap - s[1] else app.high() + look.gap;
+            return .{ .what = 0, .place = .around(.{ .x = @round(@min(app.screen[0] - s[0] - look.gap, at - s[0] / 2)), .y = y, .w = s[0], .h = s[1] }, Place.usual) };
         },
         .capture => {
             if (app.shots.now.way == .none) return null;
-            return .{ .what = 0, .place = .around(shot_view.rectOf(app)) };
+            return .{ .what = 0, .place = .around(shot_view.rectOf(app), Place.usual) };
         },
         .held => {
             const h = &(app.held orelse return null);
@@ -92,7 +133,7 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
 /// Draws it. What opens lies in the middle of its surface, with room for its shadow.
 pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
     switch (kind) {
-        .bar => return @import("bar.zig").view(ui, app),
+        .bar => return bar.view(ui, app),
         .dock => return @import("dock.zig").view(ui, app),
         .held => return hold.view(ui, app),
         .capture => return shot_view.view(ui, app),
@@ -128,13 +169,17 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
 }
 
 /// What of a surface is really there, if that isn't all but its margin: the part the mouse is on, and the
-/// part with glass.
+/// part with glass. In the sizes of the design.
 pub fn seen(app: *const App, kind: Kind) ?[2]Rect {
     if (deckOf(kind)) |i| {
         const d = &app.notes.decks[i];
         return .{ d.seen, d.front };
     }
     if (kind == .dock) return app.dock.parts(app);
+    if (kind == .bar and bar.below(app) > 0) {
+        const r: Rect = .{ .x = 0, .y = 0, .w = app.screen[0], .h = app.high() };
+        return .{ r, r };
+    }
     if (kind == .pop and app.open == .bell) return .{ app.notes.card, app.notes.card };
     if (kind == .pop and app.open == .launcher) return .{ app.launcher.card, app.launcher.card };
     return null;

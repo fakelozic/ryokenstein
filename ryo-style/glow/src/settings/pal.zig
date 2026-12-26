@@ -57,22 +57,48 @@ pub const Tint = struct {
             .rim = over(0xffffff, 0xa6),
             .shade = .rgba(30, 41, 99, 0.018),
         } else .{
-            .key = .hex(0xe6e7ef),
-            .link = .hex(0xa4b5ff),
+            .key = .hex(0xe8e9f3),
+            .link = .hex(0xb2c0ff),
             .rule = over(0xffffff, 0x14),
             .press = over(0xffffff, 0x18),
             .plate = over(0xffffff, 0x18),
-            .content = .hex(0x101116),
-            .sidebar = .hex(0x13151b),
-            .page = .hex(0x111318),
-            .thin = .rgba(26, 29, 42, 0.5),
-            .thick = .rgba(17, 19, 27, 0.74),
-            .film = .{ .blur = 84, .saturation = 1.9, .brightness = 0.72, .most = 0.38 },
+            .content = .hex(0x222744),
+            .sidebar = .hex(0x262b4a),
+            .page = .hex(0x222744),
+            .thin = .rgba(38, 43, 74, 0.74),
+            .thick = .rgba(34, 39, 68, 0.8),
+            .film = .{ .blur = 84, .saturation = 1.6, .brightness = 0.75, .most = 0.38 },
             .rim = over(0xffffff, 0x12),
-            .shade = .rgba(2, 3, 12, 0.07),
+            .shade = .rgba(8, 9, 26, 0.07),
         };
         t.well = if (light) over(0xffffff, 0x8c) else over(0, 0x33);
-        if (scheme != .mint) return t;
+        switch (scheme) {
+            .orange => {},
+            .mint => t.mint(light),
+            .pink => if (!light) {
+                t.key = .hex(0xebe9ed);
+                t.content = .hex(0x2c2732);
+                t.sidebar = .hex(0x312b37);
+                t.page = .hex(0x2c2732);
+                t.thin = .rgba(49, 43, 55, 0.74);
+                t.thick = .rgba(44, 39, 50, 0.8);
+            },
+            .pond => {
+                t.key = .hex(if (light) 0x24313b else 0xe4ebf1);
+                t.link = .hex(if (light) 0x205a90 else 0x9ccaf0);
+                t.rule = if (light) over(0x1a252e, 0x1a) else over(0xffffff, 0x14);
+                t.press = if (light) over(0x1a252e, 0x19) else over(0xffffff, 0x1a);
+                t.content = .hex(if (light) 0xffffff else 0x1e2a34);
+                t.sidebar = .hex(if (light) 0xf1f4f7 else 0x212e39);
+                t.page = t.content;
+                t.thin = if (light) .rgba(238, 242, 246, 0.8) else .rgba(33, 46, 57, 0.74);
+                t.thick = if (light) .rgba(252, 253, 254, 0.88) else .rgba(30, 42, 52, 0.8);
+                t.film.saturation = 1.5;
+            },
+        }
+        return t;
+    }
+    fn mint(t: *Tint, light: bool) void {
         if (light) {
             t.key = .hex(0x22362d);
             t.link = .hex(0x007a55);
@@ -84,15 +110,14 @@ pub const Tint = struct {
             t.thin = .rgba(230, 243, 236, 0.8);
             t.thick = .rgba(250, 254, 252, 0.88);
         } else {
-            t.key = .hex(0xe6e9e7);
-            t.link = .hex(0x6fdcb0);
-            t.content = .hex(0x101211);
-            t.sidebar = .hex(0x131615);
-            t.page = .hex(0x111312);
-            t.thin = .rgba(27, 31, 29, 0.55);
-            t.thick = .rgba(17, 20, 19, 0.76);
+            t.key = .hex(0xeaedec);
+            t.link = .hex(0x7fe0bb);
+            t.content = .hex(0x272a29);
+            t.sidebar = .hex(0x2b2e2d);
+            t.page = .hex(0x272a29);
+            t.thin = .rgba(43, 46, 45, 0.74);
+            t.thick = .rgba(39, 42, 41, 0.8);
         }
-        return t;
     }
 };
 

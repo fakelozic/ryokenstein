@@ -45,7 +45,7 @@ const sync_event = 83;
 const shape_event = 64;
 
 /// The bar over a window that has none of its own, in units.
-const bar = 34;
+const bar = 36;
 
 const Said = struct { code: u8, beside: u8, words: []const u32, bytes: []const u8 };
 const Value = struct { kind: u32, format: u8, bytes: []const u8 };
@@ -441,13 +441,13 @@ test "an X11 window is one like all others, with its name and our bar" {
     try testing.expectEqualStrings("XTerm", w.app_id);
     try testing.expectEqualStrings("café", w.title);
     // In the middle, though it began at 5, 5: it didn't say that it means that.
-    try x.expectPlace(.of(350, 183, 300, 200 + bar));
-    try testing.expectEqual(@as(u32, 0xffff0000), d.at(350, 183 + bar));
+    try x.expectPlace(.of(350, 182, 300, 200 + bar));
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(350, 182 + bar));
     try testing.expectEqual(@as(u32, 0xffff0000), d.at(649, 416));
     try testing.expectEqual(w, d.server.in_use.?);
     // The server has it where it is seen, and its app knows about the bar.
-    try testing.expectEqual([2]i32{ 350, 183 + bar }, f.m.windows.get(id).?.at);
-    try testing.expectEqualSlices(u32, &.{ id, 3, 350, 183 + bar }, f.find(op.configure_window, &.{ id, 3 }).?.words);
+    try testing.expectEqual([2]i32{ 350, 182 + bar }, f.m.windows.get(id).?.at);
+    try testing.expectEqualSlices(u32, &.{ id, 3, 350, 182 + bar }, f.find(op.configure_window, &.{ id, 3 }).?.words);
     try testing.expectEqualSlices(u32, &.{ 0, 0, bar, 0 }, try f.property(id, "_NET_FRAME_EXTENTS"));
     try testing.expectEqualSlices(u32, &.{ 1, 0 }, try f.property(id, "WM_STATE"));
     try testing.expectEqualSlices(u32, &.{id}, try f.property(root, "_NET_CLIENT_LIST"));
@@ -510,7 +510,7 @@ test "size and picture of an X11 window come together" {
     try testing.expectEqualSlices(u32, &.{ id, 15, 0, bar, 500, 600 - bar }, f.find(op.configure_window, &.{id}).?.words);
     try testing.expectEqualSlices(u32, &.{ 0, 1, 0, 0 }, (try f.told(id, "_NET_WM_SYNC_REQUEST")).?[1..]);
     try testing.expect(try x.frozen());
-    try x.expectPlace(.of(350, 183, 300, 200 + bar));
+    try x.expectPlace(.of(350, 182, 300, 200 + bar));
     // While it draws, nothing more is asked of it.
     f.clear();
     wt.press(&d, &.{ key.meta, key.right });
@@ -525,7 +525,7 @@ test "size and picture of an X11 window come together" {
     try testing.expect(try x.frozen());
     try x.counts(2);
     try testing.expect(!try x.frozen());
-    try x.expectPlace(.of(350, 183, 300, 200 + bar));
+    try x.expectPlace(.of(350, 182, 300, 200 + bar));
     try x.draw(.{ 1000, 600 - bar }, 0x000000ff);
     try x.expectPlace(.of(0, 0, 1000, 600));
     try testing.expectEqual(@as(u32, 0xff0000ff), d.at(500, bar));
@@ -568,10 +568,10 @@ test "an X11 window is pulled, and the other side stays" {
     go(&d, 324, 300);
     try f.run();
     // 325 isn't possible: 320, and the right side stays where it is.
-    try testing.expectEqualSlices(u32, &.{ id, 15, 330, 183 + bar, 320, 200 }, f.find(op.configure_window, &.{ id, 15 }).?.words);
-    try x.expectPlace(.of(350, 183, 300, 200 + bar));
+    try testing.expectEqualSlices(u32, &.{ id, 15, 330, 182 + bar, 320, 200 }, f.find(op.configure_window, &.{ id, 15 }).?.words);
+    try x.expectPlace(.of(350, 182, 300, 200 + bar));
     try x.draw(.{ 320, 200 }, 0x00ff0000);
-    try x.expectPlace(.of(330, 183, 320, 200 + bar));
+    try x.expectPlace(.of(330, 182, 320, 200 + bar));
     wt.up(&d, 0x110);
     try f.run();
     // Moving it is told when it is there.
@@ -580,8 +580,8 @@ test "an X11 window is pulled, and the other side stays" {
     wt.down(&d, 0x110);
     go(&d, 350, 260);
     try f.run();
-    try x.expectPlace(.of(230, 243, 320, 200 + bar));
-    try testing.expectEqualSlices(u32, &.{ id, 3, 230, 243 + bar }, f.find(op.configure_window, &.{id}).?.words);
+    try x.expectPlace(.of(230, 242, 320, 200 + bar));
+    try testing.expectEqualSlices(u32, &.{ id, 3, 230, 242 + bar }, f.find(op.configure_window, &.{id}).?.words);
     wt.up(&d, 0x110);
     // No smaller than it can be, with the same side in place.
     go(&d, 229, 350);
@@ -589,7 +589,7 @@ test "an X11 window is pulled, and the other side stays" {
     go(&d, 900, 350);
     try f.run();
     try x.draw(.{ 100, 200 }, 0x00ff0000);
-    try x.expectPlace(.of(450, 243, 100, 200 + bar));
+    try x.expectPlace(.of(450, 242, 100, 200 + bar));
     wt.up(&d, 0x110);
     try d.checkRedraw();
 }
@@ -738,7 +738,7 @@ test "what X11 apps ask for: full screen, everything, small, another workspace" 
     try f.message(id, "_NET_WM_STATE", .{ 2, full, 0, 1, 0 });
     try testing.expectEqual([2]i32{ 300, 200 }, x.size());
     try x.draw(.{ 300, 200 }, 0x00ff0000);
-    try x.expectPlace(.of(350, 183, 300, 200 + bar));
+    try x.expectPlace(.of(350, 182, 300, 200 + bar));
     // Only one way is nothing we have.
     try f.message(id, "_NET_WM_STATE", .{ 1, tall, 0, 1, 0 });
     try testing.expect(!w.want.maximized);

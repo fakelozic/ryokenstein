@@ -80,6 +80,8 @@ const Main = struct {
     /// Where the kernel says that the connection changed, or -1.
     links: sys.fd_t = -1,
     frosts: u32 = 0,
+    /// Says what the display can do.
+    shows: u32 = 0,
     frost: u32 = 0,
     glass: Glass = .{},
     /// It was asked to be as large as the screen, for a wallpaper.
@@ -117,6 +119,12 @@ const Main = struct {
         if (m.frosts != 0 and msg.id == m.frosts) {
             switch (try msg.decode(wire.ryo_frost_manager_v1)) {
                 .can => |e| m.s.app.soft = e.on != 0,
+            }
+            return m.s.stir();
+        }
+        if (m.shows != 0 and msg.id == m.shows) {
+            switch (try msg.decode(wire.ryo_display_v1)) {
+                .can => |e| m.s.can_warm = e.warm != 0,
             }
             return m.s.stir();
         }
@@ -365,6 +373,7 @@ const Main = struct {
         };
         if (m.loud) |*l| {
             if (app.sound.take(now)) s.stir();
+            app.sound.listen(s.page == .sound);
             loop.wakeAt(l.deadline());
         }
         if (m.bright == null and (s.page == .screen or s.field.text().len > 0)) if (lamp.Client.init(m.gpa, app.env, lamp.name) catch null) |c| {
@@ -656,6 +665,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .loaded = .of(&s.choices().text),
         .cache = &cache,
         .frosts = try display.bindRange(wire.ryo_frost_manager_v1, 2, 2) orelse 0,
+        .shows = try display.bindRange(wire.ryo_display_v1, 1, 1) orelse 0,
         .all_keys = try display.bindRange(wire.zwp_keyboard_shortcuts_inhibit_manager_v1, 1, 1) orelse 0,
     };
     defer m.ui.deinit();

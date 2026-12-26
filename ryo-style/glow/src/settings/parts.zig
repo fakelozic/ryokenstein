@@ -243,7 +243,7 @@ pub const View = struct {
 
     /// Two circles of colour before each name. They stand apart, and have an edge each.
     pub fn colors(v: *View, id: Id, right: f32, mid: f32, names: []const []const u8, now: ?usize) void {
-        const pairs = [_][2]u24{ .{ 0x6179ff, 0xff8045 }, .{ 0x6179ff, 0xfa519c }, .{ 0x0f9c6d, 0x6ff5bd } };
+        const pairs = [_][2]u24{ .{ 0x6179ff, 0xff8045 }, .{ 0x6179ff, 0xfa519c }, .{ 0x0f9c6d, 0x6ff5bd }, .{ 0x3c7ab3, 0xffcb47 } };
         var all: f32 = 6 * @as(f32, @floatFromInt(names.len - 1));
         for (names) |n| all += v.wide(faces.choice, n) + 58;
         const whole: Rect = .{ .x = right - all, .y = mid - 16, .w = all, .h = 32 };

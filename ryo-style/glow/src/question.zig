@@ -10,6 +10,7 @@ const polkit_words = @import("polkit_words.zig");
 const App = @import("app.zig").App;
 const Secret = @import("admin.zig").Secret;
 const Choose = @import("share_view.zig").Choose;
+const view_mod = @import("view.zig");
 const Ui = zui.Ui;
 const Rect = zui.draw.Rect;
 const Track = zui.motion.Track;
@@ -286,7 +287,7 @@ fn drawWrong(ui: *Ui, app: *App, r: Rect, end: f32, large: bool, q: *const Quest
     kit.element(ui, "wrong");
     kit.clip(ui, .{ .x = r.x, .y = r.y, .w = r.w, .h = @round(end) - r.y });
     defer kit.unclip(ui);
-    kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.hot.withAlpha(t) });
+    kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.warn.withAlpha(t) });
     const ink = p.hot_ink.withAlpha(t);
     const x = r.x + side;
     const from = x + q.art.width(large) + beside;
@@ -303,7 +304,7 @@ fn drawPassword(ui: *Ui, app: *App, r: Rect, s: *const Password, q: *const Quest
     const p = &app.pal;
     kit.element(ui, "password");
     const bad = q.bad;
-    kit.box(ui, r, .{ .radius = look.inner, .exponent = look.exponent, .fill = p.flat, .border = .{ .width = if (bad) 2 else 1, .color = if (bad) p.hot else p.ink.withAlpha(if (p.light) 0.46 else 0.36) } });
+    kit.box(ui, r, .{ .radius = look.inner, .exponent = look.exponent, .fill = p.flat, .border = .{ .width = if (bad) 2 else 1, .color = if (bad) p.warn else p.ink.withAlpha(if (p.light) 0.46 else 0.36) } });
     const text = s.secret.buf[0..s.secret.len];
     const mid = r.y + r.h / 2;
     const in: Rect = .{ .x = r.x + 12, .y = r.y + 2, .w = r.w - 12 - if (text.len > 0) @as(f32, 40) else 12, .h = r.h - 4 };
@@ -451,13 +452,14 @@ pub fn withPassword(q: *Question, a: *const @import("app.zig").Ask, time: u64, b
 pub fn place(app: *App, fonts: *const zui.text.Fonts) ?Rect {
     var b: [600]u8 = undefined;
     const q = now(app, &b) orelse return null;
-    const size: [2]f32 = .{ wide, height(fonts, &q) };
+    const k = view_mod.density(.ask);
+    const size: [2]f32 = .{ view_mod.dense(wide, k), view_mod.dense(height(fonts, &q), k) };
     const w, const h = app.screen;
     const middle: Rect = .{ .x = @round((w - size[0]) / 2), .y = @round((h - size[1]) / 2 - h * 0.06), .w = size[0], .h = size[1] };
     // An app that asks whether to save does so in the middle.
     const a = app.ask orelse {
         if (!app.waits()) return middle;
-        const under = if (app.docked()) app.dock.head() else if (app.low()) app.high() else 0;
+        const under = if (app.docks()) app.dock.head() else if (app.low()) app.high() else 0;
         return .{ .x = @round((w - size[0]) / 2), .y = h - under - look.gap - size[1], .w = size[0], .h = size[1] };
     };
     if (a.what == .wifi) return .{

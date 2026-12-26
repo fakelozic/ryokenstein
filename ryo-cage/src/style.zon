@@ -3,24 +3,24 @@
 .{
     .look = .night, // or .day
     .corner = .{
-        .radius = 13,
+        .radius = 12,
         .exponent = 3.3, // 2 is a part of a circle, more bends earlier and softer
     },
-    .bar = .{ .height = 34, .text = 13 },
+    .bar = .{ .height = 36, .text = 13 },
     .shadow = .{ .size = 40, .down = 12, .strength = 0.42 }, // strength: 0 to 1
     .glass = .{ .blur = 60, .saturation = 1.4 }, // below apps that ask for a blur
     .motion = .{ .on = true, .open = 130, .move = 170 }, // thousandths of a second
     .keys = .{ .follow_mouse = true, .after = 240, .rest = 80 }, // the window under the mouse gets the keys: when the mouse rests, or after a while
     .night = .{
-        .paper = 0x101116, // the desktop
-        .bar = 0x1a1c25, // the title bar in use, and the others
-        .bar_idle = 0x15161d,
-        .ink = 0xf4f5fb, // titles
-        .ink_idle = 0x858a9e,
+        .paper = 0x1e2143, // the desktop
+        .bar = 0x2b3151, // the title bar in use, and the others
+        .bar_idle = 0x262b4a,
+        .ink = 0xe8e9f3, // titles
+        .ink_idle = 0x8d91a6,
         .hair = 0xffffff, // the fine line around windows
-        .panel = 0x1a1c25, // behind the windows of Alt+Tab
-        .cool = 0x8697ff, // where a window will go
-        .hot = 0xff8045, // the button that closes
+        .panel = 0x2b3152, // behind the windows of Alt+Tab
+        .cool = 0x9caaff, // where a window will go
+        .hot = 0xff9560, // the button that closes
     },
     .day = .{
         .paper = 0xf1f3f8,

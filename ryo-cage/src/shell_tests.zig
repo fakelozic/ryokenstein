@@ -27,6 +27,7 @@ pub const Panel = struct {
     id: u32,
     buf: [1024]u8 = undefined,
     len: usize = 0,
+    bright: ?u32 = null,
     /// The picture of the screen it was given.
     picture: ?struct { fd: zui.os.sys.fd_t, size: [2]u32 } = null,
 
@@ -57,6 +58,11 @@ pub const Panel = struct {
             .key => |x| try std.fmt.bufPrint(q.buf[q.len..], "{s}{d} ", .{ if (x.down != 0) "key" else "up", x.press }),
             .elsewhere => try std.fmt.bufPrint(q.buf[q.len..], "elsewhere ", .{}),
             .woke => try std.fmt.bufPrint(q.buf[q.len..], "woke ", .{}),
+            // For the tests that ask for it: every other one would have to name it.
+            .wall => |x| wall: {
+                q.bright = x.bright;
+                break :wall q.buf[q.len..q.len];
+            },
             .dock => |x| try std.fmt.bufPrint(q.buf[q.len..], "dock{s}{s} ", .{ if (x.covered != 0) "+" else "-", if (x.near != 0) "near" else "" }),
             .emptied => try std.fmt.bufPrint(q.buf[q.len..], "emptied ", .{}),
             .capture => |x| try std.fmt.bufPrint(q.buf[q.len..], "way{d}{s}{s}{s} ", .{ x.way, if (x.ready != 0) "+" else "", if (x.busy != 0) "busy" else "", if (x.pointer != 0) "arrow" else "" }),
@@ -376,6 +382,32 @@ test "the panel hears when a window lies on its dock, and when the mouse wants i
         try D.dock(s, q.id, x, std.math.maxInt(u32), std.math.maxInt(u32), std.math.maxInt(u32), std.math.maxInt(u32));
         try q.app.sync(&d);
         _ = v.yard();
+    }
+}
+
+test "a panel that understands it hears where the wallpaper is bright, and again when that changes" {
+    for ([_]u32{ 6, 7 }) |version| {
+        var d: Desk = try .init(testing.allocator, 640, 360, 120);
+        defer d.deinit();
+        const s = &d.server.scene;
+        var q: Panel = undefined;
+        try q.initAs(&d, version);
+        defer q.deinit();
+        // Nothing is known of a desktop without a wallpaper.
+        try testing.expectEqual(null, q.bright);
+        q.len = 0;
+        s.with_wall = true;
+        for ([_]struct { u24, u32 }{ .{ 0xe8ecf0, 63 }, .{ 0x203040, 0 }, .{ 0x204060, 0 } }, 0..) |x, i| {
+            s.wants.look.plain = x[0];
+            s.wants.name = .plain;
+            d.server.changed();
+            q.bright = null;
+            d.turn();
+            try q.app.sync(&d);
+            // The third is as dark as the second: nothing to say.
+            try testing.expectEqual(if (version < 7 or i == 2) null else x[1], q.bright);
+        }
+        try testing.expect(!q.app.broken);
     }
 }
 

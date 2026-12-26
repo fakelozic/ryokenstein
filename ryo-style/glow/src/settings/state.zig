@@ -212,6 +212,8 @@ pub const Settings = struct {
     pc: Pc = .{},
     screens: std.ArrayList(screens.Screen) = .empty,
     lamps: Lamps = .{},
+    /// Whether the night light does anything here.
+    can_warm: bool = false,
     /// The one the page "Displays" is about.
     screen: usize = 0,
     bus: bus.Bus,
@@ -334,11 +336,7 @@ pub const Settings = struct {
         const c = s.choices();
         return .{
             .light = s.app.pal.light,
-            .scheme = switch (c.color) {
-                .orange => .orange,
-                .pink => .pink,
-                .mint => .mint,
-            },
+            .scheme = c.color,
         };
     }
 
@@ -439,7 +437,7 @@ pub const Settings = struct {
             if (w.kind == .own and kit.hash(w.slice()) == n) break i;
         } else return;
         const name = s.wallsNow()[at].name;
-        const was = std.mem.eql(u8, name.slice(), s.choices().wall.name);
+        const was = std.mem.eql(u8, name.slice(), s.choices().wallName());
         const was_lock = std.mem.eql(u8, name.slice(), s.choices().lock.wall);
         // The keys go on with its neighbour.
         const next: ?Name = for (s.order.items, 0..) |i, j| {
@@ -448,7 +446,7 @@ pub const Settings = struct {
         if (!s.pictures.remove(name.slice()[pictures.own.len..])) return s.say("Couldn’t remove the image.", .{});
         if (was or was_lock) {
             var p = s.choices().*;
-            if (was) p.wall.name = "afterglow";
+            if (was) p.wall.name = "";
             // Without its own it has the desktop's.
             if (was_lock) p.lock.wall = "";
             s.change(p);
@@ -804,7 +802,9 @@ pub const Settings = struct {
         }
         if (id.what == .brightness) return s.set(id, .{ .number = value });
         if (s.held) |h| if (!h.id.eql(id)) s.settle();
-        s.held = .{ .id = id, .value = value, .at = if (let) s.app.time else std.math.maxInt(u64) };
+        // The night light is chosen by looking at it.
+        const by: u64 = if (id.what != .warmth) std.math.maxInt(u64) else if (s.held) |h| h.at else s.app.time + 100 * ms;
+        s.held = .{ .id = id, .value = value, .at = if (let) s.app.time else by };
         if (let) s.settle();
         s.stir();
     }
@@ -879,7 +879,7 @@ pub const Settings = struct {
             },
             .lock_layout => p.lock.layout = E.pick(@TypeOf(p.lock.layout), v.pick),
             // Its own begins as what is there now.
-            .lock_same => p.lock.wall = if (v.on) "" else p.wall.name,
+            .lock_same => p.lock.wall = if (v.on) "" else p.wallName(),
             .lock_seconds => p.lock.seconds = v.on,
             .lock_messages => p.lock.messages = v.on,
             .lock_previews => p.lock.previews = v.on,
@@ -909,12 +909,14 @@ pub const Settings = struct {
             },
             .text_size => p.text.size = E.pick(@TypeOf(p.text.size), v.pick),
             .side => p.panel.side = E.pick(prefs.Side, v.pick),
+            .dock_on => p.panel.dock.on = v.on,
+            .dock_fill => p.panel.dock.fill = E.pick(prefs.Fill, v.pick),
             .dock_show => p.panel.dock.show = E.pick(@TypeOf(p.panel.dock.show), v.pick),
             .dock_size => p.panel.dock.size = rounded(u8, v),
             .dock_grow => p.panel.dock.grow = rounded(u8, v),
-            .ground => p.panel.ground = E.pick(prefs.Ground, v.pick),
-            .memory => p.panel.memory = if (v.on) p.panel.memory_as else .off,
-            .memory_as => p.panel.memory = ([_]Prefs.Panel.Memory{ .meter, .graph, .number })[v.pick],
+            .fill => (if (p.panel.side == .dock) &p.panel.bar else &p.panel.low).* = E.pick(prefs.Fill, v.pick),
+            .memory => p.panel.memory_when = E.pick(@TypeOf(p.panel.memory_when), v.pick),
+            .memory_as => p.panel.memory = E.pick(Prefs.Panel.Memory, v.pick),
             .date => p.panel.date = v.on,
             .seconds => p.panel.seconds = v.on,
             .twelve => p.panel.twelve = v.pick == 0,
@@ -927,6 +929,7 @@ pub const Settings = struct {
             .snap => p.snap = v.on,
             .spaces_on => p.spaces.on = v.on,
             .spaces => p.spaces.count = @intCast(v.pick + 1),
+            .spaces_as => p.spaces.show = E.pick(@TypeOf(p.spaces.show), v.pick),
             .launcher => p.launcher = E.pick(@TypeOf(p.launcher), v.pick),
             .web, .files, .pics, .film, .write, .term => {
                 const use = std.meta.stringToEnum(files.Use, @tagName(id.what)).?;
@@ -986,16 +989,10 @@ pub const Settings = struct {
             },
             .out_device, .in_device => {
                 const kind: @FieldType(@import("../sound.zig").One, "kind") = if (id.what == .out_device) .out else .in;
-                var i: usize = 0;
-                for (s.app.sound.now.slice()) |*o| if (o.kind == kind) {
-                    if (i == v.pick) {
-                        s.app.sound.choose(kind, o.key);
-                        return s.stir();
-                    }
-                    i += 1;
-                };
-                return;
+                s.app.sound.choose(kind, id.n);
+                return s.stir();
             },
+            .pin_device => return s.pinDevice(id.n),
             .out, .in => {
                 const o = s.app.sound.now.chosen(if (id.what == .out) .out else .in) orelse return;
                 if (v == .number) s.app.sound.set(o.kind, o.key, rounded(u16, v)) else s.app.sound.mute(o.kind, o.key);
@@ -1055,6 +1052,8 @@ pub const Settings = struct {
             .reset_keys => return s.open(.{ .what = .reset_keys, .title = .of("Restore default shortcuts?"), .yes = "Restore" }),
             .main => p.mouse.main = E.pick(@TypeOf(p.mouse.main), v.pick),
             .pointer => p.mouse.pointer = E.pick(@TypeOf(p.mouse.pointer), v.pick),
+            .night => p.night.on = v.on,
+            .warmth => p.night.warmth = rounded(u8, v),
             .speed => p.mouse.speed = rounded(u8, v),
             .accelerate => p.mouse.constant = !v.on,
             .double => p.mouse.double = rounded(u16, v),
@@ -1111,7 +1110,7 @@ pub const Settings = struct {
     /// The one that is seen now, the desktop's or the lock screen's.
     pub fn wallNow(s: *const Settings) []const u8 {
         const c = s.choices();
-        return if (s.forLock() and c.lock.wall.len > 0) c.lock.wall else c.wall.name;
+        return if (s.forLock() and c.lock.wall.len > 0) c.lock.wall else c.wallName();
     }
 
     /// All wallpapers: the person's own first.
@@ -1125,7 +1124,7 @@ pub const Settings = struct {
     /// The three to choose from on the first page: those used last, and then the first of ours. They stay
     /// where they are while the page is open, so nothing moves away under the mouse.
     pub fn threeNow(s: *Settings) []const usize {
-        const now = s.wallThere(s.wallNow()) orelse s.wallThere("afterglow") orelse return &.{};
+        const now = s.wallThere(s.wallNow()) orelse s.wallThere(s.choices().firstWall()) orelse return &.{};
         const good = s.three_of == s.visit and for (s.three[0..], 0..) |*n, i| {
             s.three_at[i] = s.wallThere(n.slice()) orelse break false;
         } else true;
@@ -1159,7 +1158,7 @@ pub const Settings = struct {
             list[n] = u;
             n += 1;
         };
-        if (s.forLock()) p.lock.wall = name else p.wall.name = name;
+        if (s.forLock()) p.lock.wall = name else p.setWall(name);
         p.wall.used = list[0..n];
         s.change(p);
     }
@@ -1189,6 +1188,23 @@ pub const Settings = struct {
             break;
         };
         if (which == .keep) p.tray.keep = out.items else p.notify.muted = out.items;
+        s.change(p);
+    }
+
+    /// Puts a device of the sound into the sound menu, or takes it out. The names of those that aren't there now stay.
+    fn pinDevice(s: *Settings, n: u64) void {
+        const name = for (s.app.sound.now.items()) |*o| {
+            if (o.kind != .app and pages.deviceKey(o) == n) break o.id.slice();
+        } else return;
+        if (name.len == 0) return;
+        var arena: std.heap.ArenaAllocator = .init(s.app.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var p = s.choices().*;
+        var out: std.ArrayList([]const u8) = .empty;
+        for (p.sounds.pins) |id| if (!std.mem.eql(u8, id, name)) out.append(a, id) catch return;
+        if (out.items.len == p.sounds.pins.len) out.append(a, name) catch return;
+        p.sounds.pins = out.items;
         s.change(p);
     }
 
@@ -1237,7 +1253,10 @@ pub const Settings = struct {
                 if (pick >= rates.len) return;
                 d.rate = rates[pick];
             },
-            .scale => d.scale = @intCast(100 + 25 * pick),
+            .scale => {
+                if (pick >= prefs.Prefs.Display.scales.len) return;
+                d.scale = prefs.Prefs.Display.scales[pick];
+            },
             else => return,
         }
         var p = s.choices().*;

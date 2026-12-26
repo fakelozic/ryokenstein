@@ -69,6 +69,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &more.wp_presentation.interface, 2 },
     .{ &p.zwlr_layer_shell_v1.interface, 3 },
     .{ &more.ryo_frost_manager_v1.interface, 2 },
+    .{ &more.ryo_display_v1.interface, 1 },
     .{ &more.zwp_keyboard_shortcuts_inhibit_manager_v1.interface, 1 },
     .{ &more.ext_idle_notifier_v1.interface, 2 },
     .{ &more.zwp_idle_inhibit_manager_v1.interface, 1 },
@@ -80,7 +81,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &p.ext_session_lock_manager_v1.interface, 1 },
     .{ &more.wp_security_context_manager_v1.interface, 1 },
     // Only for the panel.
-    .{ &more.ryo_desk_v1.interface, 6 },
+    .{ &more.ryo_desk_v1.interface, 7 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
     // Only while the card draws.
     .{ &more.zwp_linux_dmabuf_v1.interface, 5 },
@@ -398,6 +399,9 @@ pub const Client = struct {
         if (interface == &more.ext_foreign_toplevel_list_v1.interface) film.tellWindow(c, id);
         if (interface == &more.ryo_frost_manager_v1.interface) {
             c.conn.send(more.ryo_frost_manager_v1, id, .{ .can = .{ .on = @intFromBool(c.server.screen.card != null) } });
+        }
+        if (interface == &more.ryo_display_v1.interface) {
+            c.conn.send(more.ryo_display_v1, id, .{ .can = .{ .warm = @intFromBool(c.server.can_warm) } });
         }
         if (interface == &p.ext_background_effect_manager_v1.interface) {
             const I = p.ext_background_effect_manager_v1;
@@ -1549,6 +1553,13 @@ pub const Client = struct {
         const s = c.surfaceOf(r.object(0)) orelse return;
         if (s.window == null or s.window.?.kind != .window) return c.conn.fail(r.id, I.Error.invalid_surface, "wl_surface#{d} is no window", .{s.id});
         r.data.taken.hang(s.window.?);
+    }
+
+    /// Whoever asked what the display can do hears it once more.
+    pub fn tellDisplay(c: *Client) void {
+        for (c.conn.objects.items, 0..) |o, id| if (o.interface == &more.ryo_display_v1.interface) {
+            c.conn.send(more.ryo_display_v1, @intCast(id), .{ .can = .{ .warm = @intFromBool(c.server.can_warm) } });
+        };
     }
 
     fn onFrostManager(c: *Client, r: *Request) Allocator.Error!void {

@@ -5,24 +5,30 @@
 const std = @import("std");
 const zui = @import("zui");
 const entries = @import("entries.zig");
+const walls = @import("walls");
 const sys = zui.os.sys;
 const linux = std.os.linux;
 
-pub const Scheme = enum { orange, pink, mint };
+/// The colours of everything, and the wallpaper that comes with them.
+pub const Scheme = walls.Scheme;
 pub const Mode = enum { dark, light, auto };
 /// Where the panel is. `dock`: a thin bar at the top, and the apps in a dock at the bottom.
-pub const Side = enum { dock, bottom, top };
-pub const Ground = enum { adaptive, glass, solid };
+pub const Side = enum { dock, bottom };
+/// What the bar, the dock or the panel at the bottom stands on: nothing but the desktop, soft glass, or a ground of its own.
+pub const Fill = enum { clear, glass, solid };
+
+/// So many workspaces there can be.
+pub const most_spaces = 10;
 
 pub const Prefs = struct {
     mode: Mode = .dark,
     color: Scheme = .orange,
     /// What opens: frosted glass, or solid.
-    windows: enum { glass, solid } = .glass,
+    windows: Windows = .glass,
     /// Thousandths of a second. 0: nothing moves.
     motion: u16 = 130,
     panel: Panel = .{},
-    spaces: struct { on: bool = true, count: u8 = 6 } = .{},
+    spaces: Spaces = .{},
     launcher: enum { grid, list } = .grid,
     text: Text = .{},
     me: Me = .{},
@@ -35,6 +41,8 @@ pub const Prefs = struct {
         messages: bool = true,
         /// How loud each of them is, in hundredths of what everything is set to.
         loud: Loud = .{},
+        /// The devices to change to right in the sound menu: their names in the sound server.
+        pins: []const []const u8 = &.{},
     } = .{},
     /// Kept on the panel, in this order. The names of their .desktop files, without the ending.
     pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" },
@@ -65,11 +73,37 @@ pub const Prefs = struct {
     keys: Keys = .{},
     rest: Rest = .{},
     lock: Lock = .{},
+    night: Night = .{},
     /// The screens that were changed; others are as they like it best.
     displays: []const Display = &.{},
     /// Tried out for a moment: it counts more than the one with its name in `displays`.
     trial: ?Display = null,
     clip: Clip = .{},
+
+    pub const Windows = enum { glass, solid };
+    pub const Spaces = struct {
+        on: bool = true,
+        count: u8 = 6,
+        /// How the panel shows them.
+        show: enum { dots, numbers } = .dots,
+    };
+
+    /// The desktop's wallpaper.
+    pub fn wallName(p: *const Prefs) []const u8 {
+        return if (p.wall.name.len > 0) p.wall.name else p.firstWall();
+    }
+    /// The one that comes with the colours isn't written down, so other colours bring their own.
+    pub fn setWall(p: *Prefs, name: []const u8) void {
+        p.wall.name = if (std.mem.eql(u8, name, p.firstWall())) "" else name;
+    }
+    /// The one the colours come with. It is there also when all others are gone.
+    pub fn firstWall(p: *const Prefs) []const u8 {
+        return @tagName(walls.first(p.color));
+    }
+    /// What the lock screen shows: its own, or the desktop's.
+    pub fn lockWall(p: *const Prefs) []const u8 {
+        return if (p.lock.wall.len > 0) p.lock.wall else p.wallName();
+    }
 
     /// What the person is known by (face.zig).
     pub const Me = struct {
@@ -89,7 +123,8 @@ pub const Prefs = struct {
 
     pub const Wall = struct {
         /// One of ours (walls.zig), a solid colour ("#336698"), or of the person's own: "own:" and the file's name.
-        name: []const u8 = "afterglow",
+        /// Empty: the one that comes with the colours.
+        name: []const u8 = "",
         /// Those that were used, the last one first.
         used: []const []const u8 = &.{},
 
@@ -202,11 +237,29 @@ pub const Prefs = struct {
         height: u16 = 0,
         /// Pictures in a thousand seconds: 59940. 0: as it likes best.
         rate: u32 = 0,
-        /// In hundredths: 100, 125, 150, 175 or 200.
+        /// In hundredths: one of `scales`.
         scale: u16 = 100,
 
+        /// Below 100 more has room. 90 and 75 are whole numbers in the 120ths the desktop is measured in, as all others.
+        pub const scales = [_]u16{ 75, 90, 100, 125, 150, 175, 200 };
+
+        /// What a list of them says, and which of them this one is.
+        pub const scale_names = names: {
+            var all: [scales.len][]const u8 = undefined;
+            for (&all, scales) |*n, x| n.* = std.fmt.comptimePrint("{d}%", .{x});
+            break :names all;
+        };
+        pub fn scaleAt(d: *const Display) usize {
+            return std.mem.findScalar(u16, &scales, d.scale) orelse std.mem.findScalar(u16, &scales, 100).?;
+        }
+
+        /// The nearest one there is.
         fn sane(d: *Display) void {
-            d.scale = std.math.clamp((d.scale +| 12) / 25 * 25, 100, 200);
+            var best = scales[0];
+            for (scales) |x| if (@max(x, d.scale) - @min(x, d.scale) < @max(best, d.scale) - @min(best, d.scale)) {
+                best = x;
+            };
+            d.scale = best;
         }
     };
 
@@ -251,28 +304,37 @@ pub const Prefs = struct {
     pub const Panel = struct {
         side: Side = .dock,
         dock: Dock = .{},
-        ground: Ground = .adaptive,
+        /// What the bar at the top stands on, and the panel at the bottom. The dock has its own.
+        bar: Fill = .clear,
+        low: Fill = .glass,
         /// How large the apps are.
         icons: u8 = 24,
+        /// When memory is shown.
+        memory_when: enum { low, always, never } = .low,
+        /// And how.
         memory: Memory = .meter,
-        /// How it was before it was turned off, and will be again.
-        memory_as: Memory = .meter,
         date: bool = true,
-        seconds: bool = true,
+        seconds: bool = false,
         /// Twelve hours, with AM and PM.
         twelve: bool = false,
         /// Which of the two fonts of the desktop the clock is in.
         clock: enum { mono, text } = .mono,
 
-        pub const Memory = enum { meter, graph, number, off };
+        pub const Memory = enum { meter, graph, number };
 
         pub const Dock = struct {
+            /// Turned off, the way to all apps is at the left end of the bar.
+            on: bool = true,
+            fill: Fill = .clear,
             /// Always there; out of the way while a window lies on its place; or only when it is called.
             show: enum { always, adaptive, hidden } = .adaptive,
             /// How large its icons are.
-            size: u8 = 40,
+            size: u8 = 28,
             /// How much they grow under the mouse, in hundredths. 0: they don't.
             grow: u8 = 50,
+
+            /// The smallest and the largest size.
+            pub const sizes = [2]u8{ 16, 64 };
         };
     };
 
@@ -281,19 +343,24 @@ pub const Prefs = struct {
         return if (p.spaces.on) p.spaces.count else 1;
     }
 
+    /// The night light: a warmer picture.
+    pub const Night = struct {
+        on: bool = false,
+        warmth: u8 = 50,
+    };
+
     /// Whatever the file said, these are numbers that work.
     fn sane(p: *Prefs) void {
         p.motion = @min(p.motion, 1000);
         const loud = &p.sounds.loud;
         inline for (.{ &loud.interaction, &loud.messages, &loud.alarm }) |v| v.* = @min(v.*, 100);
         loud.alarm = @max(loud.alarm, Loud.least_alarm);
-        p.panel.dock.size = std.math.clamp(p.panel.dock.size, 28, 64);
+        p.panel.dock.size = std.math.clamp(p.panel.dock.size, Panel.Dock.sizes[0], Panel.Dock.sizes[1]);
         p.panel.dock.grow = @min(p.panel.dock.grow, 100);
+        p.night.warmth = @min(p.night.warmth, 100);
         p.panel.icons = std.math.clamp(p.panel.icons, 16, 32);
-        p.spaces.count = std.math.clamp(p.spaces.count, 1, 10);
+        p.spaces.count = std.math.clamp(p.spaces.count, 1, most_spaces);
         p.notify.stay = if (p.notify.stay < 5) 4 else if (p.notify.stay < 8) 6 else 10;
-        if (p.panel.memory != .off) p.panel.memory_as = p.panel.memory;
-        if (p.panel.memory_as == .off) p.panel.memory_as = .meter;
         p.mouse.speed = @min(p.mouse.speed, 100);
         p.mouse.scroll = @min(p.mouse.scroll, 100);
         p.mouse.double = std.math.clamp(p.mouse.double, 200, 800);
@@ -395,10 +462,7 @@ pub const Store = struct {
         const text = whole: {
             const old = s.words(a) orelse break :whole try entries.change(Prefs, a, ".{}\n", &none, &next);
             const there = try a.dupeSentinel(u8, old, 0);
-            var was = s.now;
-            // This one follows from another entry, so the file may not say it yet, and won't be able to tell later.
-            if (entries.read(Prefs, a, there)) |raw| was.panel.memory_as = raw.panel.memory_as else |_| {}
-            break :whole entries.change(Prefs, a, there, &was, &next) catch |err| {
+            break :whole entries.change(Prefs, a, there, &s.now, &next) catch |err| {
                 if (err != error.Broken) return err;
                 // Nobody can read it, but a person may still want what is in it.
                 s.aside(old);
@@ -468,7 +532,7 @@ test "what is chosen is kept, and another's change is seen once" {
     try t.expectEqual(Side.dock, a.now.panel.side);
 
     var next = a.now;
-    next.panel.side = .top;
+    next.panel.side = .bottom;
     next.pins = &.{ "one", "tw\"o" };
     a.set(next);
     try t.expectEqualStrings("tw\"o", a.now.pins[1]);
@@ -476,7 +540,7 @@ test "what is chosen is kept, and another's change is seen once" {
     try t.expect(!a.again());
     try t.expect(b.again());
     try t.expect(!b.again());
-    try t.expectEqual(Side.top, b.now.panel.side);
+    try t.expectEqual(Side.bottom, b.now.panel.side);
     try t.expectEqual(2, b.now.pins.len);
     try t.expectEqual(null, b.now.favourites);
 
@@ -500,6 +564,19 @@ test "what is chosen is kept, and another's change is seen once" {
     try zui.os.private_file.replace(file.slice(), ".{ .color = .violet, .motion = 200 }");
     try t.expect(b.again());
     try t.expect(b.now.color == (Prefs{}).color and b.now.motion == 200);
+}
+
+test "colours bring their wallpaper, until another one is chosen" {
+    var p: Prefs = .{};
+    try t.expectEqualStrings("afterglow", p.wallName());
+    p.setWall("afterglow");
+    p.color = .pond;
+    try t.expectEqualStrings("still", p.wallName());
+    p.setWall("dawn");
+    p.color = .mint;
+    try t.expectEqualStrings("dawn", p.wallName());
+    p.setWall(p.firstWall());
+    try t.expect(p.wall.name.len == 0);
 }
 
 test "what nobody chose isn't written, and what a newer version wrote stays" {
@@ -547,31 +624,28 @@ test "two programs change different things, and nothing is lost" {
     panel.set(a);
     // It hasn't heard of the other's change yet.
     var b = settings.now;
-    b.panel.seconds = false;
+    b.panel.seconds = true;
     b.keyboard.layout = "de";
     settings.set(b);
     try t.expectEqual(2, settings.now.pins.len);
     a = panel.now;
-    a.panel.side = .top;
+    a.panel.side = .bottom;
     a.displays = &.{.{ .name = "DP-1", .scale = 130 }};
     panel.set(a);
-    try t.expect(!panel.now.panel.seconds and panel.now.panel.side == .top);
+    try t.expect(panel.now.panel.seconds and panel.now.panel.side == .bottom);
     try t.expectEqualStrings("de", panel.now.keyboard.layout);
     try t.expectEqual(125, panel.now.displays[0].scale);
     _ = settings.again();
-    try t.expect(settings.now.panel.side == .top and !settings.now.panel.seconds and settings.now.pins.len == 2);
+    try t.expect(settings.now.panel.side == .bottom and settings.now.panel.seconds and settings.now.pins.len == 2);
     try t.expect(same(Prefs, settings.now, panel.now));
 
     // One that is newer than this program may say more than it knows.
     const file = try sys.Path.join(&.{ dir.slice(), "ryo", "settings.zon" });
-    try zui.os.private_file.replace(file.slice(), ".{ .color = .pink, .tomorrow = 3, .notify = .{ .stay = 7 }, .panel = .{ .memory = .graph }, .mouse = .{ .double = 9000 } }");
+    try zui.os.private_file.replace(file.slice(), ".{ .color = .pink, .tomorrow = 3, .notify = .{ .stay = 7 }, .panel = .{ .memory = .graph, .memory_when = .never }, .mouse = .{ .double = 9000 } }");
     try t.expect(panel.again());
-    try t.expect(panel.now.color == .pink and panel.now.notify.stay == 6 and panel.now.panel.memory_as == .graph and panel.now.mouse.double == 800);
-    // Turned off, it is remembered how it was.
-    a = panel.now;
-    a.panel.memory = .off;
-    panel.set(a);
-    try t.expect(panel.now.panel.memory == .off and panel.now.panel.memory_as == .graph);
+    try t.expect(panel.now.color == .pink and panel.now.notify.stay == 6 and panel.now.panel.memory == .graph and panel.now.mouse.double == 800);
+    // Not shown, it is remembered how it was.
+    try t.expect(panel.now.panel.memory_when == .never);
 }
 
 test "many write at the same time" {
@@ -622,4 +696,30 @@ test "a font is a name and nothing else, or it is ours" {
     x.sane();
     try t.expectEqualStrings("Noto Sans", x.font);
     try t.expectEqualStrings(long[1..], x.mono);
+}
+
+test "every colour brings its wallpaper, until another one is chosen" {
+    var p: Prefs = .{};
+    try t.expectEqualStrings("afterglow", p.wallName());
+    p.color = .pond;
+    try t.expectEqualStrings("still", p.wallName());
+    try t.expectEqualStrings("still", p.lockWall());
+    p.setWall("dawn");
+    p.color = .mint;
+    try t.expectEqualStrings("dawn", p.wallName());
+    try t.expectEqualStrings("afterglow", p.firstWall());
+    // Its own again: from now on it changes with the colour.
+    p.setWall("afterglow");
+    p.color = .pond;
+    try t.expectEqualStrings("still", p.wallName());
+    p.lock.wall = "#336698";
+    try t.expectEqualStrings("#336698", p.lockWall());
+}
+
+test "a scale is the nearest there is" {
+    for ([_][2]u16{ .{ 0, 75 }, .{ 80, 75 }, .{ 85, 90 }, .{ 94, 90 }, .{ 97, 100 }, .{ 130, 125 }, .{ 65535, 200 } }) |q| {
+        var d: Prefs.Display = .{ .name = "A", .scale = q[0] };
+        d.sane();
+        try t.expectEqual(q[1], d.scale);
+    }
 }

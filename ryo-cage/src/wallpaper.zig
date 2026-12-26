@@ -57,6 +57,7 @@ pub fn foldersOf(env: sys.Environ) Folders {
 /// A picture being made by a thread of its own.
 const Job = struct {
     plate: Plate,
+    bright: walls.Bright = .{},
     wish: Wish,
     folders: Folders,
     gpa: Allocator,
@@ -66,7 +67,7 @@ const Job = struct {
     bell: sys.fd_t,
 
     fn work(job: *Job) void {
-        make(job.gpa, &job.plate, &job.wish, &job.folders);
+        job.bright = make(job.gpa, &job.plate, &job.wish, &job.folders);
         job.ready.store(true, .release);
         const one: u64 = 1;
         _ = linux.write(job.bell, std.mem.asBytes(&one), 8);
@@ -81,6 +82,8 @@ pub const Wallpaper = struct {
 
     plate: ?Plate = null,
     is: ?Wish = null,
+    /// Where it is so bright that what stands right on it has to be dark. It counts while `is` isn't null.
+    bright: walls.Bright = .{},
     /// The one before, while it fades away.
     old: ?Plate = null,
     seen: Track = .{},
@@ -141,6 +144,7 @@ pub const Wallpaper = struct {
             w.old = w.plate;
             w.plate = job.plate;
             w.is = job.wish;
+            w.bright = job.bright;
             w.turn = 1 - w.turn;
             w.seen = .{ .spring = fade };
             w.seen.to(1, now) catch {};
@@ -156,7 +160,7 @@ pub const Wallpaper = struct {
         if (w.plate) |*plate| plate.deinit(w.gpa);
         w.plate = null;
         w.plate = try .init(w.gpa, total, width, height, true);
-        make(w.gpa, &w.plate.?, wish, &w.folders);
+        w.bright = make(w.gpa, &w.plate.?, wish, &w.folders);
         w.is = wish.*;
     }
 
@@ -177,15 +181,16 @@ pub const Wallpaper = struct {
     }
 };
 
-fn make(gpa: Allocator, plate: *Plate, wish: *const Wish, folders: *const Folders) void {
+fn make(gpa: Allocator, plate: *Plate, wish: *const Wish, folders: *const Folders) walls.Bright {
     const pic = &plate.picture;
     if (wish.file[0] != 0) if (folders.getPtrConst(wish.from).*) |*f| {
         const name = std.mem.sliceTo(&wish.file, 0);
-        if (photo(gpa, pic.pixels, pic.width, pic.height, f, name)) return else |err| {
+        if (photo(gpa, pic.pixels, pic.width, pic.height, f, name)) return .of(pic.pixels, pic.width, pic.height) else |err| {
             if (!@import("builtin").is_test) std.debug.print("ryo-cage: the wallpaper {s} can't be shown: {s}\n", .{ name, @errorName(err) });
         }
     };
     walls.paint(pic.pixels, pic.width, pic.height, wish.name, &wish.look);
+    return .of(pic.pixels, pic.width, pic.height);
 }
 
 /// A picture fills the screen; what doesn't fit is cut, the same on both sides.

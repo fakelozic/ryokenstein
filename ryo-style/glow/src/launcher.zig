@@ -98,6 +98,8 @@ pub const Launcher = struct {
     foot: enum { none, me, power } = .none,
     /// Who that is, and the one the keys are on in that menu.
     who: Who = .{},
+    /// The folders that are pinned in Files: they stand beside it.
+    pins: @import("pins.zig").Pins = .{},
     way: ?usize = null,
     /// All apps are shown, not the favourites.
     every: bool = false,
@@ -129,7 +131,10 @@ pub const Launcher = struct {
 
     pub fn opened(l: *Launcher, app: *App) void {
         l.field.set(app.gpa, "", 0);
-        if (app.live) l.who = .look();
+        if (app.live) {
+            l.who = .look();
+            l.pins.look(app.gpa, app.env);
+        }
         l.fold.gone(app);
         l.pick = null;
         l.every = false;
@@ -381,7 +386,7 @@ pub fn cardOf(ui: *Ui, app: *App, r: Rect) Rect {
     }
     l.fresh = false;
     const h = @min(r.h, kit.onPixel(ui, ui.follow(&l.tall).value));
-    l.card = .{ .x = r.x, .y = if (app.low() or app.docked()) r.bottom() - h else r.y, .w = r.w, .h = h };
+    l.card = .{ .x = r.x, .y = if (app.appsLow()) r.bottom() - h else r.y, .w = r.w, .h = h };
     return l.card;
 }
 
@@ -701,6 +706,7 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     if (l.foot == .power) kit.plate(ui, .{ .x = r.right() - 8 - 28, .y = r.y + 8, .w = 28, .h = 28 }, p.on);
     if (kit.small(ui, app, "power", .power, r.right() - 8 - 28, mid, if (l.foot == .power) p.ink else null)) l.turnFoot(app, .power);
     if (kit.gear(ui, app, r.right() - 8 - 28 - 2 - 28, mid, "look")) return;
+    pinned(ui, app, me.right() + 10, r.right() - 8 - 28 - 2 - 28 - 10, mid);
     if (l.foot == .none) return;
 
     const rows = l.rowsOf(app);
@@ -744,6 +750,29 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
     if (all.hit) {
         l.foot = .none;
         app.stir();
+    }
+}
+
+/// The pinned folders, as many as have room between `x` and `end`.
+fn pinned(ui: *Ui, app: *App, x: f32, end: f32, mid: f32) void {
+    const p = &app.pal;
+    const l = &app.launcher;
+    const words = style(.text, 13.5);
+    var from = x;
+    for (l.pins.all[0..l.pins.count], 0..) |*q, i| {
+        const w = @min(150, @ceil(kit.wide(ui, words, q.name.slice())));
+        const r: Rect = .{ .x = from, .y = mid - 14, .w = 7 + 16 + 6 + w + 9, .h = 28 };
+        if (r.right() > end) return;
+        from = r.right() + 2;
+        const h = kit.pressN(ui, "pin", i, r);
+        kit.elementN(ui, "pin", i);
+        if (h.over) kit.plate(ui, r, p.over);
+        kit.sign(ui, app, .folder, r.x + 7 + 8, mid, p.sub);
+        _ = put(ui, words, q.name.slice(), r.x + 7 + 16 + 6, mid, .left, w + 0.5, if (h.over) p.ink else p.txt);
+        if (h.hit) {
+            app.openFolder(&q.path);
+            return app.close();
+        }
     }
 }
 

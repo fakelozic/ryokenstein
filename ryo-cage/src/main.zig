@@ -59,6 +59,8 @@ fn run(init: std.process.Init) !void {
         return if (err == error.Help) {} else error.Told;
     };
 
+    // Every app holds some of our files open; 1024 aren't enough for many of them. What we start gets the usual number.
+    spawn.openMore();
     signals.ignorePipe();
     const signal_fd = try signals.block();
     defer sys.close(signal_fd);
@@ -601,6 +603,7 @@ test {
     _ = @import("shell.zig");
     _ = @import("panel.zig");
     _ = @import("shell_tests.zig");
+    _ = @import("warmth.zig");
     _ = @import("capture_tests.zig");
     _ = @import("rest_tests.zig");
     _ = @import("lock_tests.zig");

@@ -66,6 +66,25 @@ test "snapping can be turned off, and the keys follow a click or the mouse" {
     try testing.expectEqual(windowOf(&a), d.server.activeWindow().?);
 }
 
+test "the night light comes softly, and only where the display can have it" {
+    var d: Desk = try .init(testing.allocator, 400, 300, 120);
+    defer d.deinit();
+    var a: t.App = try .init(&d);
+    defer a.deinit();
+    _ = try a.bind(more.ryo_display_v1, 1);
+    try a.sync(&d);
+    try testing.expectEqual(false, a.can_warm);
+    d.server.canWarm(true);
+    try a.sync(&d);
+    try testing.expectEqual(true, a.can_warm);
+    const v = &d.server;
+    choose(&d, .{ .night = .{ .on = true, .warmth = 60 } });
+    try testing.expectEqual(@as(f32, 0.6), v.warm.target);
+    try testing.expect(v.warm.value(v.scene.now) < 0.1);
+    choose(&d, .{ .motion = 0 });
+    try testing.expectEqual(@as(f32, 0), v.warm.value(v.scene.now));
+}
+
 test "every app hears of another layout and of keys that repeat faster, once" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();

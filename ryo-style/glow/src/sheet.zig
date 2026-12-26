@@ -6,6 +6,7 @@ const zui = @import("zui");
 const look = @import("look.zig");
 const view_mod = @import("view.zig");
 const App = @import("app.zig").App;
+const prefs = @import("prefs.zig");
 const wire = @import("desk");
 
 const surface = zui.surface;
@@ -18,7 +19,7 @@ const Glass = struct {
     on: bool = false,
     size: [2]u32 = .{ 0, 0 },
     light: bool = false,
-    scheme: u8 = 0,
+    scheme: prefs.Scheme = .orange,
     shape: [4]i32 = @splat(0),
 };
 
@@ -44,11 +45,10 @@ pub const Sheet = struct {
     pub fn init(s: *Sheet, gpa: std.mem.Allocator, display: *surface.Display, fonts: *const zui.text.Fonts, frosts: u32, kind: Kind, what: u8, place: Place, app: *const App, covered: bool, screen: [2]f32) !void {
         s.* = .{ .kind = kind, .what = what, .layer = undefined, .ui = .init(gpa, .{ .fonts = fonts, .theme = &zui.ui.Theme.dark }), .place = place };
         errdefer s.ui.deinit();
-        const m = look.margin;
         // As wide as the screen, and just there.
         const band = kind == .bar or kind == .dock;
         const low = kind == .dock or app.low();
-        const inside = [4]i32{ m, m, @as(i32, @intCast(place.size[0])) - 2 * m, @as(i32, @intCast(place.size[1])) - 2 * m };
+        const inside = whole(place.body(place.size));
         try s.layer.init(display, .{
             // Over a film it has to be higher.
             .layer = if (band or !covered and kind != .capture) .top else .overlay,
@@ -66,7 +66,7 @@ pub const Sheet = struct {
             .anchor = if (band) .{ .left = true, .right = true, .top = !low, .bottom = low } else hangs(place),
             .margin = if (band) .{} else margin(place, screen),
             .exclusive_zone = switch (kind) {
-                .bar => @intCast(place.size[1]),
+                .bar => @intFromFloat(app.high()),
                 .dock => app.dock.zone(app),
                 else => -1,
             },
@@ -93,6 +93,18 @@ pub const Sheet = struct {
         return s.layer.surface.id;
     }
 
+    /// The mouse, in the sizes of what is drawn.
+    pub fn meant(s: *const Sheet, f: *zui.input.Frame) void {
+        const place = &s.place;
+        if (place.k == Place.usual) return;
+        f.x = place.into(f.x);
+        f.y = place.into(f.y);
+        for (f.buttons_buf[0..f.button_count]) |*b| {
+            b.x = place.into(b.x);
+            b.y = place.into(b.y);
+        }
+    }
+
     fn hangs(place: Place) surface.layer.Anchor {
         return .{ .left = true, .top = place.edge != .bottom, .bottom = place.edge == .bottom };
     }
@@ -108,8 +120,7 @@ pub const Sheet = struct {
         try s.layer.setMargin(margin(place, screen));
         if (!std.meta.eql(place.size, s.place.size)) {
             try s.layer.setSize(place.size);
-            const m = look.margin;
-            if (s.kind != .held and s.kind != .quick and s.seen == null and view_mod.deckOf(s.kind) == null) try s.layer.surface.setInputRegion(&.{.{ m, m, @as(i32, @intCast(place.size[0])) - 2 * m, @as(i32, @intCast(place.size[1])) - 2 * m }});
+            if (s.kind != .held and s.kind != .quick and s.seen == null and view_mod.deckOf(s.kind) == null) try s.layer.surface.setInputRegion(&.{whole(place.body(place.size))});
         }
         s.place = place;
         try s.layer.apply();
@@ -136,7 +147,7 @@ pub const Sheet = struct {
     /// The part of it that is really there. It counts with the next picture.
     fn shown(s: *Sheet, app: *const App) !void {
         const parts = view_mod.seen(app, s.kind) orelse return;
-        const now = whole(parts[0]);
+        const now = whole(s.place.part(parts[0]));
         if (s.seen != null and std.meta.eql(s.seen.?, now)) return;
         s.seen = now;
         try s.layer.surface.setInputRegion(&.{now});
@@ -149,17 +160,15 @@ pub const Sheet = struct {
         const size = s.layer.size();
         const want: Glass = .{
             .on = switch (s.kind) {
-                .bar => app.barGlass() or app.bar.solid.value(sys.monoNs()) < 1,
-                .dock => app.barGlass() or app.dock.solid.value(sys.monoNs()) < 1,
+                // On its way to solid it is still there.
+                .bar => app.soft and app.fill(.bar) != .clear and (app.fill(.bar) == .glass or app.bar.solid.value(sys.monoNs()) < 1),
+                .dock => app.soft and app.fill(.dock) != .clear and (app.fill(.dock) == .glass or app.dock.solid.value(sys.monoNs()) < 1),
                 else => app.glass(),
             },
             .size = size,
             .light = app.pal.light,
-            .scheme = @backingInt(app.choices().color),
-            .shape = if (view_mod.seen(app, s.kind)) |parts| whole(parts[1]) else shape: {
-                const m: i32 = if (s.kind == .bar) 0 else look.margin;
-                break :shape .{ m, m, @as(i32, @intCast(size[0])) - 2 * m, @as(i32, @intCast(size[1])) - 2 * m };
-            },
+            .scheme = app.choices().color,
+            .shape = if (view_mod.seen(app, s.kind)) |parts| whole(s.place.part(parts[1])) else if (s.kind == .bar) .{ 0, 0, @intCast(size[0]), @intCast(size[1]) } else whole(s.place.body(size)),
         };
         if (std.meta.eql(want, s.glass)) return;
         s.glass = want;
@@ -168,8 +177,8 @@ pub const Sheet = struct {
         const film = if (s.kind == .bar or s.kind == .dock) look.barFilm(app.pal.light) else app.pal.film;
         try F.set_shape(conn, s.frost, q[0], q[1], q[2], q[3], .fromFloat(switch (s.kind) {
             .bar => 0,
-            .dock => @import("dock.zig").round,
-            else => look.round,
+            .dock => look.dock.round,
+            else => view_mod.dense(look.round, s.place.k),
         }), .fromFloat(look.exponent));
         try F.set_glass(conn, s.frost, .fromFloat(film.blur), .fromFloat(film.saturation), .fromFloat(film.brightness), 0);
         try F.set_bounds(conn, s.frost, .fromFloat(film.least), .fromFloat(film.most));
@@ -188,7 +197,7 @@ pub const Sheet = struct {
             for (0..s.ui.buildLimit()) |_| {
                 s.version = app.version;
                 s.moved = app.dock.version;
-                s.ui.beginFrame(.{ .size = size, .scale = scale, .now = now });
+                s.ui.beginFrame(.{ .size = s.place.inside(size), .scale = s.place.scaled(scale), .now = now });
                 view_mod.view(&s.ui, app, s.kind);
                 const out = try s.ui.endFrame();
                 f.damageChange(&out.change, .{});

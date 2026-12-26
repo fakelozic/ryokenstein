@@ -21,6 +21,7 @@ const Image = @import("cursor.zig").Image;
 const paint = @import("paint.zig");
 const Card = @import("card.zig").Card;
 const sync = @import("sync.zig");
+const warmth = @import("warmth.zig");
 
 pub const Wish = struct {
     /// A plug's name such as "HDMI-A-1", or null for the first with a monitor.
@@ -120,6 +121,14 @@ pub const Monitor = struct {
     range: ?struct { prop: u32, full: u64 },
     crtc_mode: u32,
     crtc_active: u32,
+    /// The table colours go through last, if the card has one, and how many steps it takes.
+    colors: ?struct { prop: u32, steps: u32 } = null,
+    /// How warm the picture is, 0 to 1, and its table. 0: none.
+    warm: f32 = 0,
+    table: u32 = 0,
+    /// The card took one, so a refusal has another reason.
+    table_taken: bool = false,
+    table_new: bool = false,
     picture: Plane,
     layer: ?Plane,
     /// What the picture layer can show, of the kind we use. Null: the driver doesn't say.
@@ -218,6 +227,10 @@ pub const Monitor = struct {
         const crtc_props: drm.Properties = try .read(arena, fd, m.crtc, drm.object.crtc);
         m.crtc_mode = (crtc_props.find(fd, "MODE_ID") orelse return error.NoAtomic).id;
         m.crtc_active = (crtc_props.find(fd, "ACTIVE") orelse return error.NoAtomic).id;
+        // KWin found that larger tables than this go wrong on Intel's.
+        if (crtc_props.find(fd, "GAMMA_LUT")) |lut| if (crtc_props.find(fd, "GAMMA_LUT_SIZE")) |size| if (size.value >= 16 and size.value <= most_steps) {
+            m.colors = .{ .prop = lut.id, .steps = @intCast(size.value) };
+        };
 
         var picture: ?Plane = null;
         for (all.planes) |p| {
@@ -260,6 +273,23 @@ pub const Monitor = struct {
     fn dropBlob(m: *Monitor, id: u32) void {
         var it = id;
         if (it != 0) drm.call(m.fd, drm.request.destroy_blob, &it) catch {};
+    }
+
+    const most_steps = 4096;
+
+    /// How warm the next picture is, 0 to 1. Without a table nothing happens (`colors`).
+    pub fn setWarm(m: *Monitor, warm: f32) void {
+        const c = m.colors orelse return;
+        if (warm == m.warm) return;
+        var steps: [most_steps]warmth.Step = undefined;
+        warmth.table(warm, steps[0..c.steps]);
+        // Nothing to do is no table at all.
+        const blob = if (warm == 0) 0 else m.makeBlob(std.mem.sliceAsBytes(steps[0..c.steps])) catch return;
+        // The card keeps what it uses.
+        m.dropBlob(m.table);
+        m.table = blob;
+        m.warm = warm;
+        m.table_new = true;
     }
 
     /// What it would show for a wish; its own best if it can't do that.
@@ -354,6 +384,7 @@ pub const Monitor = struct {
         if (m.modifiers) |list| m.gpa.free(list);
         m.gpa.free(m.modes);
         m.dropBlob(m.mode_blob);
+        m.dropBlob(m.table);
         m.* = undefined;
     }
 
@@ -496,6 +527,15 @@ pub const Monitor = struct {
             m.commit(fb, fence) catch |err| {
                 if (err != error.Refused) return err;
                 m.refusals += 1;
+                if (m.table != 0 and !m.table_taken) {
+                    // It has a table and won't take one. Then there is no night light.
+                    m.dropBlob(m.table);
+                    m.table = 0;
+                    m.warm = 0;
+                    m.table_new = false;
+                    m.colors = null;
+                    continue;
+                }
                 if (fence != null) {
                     // Older drivers have the property and fail. Then we wait ourselves.
                     m.picture.fence = 0;
@@ -515,6 +555,8 @@ pub const Monitor = struct {
             };
             if (m.from == .sheets) m.from.sheets.last = sheet;
             m.arrow_shown = m.arrow;
+            if (m.table != 0) m.table_taken = true;
+            m.table_new = false;
             m.ready = true;
             return;
         }
@@ -555,7 +597,7 @@ pub const Monitor = struct {
 
     fn commit(m: *Monitor, fb: u32, fence: ?sys.fd_t) drm.Error!void {
         var c: drm.Commit = .{};
-        if (!m.ready) try m.setUp(&c);
+        if (!m.ready) try m.setUp(&c) else if (m.table_new) c.set(m.crtc, m.colors.?.prop, m.table);
         m.picture.show(&c, m.crtc, fb, 0, 0, m.mode.hdisplay, m.mode.vdisplay);
         if (!m.ready) m.picture.setUp(&c);
         if (fence) |fd| c.set(m.picture.id, m.picture.fence, @intCast(fd));
@@ -607,7 +649,8 @@ pub const Monitor = struct {
         c.set(m.crtc, m.crtc_active, 1);
         // The last desktop's night colours and changing refresh rate stay behind too.
         const own: drm.Properties = try .read(arena_state.allocator(), m.fd, m.crtc, drm.object.crtc);
-        own.reset(m.fd, c, m.crtc, &.{ "DEGAMMA_LUT", "CTM", "GAMMA_LUT", "VRR_ENABLED" });
+        own.reset(m.fd, c, m.crtc, &.{ "DEGAMMA_LUT", "CTM", "VRR_ENABLED" });
+        if (m.table != 0) c.set(m.crtc, m.colors.?.prop, m.table) else own.reset(m.fd, c, m.crtc, &.{"GAMMA_LUT"});
     }
 
     /// When a picture of ours was shown, in nanoseconds of the monotonic clock. Null: no news.

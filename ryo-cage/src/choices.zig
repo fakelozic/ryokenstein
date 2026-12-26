@@ -14,7 +14,7 @@ const Folder = @import("wallpaper.zig").Folder;
 
 pub const Choices = struct {
     mode: ?enum { dark, light, auto } = null,
-    color: Scheme = .orange,
+    color: walls.Scheme = .orange,
     /// Thousandths of a second that things need to open. 0: nothing moves.
     motion: ?u16 = null,
     /// How windows open: slowly growing, at once but softly, or without any motion.
@@ -32,12 +32,11 @@ pub const Choices = struct {
     keys: Keys = .{},
     rest: Rest = .{},
     lock: Lock = .{},
+    night: Night = .{},
     displays: []const Display = &.{},
     /// Tried out for a moment: it counts more than the one with its name in `displays`.
     trial: ?Display = null,
     text: Text = .{},
-
-    pub const Scheme = enum { orange, pink, mint };
 
     pub const Text = struct {
         font: []const u8 = "Inter",
@@ -53,11 +52,23 @@ pub const Choices = struct {
         }
     };
 
+    /// The night light: a warmer picture.
+    pub const Night = struct {
+        on: bool = false,
+        /// 0 to 100.
+        warmth: u8 = 50,
+
+        /// How warm the picture is, 0 to 1.
+        pub fn warm(n: *const Night) f32 {
+            return if (n.on) @as(f32, @floatFromInt(@min(100, n.warmth))) / 100 else 0;
+        }
+    };
+
     pub const Wall = struct {
         /// One we paint, or a file: "ryo:" and its name for a photo that comes with RyOS, "own:" for
         /// one of the person's own.
-        /// "#336698": that colour.
-        name: []const u8 = "afterglow",
+        /// "#336698": that colour. Empty: the one that comes with the colours.
+        name: []const u8 = "",
     };
 
     pub const Mouse = struct {
@@ -157,7 +168,7 @@ pub const Choices = struct {
             if (std.mem.eql(u8, d.name, name)) found = d;
         };
         if (found) |*d| {
-            d.scale = std.math.clamp(d.scale, 100, 200);
+            d.scale = std.math.clamp(d.scale, 75, 200);
         }
         return found;
     }
@@ -191,13 +202,26 @@ pub const Choices = struct {
         if (c.focus) |f| s.keys.follow_mouse = f == .hover;
         switch (c.color) {
             .orange => {},
+            .pond => s.pond(),
             .pink => {
-                s.night.hot = 0xff55a3;
+                s.night.paper = 0x262338;
+                s.night.bar = 0x36313d;
+                s.night.bar_idle = 0x312b37;
+                s.night.ink = 0xebe9ed;
+                s.night.ink_idle = 0x949099;
+                s.night.panel = 0x37313e;
+                s.night.hot = 0xff7ab8;
                 s.day.hot = 0xdb146d;
             },
             .mint => {
-                s.night.hot = 0x4fe0a4;
-                s.night.cool = 0x4fe0a4;
+                s.night.paper = 0x1a2522;
+                s.night.bar = 0x303332;
+                s.night.bar_idle = 0x2b2e2d;
+                s.night.ink = 0xeaedec;
+                s.night.ink_idle = 0x8e9593;
+                s.night.panel = 0x313433;
+                s.night.hot = 0x5fe4ad;
+                s.night.cool = 0x74d6c3;
                 s.day.hot = 0x007a55;
                 s.day.cool = 0x0c776c;
             },
@@ -207,15 +231,15 @@ pub const Choices = struct {
 
     /// The wallpaper, in this look.
     pub fn wallpaper(c: *const Choices, light_look: bool) Wish {
-        var w: Wish = .{ .name = walls.Name.of(c.wall.name) orelse .afterglow, .look = .{
+        const first = walls.first(c.color);
+        const name = if (c.wall.name.len > 0) c.wall.name else @tagName(first);
+        var w: Wish = .{ .name = walls.Name.of(name) orelse first, .look = .{
             .light = light_look,
-            .scheme = switch (c.color) {
-                inline else => |s| @field(@FieldType(walls.Look, "scheme"), @tagName(s)),
-            },
-            .plain = walls.solid(c.wall.name) orelse 0,
+            .scheme = c.color,
+            .plain = walls.solid(name) orelse 0,
         } };
         for ([_]struct { []const u8, Folder }{ .{ "own:", .own }, .{ "ryo:", .ours } }) |m| {
-            if (std.mem.startsWith(u8, c.wall.name, m[0])) w.fileNamed(m[1], c.wall.name[m[0].len..]);
+            if (std.mem.startsWith(u8, name, m[0])) w.fileNamed(m[1], name[m[0].len..]);
         }
         return w;
     }
@@ -305,7 +329,7 @@ test "a wish goes over the design, and what nobody wished for stays the design's
     try t.expectEqual(@as(u16, 160), day.motion.open);
     try t.expectEqual(@as(u16, 150), day.motion.move);
     try t.expect(!day.keys.follow_mouse and day.motion.on and day.motion.appear);
-    try t.expectEqual(@as(u24, 0x4fe0a4), c.over(&plain, 0).colors().hot);
+    try t.expectEqual(@as(u24, 0x5fe4ad), c.over(&plain, 0).colors().hot);
     try t.expect(!(Choices{ .motion = 0 }).over(&plain, 0).motion.on);
     try t.expect(!(Choices{ .open = .instant }).over(&plain, 0).motion.appear);
 }
@@ -318,6 +342,25 @@ test "a design that opens at once doesn't make every window glide for two second
         style.motion.move = q[1];
         try t.expectEqual(q[2], c.over(&style, 12).motion.move);
     }
+}
+
+test "colours bring their wallpaper, until another one is chosen" {
+    const plain: Style = .{};
+    var c: Choices = .{ .mode = .light, .color = .pond };
+    var w = c.wallpaper(true);
+    try t.expect(w.name == .still and w.look.scheme == .pond);
+    try t.expectEqual(@as(u24, 0x2a679f), c.over(&plain, 12).colors().hot);
+    try t.expect(c.over(&plain, 12).shadow.size < plain.shadow.size);
+    // Somebody's own design keeps the shadow it says.
+    try t.expectEqual(@as(f32, 50), c.over(&.{ .shadow = .{ .size = 50 } }, 12).shadow.size);
+    c.color = .mint;
+    try t.expect(c.wallpaper(true).name == .afterglow);
+    c.wall.name = "#336698";
+    try t.expectEqual(@as(u24, 0x336698), c.wallpaper(true).look.plain);
+    c.wall.name = "dawn";
+    c.color = .pond;
+    w = c.wallpaper(true);
+    try t.expect(w.name == .dawn and w.look.scheme == .pond);
 }
 
 test "a wallpaper is painted, a photo of ours, or the person's own" {

@@ -148,12 +148,15 @@ const Main = struct {
         try m.clipboard.handle(msg);
     }
 
-    fn take(m: *Main, event: input.Event) !void {
+    fn take(m: *Main, given: input.Event) !void {
         const app = m.app;
+        var event = given;
         const at = runner.stamp(event, sys.monoNs());
         if (event == .key) return m.key(&event.key);
         if (event == .pointer) {
             const f = &event.pointer;
+            // What is drawn smaller is meant in the sizes of its design.
+            if (m.kindOf(f.target())) |k| if (m.sheets.get(k)) |s| s.meant(f);
             hands.point(app, m.kindOf(f.surface), f.x, f.y);
             for (f.buttons()) |b| if (b.pressed) if (m.kindOf(f.surface)) |k| {
                 if (b.code == right_button) hands.secondary(app, k, b.x, b.y);
@@ -301,10 +304,12 @@ const Main = struct {
         if (app.notes.step(app)) |at| loop.wakeAt(at);
         notify_file.step(app, m.messages.before.slice(), false);
         if (app.away or came(loop, m.slots.helpers)) m.waiting.step(app);
-        if (came(loop, m.slots.stats)) {
+        const counted = came(loop, m.slots.stats);
+        if (counted) {
             app.memory.more = m.stats.take();
-            app.stir();
+            if (app.open == .memory) app.stir();
         }
+        app.memory.card.step(app, counted);
         if (came(loop, m.slots.clipboard)) m.clipboard.step(now);
         try m.admin.step(app, loop, &m.slots.admin);
         m.agent.step(app, loop, &m.slots.agent);
@@ -313,13 +318,13 @@ const Main = struct {
         if (m.late_fonts.count > 0) _ = m.late_fonts.reap();
         while (m.seat.repeat(now)) |event| try m.take(event);
         try m.pasting(loop, now);
-        if (now >= m.tick) m.ticked(now);
+        // Sooner, if something was opened that moves with the seconds.
+        if (now >= m.tick or now + beat(app) < m.tick) m.ticked(now);
         loop.wakeAt(m.tick);
         app.reap();
         if (app.running.next(now)) |at| loop.wakeAt(at);
 
-        m.stats.want(app.open == .memory);
-        app.sound.listen(app.open == .sound);
+        m.stats.want(app.open == .memory or app.memory.card.asks(app));
         const before = app.version;
         _ = try m.arrange();
         for (std.enums.values(Kind)) |k| if (m.sheets.get(k)) |s| try s.step(app, &m.display.conn, &m.renderer, loop, now);
@@ -407,34 +412,49 @@ const Main = struct {
         if (outside.dress(m.app.env, as)) |pid| m.app.started(pid, "gsettings");
     }
 
-    /// A second went by, or a minute if nobody could see the seconds.
+    /// How often the time and the memory are looked at. What is always shown moves with every second. Whether it runs
+    /// low is asked less often.
+    fn beat(app: *const App) u64 {
+        const c = &app.choices().panel;
+        const watch = c.memory_when;
+        if (c.seconds or watch == .always or app.memory.low and watch == .low or app.open == .memory or app.open == .internet) return second;
+        return if (watch == .low) 10 * second else 60 * second;
+    }
+
+    /// A second went by, or longer if nobody could see the seconds.
     fn ticked(m: *Main, now: u64) void {
         const app = m.app;
         const wall = sys.wallNs();
         const c = app.choices().panel;
-        const step: u64 = if (c.seconds or c.memory != .off or app.open == .memory or app.open == .internet) second else 60 * second;
+        const watch = c.memory_when;
+        const step = beat(app);
         const w: u64 = @intCast(@max(0, wall));
         m.tick = now + step - w % step;
         app.now = clock.local(@intCast(w / second));
         app.wall = @intCast(w / second);
-        if (app.now.minute != m.minute) {
+        const other = app.now.minute != m.minute;
+        if (other) {
             m.minute = app.now.minute;
             clock.settle();
             app.now = clock.local(@intCast(w / second));
             if (app.choices().mode == .auto) app.dress();
         }
-        if (c.memory != .off or app.open == .memory) {
+        const was = app.memory.low;
+        if (watch != .never or app.open == .memory) {
             var buf: [4096]u8 = undefined;
             if (sys.open("/proc/meminfo", .{ .ACCMODE = .RDONLY, .CLOEXEC = true }, 0)) |fd| {
                 defer sys.close(fd);
                 app.memory.second(buf[0 .. sys.read(fd, &buf) catch 0]);
+                // The picture of the last minute begins when somebody looks.
+                if (step != second) app.memory.began = false;
             } else |_| {}
         }
         if (!app.internet.testing()) {
             app.internet.net.count(now);
             app.internet.ping.ask(now);
         }
-        app.stir();
+        // Whether it runs low is asked in between, and mostly there is nothing new to see.
+        if (step != 10 * second or other or app.memory.low != was) app.stir();
     }
 
     // ── the surfaces ─────────────────────────────────────────────────────────────────────────
@@ -576,7 +596,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .cache = &cache,
     };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 6)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 7)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -649,6 +669,7 @@ test {
     _ = @import("desk.zig");
     _ = @import("clock.zig");
     _ = @import("memory.zig");
+    _ = @import("pins.zig");
     _ = @import("stats.zig");
     _ = @import("sound.zig");
     _ = @import("chimes.zig");

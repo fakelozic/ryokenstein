@@ -5,6 +5,7 @@ const std = @import("std");
 const zui = @import("zui");
 const line = @import("desk").ryo_desk_v1;
 const shot = @import("shot.zig");
+const walls = @import("walls");
 const wl = zui.wl;
 
 pub const Window = struct {
@@ -70,6 +71,8 @@ pub const Desk = struct {
     /// What the window program was told of the dock, and what it says of it.
     dock: Dock = .{},
     dock_is: ?struct { covered: bool, near: bool } = null,
+    /// Null: it never said. An older window program doesn't.
+    bright: ?walls.Bright = null,
     /// What was asked for last, for the tests.
     asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
 
@@ -96,6 +99,7 @@ pub const Desk = struct {
             .key => |e| return .{ .key = .{ .press = @fromBackingInt(e.press), .down = e.down != 0 } },
             .elsewhere => return .elsewhere,
             .dock => |e| d.dock_is = .{ .covered = e.covered != 0, .near = e.near != 0 },
+            .wall => |e| d.bright = @bitCast(@as(u6, @truncate(e.bright))),
             .emptied => return .emptied,
             .woke => return .woke,
             .capture => |e| return .{ .capture = .{ .way = std.enums.fromInt(shot.Way, e.way) orelse .none, .ready = e.ready != 0, .busy = e.busy != 0, .pointer = e.pointer != 0 } },

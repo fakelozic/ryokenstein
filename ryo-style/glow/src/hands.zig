@@ -77,7 +77,7 @@ pub fn middle(app: *App, kind: Kind, x: f32, y: f32) void {
 pub fn wheel(app: *App, kind: Kind, x: f32, steps: i32, far: f32) void {
     const by = if (steps != 0) @as(f32, @floatFromInt(steps)) / 120 * notch else far;
     switch (kind) {
-        .bar => if (@abs(x - app.bar.sound) < 17) {
+        .bar => if (@abs(x - app.bar.sound) < app.barSize().step / 2) {
             // Two for a notch, and one for each 8 of a finger's way. What is left counts the next time.
             app.bar.turned += -(if (steps != 0) @as(f32, @floatFromInt(steps)) / 60 else far / 8);
             const whole = @trunc(app.bar.turned);

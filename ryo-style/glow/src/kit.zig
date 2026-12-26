@@ -147,7 +147,11 @@ pub fn dim(ui: *Ui, from: usize, to: usize, much: f32) void {
 
 /// A sign, its middle at `x`, `y`. The coloured part is `blue`.
 pub fn signWith(ui: *Ui, app: *App, name: Sign, x: f32, y: f32, ink: Color, blue: Color) void {
-    const px: u32 = @intFromFloat(@round(signs.sizeOf(name) * ui.info.scale.factor()));
+    signBy(ui, app, name, x, y, 1, ink, blue);
+}
+/// `by`: so much larger than it is elsewhere.
+pub fn signBy(ui: *Ui, app: *App, name: Sign, x: f32, y: f32, by: f32, ink: Color, blue: Color) void {
+    const px: u32 = @intFromFloat(@round(signs.sizeOf(name) * by * ui.info.scale.factor()));
     const image = app.signs.get(name, px, ink, blue) catch |e| return ui.fail(e);
     const side = @as(f32, @floatFromInt(image.width)) / ui.info.scale.factor();
     ui.list.image(.{ .rect = .{ .x = onPixel(ui, x - side / 2), .y = onPixel(ui, y - side / 2), .w = side, .h = side }, .image = image }) catch |e| ui.fail(e);
@@ -163,7 +167,7 @@ pub const Speaker = struct {
     seen: [4]Track = @splat(.{}),
 };
 /// `s`: null for one that changes at once. `off`: its ink while nothing is heard.
-pub fn speaker(ui: *Ui, app: *App, s: ?*Speaker, of: u64, waves: u2, x: f32, y: f32, ink: Color, off: Color) void {
+pub fn speaker(ui: *Ui, app: *App, s: ?*Speaker, of: u64, waves: u2, x: f32, y: f32, size: f32, ink: Color, off: Color) void {
     const now = if (s) |q| q.of == of +% 1 else false;
     if (s) |q| q.of = of +% 1;
     var shares: [4]f32 = undefined;
@@ -175,13 +179,14 @@ pub fn speaker(ui: *Ui, app: *App, s: ?*Speaker, of: u64, waves: u2, x: f32, y: 
         } else a.* = target;
     }
     const gone = shares[0];
-    signAt(ui, app, .speaker, x, y, usual, ink.fade(1 - gone), app.pal.cool);
-    signAt(ui, app, .speaker, x, y, usual, off.fade(gone), app.pal.cool);
-    signAt(ui, app, .silent, x, y, usual, off.fade(gone), app.pal.cool);
+    signAt(ui, app, .speaker, x, y, size, ink.fade(1 - gone), app.pal.cool);
+    signAt(ui, app, .speaker, x, y, size, off.fade(gone), app.pal.cool);
+    signAt(ui, app, .silent, x, y, size, off.fade(gone), app.pal.cool);
     // Those it is too quiet for stay faint, so it is as large at any volume.
-    for ([_]Sign{ .wave_near, .wave_middle, .wave_far }, shares[1..]) |n, a| signAt(ui, app, n, x, y, usual, ink.fade((0.28 + 0.72 * a) * (1 - gone)), app.pal.cool);
+    for ([_]Sign{ .wave_near, .wave_middle, .wave_far }, shares[1..]) |n, a| signAt(ui, app, n, x, y, size, ink.fade((0.28 + 0.72 * a) * (1 - gone)), app.pal.cool);
 }
-const usual = 20;
+/// How large most signs are.
+pub const usual = 20;
 pub fn sign(ui: *Ui, app: *App, name: Sign, x: f32, y: f32, ink: Color) void {
     signWith(ui, app, name, x, y, ink, app.pal.cool);
 }
@@ -257,6 +262,18 @@ pub fn row(ui: *Ui, app: *App, name: []const u8, n: u64, r: Rect) Press {
     return p;
 }
 
+/// The name of what the mouse is on. Dark by day too: it can lie over anything.
+pub fn tip(ui: *Ui, words: []const u8, x: f32, mid: f32, room: f32, seen_: f32) void {
+    const w = @min(room, @ceil(wide(ui, tip_style, words)) + 14);
+    const r: Rect = .{ .x = onPixel(ui, x), .y = onPixel(ui, mid - tip_high / 2), .w = w, .h = tip_high };
+    element(ui, "name");
+    plate(ui, r, tip_ground.fade(seen_));
+    _ = put(ui, tip_style, words, r.x + 7, r.y + tip_high / 2, .left, w - 14, Color.white.fade(seen_));
+}
+pub const tip_style = style(.text, 12.5);
+pub const tip_high = 20;
+const tip_ground: Color = .hex(0x1b2433);
+
 /// The line in front of what is chosen.
 pub fn chosen(ui: *Ui, app: *App, r: Rect) void {
     box(ui, .{ .x = r.x + 4, .y = r.y + r.h / 2 - 7, .w = 2, .h = 14 }, .{ .radius = 1, .fill = app.pal.hot });
@@ -304,13 +321,32 @@ pub fn shown(ui: *Ui, what: draw.canvas.Image, x: f32, y: f32, size: f32, radius
 }
 
 pub fn toggle(ui: *Ui, app: *App, name: []const u8, x: f32, mid: f32, track: *Track, on: bool) bool {
-    const r: Rect = .{ .x = x, .y = mid - 10.5, .w = 36, .h = 21 };
+    return toggleOf(ui, app, name, x, mid, .{}, track, on);
+}
+/// How large a switch or a row of choices is.
+pub const Switch = struct {
+    wide: f32 = 36,
+    high: f32 = 21,
+    knob: f32 = 15,
+
+    pub const small: Switch = .{ .wide = 31, .high = 18, .knob = 14 };
+};
+pub const Choices = struct {
+    words: f32 = 13.5,
+    pad: f32 = 9,
+    high: f32 = 26,
+
+    pub const small: Choices = .{ .words = 12.5, .pad = 7, .high = 23 };
+};
+pub fn toggleOf(ui: *Ui, app: *App, name: []const u8, x: f32, mid: f32, size: Switch, track: *Track, on: bool) bool {
+    const round = size.high / 2;
+    const r: Rect = .{ .x = x, .y = mid - round, .w = size.wide, .h = size.high };
     const p = press(ui, name, seen(app, r));
     const t = app.slide(ui, track, if (on) 1 else 0);
     element(ui, name);
     const is = app.pal.switched(t);
-    box(ui, r, .{ .radius = 10.5, .exponent = draw.circle_exponent, .fill = is[0] });
-    circle(ui, x + 10.5 + 15 * t, mid, 7.5, is[1]);
+    box(ui, r, .{ .radius = round, .exponent = draw.circle_exponent, .fill = is[0] });
+    circle(ui, x + round + (size.wide - size.high) * t, mid, size.knob / 2, is[1]);
     return p.hit;
 }
 
@@ -384,7 +420,7 @@ pub fn rail(ui: *Ui, p: *const look.Pal, r: Rail) Rect {
     }.of;
     for ([_]struct { f32, f32, Color }{
         .{ left, @min(full, up.x - 4), if (r.quiet) p.dim else p.cool },
-        .{ full, up.x - 4, if (r.quiet) p.dim else p.hot },
+        .{ full, up.x - 4, if (r.quiet) p.dim else p.warn },
         .{ up.right() + 4, right, p.track },
     }) |q| if (q[1] > q[0]) {
         clip(ui, .{ .x = q[0], .y = line.y, .w = q[1] - q[0], .h = line.h });
@@ -406,20 +442,20 @@ pub const Slide = struct {
     ready: bool = false,
 };
 
-pub fn segmentedWidth(ui: *Ui, names: []const []const u8, pad: f32) f32 {
+pub fn segmentedWidth(ui: *Ui, names: []const []const u8, how: Choices) f32 {
     var w: f32 = 4 + 2 * @as(f32, @floatFromInt(names.len - 1));
-    for (names) |n| w += wide(ui, style(.medium, 13.5), n) + 2 * pad;
+    for (names) |n| w += wide(ui, style(.medium, how.words), n) + 2 * how.pad;
     return w;
 }
 
-pub fn segmented(ui: *Ui, app: *App, name: []const u8, right: f32, mid: f32, names: []const []const u8, pad: f32, now: usize, s: *Slide) ?usize {
-    const face = style(.medium, 13.5);
-    const all = segmentedWidth(ui, names, pad);
-    const r: Rect = .{ .x = right - all, .y = mid - 15, .w = all, .h = 30 };
+pub fn segmented(ui: *Ui, app: *App, name: []const u8, right: f32, mid: f32, names: []const []const u8, how: Choices, now: usize, s: *Slide) ?usize {
+    const face = style(.medium, how.words);
+    const all = segmentedWidth(ui, names, how);
+    const r: Rect = .{ .x = right - all, .y = mid - how.high / 2 - 2, .w = all, .h = how.high + 4 };
     var place: [8][2]f32 = undefined;
     var x = r.x + 2;
     for (names, 0..) |n, i| {
-        place[i] = .{ x, wide(ui, face, n) + 2 * pad };
+        place[i] = .{ x, wide(ui, face, n) + 2 * how.pad };
         x += place[i][1] + 2;
     }
     const first = place[0][0] + place[0][1] / 2;
@@ -460,7 +496,7 @@ pub fn segmented(ui: *Ui, app: *App, name: []const u8, right: f32, mid: f32, nam
     }
     element(ui, name);
     box(ui, r, .{ .radius = look.inner + 2, .exponent = look.exponent, .fill = app.pal.flat });
-    plate(ui, .{ .x = app.slide(ui, &s.x, to[0]), .y = r.y + 2, .w = app.slide(ui, &s.w, to[1]), .h = 26 }, app.pal.on);
+    plate(ui, .{ .x = app.slide(ui, &s.x, to[0]), .y = r.y + 2, .w = app.slide(ui, &s.w, to[1]), .h = how.high }, app.pal.on);
     for (names, 0..) |n, i| _ = put(ui, face, n, place[i][0] + place[i][1] / 2, mid, .middle, null, if (i == near) app.pal.ink else app.pal.sub);
     return if (new != null and new.? != now) new else null;
 }

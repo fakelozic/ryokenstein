@@ -59,7 +59,7 @@ pub fn view(ui: *Ui, app: *App) void {
         .window => 1,
         .screen => 2,
     };
-    if (kit.segmented(ui, app, "way", x + q.ways, mid, &names, gap, now, &s.slide)) |i| app.desk.capture(([_]Way{ .area, .window, .screen })[i]);
+    if (kit.segmented(ui, app, "way", x + q.ways, mid, &names, .{ .pad = gap }, now, &s.slide)) |i| app.desk.capture(([_]Way{ .area, .window, .screen })[i]);
     x += q.ways + gap;
     line(ui, app, x, mid);
     x += gap;

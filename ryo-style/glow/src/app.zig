@@ -9,8 +9,10 @@ const prefs = @import("prefs.zig");
 const signs = @import("signs.zig");
 const clock = @import("clock.zig");
 const apps_mod = @import("apps");
-const Desk = @import("desk.zig").Desk;
-const Window = @import("desk.zig").Window;
+const walls = @import("walls");
+const desk_mod = @import("desk.zig");
+const Desk = desk_mod.Desk;
+const Window = desk_mod.Window;
 const Icons = @import("pictures").icons.Icons;
 const Secret = @import("admin.zig").Secret;
 const Memory = @import("memory.zig").Memory;
@@ -244,6 +246,8 @@ pub const App = struct {
     icons: ?*Icons = null,
     signs: signs.Kept,
     pal: look.Pal,
+    /// For what stands right on the desktop's picture: where that is dark, and where it is bright.
+    bare_pals: [2]look.Pal,
     /// Whether the window program can soften what lies behind something.
     soft: bool = false,
     /// Whether things happen for real. In tests they are only noted down.
@@ -285,6 +289,8 @@ pub const App = struct {
     clip: Clip,
     shots: Shots,
     shares: Shares = .{},
+    /// How far apps are with what they load.
+    loads: @import("loads.zig").Loads = .{},
     /// Pictures that apps name in a message, or for their icon beside the clock.
     pictures: Pictures,
     faces: @import("face.zig").Faces = .{},
@@ -314,6 +320,7 @@ pub const App = struct {
             .apps = try .init(gpa, env),
             .signs = .{ .gpa = gpa },
             .pal = undefined,
+            .bare_pals = undefined,
             .notes = .{ .gpa = gpa },
             .tray = .{ .gpa = gpa },
             .clip = undefined,
@@ -365,11 +372,40 @@ pub const App = struct {
     }
     /// How high the panel is.
     pub fn high(s: *const App) f32 {
-        return if (s.docked()) look.thin else look.high;
+        return s.barSize().high;
+    }
+    pub fn barSize(s: *const App) *const look.Bar {
+        return if (s.docked()) &look.bar_top else &look.bar_low;
+    }
+    /// The apps stand in a dock at the bottom. Without one, the way to all of them is at the left end of the bar.
+    pub fn docks(s: *const App) bool {
+        return s.docked() and s.choices().panel.dock.on;
+    }
+    /// What the panel or the dock stands on. Where nothing can be softened, glass is solid.
+    pub fn fill(s: *const App, of: enum { bar, dock }) prefs.Fill {
+        const c = &s.choices().panel;
+        const f = switch (of) {
+            .bar => if (s.docked()) c.bar else c.low,
+            .dock => c.dock.fill,
+        };
+        return if (f == .glass and !s.soft) .solid else f;
+    }
+    /// The colours for what stands right on the desktop at this part of its edges.
+    pub fn bare(s: *const App, edge: std.meta.FieldEnum(walls.Bright)) *const look.Pal {
+        const bright = if (s.desk.bright) |b| switch (edge) {
+            inline else => |e| @field(b, @tagName(e)),
+        } else s.pal.light and !std.mem.eql(u8, s.choices().wallName(), "still");
+        return &s.bare_pals[@intFromBool(bright)];
     }
     /// How much of the screen's lower edge is taken, by the panel or the dock.
     pub fn foot(s: *const App) f32 {
-        return if (s.docked()) s.dock.shape.top() else if (s.low()) look.high else 0;
+        return if (s.docks()) s.dock.shape.top() else if (s.low()) s.high() else 0;
+    }
+
+    /// All apps open from the bottom: from the dock, or from the panel there. Without a dock the ring is at the top left,
+    /// and they open right below it.
+    pub fn appsLow(s: *const App) bool {
+        return s.low() or s.docks();
     }
 
     /// Messages come up at the bottom of the screen, not at its top.
@@ -391,21 +427,13 @@ pub const App = struct {
             .light => true,
             .auto => s.now.hour >= 7 and s.now.hour < 19,
         }, c.color);
+        for (&s.bare_pals, [_]bool{ false, true }) |*p, bright| p.* = .bare(s.pal.light, c.color, bright);
         kit.setLarger(c.text.factor());
         s.stir();
     }
 
     pub fn glass(s: *const App) bool {
         return s.soft and s.choices().windows == .glass;
-    }
-
-    /// Whether wallpaper and windows shine through the panel.
-    pub fn barGlass(s: *const App) bool {
-        return s.soft and switch (s.choices().panel.ground) {
-            .glass => true,
-            .solid => false,
-            .adaptive => !s.desk.full(),
-        };
     }
 
     /// Where `track` is on its way to `target`, the design's way.
@@ -522,6 +550,11 @@ pub const App = struct {
     /// A file, in the app that is for its kind.
     pub fn openFile(s: *App, path: *const sys.Path) void {
         s.runFor(&.{ "xdg-open", path.z() }, std.fs.path.basename(path.slice()), .file);
+        s.note("open", path.slice());
+    }
+    /// A folder, in Files.
+    pub fn openFolder(s: *App, path: *const sys.Path) void {
+        s.runFor(&.{ "buzz", path.z() }, std.fs.path.basename(path.slice()), .file);
         s.note("open", path.slice());
     }
     /// The folder a file is in, and the file marked there.
@@ -648,7 +681,7 @@ pub const App = struct {
 
     /// How large what is open is, and where on the screen.
     pub fn popRect(s: *App) Rect {
-        const size = switch (s.open) {
+        const size: [2]f32 = switch (s.open) {
             .launcher => @import("launcher.zig").sizeOf(s),
             .memory => @import("memory.zig").sizeOf(s),
             .calendar => @import("calendar.zig").sizeOf(s),
@@ -660,11 +693,11 @@ pub const App = struct {
             .clipboard => @import("clip_view.zig").sizeOf(s),
             .none => .{ 0, 0 },
         };
-        // All apps open in the middle of the screen, wherever the ring is.
-        const middle = if (s.open == .launcher) s.screen[0] / 2 else s.at;
+        // All apps open in the middle of the screen, wherever the ring is among the others. Alone it is in the corner.
+        const middle = if (s.open == .launcher and s.appsLow()) s.screen[0] / 2 else s.at;
         return .{
             .x = @max(look.gap, @min(s.screen[0] - size[0] - look.gap, @round(middle - size[0] / 2))),
-            .y = if (s.low() or s.docked() and s.open == .launcher) s.screen[1] - s.foot() - look.gap - size[1] else s.high() + look.gap,
+            .y = if (if (s.open == .launcher) s.appsLow() else s.low()) s.screen[1] - s.foot() - look.gap - size[1] else s.high() + look.gap,
             .w = size[0],
             .h = size[1],
         };

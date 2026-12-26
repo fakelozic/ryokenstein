@@ -398,7 +398,7 @@ pub const Pulse = struct {
         };
         const shows: Name = .of(words);
         p.next.add(.{ .kind = kind, .index = d.index, .key = d.index, .name = .of(name), .volume = d.volume });
-        p.state.add(.{ .kind = kind, .key = d.index, .name = shows, .volume = words_mod.percent(d.volume.loudest()), .muted = d.mute != 0, .chosen = std.mem.eql(u8, name, p.usual[@intFromBool(kind == .in)].slice()) });
+        p.state.add(.{ .kind = kind, .key = d.index, .name = shows, .id = .of(name), .volume = words_mod.percent(d.volume.loudest()), .muted = d.mute != 0, .chosen = std.mem.eql(u8, name, p.usual[@intFromBool(kind == .in)].slice()) });
     }
     fn onStream(_: Ptr, info: ?*const Stream, end: c_int, data: ?Ptr) callconv(.c) void {
         const p = of(data);

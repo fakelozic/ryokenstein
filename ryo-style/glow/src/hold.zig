@@ -82,8 +82,8 @@ fn under(app: *const App, at: [2]f32) app_mod.Held.Next {
     if (h.from == .folder and l.fold.open()) {
         return .{ .over = .within, .leaves = !l.fold.area.contains(at[0], at[1]) };
     }
-    const bar: Rect = .{ .x = 0, .y = if (app.low()) app.screen[1] - look.high else 0, .w = app.screen[0], .h = look.high };
-    if (if (app.docked()) app.dock.under(app, at) else bar.contains(at[0], at[1])) {
+    const bar: Rect = .{ .x = 0, .y = if (app.low()) app.screen[1] - app.high() else 0, .w = app.screen[0], .h = app.high() };
+    if (if (app.docked()) app.docks() and app.dock.under(app, at) else bar.contains(at[0], at[1])) {
         // Only apps are kept there.
         if (folder) return .{ .over = .nothing };
         // With one more they begin half a place further left.

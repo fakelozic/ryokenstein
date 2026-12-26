@@ -222,7 +222,8 @@ pub fn tool(v: *View, what: pages.What, sign: kit.Sign, r: Rect, can: bool) bool
     const k = if (can) kit.press(v.ui, @tagName(what), r) else kit.Press{ .over = false, .down = false, .hit = false };
     kit.element(v.ui, @tagName(what));
     if (k.over or k.down) v.box(r, pal.button, v.p.on, null);
-    v.sign(sign, r.x + 14, r.y + 13, if (k.over) v.p.ink else v.p.sub);
+    // A window that isn't in use keeps its buttons, but quietly.
+    v.sign(sign, r.x + 14, r.y + 13, if (k.over) v.p.ink else if (v.s.active) v.p.sub else v.p.sub.fade(0.6));
     return k.hit;
 }
 
@@ -463,6 +464,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
         .brand => return brand(v, y),
         .me => return me(v, r, y),
         .sample => return sample(v, y),
+        .device => |*d| return device(v, r, d, y),
         .note => |words| {
             kit.elementN(v.ui, "note", kit.hash(words));
             return 14 + 21 * @as(f32, @floatFromInt(v.lines(faces.plain, words, v.left, y + 4, v.right - v.left, 21, v.p.sub)));
@@ -500,7 +502,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     if (jump and !r.off) v.ring(r.id, whole, look.inner);
     if (pressed.hit) v.does(.{ .go = r.kind.jump.page });
     if (lined) if (jump and !first) v.line(v.left - 10, y, whole.w) else v.line(v.left, y, v.right - v.left);
-    if (r.sub) branch(v, y, next_sub, after_help);
+    if (r.sub) branch(v, y, if (n > 0) 19 else 23, if (next_sub) high else null, after_help);
 
     if (r.off) v.dim *= 0.4;
     const x = v.left + in;
@@ -544,10 +546,15 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             if (k.hit) v.does(.{ .set = .{ .id = r.id, .v = .press } });
             if (k.over or k.down) v.box(b, look.inner, v.p.on, null);
             const ink = if (k.over) v.p.ink else v.p.sub;
-            if (q.sign == .mic) v.sign(if (muted) .mic_off else .mic, b.x + 14, mid, ink) else kit.speaker(v.ui, v.app, null, 0, kit.wavesOf(@intCast(now), muted), b.x + 14, mid, ink, ink);
+            if (q.sign == .mic) v.sign(if (muted) .mic_off else .mic, b.x + 14, mid, ink) else kit.speaker(v.ui, v.app, null, 0, kit.wavesOf(@intCast(now), muted), b.x + 14, mid, kit.usual, ink, ink);
             if (q.sign != .fixed) v.ring(quiet, b, look.inner);
             var words: [16]u8 = undefined;
             _ = v.put(faces.number, std.fmt.bufPrint(&words, "{d}%", .{now}) catch "", v.right, mid - 0.3, .right, null, v.p.txt);
+            if (q.hears) |level| {
+                const l: Rect = .{ .x = x0, .y = mid + 13, .w = sliderWidth(v), .h = 3 };
+                v.box(l, 1.5, v.p.flat, null);
+                if (level > 0.01) v.box(.{ .x = l.x, .y = l.y, .w = l.w * @min(1, level), .h = 3 }, 1.5, v.p.good, null);
+            }
             v.slider(r.id, x0, mid, sliderWidth(v), @floatFromInt(q.least), @floatFromInt(@max(q.most, 1)), 1, @floatFromInt(@min(now, q.most)), muted, false, if (q.most > 100) 100 / @as(f32, @floatFromInt(q.most)) else null);
         },
         .button => |q| if (v.button(r.id, v.right - v.buttonWidth(q.words, false), mid, 32, q.words, null, q.ready and !r.off)) v.does(.{ .set = .{ .id = r.id, .v = .press } }),
@@ -566,25 +573,57 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             if (v.button(r.id, v.right - w, mid, 32, q.words, null, true)) v.does(.{ .set = .{ .id = r.id, .v = .press } });
         },
         .head => {},
-        .walls, .minis, .monitors, .brand, .me, .sample, .note => unreachable,
+        .walls, .minis, .monitors, .brand, .me, .sample, .device, .note => unreachable,
     }
+    return high;
+}
+/// A click on it chooses it. Its button puts it into the sound menu.
+fn device(v: *View, r: *const Row, d: *const @FieldType(pages.Kind, "device"), y: f32) f32 {
+    const high = 36;
+    const words = if (d.pinned) "Pinned" else "Pin";
+    // As wide with either word, so nothing moves when it changes.
+    const w = v.buttonWidth("Pinned", true);
+    const mid = y + high / 2;
+    const all: Rect = .{ .x = v.left - 10, .y = y + 1, .w = v.right - v.left + 10 - w - 8, .h = high - 2 };
+    if (v.s.found) |*f| if (f.id.eql(r.id)) {
+        v.found = all;
+        flash(v, f.at, all);
+    };
+    const k = v.press(r.id, all);
+    if (k.over or k.down) v.box(all, look.inner, v.p.over, null);
+    if (d.chosen) kit.box(v.ui, .{ .x = all.x, .y = mid - 8, .w = 3, .h = 16 }, .{ .radius = 1.5, .fill = v.p.hot });
+    _ = v.put(faces.label, r.label, v.left, mid - 0.3, .left, all.w - 90, v.t.key);
+    if (d.chosen) _ = v.put(faces.number, "In use", all.right() - 12, mid - 0.3, .right, null, v.p.sub);
+    v.ring(r.id, all, look.inner);
+    if (k.hit and !d.chosen) v.does(.{ .set = .{ .id = r.id, .v = .press } });
+
+    const pin: Id = .{ .what = .pin_device, .n = r.id.n *% 2 +% @intFromBool(r.id.what == .in_device) };
+    const b: Rect = .{ .x = v.right - w, .y = mid - 15, .w = w, .h = 30 };
+    const q = v.press(pin, b);
+    v.box(b, pal.button, if (d.pinned or q.over or q.down) v.p.on else v.p.flat, v.t.rule);
+    const ink = if (d.pinned or q.over) v.p.ink else v.p.sub;
+    v.sign(.pin, b.x + 20, mid, ink);
+    _ = v.put(faces.choice, words, b.x + 35, mid - 0.4, .left, null, ink);
+    v.ring(pin, b, pal.button);
+    if (q.hit) v.does(.{ .set = .{ .id = pin, .v = .press } });
     return high;
 }
 fn rowKey(r: *const Row) u64 {
     return kit.hash(r.label) ^ @as(u64, @backingInt(r.id.what)) << 40 ^ r.id.n;
 }
 
-/// The line that joins a row to the switch above it.
-fn branch(v: *View, y: f32, more: bool, after_help: bool) void {
+/// The line that joins a row to the switch above it: it turns to the row's name, `name` below `y`, and
+/// goes on for all of the row's height, `on`, when another such row follows.
+fn branch(v: *View, y: f32, name: f32, on: ?f32, after_help: bool) void {
     const top: f32 = if (after_help) y - 4 else y - 12;
     const x = v.left + 5;
     const thin = kit.thin(v.ui);
-    const end = y + 23;
+    const end = y + name;
     // The turn: a corner of a box, the rest of which is cut off.
     kit.clip(v.ui, .{ .x = x, .y = top, .w = 12, .h = end - top });
     kit.box(v.ui, .{ .x = x, .y = top - 20, .w = 40, .h = end - top + 20 }, .{ .radius = 4, .exponent = draw.circle_exponent, .border = .{ .width = thin, .color = v.p.track } });
     kit.unclip(v.ui);
-    if (more) kit.box(v.ui, .{ .x = x, .y = y, .w = thin, .h = 46 }, .{ .fill = v.p.track });
+    if (on) |high| kit.box(v.ui, .{ .x = x, .y = y, .w = thin, .h = high }, .{ .fill = v.p.track });
 }
 
 /// What was found shines for a moment.
@@ -760,20 +799,23 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
 /// Two windows, by day, by night, or one of each.
 fn modePicture(v: *View, c: Rect, which: usize) void {
     var g: draw.Gradient = .{ .rect = c, .radius = pal.card, .exponent = look.exponent, .angle = if (which == 2) 105 else 160, .stop_count = if (which == 2) 4 else 2 };
+    const pond = v.s.choices().color == .pond;
+    const day: [2]u24 = if (pond) @splat(0x3c7ab3) else .{ 0xfbfaff, 0xbcd0ff };
+    const night: [2]u24 = if (pond) @splat(0x203c59) else .{ 0x1e2143, 0x3a3f96 };
     if (which == 2) {
         // The two halves meet along a slanted line. It is as wide as a dot and a half, so it has no steps.
         const a = std.math.degreesToRadians(105.0);
         const long = @abs(c.w * @sin(a)) + @abs(c.h * @cos(a));
         const soft = 0.75 / v.ui.info.scale.factor() / long;
-        g.stops[0..4].* = .{ .{ .at = 0, .color = .hex(0xfbfaff) }, .{ .at = 0.5 - soft, .color = .hex(0xc8d7ff) }, .{ .at = 0.5 + soft, .color = .hex(0x0b0d18) }, .{ .at = 1, .color = .hex(0x1a1b52) } };
-    } else g.stops[0..2].* = if (which == 0) .{ .{ .at = 0.2, .color = .hex(0xfbfaff) }, .{ .at = 1, .color = .hex(0xbcd0ff) } } else .{ .{ .at = 0.3, .color = .hex(0x0b0d18) }, .{ .at = 1, .color = .hex(0x1a1b52) } };
+        g.stops[0..4].* = .{ .{ .at = 0, .color = .hex(day[0]) }, .{ .at = 0.5 - soft, .color = .hex(day[1]) }, .{ .at = 0.5 + soft, .color = .hex(night[0]) }, .{ .at = 1, .color = .hex(night[1]) } };
+    } else g.stops[0..2].* = if (which == 0) .{ .{ .at = 0.2, .color = .hex(day[0]) }, .{ .at = 1, .color = .hex(day[1]) } } else .{ .{ .at = 0.3, .color = .hex(night[0]) }, .{ .at = 1, .color = .hex(night[1]) } };
     v.ui.list.gradient(g) catch |e| v.ui.fail(e);
     // Where each window is, in hundredths, and its colour.
     const Pane = struct { [4]f32, u24 };
     const panes: [2]Pane = switch (which) {
         0 => .{ .{ .{ 16, 22, 46, 58 }, 0xffffff }, .{ .{ 40, 36, 44, 50 }, 0xeef1fb } },
-        1 => .{ .{ .{ 16, 22, 46, 58 }, 0x1d2030 }, .{ .{ 40, 36, 44, 50 }, 0x2a2e42 } },
-        else => .{ .{ .{ 9, 22, 36, 58 }, 0xffffff }, .{ .{ 55, 22, 36, 58 }, 0x2a2e42 } },
+        1 => .{ .{ .{ 16, 22, 46, 58 }, if (pond) 0x2c3b47 else 0x343850 }, .{ .{ 40, 36, 44, 50 }, if (pond) 0x384a58 else 0x454a66 } },
+        else => .{ .{ .{ 9, 22, 36, 58 }, 0xffffff }, .{ .{ 55, 22, 36, 58 }, if (pond) 0x384a58 else 0x454a66 } },
     };
     for (panes) |q| {
         const r: Rect = .{ .x = c.x + c.w * q[0][0] / 100, .y = c.y + c.h * q[0][1] / 100, .w = c.w * q[0][2] / 100, .h = c.h * q[0][3] / 100 };
@@ -782,7 +824,7 @@ fn modePicture(v: *View, c: Rect, which: usize) void {
 }
 /// A small desktop with a message in one of its corners.
 fn banner(v: *View, c: Rect, high: bool, side: prefs.Side) void {
-    painted(v, v.s.choices().wall.name, c, pal.card, 1);
+    painted(v, v.s.choices().wallName(), c, pal.card, 1);
     strip(v, c, side);
     // Beside the dock, as on the screen.
     const w = @round(@min(c.w * 0.36, if (side == .dock) c.w / 2 - 46 - 9 - 8 else c.w));
@@ -794,7 +836,7 @@ fn banner(v: *View, c: Rect, high: bool, side: prefs.Side) void {
 /// The lock screen, as small as that: its clock is where it will be.
 fn locked(v: *View, c: Rect, layout: @FieldType(prefs.Prefs.Lock, "layout")) void {
     const s = v.s;
-    const name = if (s.choices().lock.wall.len > 0) s.choices().lock.wall else s.choices().wall.name;
+    const name = if (s.choices().lock.wall.len > 0) s.choices().lock.wall else s.choices().wallName();
     const photo = sky.Kind.of(name) == .photo;
     painted(v, name, c, pal.card, 1);
     if (photo) v.box(c, pal.card, .hexAlpha(0x090b14, 0.44), null);
@@ -847,7 +889,7 @@ fn hints(v: *View, c: Rect, at: *const lock.Places, k: f32, previews: bool, ink:
     }
 }
 fn desktop(v: *View, c: Rect, aside: bool, side: prefs.Side) void {
-    painted(v, v.s.choices().wall.name, c, pal.card, 1);
+    painted(v, v.s.choices().wallName(), c, pal.card, 1);
     const p: Rect = .{ .x = c.x + c.w * @as(f32, if (aside) 0.09 else 0.27), .y = c.y + c.h * @as(f32, if (aside) 0.11 else 0.19), .w = c.w * 0.46, .h = c.h * 0.58 };
     v.ui.list.box(p, .{ .radius = look.inner, .exponent = look.exponent, .fill = v.t.content }, .{ .dy = 6, .blur = 15, .color = Color.black.withAlpha(0.267) }) catch |e| v.ui.fail(e);
     kit.clip(v.ui, .{ .x = p.x, .y = p.y, .w = p.w, .h = p.h * 0.18 });
@@ -861,24 +903,46 @@ fn desktop(v: *View, c: Rect, aside: bool, side: prefs.Side) void {
     }
     strip(v, c, side);
 }
-/// The panel with its apps; or the thin bar, and the dock. Solid enough to be seen on any wallpaper.
+
+/// The panel of a small desktop, and its dock, on what they stand on.
 fn strip(v: *View, c: Rect, side: prefs.Side) void {
     const p = v.p;
-    const fill = if (p.light) Color.white else p.bar.mix(p.ink, 0.2);
+    const k = &v.s.choices().panel;
+    const solid = if (p.light) Color.white else p.bar.mix(p.ink, 0.2);
+    const Look = struct {
+        under: Color,
+        ink: Color,
+
+        fn of(q: *const look.Pal, under: Color, how: prefs.Fill) @This() {
+            return switch (how) {
+                .clear => .{ .under = .transparent, .ink = .white },
+                .glass => .{ .under = under.withAlpha(0.62), .ink = q.txt },
+                .solid => .{ .under = under, .ink = q.txt },
+            };
+        }
+    };
+    const fill = if (side == .dock) k.bar else k.low;
+    var on: Look = .of(p, solid, fill);
+    // By day the painted wallpapers are pale at the top, and the signs there are dark.
+    if (fill == .clear and side == .dock and p.light and sky.Kind.of(v.s.choices().wallName()) != .photo) on.ink = p.txt;
     const tall: f32 = 11;
     const r: Rect = .{ .x = c.x, .y = if (side == .bottom) c.bottom() - tall else c.y, .w = c.w, .h = tall };
-    kit.clip(v.ui, r);
-    v.box(c, pal.card, fill, null);
+    // Clear: only the signs at the right have a ground.
+    const from = if (fill == .clear) c.right() - 42 else c.x;
+    kit.clip(v.ui, .{ .x = from, .y = r.y, .w = c.right() - from, .h = tall });
+    v.box(c, pal.card, if (fill == .clear) solid else on.under, null);
     kit.unclip(v.ui);
+    for ([_][2]f32{ .{ 36, 4 }, .{ 28, 4 }, .{ 20, 14 } }) |q| kit.box(v.ui, .{ .x = c.right() - q[0], .y = r.y + 4, .w = q[1], .h = 3 }, .{ .radius = 1.5, .fill = p.txt });
+    for (0..3) |i| kit.box(v.ui, .{ .x = c.x + 6 + 8 * @as(f32, @floatFromInt(i)), .y = r.y + 4, .w = 4, .h = 3 }, .{ .radius = 1, .fill = on.ink });
     if (side != .dock) {
-        for (0..7) |i| kit.box(v.ui, .{ .x = kit.onPixel(v.ui, c.x + c.w / 2 - 26) + 8 * @as(f32, @floatFromInt(i)), .y = r.y + 4, .w = 4, .h = 3 }, .{ .radius = 1, .fill = p.txt });
+        for (0..7) |i| kit.box(v.ui, .{ .x = kit.onPixel(v.ui, c.x + c.w / 2 - 26) + 8 * @as(f32, @floatFromInt(i)), .y = r.y + 4, .w = 4, .h = 3 }, .{ .radius = 1, .fill = on.ink });
         return;
     }
-    for (0..3) |i| kit.box(v.ui, .{ .x = c.x + 6 + 8 * @as(f32, @floatFromInt(i)), .y = r.y + 4, .w = 4, .h = 3 }, .{ .radius = 1, .fill = p.txt });
-    for ([_][2]f32{ .{ 36, 4 }, .{ 28, 4 }, .{ 20, 14 } }) |q| kit.box(v.ui, .{ .x = c.right() - q[0], .y = r.y + 4, .w = q[1], .h = 3 }, .{ .radius = 1.5, .fill = p.txt });
+    if (!k.dock.on) return;
+    const below: Look = .of(p, solid, k.dock.fill);
     const d: Rect = .{ .x = kit.onPixel(v.ui, c.x + c.w / 2 - 46), .y = kit.onPixel(v.ui, c.bottom() - 6 - 17), .w = 92, .h = 17 };
-    kit.box(v.ui, d, .{ .radius = 7, .exponent = look.exponent, .fill = fill });
-    for (0..7) |i| kit.box(v.ui, .{ .x = d.x + 6 + 12.17 * @as(f32, @floatFromInt(i)), .y = d.y + 5, .w = 7, .h = 7 }, .{ .radius = 1.5, .fill = p.txt });
+    if (k.dock.fill != .clear) kit.box(v.ui, d, .{ .radius = 7, .exponent = look.exponent, .fill = below.under });
+    for (0..7) |i| kit.box(v.ui, .{ .x = d.x + 6 + 12.17 * @as(f32, @floatFromInt(i)), .y = d.y + 5, .w = 7, .h = 7 }, .{ .radius = 1.5, .fill = below.ink });
 }
 
 // ── displays ─────────────────────────────────────────────────────────────────────────────────
@@ -915,7 +979,7 @@ fn monitors(v: *View, top: f32) f32 {
         if (all.len > 1) {
             if (v.press(id, r).hit) v.does(.{ .set = .{ .id = id, .v = .{ .pick = i } } });
         } else kit.elementN(v.ui, "monitor", i);
-        painted(v, s.choices().wall.name, r, 8, 1);
+        painted(v, s.choices().wallName(), r, 8, 1);
         v.box(.{ .x = r.x - 1, .y = r.y - 1, .w = r.w + 2, .h = r.h + 2 }, 9, .transparent, v.p.dim);
         var b: [24]u8 = undefined;
         const name = if (all.len > 1) std.fmt.bufPrint(&b, "Display {d}", .{i + 1}) catch "" else "Display";

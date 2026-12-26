@@ -11,11 +11,11 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 |---|---|
 | Shape | a superellipse with the exponent `3.3` (`look.exponent`), within a hundredth of the radius of Apple's own |
 | In a drawing (HTML) | `corner-shape: superellipse(1.7225)` together with `border-radius` |
-| Windows | 13 |
+| Windows | 12 |
 | Menus, messages, open folders | 11 |
 | Cards and wallpapers in Settings | 9 |
 | Buttons, fields, rows in them | 5 |
-| Dock | 19 |
+| Dock | 16 |
 
 - Never a plain circle's corner (`border-radius` alone, exponent 2): there the bend starts all at once, and it is seen.
 - The curve needs a longer way than a circle's: the radius is one and a half times that of the circle that cuts off as much.
@@ -29,6 +29,22 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 - Crisp and precise. No haze, blur or darkening around what is open; a thin line and a small, close shadow set it apart.
 - What lies on top is lighter than what is under it, by day and by night.
 - On coloured glass a surface takes a tint of the glass's colour. Plain grey or black on it looks dirty.
+
+## Colours
+
+- **Blue & orange, Blue & pink, Mint, Pond.** Each is one colour with a light and a dark side, and each has a flat wallpaper of its own
+  ("Still"). Pond is a colour like the others, not a style; only its shadows are smaller and closer.
+- By night nothing is black: grounds are a dark blue-grey, and Blue & pink is quieter then than by day.
+- Every word can be read on what it stands on. The tests in `glow/src/look.zig` name every colour that can't.
+
+## The bar, the dock and the bottom panel
+
+- The bar is 30 high, the bottom panel 36. Each of the three is **Clear, See-through or Solid**; Clear, with nothing behind it, is
+  how the bar and the dock begin.
+- On a bright wallpaper the signs on a clear bar turn dark by themselves.
+- The dock's icons begin at 28 and go from 16 to 64. No tray behind them, only a very slight shadow under each. The name of
+  the app under the mouse is over its icon, and so is the line of a download.
+- What is seldom needed isn't there until it is: the memory shows when it runs low, a card about it comes once.
 
 ## Centred for the eye
 
@@ -58,9 +74,12 @@ icon, a title and those three buttons is wasted space.
 
 - What belongs in it, where the app has it: back and forward, where one is (breadcrumbs), search, tabs, making something new.
 - Files is the example: the sidebar reaches up into it, and it holds back, forward and up, the breadcrumbs, a new file and
-  search. Its window buttons are still to come. Settings has little to put there, so it has back and forward, and that is enough.
+  search. Settings has little to put there, so it has back and forward, and that is enough.
 - Only what is used often. An app with nothing useful for it keeps it plain: a button isn't invented to fill the space.
-- It is 36 high in every app and never changes with the window. The window buttons are at its right end, always in the same place.
+- It is 36 high in every app and never changes with the window. The window buttons are at its right end, always in the same
+  place and of the same size: `zui.ui.WindowButtons`. The desktop's own title bars and Settings have the very same.
+- An app without anything for a bar has only those three buttons, on its own page.
+- In a window that isn't in use they stay, only paler (`window_buttons.quiet`).
 - Some of it always stays empty, however narrow the window is: there the window is grabbed and moved.
 
 ## Icons

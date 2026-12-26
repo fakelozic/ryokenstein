@@ -341,6 +341,7 @@ pub const Real = struct {
         real.drawCursor(server);
         m.x = @intFromFloat(server.pointer[0]);
         m.y = @intFromFloat(server.pointer[1]);
+        m.setWarm(if (server.warm.target == 0 and server.warm.sample(server.scene.now).next == .rest) 0 else std.math.clamp(server.warm.value(server.scene.now), 0, 1));
         m.present(&server.screen.painter) catch |err| switch (err) {
             error.Busy, error.OutOfMemory, error.Refused => {
                 const slept = now < real.recovers;
@@ -361,6 +362,7 @@ pub const Real = struct {
         real.drawCursor(server);
         real.waiting = false;
         real.took_over = !ready;
+        server.canWarm(m.colors != null);
         real.handed = sys.monoNs();
         return true;
     }

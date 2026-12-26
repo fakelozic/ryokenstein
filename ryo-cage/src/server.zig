@@ -27,6 +27,7 @@ const Scene = @import("scene.zig").Scene;
 const trim = @import("trim.zig");
 const layer_mod = @import("layer.zig");
 const Shell = @import("shell.zig").Shell;
+const Track = @import("zui").motion.Track;
 const Capture = @import("capture.zig").Capture;
 const Rest = @import("rest.zig").Rest;
 const Lock = @import("lock.zig").Lock;
@@ -81,6 +82,9 @@ pub const Server = struct {
     bare: bool = false,
     /// The line to the panel, if there is one.
     shell: ?Shell = null,
+    /// The night light: how warm the picture is, and whether the display can be made so at all.
+    warm: Track = .{ .spring = .{ .duration = 500 * std.time.ns_per_ms } },
+    can_warm: bool = false,
     /// The panel asked for the end of the session.
     leaving: bool = false,
     /// Where windows were before; null: every new one goes into the middle.
@@ -419,12 +423,25 @@ pub const Server = struct {
         if (taller) for (v.windows.items) |w| w.tell();
     }
 
+    /// The display can be made warmer, or not any more: who asked is told.
+    pub fn canWarm(v: *Server, can: bool) void {
+        if (v.can_warm == can) return;
+        v.can_warm = can;
+        for (v.clients.items) |c| c.tellDisplay();
+    }
+
     /// What the person chose counts from now on: over the design, at this hour of the day.
     pub fn choose(v: *Server, c: *const Choices, design: *const Style, hour: u5) void {
         const style = c.over(design, hour);
         if (!std.meta.eql(style, v.scene.style)) v.wear(&style);
         v.rest.wants = c.rest;
         v.lock.wants = c.lock;
+        const warm = c.night.warm();
+        if (warm != v.warm.target) {
+            // Softly, so it isn't a flash.
+            if (v.scene.style.motion.on) v.warm.to(warm, v.scene.now) catch {} else v.warm.jump(warm) catch {};
+            v.changed();
+        }
         const f = &v.focus;
         f.snaps = c.snap;
         f.double_after = c.mouse.double;
@@ -1074,6 +1091,7 @@ pub const Server = struct {
         if (v.focus.haul) |h| if (h.icon) |s| s.drawn();
         v.capture.drew(v) catch |err| if (v.log) |log| log(if (err == error.OutOfMemory) "no memory for a picture of the screen" else "the graphics card gave no picture of the screen");
         v.scene.drawn(v);
+        if (v.can_warm and v.warm.sample(v.scene.now).next != .rest) v.changed();
     }
 
     fn drawWith(v: *Server, card: *Card) !void {

@@ -23,7 +23,7 @@ const style = kit.style;
 const put = kit.put;
 
 /// The corner's signs lie where the panel has its own.
-const foot = look.high;
+const foot = 40;
 const field_size = [2]f32{ 340, 46 };
 const dot = 8;
 const dot_step = 15;
@@ -265,7 +265,7 @@ fn drawAsk(ui: *Ui, l: *Lock, at: *const Places) void {
     const bad = app.slideIn(ui, &l.moves.bad, if (wrong) 1 else 0, 1);
     const sharp = kit.thin(ui);
     kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop.withAlpha(0.62 * seen), .border = .{ .width = sharp, .color = p.ink.withAlpha(0.3 * seen * (1 - bad)) } });
-    if (bad > 0.004) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.hot.withAlpha(seen * bad) });
+    if (bad > 0.004) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.warn.withAlpha(seen * bad) });
     const mid = r.y + r.h / 2;
     const text = a.secret.buf[0..a.secret.len];
     const can = text.len > 0 and a.state != .trying;
@@ -329,7 +329,7 @@ fn drawLetters(ui: *Ui, l: *Lock, n: usize, in: Rect, mid: f32, seen: f32) void 
         const warm = if (t < 0.45) 1 else 1 - (t - 0.45) / 0.55;
         const radius = dot / 2 * size;
         const glow: Rect = .{ .x = c - radius, .y = mid - radius, .w = 2 * radius, .h = 2 * radius };
-        ui.list.box(glow, .{ .radius = radius, .exponent = zui.draw.circle_exponent, .fill = p.ink.mix(p.hot, warm).withAlpha(seen) }, .{ .dy = 0, .blur = 12, .color = p.hot.withAlpha(0.7 * warm * seen) }) catch |e| ui.fail(e);
+        ui.list.box(glow, .{ .radius = radius, .exponent = zui.draw.circle_exponent, .fill = p.ink.mix(p.warn, warm).withAlpha(seen) }, .{ .dy = 0, .blur = 12, .color = p.warn.withAlpha(0.7 * warm * seen) }) catch |e| ui.fail(e);
     }
 }
 
@@ -372,7 +372,7 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     x -= 34;
     if (app.sound.now.chosen(.out) != null) {
         if (button(ui, l, "sound", x, mid, false)) app.mute();
-        app.sound.draw(ui, app, x + 16, mid, p.txt.withAlpha(seen), p.txt.withAlpha(seen));
+        app.sound.draw(ui, app, x + 16, mid, kit.usual, p.txt.withAlpha(seen), p.txt.withAlpha(seen));
     }
     // Which letters the keys give, for a password that is typed blind.
     var b: [8]u8 = undefined;

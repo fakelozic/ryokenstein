@@ -15,6 +15,7 @@ const App = @import("app.zig").App;
 const bus_mod = @import("notify_bus.zig");
 const Bus = bus_mod.Bus;
 const wire = zui.dbus.wire;
+const loads = @import("loads.zig");
 const FakeBus = zui.dbus.testing.FakeBus;
 const sys = zui.os.sys;
 const second = std.time.ns_per_s;
@@ -356,12 +357,10 @@ test "an answer from the edge of the screen" {
 test "messages of one app lie on a pile that opens under the mouse" {
     // At the panel's side, or where the user wants them.
     for ([_]struct { prefs.Side, @TypeOf((prefs.Prefs{}).notify.place), bool, f32 }{
-        .{ .dock, null, false, look.gap + look.thin },
+        .{ .dock, null, false, look.gap + look.bar_top.high },
         .{ .dock, .bottom_right, true, look.gap },
-        .{ .bottom, null, true, look.gap + look.high },
+        .{ .bottom, null, true, look.gap + look.bar_low.high },
         .{ .bottom, .top_right, false, look.gap },
-        .{ .top, null, false, look.gap + look.high },
-        .{ .top, .bottom_right, true, look.gap },
     }) |q| {
         const choices: prefs.Prefs = .{ .panel = .{ .side = q[0] }, .notify = .{ .place = q[1] } };
         const low = q[2];
@@ -479,6 +478,54 @@ test "the list: groups, one open, none, one gone, all gone" {
     try p.secondary(500, 1060);
     try p.click(try p.whereN(.menu, "item", 1));
     try t.expectEqualStrings("settings panel", s.app.did.slice());
+}
+
+/// An app says how far it is with a download, as browsers do.
+fn loaded(s: *Stage, sender: []const u8, app: []const u8, part: ?f64, seen: bool) !void {
+    var w = s.fake.signal(sender, "/com/canonical/unity/launcherentry/7", loads.interface, "Update", "sa{sv}");
+    w.string(app);
+    const list = w.beginArray(8);
+    // What isn't ours is stepped over.
+    w.entry("count", "x", @as(i64, 3));
+    if (part) |v| w.entry("progress", "d", v);
+    w.entry("progress-visible", "b", seen);
+    w.endArray(list);
+    s.fake.send(&w);
+    try s.turn();
+}
+
+test "how far a download is, until it is done or its app is gone" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const a = &s.app;
+    const id = a.apps.find("tape").?.id;
+    const uri = "application://tape.desktop";
+    try loaded(s, ":1.40", uri, 0.25, true);
+    try t.expectEqual(@as(?f32, 0.25), a.loads.of(a, id));
+    // Nothing is drawn for a step nobody sees, and none leads out of the line.
+    const drawn = a.dock.version;
+    try loaded(s, ":1.40", uri, 0.2501, true);
+    try t.expectEqual(drawn, a.dock.version);
+    try loaded(s, ":1.40", uri, 7, true);
+    try t.expectEqual(@as(?f32, 1), a.loads.of(a, id));
+    try loaded(s, ":1.40", uri, std.math.nan(f64), true);
+    try t.expectEqual(@as(?f32, 0), a.loads.of(a, id));
+    try loaded(s, ":1.40", uri, null, false);
+    try t.expectEqual(null, a.loads.of(a, id));
+    // One that crashes leaves nothing behind, and the other program's stays.
+    try loaded(s, ":1.40", uri, 0.5, true);
+    try loaded(s, ":1.41", uri, 0.75, true);
+    try t.expectEqual(@as(?f32, 0.5), a.loads.of(a, id));
+    try s.leaves(":1.40");
+    try t.expectEqual(@as(?f32, 0.75), a.loads.of(a, id));
+    // Nonsense, and more than there is room for.
+    try loaded(s, ":1.41", "tape", 0.5, true);
+    var b: [60]u8 = undefined;
+    for (0..40) |i| try loaded(s, ":1.42", try std.fmt.bufPrint(&b, "application://app{d}.desktop", .{i}), 0.5, true);
+    try t.expectEqual(a.loads.all.len, a.loads.count);
+    try s.leaves(":1.42");
+    try s.leaves(":1.41");
+    try t.expectEqual(0, a.loads.count);
 }
 
 test "quiet: chosen, asked for, for one app, and under a film" {

@@ -19,11 +19,6 @@ const Track = zui.motion.Track;
 const Image = zui.draw.canvas.Image;
 const ms = std.time.ns_per_ms;
 
-/// Between its edge and the cells, and how round it is.
-const pad = 6;
-pub const round = 19;
-/// Above and below the icons.
-const air = 12;
 const cell_least = 28;
 /// So long it waits when the mouse is gone, and so long it is shown when somebody changes its size.
 const linger = 260 * ms;
@@ -34,6 +29,9 @@ const wave = 2.6;
 const slide = 1.46;
 /// Its shadow, above it.
 const shadow = 24;
+/// The name over an icon, and how high it is over it.
+const tip_high = kit.tip_high;
+const tip_gap = 5;
 
 /// What the design makes of the choices, the number of apps and the screen.
 pub const Shape = struct {
@@ -47,13 +45,14 @@ pub const Shape = struct {
 
     pub fn of(app: *const App, count: usize) Shape {
         const size: f32 = @floatFromInt(app.choices().panel.dock.size);
+        const q = look.dock;
         const wide = app.screen[0] - 32;
         const n: f32 = @floatFromInt(count + 1);
         const cell = @floor(std.math.clamp(@floor(wide / n), cell_least, size + 12) / 2) * 2;
         const icon = @min(size, cell - 8);
         const room = @min(count, @as(usize, @intFromFloat(@max(0, @floor(wide / cell) - 1))));
-        const w = @as(f32, @floatFromInt(room + 1)) * cell + 2 * pad;
-        return .{ .icon = icon, .cell = cell, .high = icon + 2 * air, .x = @round((app.screen[0] - w) / 2), .w = w, .fit = room };
+        const w = @as(f32, @floatFromInt(room + 1)) * cell + 2 * q.pad;
+        return .{ .icon = icon, .cell = cell, .high = icon + q.above + q.below, .x = @round((app.screen[0] - w) / 2), .w = w, .fit = room };
     }
 
     /// From here up nothing of it is, once it is there.
@@ -67,7 +66,7 @@ pub const Shape = struct {
     }
     /// The surface is so high: with what icons grow.
     fn surface(s: *const Shape, app: *const App) f32 {
-        return @ceil(s.top() + @max(shadow, s.icon * s.strongest(app) + 2));
+        return @ceil(s.top() + @max(shadow, s.icon * s.strongest(app) + 2 + tip_gap + tip_high));
     }
 };
 
@@ -94,6 +93,13 @@ pub const Dock = struct {
     /// Goes up when only the dock looks different.
     version: u64 = 0,
     pots: std.AutoHashMapUnmanaged(u64, Pot) = .empty,
+    /// So often it was built.
+    build: u64 = 0,
+    /// 0: the icons stand on the desktop itself. 1: on a ground.
+    tray: Track = .{},
+    /// The name over the icon under the mouse, and how much of it is seen.
+    tip: Track = .{},
+    tip_of: app_mod.Name = .{},
 
     pub fn deinit(d: *Dock, gpa: std.mem.Allocator) void {
         var it = d.pots.valueIterator();
@@ -101,18 +107,18 @@ pub const Dock = struct {
         d.pots.deinit(gpa);
     }
 
+    /// Those that weren't drawn this time go.
     fn rest(d: *Dock, gpa: std.mem.Allocator) void {
-        if (d.pots.count() < 2) return;
         var it = d.pots.iterator();
-        while (it.next()) |p| if (p.key_ptr.* != ring_key) gpa.free(p.value_ptr.pixels);
-        const ring_pot = d.pots.get(ring_key);
-        d.pots.clearRetainingCapacity();
-        if (ring_pot) |p| d.pots.putAssumeCapacity(ring_key, p);
+        while (it.next()) |p| if (p.value_ptr.used != d.build) {
+            gpa.free(p.value_ptr.pixels);
+            d.pots.removeByPtr(p.key_ptr);
+        };
     }
 
     /// One turn: whether it should be there now. Gives back when to look again.
     pub fn step(d: *Dock, app: *App) ?u64 {
-        if (!app.docked()) {
+        if (!app.docks()) {
             const none: Dock = .{};
             d.here = false;
             d.away = none.away;
@@ -127,10 +133,11 @@ pub const Dock = struct {
         const now = app.time;
         const s = &d.shape;
         s.* = .of(app, app.bar.count(app));
-        if (d.size == null or !std.meta.eql(d.size.?, .{ c.size, c.grow })) {
+        const size = app.choices().panel.dock.size;
+        if (d.size == null or !std.meta.eql(d.size.?, .{ size, c.grow })) {
             // Not when the panel starts.
             if (d.size != null) d.parade = now + parade;
-            d.size = .{ c.size, c.grow };
+            d.size = .{ size, c.grow };
         }
         app.desk.tellDock(.{
             .x = @intFromFloat(s.x - 4),
@@ -176,7 +183,7 @@ pub const Dock = struct {
 
     /// Something of it can be seen.
     pub fn seen(d: *const Dock, app: *const App) bool {
-        return app.docked() and (d.here or d.away.value(app.time) < 1);
+        return app.docks() and (d.here or d.away.value(app.time) < 1);
     }
 
     pub fn high(d: *const Dock, app: *const App) f32 {
@@ -257,7 +264,12 @@ pub const Dock = struct {
 pub fn view(ui: *Ui, app: *App) void {
     const d = &app.dock;
     const b = &app.bar;
-    const p = &app.pal;
+    const fill = app.fill(.dock);
+    const usual = app.pal;
+    if (fill == .clear) app.pal = under(app).*;
+    defer app.pal = usual;
+    const q = look.dock;
+    d.build +%= 1;
     const all: [2]f32 = .{ @floatFromInt(ui.info.size[0]), @floatFromInt(ui.info.size[1]) };
     ui.column(.{});
     defer ui.end();
@@ -275,7 +287,8 @@ pub fn view(ui: *Ui, app: *App) void {
         d.w.jump(s.w) catch {};
         d.k.jump(0) catch {};
         b.drawn = false;
-        d.solid.jump(if (app.barGlass()) 0 else 1) catch {};
+        d.solid.jump(if (fill == .solid) 1 else 0) catch {};
+        d.tray.jump(if (fill == .clear) 0 else 1) catch {};
     }
     _ = app.slideIn(ui, &d.away, if (d.here) 0 else 1, slide);
     _ = app.slideIn(ui, &d.x, s.x, 1.3);
@@ -287,10 +300,15 @@ pub fn view(ui: *Ui, app: *App) void {
     const ground = d.groundAt(all[1], k, now);
 
     kit.element(ui, "ground");
-    const solid = app.slideIn(ui, &d.solid, if (app.barGlass()) 0 else 1, 1.3);
-    ui.list.box(ground, .{ .radius = round, .exponent = look.exponent, .fill = p.bar.withAlpha(p.bar_tint + (1 - p.bar_tint) * solid) }, .{ .dy = look.near.down, .blur = look.near.blur, .color = p.shade }) catch |e| ui.fail(e);
+    const solid = app.slideIn(ui, &d.solid, if (fill == .solid) 1 else 0, 1.3);
+    const tray = app.slideIn(ui, &d.tray, if (fill == .clear) 0 else 1, 1.3);
+    const color = usual.bar.withAlpha((usual.bar_tint + (1 - usual.bar_tint) * solid) * tray);
     const line = kit.thin(ui);
-    kit.box(ui, .{ .x = ground.x - line, .y = ground.y - line, .w = ground.w + 2 * line, .h = ground.h + 2 * line }, .{ .radius = round + line, .exponent = look.exponent, .border = .{ .width = line, .color = p.hair } });
+    const round = q.round;
+    if (tray > 0) {
+        ui.list.box(ground, .{ .radius = round, .exponent = look.exponent, .fill = color }, .{ .dy = look.near.down, .blur = look.near.blur, .color = usual.shade.withAlpha(usual.shade.a * tray) }) catch |e| ui.fail(e);
+        kit.box(ui, .{ .x = ground.x - line, .y = ground.y - line, .w = ground.w + 2 * line, .h = ground.h + 2 * line }, .{ .radius = round + line, .exponent = look.exponent, .border = .{ .width = line, .color = usual.edge.withAlpha(usual.edge.a * tray) } });
+    }
 
     // What can be pressed reaches up to where icons grow, and down to the very edge.
     const y = @max(0, d.top(app) - (app.screen[1] - all[1]));
@@ -298,11 +316,11 @@ pub fn view(ui: *Ui, app: *App) void {
 
     b.cell = s.cell;
     b.fit = s.fit;
-    b.first = s.x + pad + s.cell;
+    b.first = s.x + q.pad + s.cell;
     const calm = if (most > 0) 1 - @min(1, k / most) else 1;
     ring(ui, app, ground, y, k, calm);
     apps(ui, app, ground, y, k, calm);
-    // At rest only the ring has pixels of its own.
+    named(ui, app, ground, k);
     if (k == 0) d.rest(app.gpa);
     // Ready before somebody comes near.
     if (most > 0) if (app.icons) |icons| for (b.cells.items) |*c| if (app.apps.find(c.id)) |a| {
@@ -310,6 +328,27 @@ pub fn view(ui: *Ui, app: *App) void {
     };
     b.drawn = true;
     d.drawn = true;
+}
+
+/// The colours for icons right on what is behind them: the desktop, or a window it was called over. Windows are as bright
+/// as our own are.
+fn under(app: *const App) *const look.Pal {
+    return if (app.desk.dockFree()) app.bare(.bottom) else &app.bare_pals[@intFromBool(app.pal.light)];
+}
+
+/// The name of what is under the mouse, over it.
+fn named(ui: *Ui, app: *App, ground: Rect, k: f32) void {
+    const d = &app.dock;
+    const t = app.slide(ui, &d.tip, if (d.tip_of.len > 0 and d.here and app.held == null and app.menu == null and app.open != .launcher and d.mouse != null) 1 else 0);
+    if (t == 0) return;
+    const id = d.tip_of.slice();
+    const base = app.bar.middleOf(id) orelse return;
+    const words = if (app.apps.find(id)) |a| a.name else id;
+    const w = @ceil(kit.wide(ui, kit.tip_style, words)) + 14;
+    const mid = base + if (k > 0) d.push(base, k) else 0;
+    const top = ground.y + look.dock.above - d.shape.icon * (d.scale(base, k) - 1);
+    const all: f32 = @floatFromInt(ui.info.size[0]);
+    kit.tip(ui, words, std.math.clamp(mid - w / 2, 8, @max(8, all - w - 8)), top - tip_gap - tip_high / 2, w, t);
 }
 
 /// The lower edge of the screen, on its surface.
@@ -328,8 +367,9 @@ fn ring(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
     const d = &app.dock;
     const p = &app.pal;
     const s = &d.shape;
-    const x = d.x.value(ui.info.now) + pad;
-    b.start = s.x + pad + s.cell / 2;
+    const q = look.dock;
+    const x = d.x.value(ui.info.now) + q.pad;
+    b.start = s.x + q.pad + s.cell / 2;
     const h = kit.press(ui, "start", .{ .x = x, .y = y, .w = s.cell, .h = end(ui) - y });
     if (h.hit) app.toggle(.launcher, b.start);
     kit.element(ui, "start");
@@ -342,7 +382,7 @@ fn ring(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
     }
     const mid = x + s.cell / 2;
     const size = s.icon * d.scale(mid, k);
-    grown(ui, app, ring_key, .{ .ring = if (open) p.hot else p.ink }, mid + d.push(mid, k), ground.y + air + s.icon, size, 1);
+    grown(ui, app, ring_key, .{ .ring = if (open) p.sun else p.ink }, mid + d.push(mid, k), ground.y + q.above + s.icon, size, 1);
 }
 const ring_key = 1;
 
@@ -351,6 +391,13 @@ fn apps(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
     const d = &app.dock;
     const p = &app.pal;
     const s = &d.shape;
+    const foot = ground.y + look.dock.above + s.icon;
+    var tip: ?[]const u8 = null;
+    defer if (tip) |id| {
+        d.tip_of = .of(id);
+    } else if (d.mouse == null and d.tip.value(ui.info.now) == 0) {
+        d.tip_of = .{};
+    };
     const active: []const u8 = if (app.desk.active()) |w| app.ownerOf(w) else "";
     var walk: bar_mod.Walk = .{ .x = b.first };
     while (walk.next(ui, app)) |q| {
@@ -367,29 +414,54 @@ fn apps(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
         const open = app.has(c.id);
         const now = open and std.mem.eql(u8, c.id, active);
         const lit: f32 = if (mine or now) 1 else if (over) p.over.a / p.on.a else 0;
-        const under = app.slide(ui, &c.ground, lit) * calm;
+        const lift = app.slide(ui, &c.ground, if (now and !mine) 0 else lit) * calm;
         const line = app.slide(ui, &c.line, if (mine or !open) 0 else if (now) 2 else 1);
 
         kit.elementN(ui, "app", key);
         const base = q.at + b.cell / 2;
         const mid = base + if (k > 0) d.push(base, k) else 0;
-        if (under > 0) {
+        if (over) tip = c.id;
+        if (lift > 0) {
             const w = (b.cell - 4) * q.size;
-            kit.box(ui, .{ .x = base - w / 2, .y = ground.y + 6, .w = w, .h = s.high - 12 }, .{ .radius = look.round, .exponent = look.exponent, .fill = p.on.withAlpha(p.on.a * under * q.size) });
+            kit.box(ui, .{ .x = base - w / 2, .y = ground.y + 6, .w = w, .h = s.high - 12 }, .{ .radius = look.round, .exponent = look.exponent, .fill = p.on.withAlpha(p.on.a * lift * q.size) });
         }
         const grows = if (k > 0) d.scale(base, k) else 1;
         if (!mine) {
             const known = app.apps.find(c.id);
             const picture: What = .{ .app = .{ .icon = if (known) |a| a.icon else c.id, .name = if (known) |a| a.name else c.id } };
-            grown(ui, app, key, picture, mid, ground.y + air + s.icon, s.icon * grows, q.size);
+            grown(ui, app, key, picture, mid, foot, s.icon * grows, q.size);
         }
         const unread = if (mine) 0 else app.notes.unreadOf(c.id);
+        loading(ui, app, c, if (mine or c.going) null else app.loads.of(app, c.id), mid, foot - s.icon * grows, s.icon * grows, unread > 0);
         if (unread > 0 and q.size == 1) {
             const more = s.icon * (grows - 1);
-            bar_mod.badge(ui, app, unread, mid + b.cell / 2 - 2 + more / 2, ground.y + 5 - more, 18, 12);
+            bar_mod.badge(ui, app, unread, mid + b.cell / 2 - 2 + more / 2, ground.y + 3 - more, 16, 11);
         }
-        if (line > 0) bar_mod.mark(ui, app, mid, ground.bottom() - 4, line, q.size);
+        if (line > 0) {
+            const more = std.math.clamp(line - 1, 0, 1);
+            const w = 3 + 9 * more;
+            const h = 3 - 0.5 * more;
+            const color = p.seat.mix(p.sun, more);
+            kit.box(ui, .{ .x = mid - w / 2, .y = foot + 7 - h / 2, .w = w, .h = h }, .{ .radius = h / 2, .exponent = zui.draw.circle_exponent, .fill = color.fade(@min(1, line) * q.size) });
+        }
     }
+}
+
+/// How far the app is with what it loads: a thin line over its icon, short where the number of its messages is.
+fn loading(ui: *Ui, app: *App, c: *bar_mod.Cell, part: ?f32, mid: f32, top: f32, size: f32, short: bool) void {
+    // One that begins anew doesn't go back first.
+    if (part) |p| if (c.loads.target == 0) c.part.jump(p) catch {};
+    const seen = app.slide(ui, &c.loads, if (part != null) 1 else 0);
+    // What is done is full before it goes.
+    const full = app.slide(ui, &c.part, part orelse if (c.part.target > 0.9) 1 else @as(f32, @floatCast(c.part.target)));
+    if (seen == 0) return;
+    const p = &app.pal;
+    const h: f32 = 3;
+    const w = if (short) @round(size / 2) else @round(size * 0.86);
+    const from = if (short) mid - size / 2 else mid - w / 2;
+    const y = top - h - 3;
+    kit.box(ui, .{ .x = from, .y = y, .w = w, .h = h }, .{ .radius = h / 2, .exponent = zui.draw.circle_exponent, .fill = p.track.fade(seen) });
+    kit.box(ui, .{ .x = from, .y = y, .w = @max(h, w * std.math.clamp(full, 0, 1)), .h = h }, .{ .radius = h / 2, .exponent = zui.draw.circle_exponent, .fill = p.cool.fade(seen) });
 }
 
 // ── icons of any size ────────────────────────────────────────────────────────────────────────
@@ -408,8 +480,9 @@ fn grown(ui: *Ui, app: *App, key: u64, what: What, x: f32, foot: f32, size: f32,
     var source: ?Image = null;
     switch (what) {
         .app => |a| {
-            if (size == rest or app.icons == null) return kit.icon(ui, app, a.icon, a.name, x, foot - size / 2, size, opacity);
-            for ([_]u32{ large(ui, &d.shape), @intFromFloat(@round(rest * per)) }) |px| switch (app.icons.?.get(a.icon, px)) {
+            if (app.icons == null) return kit.icon(ui, app, a.icon, a.name, x, foot - size / 2, size, opacity);
+            const own: u32 = @intFromFloat(@round(rest * per));
+            for ([_]u32{ if (size == rest) own else large(ui, &d.shape), own }) |px| switch (app.icons.?.get(a.icon, px)) {
                 .image => |image| {
                     source = image;
                     break;
@@ -423,16 +496,19 @@ fn grown(ui: *Ui, app: *App, key: u64, what: What, x: f32, foot: f32, size: f32,
     }
     // Its place in pixels. The foot is on a whole one.
     const base = @round(foot * per);
-    const wide = size * per;
-    const from = x * per - wide / 2;
-    const left = @floor(from);
+    const wide = if (size == rest) @round(size * per) else size * per;
+    const from = if (size == rest) @round(x * per - wide / 2) else x * per - wide / 2;
+    // Each has a small shadow of its own.
+    const cast: Cast = .{ .down = @intFromFloat(@max(1, @round(per))), .soft = @intFromFloat(@max(1, @round(per))) };
+    const left = @floor(from) - @as(f32, @floatFromInt(cast.soft));
     const top = @floor(base - wide);
-    const w: u32 = @intFromFloat(@ceil(from + wide) - left);
-    const h: u32 = @intFromFloat(base - top);
+    const w: u32 = @as(u32, @intFromFloat(@ceil(from + wide) - left)) + cast.soft;
+    const h: u32 = @as(u32, @intFromFloat(base - top)) + cast.down + cast.soft;
     if (w == 0 or h == 0 or w > 1024) return;
     const slot = d.pots.getOrPut(app.gpa, key) catch return;
     if (!slot.found_existing) slot.value_ptr.* = .{ .pixels = &.{} };
     const pot = slot.value_ptr;
+    pot.used = d.build;
     const need = @as(usize, w) * h;
     if (pot.pixels.len < need) {
         const more = app.gpa.alloc(u32, need + need / 2) catch return;
@@ -442,6 +518,7 @@ fn grown(ui: *Ui, app: *App, key: u64, what: What, x: f32, foot: f32, size: f32,
     }
     const place: Spot = .{ .x = from - left, .y = base - wide - top, .size = wide, .w = w, .h = h };
     var sum: std.hash.Wyhash = .init(key);
+    sum.update(std.mem.asBytes(&[_]u32{ cast.down, cast.soft }));
     sum.update(std.mem.asBytes(&[_]f32{ place.x, place.y, wide }));
     switch (what) {
         .app => sum.update(std.mem.asBytes(&[_]u64{ source.?.id, @intFromPtr(source.?.pixels.ptr), source.?.width })),
@@ -453,8 +530,9 @@ fn grown(ui: *Ui, app: *App, key: u64, what: What, x: f32, foot: f32, size: f32,
         const out = pot.pixels[0..need];
         switch (what) {
             .app => fit(source.?, place, out),
-            .ring => |c| circle(place, c.pixel(), out),
+            .ring => |c| circle(place, look.dock.ring, look.dock.line, c.pixel(), out),
         }
+        cast.under(out, w, h);
     }
     ui.list.image(.{
         .rect = .{ .x = left / per, .y = top / per, .w = @as(f32, @floatFromInt(w)) / per, .h = @as(f32, @floatFromInt(h)) / per },
@@ -513,11 +591,51 @@ fn mean(row: []const u32, from: f32, to: f32, step: f32) V {
     return sum / @as(V, @splat(step));
 }
 
-/// The ring: as wide as 72 of an icon's 100, its line 11.5.
-fn circle(at: Spot, color: u32, out: []u32) void {
+/// The shadow of an icon that stands on the desktop itself, in pixels.
+const Cast = struct {
+    down: u32 = 0,
+    soft: u32 = 0,
+
+    /// Draws it under what is in `out`: a box of light taken away, added up first along the rows and then down the columns.
+    fn under(c: Cast, out: []u32, w: u32, h: u32) void {
+        const side = 2 * c.soft + 1;
+        const all: f32 = @floatFromInt(side * side * 255);
+        // What is above and beside each pixel, still as the icon alone has it.
+        var rows: [16][1024]u16 = undefined;
+        if (w > 1024 or side > rows.len) return;
+        const reach: usize = c.down + c.soft;
+        var y: usize = h;
+        // From the last row up, so each still sees the icon above it.
+        for (0..h) |_| {
+            y -= 1;
+            for (rows[0..side], 0..) |*row, j| {
+                const from = @as(i64, @intCast(y)) - @as(i64, @intCast(reach)) + @as(i64, @intCast(j));
+                if (from < 0 or from >= h) {
+                    @memset(row[0..w], 0);
+                } else for (row[0..w], 0..) |*o, x| {
+                    o.* = 0;
+                    const line = out[@as(usize, @intCast(from)) * w ..][0..w];
+                    for (x -| c.soft..@min(w, x + c.soft + 1)) |i| o.* += @intCast(line[i] >> 24);
+                }
+            }
+            for (out[y * w ..][0..w], 0..) |*o, x| {
+                const own = unpack(o.*);
+                if (own[3] == 255) continue;
+                var sum: u32 = 0;
+                for (rows[0..side]) |*row| sum += row[x];
+                const seen = @as(f32, @floatFromInt(sum)) / all * strong * (255 - own[3]);
+                o.* = pack(own + V{ 26.0 / 255.0 * seen, 14.0 / 255.0 * seen, 4.0 / 255.0 * seen, seen });
+            }
+        }
+    }
+    const strong = 0.3;
+};
+
+/// The ring: so wide of an icon, and its line.
+fn circle(at: Spot, wide: f32, thick: f32, color: u32, out: []u32) void {
     const mid = at.size / 2;
-    const line = at.size * 0.115;
-    const radius = at.size * 0.36 - line / 2;
+    const line = at.size * thick;
+    const radius = at.size * wide / 2 - line / 2;
     const c = unpack(color);
     for (0..at.h) |y| for (0..at.w) |x| {
         const far = std.math.hypot(@as(f32, @floatFromInt(x)) + 0.5 - at.x - mid, @as(f32, @floatFromInt(y)) + 0.5 - at.y - mid);
@@ -532,7 +650,7 @@ test "the shape: as chosen, or as the screen lets it" {
     q.store.now = .{};
     q.screen = .{ 1920, 1080 };
     var s: Shape = .of(&q, 9);
-    try t.expectEqual(Shape{ .icon = 40, .cell = 52, .high = 64, .x = 694, .w = 532, .fit = 9 }, s);
+    try t.expectEqual(Shape{ .icon = 28, .cell = 40, .high = 49, .x = 755, .w = 410, .fit = 9 }, s);
     try t.expectEqual(0.5, s.strongest(&q));
     q.store.now.panel.dock.size = 64;
     q.store.now.panel.dock.grow = 100;

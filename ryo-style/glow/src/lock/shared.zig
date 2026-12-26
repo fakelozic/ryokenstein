@@ -33,7 +33,7 @@ fn told(p: *const Prefs) Prefs {
         .me = .{ .hue = p.me.hue, .photo = p.me.shown() },
         .panel = .{ .twelve = p.panel.twelve },
         // The lock screen's own, if it has one.
-        .wall = .{ .name = if (p.lock.wall.len > 0) p.lock.wall else p.wall.name },
+        .wall = .{ .name = p.lockWall() },
         .mouse = p.mouse,
         .touchpad = p.touchpad,
         .keyboard = p.keyboard,
@@ -198,10 +198,10 @@ pub fn lookOf(a: Allocator, base: []const u8, uid: u32) Prefs {
     if (p.me.photo.len > 0) p.me.photo = photoOf(a, base, uid, "face", p.me.photo) catch "";
     if (!std.mem.startsWith(u8, p.wall.name, own)) {
         // Only the panel gives it this name.
-        if (std.mem.startsWith(u8, p.wall.name, prefix)) p.wall.name = "afterglow";
+        if (std.mem.startsWith(u8, p.wall.name, prefix)) p.wall.name = "";
         return p;
     }
-    p.wall.name = photoOf(a, base, uid, "wall", p.wall.name) catch "afterglow";
+    p.wall.name = photoOf(a, base, uid, "wall", p.wall.name) catch "";
     return p;
 }
 fn theirs(a: Allocator, base: []const u8, uid: u32) !Prefs {
@@ -270,7 +270,7 @@ test "the login screen looks as the person chose, and takes nothing else" {
     try private_file.replace(file.slice(), ".{ .pins = .{\"x\"}, .color = .pink, .wall = .{ .name = \"shared:/etc/passwd\" } }");
     const other = lookOf(a, base, uid);
     try t.expect(other.color == .pink and other.pins.len == (Prefs{}).pins.len);
-    try t.expectEqualStrings("afterglow", other.wall.name);
+    try t.expectEqualStrings("afterglow", other.wallName());
     try sys.unlink(file.z());
     _ = try sys.check(linux.symlink("/etc/passwd", file.z()));
     try t.expect(lookOf(a, base, uid).color == .orange);
@@ -325,7 +325,7 @@ test "the login screen looks as the person chose, and takes nothing else" {
     try t.expectError(error.Another, photoOf(a, base, uid, "wall", "own:other.png"));
     const whole = try private_file.readAlloc(a, wall.z(), 1000, null);
     try private_file.replace(wall.slice(), whole[0 .. whole.len - 1]);
-    try t.expectEqualStrings("afterglow", lookOf(a, base, uid).wall.name);
+    try t.expectEqualStrings("afterglow", lookOf(a, base, uid).wallName());
     try t.expect(!Pictures.into(t.allocator, env, with.wall.name, &.{}, &out, 8, 4));
     // One of ours again: their photo isn't kept there.
     teller.tell(t.allocator, env, base, &secret, .{ 8, 4 });

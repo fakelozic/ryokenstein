@@ -101,7 +101,7 @@ pub const Wall = struct {
 /// Where the painted ones are among ours.
 fn place(n: walls.Name) u8 {
     return switch (n) {
-        .afterglow => 1,
+        .afterglow, .still => 1,
         .fold => 6,
         .glow => 7,
         .dawn => 13,
@@ -852,9 +852,9 @@ test "the photos that come with RyOS lie among the painted ones" {
     }
     const all = s.all();
     try t_.expectEqual(std.enums.values(walls.Name).len - 1 + walls.solids.len + 2, all.len);
-    for ([_][]const u8{ "Afterglow", "Blue hour", "A-B", "Fold" }, all[0..4]) |name, *w| try t_.expectEqualStrings(name, titleOf(w.slice()));
-    try t_.expect(all[1].kind == .landscape and all[2].kind == .illustration and all[all.len - 1].kind == .solid);
-    try t_.expectEqual(0xff090807, s.get(all[1].slice(), &.{}, 20, 10).?.pixels[5]);
+    for ([_][]const u8{ "Afterglow", "Still", "Blue hour", "A-B", "Fold" }, all[0..5]) |name, *w| try t_.expectEqualStrings(name, titleOf(w.slice()));
+    try t_.expect(all[2].kind == .landscape and all[3].kind == .illustration and all[all.len - 1].kind == .solid);
+    try t_.expectEqual(0xff090807, s.get(all[2].slice(), &.{}, 20, 10).?.pixels[5]);
     try t_.expectEqual(null, s.get("ryo:../../x.png", &.{}, 20, 10));
 }
 

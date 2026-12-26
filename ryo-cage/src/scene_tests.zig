@@ -88,9 +88,9 @@ test "the buttons of a title bar do what they say, if let go on them" {
     defer k.deinit();
     try frame(&k, &d);
     const w = windowOf(&k);
-    try testing.expectEqual(Rect.of(100, 90, 300, 234), w.place());
-    try testing.expectEqual(@as(u32, 0xff00ff00), d.at(200, 90 + 34));
-    try testing.expect(d.at(200, 90 + 33) != 0xff00ff00);
+    try testing.expectEqual(Rect.of(100, 90, 300, 236), w.place());
+    try testing.expectEqual(@as(u32, 0xff00ff00), d.at(200, 90 + 36));
+    try testing.expect(d.at(200, 90 + 35) != 0xff00ff00);
 
     // A new title is seen at once.
     try testing.expect(d.server.screen.pace.resting());
@@ -120,7 +120,7 @@ test "the buttons of a title bar do what they say, if let go on them" {
     try k.app.sync(&d);
     try testing.expectEqual(@as(usize, 0), k.app.closes);
     try testing.expectEqual(@as(u32, dark), d.at(@intFromFloat(close[0] - 8), @intFromFloat(close[1])));
-    try testing.expectEqual(Rect.of(100, 90, 300, 234), w.place());
+    try testing.expectEqual(Rect.of(100, 90, 300, 236), w.place());
     go(&d, close[0], close[1]);
     wt.down(&d, left);
     wt.up(&d, left);
@@ -139,7 +139,7 @@ test "the buttons of a title bar do what they say, if let go on them" {
     wt.down(&d, left);
     wt.up(&d, left);
     try follow(&k, &d);
-    try testing.expectEqual(Rect.of(100, 90, 300, 234), w.place());
+    try testing.expectEqual(Rect.of(100, 90, 300, 236), w.place());
 
     const down = middleOf(&k, .minimize);
     go(&d, down[0], down[1]);
@@ -164,7 +164,7 @@ test "a title bar moves its window, and twice quickly fills the screen" {
     go(&d, 200, 130);
     wt.up(&d, left);
     try k.app.sync(&d);
-    try testing.expectEqual(Rect.of(150, 120, 300, 234), w.place());
+    try testing.expectEqual(Rect.of(150, 120, 300, 236), w.place());
     // That was a pull and no click: a click now is the first one.
     _ = wait(&d, 500);
     for (0..2) |i| {
@@ -210,7 +210,7 @@ test "the edge just outside a window with our title bar is pulled" {
     try follow(&k, &d);
     wt.up(&d, left);
     try follow(&k, &d);
-    try testing.expectEqual(Rect.of(100, 90, 320, 244), w.place());
+    try testing.expectEqual(Rect.of(100, 90, 320, 246), w.place());
     go(&d, 500, 500);
     d.turn();
     try testing.expect(d.server.focus.cursor.kind == .arrow);
@@ -482,7 +482,7 @@ test "the window in use has a line in the cool colour, and it goes over from one
             }
         }.at;
         // All around it, just outside, and one pixel wide.
-        for ([_][2]usize{ .{ 499, 200 }, .{ 700, 200 }, .{ 600, 99 }, .{ 600, 300 } }) |at| try testing.expect(blue(&d, at[0], at[1]) > 50);
+        for ([_][2]usize{ .{ 499, 200 }, .{ 700, 200 }, .{ 600, 99 }, .{ 600, 300 } }) |at| try testing.expect(blue(&d, at[0], at[1]) > 40);
         try testing.expect(blue(&d, 498, 200) < 20 and blue(&d, 99, 200) < 20);
         try testing.expectEqual(@as(u32, 0xff00ff00), d.at(500, 200));
         // The other one has a fine line too: a little brighter than what is around it.
@@ -490,7 +490,7 @@ test "the window in use has a line in the cool colour, and it goes over from one
         const strong = blue(&d, 499, 200);
         d.server.use(windowOf(&a));
         _ = wait(&d, 42);
-        try testing.expect(blue(&d, 499, 200) < strong and blue(&d, 499, 200) > 20 and blue(&d, 99, 200) > 20);
+        try testing.expect(blue(&d, 499, 200) < strong and blue(&d, 499, 200) > 14 and blue(&d, 99, 200) > 14);
         try expectRest(&d);
         try testing.expect(blue(&d, 99, 200) == strong and blue(&d, 499, 200) < 20);
     }
@@ -691,7 +691,7 @@ test "another design is put on at once, and all of it" {
     try follow(&k, &d);
     try expectRest(&d);
     try testing.expect(corner != d.at(1, 1) and d.at(1, 1) & 0xff > 0xe0);
-    try testing.expectEqual(before.height() + 16, w.place().height());
+    try testing.expectEqual(before.height() + 14, w.place().height());
     try testing.expectEqual(@as(u32, 0xffffffff), d.at(70, 70));
     try d.checkCard(3);
 }

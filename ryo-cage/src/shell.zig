@@ -75,6 +75,8 @@ pub const Shell = struct {
     /// What it puts on the clipboard next may only fill an empty one.
     filling: bool = false,
     dock: Dock = .{},
+    /// Where the wallpaper is bright.
+    bright: ?u6 = null,
 
     /// The panel is there, and knows nothing.
     pub fn begin(c: *Client, id: u32) void {
@@ -164,6 +166,14 @@ pub const Shell = struct {
             w.told = is;
             s.say(.{ .window = .{ .window = w.number, .desk = is.desk, .state = is.state, .app = cut(app, longest.app), .title = cut(w.title, longest.title) } });
         }
+        const wall = &v.scene.wall;
+        if (wall.is != null and s.version() >= 7) {
+            const bright: u6 = @bitCast(wall.bright);
+            if (s.bright != bright) {
+                s.bright = bright;
+                s.say(.{ .wall = .{ .bright = bright } });
+            }
+        }
         if (s.dock.width > 0) {
             const is = s.dock.is(v);
             if (!std.meta.eql(s.dock.told, is)) {
@@ -189,7 +199,10 @@ pub const Shell = struct {
 
     /// Whether it knows what to do with a picture of the screen.
     pub fn captures(s: *const Shell) bool {
-        return (s.client.conn.get(s.id) orelse return false).version >= 3;
+        return s.version() >= 3;
+    }
+    fn version(s: *const Shell) u32 {
+        return if (s.client.conn.get(s.id)) |o| o.version else 0;
     }
 
     /// Takes the descriptor.
@@ -199,7 +212,7 @@ pub const Shell = struct {
 
     /// The computer slept, or nearly.
     pub fn woke(s: *Shell) void {
-        if ((s.client.conn.get(s.id) orelse return).version >= 4) s.client.conn.send(D, s.id, .{ .woke = .{} });
+        if (s.version() >= 4) s.client.conn.send(D, s.id, .{ .woke = .{} });
     }
 
     /// An app wants nothing to be on the clipboard.

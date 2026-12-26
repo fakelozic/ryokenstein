@@ -71,6 +71,7 @@ fn skyOf(hue: u8, scheme: Scheme) [2]u24 {
         .orange => skies[0],
         .pink => .{ 0xff388f, 0x5b45e8 },
         .mint => .{ 0x45dc9c, 0x0f6f7f },
+        .pond => .{ 0x86bbe2, 0x2a679f },
     };
 }
 

@@ -13,7 +13,7 @@ pub const One = struct {
     key: u64,
     /// For people.
     name: Name = .{},
-    /// Of an app: what its .desktop file may be called.
+    /// Of an app: what its .desktop file may be called. Of a device: its name in the sound server, the same tomorrow.
     id: Name = .{},
     /// In hundredths, the louder side.
     volume: u16 = 0,
@@ -54,6 +54,9 @@ pub const State = struct {
     pub fn slice(s: *State) []One {
         return s.all[0..s.count];
     }
+    pub fn items(s: *const State) []const One {
+        return s.all[0..s.count];
+    }
     pub fn find(s: *State, kind: Kind, key: u64) ?*One {
         for (s.slice()) |*o| if (o.kind == kind and o.key == key) return o;
         return null;
@@ -63,9 +66,9 @@ pub const State = struct {
         for (s.slice()) |*o| if (o.kind == kind and o.chosen) return o;
         return null;
     }
-    pub fn many(s: *State, kind: Kind) usize {
+    pub fn many(s: *const State, kind: Kind) usize {
         var n: usize = 0;
-        for (s.slice()) |o| n += @intFromBool(o.kind == kind);
+        for (s.items()) |*o| n += @intFromBool(o.kind == kind);
         return n;
     }
 };

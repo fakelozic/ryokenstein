@@ -245,6 +245,7 @@ pub fn pretend(s: *Settings) !void {
     for ([_]screens.Mode{ .{ .width = 1920, .height = 1080, .rate = 144000 }, .{ .width = 1920, .height = 1080, .rate = 60000 }, .{ .width = 1280, .height = 720, .rate = 60000 } }) |m| try o.modes.append(gpa, m);
     o.now = o.modes.items[1];
     o.best = o.modes.items[0];
+    s.can_warm = true;
     s.lamps.count = 3;
     s.lamps.all[0..3].* = .{
         .{ .screen = .of("DP-1"), .how = .can, .to = 80 },
@@ -303,7 +304,7 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
         fn f(p: *Play) !void {
             p.s.go(.screen);
             try p.draw();
-            p.s.set(.{ .what = .scale }, .{ .pick = 1 });
+            p.s.set(.{ .what = .scale }, .{ .pick = 3 });
         }
     }.f },
     .{ "new-keys", struct {
@@ -498,7 +499,7 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
     }.f },
     .{ "off", struct {
         fn f(p: *Play) !void {
-            p.s.set(.{ .what = .memory }, .{ .on = false });
+            p.s.set(.{ .what = .memory }, .{ .pick = 2 });
             p.s.set(.{ .what = .date }, .{ .on = false });
             p.s.go(.panel);
         }
@@ -630,7 +631,7 @@ pub fn shots(gpa: std.mem.Allocator, io: std.Io, env: sys.Environ, args: []const
     // The apps' own pictures; the words with the faces every PC has.
     var icons: Icons = try .init(gpa, env);
     defer icons.deinit();
-    const looks = [_]struct { []const u8, prefs.Mode, prefs.Scheme, bool }{ .{ "large", .dark, .orange, true }, .{ "dark-orange", .dark, .orange, true }, .{ "light-orange", .light, .orange, true }, .{ "dark-mint", .dark, .mint, true }, .{ "light-solid", .light, .orange, false } };
+    const looks = [_]struct { []const u8, prefs.Mode, prefs.Scheme, bool }{ .{ "large", .dark, .orange, true }, .{ "dark-orange", .dark, .orange, true }, .{ "light-orange", .light, .orange, true }, .{ "dark-mint", .dark, .mint, true }, .{ "light-solid", .light, .orange, false }, .{ "dark-pink", .dark, .pink, false }, .{ "dark-pond", .dark, .pond, false }, .{ "light-pond", .light, .pond, false } };
     const p = try gpa.create(Play);
     defer gpa.destroy(p);
     const here = try std.Io.Dir.cwd().realPathFileAlloc(io, "../share", gpa);
@@ -687,7 +688,7 @@ test "every page can be drawn, and looks as it did" {
     defer all.deinit();
     const p = try t.allocator.create(Play);
     defer t.allocator.destroy(p);
-    for ([_]struct { []const u8, prefs.Mode, prefs.Scheme, bool }{ .{ "dark", .dark, .orange, true }, .{ "solid", .light, .mint, false } }) |l| {
+    for ([_]struct { []const u8, prefs.Mode, prefs.Scheme, bool }{ .{ "dark", .dark, .orange, true }, .{ "solid", .light, .mint, false }, .{ "pond", .light, .pond, false }, .{ "pink", .dark, .pink, false } }) |l| {
         var names: looks.Names = undefined;
         all.listen(&names);
         defer names.deinit();

@@ -88,10 +88,12 @@ pub const What = enum {
     lock_now,
     // Panel
     side,
+    dock_on,
+    dock_fill,
     dock_show,
     dock_size,
     dock_grow,
-    ground,
+    fill,
     memory,
     memory_as,
     date,
@@ -106,6 +108,7 @@ pub const What = enum {
     snap,
     spaces_on,
     spaces,
+    spaces_as,
     launcher,
     web,
     files,
@@ -126,6 +129,7 @@ pub const What = enum {
     // Sound and displays
     out_device,
     in_device,
+    pin_device,
     out,
     in,
     volume,
@@ -138,6 +142,8 @@ pub const What = enum {
     rate,
     scale,
     brightness,
+    night,
+    warmth,
     power,
     dark,
     sleep,
@@ -211,7 +217,10 @@ pub const Kind = union(enum) {
     select: struct { names: []const []const u8, now: ?usize },
     range: struct { low: f32, high: f32, step: f32 = 1, now: f32, unit: []const u8 = "%", zero: ?[]const u8 = null },
     /// How loud something is.
-    volume: struct { now: u16, most: u16, muted: bool, sign: enum { speaker, mic, fixed } = .speaker, least: u16 = 0 },
+    /// `hears`: how much of it comes in just now, 0 to 1.
+    volume: struct { now: u16, most: u16, muted: bool, sign: enum { speaker, mic, fixed } = .speaker, least: u16 = 0, hears: ?f32 = null },
+    /// One to hear sound with, or a microphone.
+    device: struct { chosen: bool, pinned: bool },
     button: struct { words: []const u8, ready: bool = true },
     value: []const u8,
     jump: struct { page: Page, value: []const u8 = "", good: bool = false },
@@ -369,6 +378,18 @@ const Maker = struct {
     }
 };
 
+const dock_sizes = prefs.Prefs.Panel.Dock.sizes;
+/// What the bar, the dock or the panel stands on.
+fn fill(m: *Maker, what: What, now: prefs.Fill, full: []const u8) !void {
+    try m.choice("Background", what, &.{ "Clear", "See-through", "Solid" }, at(now), "taskbar transparency transparent translucent blur");
+    m.last().full = full;
+    m.last().help = switch (now) {
+        .clear => "The wallpaper as it is.",
+        .glass => "The wallpaper, blurred.",
+        .solid => "No wallpaper behind it.",
+    };
+}
+
 pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
     var maker: Maker = .{ .a = a };
     const m = &maker;
@@ -384,7 +405,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             } } } });
             try m.group("");
             m.gap = 26;
-            try m.row(.{ .label = "Colours", .id = .{ .what = .color }, .words = "accent palette color pair theme", .kind = .{ .choice = .{ .names = &.{ "Blue & orange", "Blue & pink", "Mint" }, .style = .colors, .now = at(c.color) } } });
+            try m.row(.{ .label = "Colours", .id = .{ .what = .color }, .words = "accent palette color pair theme", .kind = .{ .choice = .{ .names = &.{ "Blue & orange", "Blue & pink", "Mint", "Pond" }, .style = .colors, .now = at(c.color) } } });
             try m.group("");
             m.gap = 26;
             try m.row(.{ .label = "Wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background desktop image photo picture color custom import add preview gallery collection solid colour" });
@@ -440,28 +461,42 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         },
         .panel => {
             try m.group("Position");
-            try m.row(.{ .label = "Panel position", .id = .{ .what = .side }, .kind = .{ .minis = .{ .names = &.{ "Bar and dock", "Bottom", "Top" }, .now = at(c.panel.side), .of = .side } }, .words = "taskbar top bottom dock macos" });
-            if (c.panel.side == .dock) {
+            try m.row(.{ .label = "Panel position", .id = .{ .what = .side }, .kind = .{ .minis = .{ .names = &.{ "Bar and dock", "Bottom" }, .now = at(c.panel.side), .of = .side } }, .words = "taskbar bottom dock macos" });
+            const dock = c.panel.side == .dock;
+            if (dock) try m.group("Bar") else try m.group("");
+            try fill(m, .fill, if (dock) c.panel.bar else c.panel.low, if (dock) "Bar background" else "Panel background");
+            if (dock) {
                 const k = &c.panel.dock;
                 try m.group("Dock");
+                try m.toggle("Use the dock", .dock_on, k.on, if (k.on) "" else "Your apps are in the app menu.", "turn off hide remove no dock");
                 try m.choice("Visibility", .dock_show, &.{ "Always", "Adaptive", "Hidden" }, at(k.show), "dock hide show auto-hide intelligent taskbar");
                 m.last().help = switch (k.show) {
                     .always => "Windows end above it.",
                     .adaptive => "It slides away when a window needs its place. Move the mouse to the lower edge to bring it back.",
                     .hidden => "Move the mouse to the lower edge to bring it up.",
                 };
-                try m.range("Size", .dock_size, 28, 64, 2, @floatFromInt(k.size), " px", "dock icons bigger smaller");
+                m.sub(k.on, "Dock visibility");
+                try fill(m, .dock_fill, k.fill, "Dock background");
+                m.sub(k.on, null);
+                try m.range("Size", .dock_size, dock_sizes[0], dock_sizes[1], 2, @floatFromInt(k.size), " px", "dock icons bigger smaller");
+                m.sub(k.on, "Dock size");
                 try m.range("Magnification", .dock_grow, 0, 100, 5, @floatFromInt(k.grow), "%", "dock icons zoom grow hover");
                 m.last().kind.range.zero = "Off";
                 m.last().help = "Icons grow under the mouse.";
+                m.sub(k.on, null);
             }
-            try m.group("");
-            try m.choice("Background", .ground, &.{ "Adaptive", "See-through", "Solid" }, at(c.panel.ground), "blur taskbar transparency translucent");
-            m.last().help = "Adaptive: see-through, but solid while an app fills the screen.";
+            try m.group("Workspaces");
+            try m.toggle("Use workspaces", .spaces_on, c.spaces.on, "", "virtual desktops turn off");
+            try m.row(.{ .label = "How many", .id = .{ .what = .spaces }, .kind = .{ .count = .{ .now = c.spaces.count } }, .words = "number virtual desktops" });
+            m.sub(c.spaces.on, "Number of workspaces");
+            try m.choice("Show them as", .spaces_as, &.{ "Dots", "Numbers" }, at(c.spaces.show), "virtual desktops panel");
+            m.sub(c.spaces.on, "Show workspaces as");
             try m.group("Panel widgets");
-            try m.toggle("RAM", .memory, c.panel.memory != .off, "", "memory usage widget taskbar");
-            try m.choice("Show as", .memory_as, &.{ "Meter", "Graph", "Number" }, @min(2, at(c.panel.memory_as)), "memory widget");
-            m.sub(c.panel.memory != .off, "Show RAM as");
+            try m.choice("Show memory", .memory, &.{ "When it runs low", "Always", "Never" }, at(c.panel.memory_when), "ram usage widget taskbar warning full");
+            // Always there, so nothing below it moves.
+            m.last().help = "Low: more than 80% is in use.";
+            try m.choice("Show as", .memory_as, &.{ "Meter", "Graph", "Number" }, at(c.panel.memory), "ram memory widget");
+            m.sub(c.panel.memory_when != .never, "Show memory as");
             try m.row(.{ .label = "Time", .id = .{ .what = .value }, .kind = .head });
             try m.toggle("Show date", .date, c.panel.date, "", "calendar clock time");
             m.sub(true, null);
@@ -491,10 +526,6 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             m.last().words = "size location";
             try m.choice("Focus windows", .focus, &.{ "On click", "On hover" }, at(c.focus), "focus follows mouse pointer");
             try m.toggle("Snap to edges", .snap, c.snap, "Drag a window to either side of the screen to fill half of it.", "tile tiling");
-            try m.group("Workspaces");
-            try m.toggle("Use workspaces", .spaces_on, c.spaces.on, "", "virtual desktops turn off");
-            try m.row(.{ .label = "How many", .id = .{ .what = .spaces }, .kind = .{ .count = .{ .now = c.spaces.count } }, .words = "number virtual desktops" });
-            m.sub(c.spaces.on, "Number of workspaces");
         },
         .apps => {
             s.starts.look(s.app.env, &s.app.apps);
@@ -594,12 +625,15 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     m.last().app = .{ .icon = if (x) |q| q.icon else o.id.slice(), .name = name };
                 };
             }
-            try sounds(m, n, .out, "Output", "Output device", "speaker playback");
+            try sounds(m, n, c.sounds.pins, .out, "Output", "Output device", "speaker playback");
             if (n.many(.out) == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Nothing to hear sound with was found." } });
             try m.toggle("Allow volume above 100%", .loud, c.loud, "Higher levels can distort the sound.", "");
             if (n.many(.in) > 0) {
-                try sounds(m, n, .in, "Input", "Input device", "record microphone");
-                if (n.chosen(.in)) |o| try volume(m, "Microphone", .in, o, 100, "");
+                try sounds(m, n, c.sounds.pins, .in, "Input", "Input device", "record microphone");
+                if (n.chosen(.in)) |o| {
+                    try volume(m, "Microphone", .in, o, 100, "level test");
+                    m.last().kind.volume.hears = if (o.muted) 0 else s.app.sound.level;
+                }
             }
         },
         .screen => {
@@ -624,9 +658,19 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     if (r == mode.rate) now = k;
                 }
                 try m.row(.{ .label = "Refresh rate", .id = .{ .what = .rate }, .words = "Hz frequency frames per second", .kind = .{ .select = .{ .names = words, .now = now } } });
-                try m.choice("Scale", .scale, &.{ "100%", "125%", "150%", "175%", "200%" }, (d.scale - 100) / 25, "display size dpi");
+                try m.choice("Scale", .scale, &prefs.Prefs.Display.scale_names, d.scaleAt(), "display size dpi");
                 try brightness(m, s.lamps.find(o.name.slice()));
             }
+            try m.group("");
+            try m.toggle("Night light", .night, c.night.on and s.can_warm, "Give the display a warmer tint.", "blue light yellow orange evening eyes temperature redshift");
+            if (!s.can_warm) {
+                const row = m.last();
+                row.off = true;
+                row.reason = true;
+                row.help = "The graphics driver of this computer can’t tint the display.";
+            }
+            try m.range("Warmth", .warmth, 0, 100, 1, @floatFromInt(c.night.warmth), "%", "night light color temperature");
+            m.sub(c.night.on and s.can_warm, "Night light warmth");
         },
         .power => {
             if (s.bus.mode) |mode| {
@@ -806,18 +850,16 @@ fn device(m: *Maker, on: bool, d: *const @import("bus.zig").Device) !void {
     const help = if (d.busy) (if (d.connected) "Disconnecting…" else "Connecting…") else if (d.connected) "Connected" else if (d.paired) "Paired" else "New";
     try m.row(.{ .label = name, .id = .{ .what = .device, .n = kit.hash(d.path.slice()) }, .help = help, .off = !on, .kind = .{ .button = .{ .words = if (d.connected) "Disconnect" else if (d.paired) "Connect" else "Pair", .ready = !d.busy } } });
 }
-fn sounds(m: *Maker, n: *sound.State, kind: sound.Kind, group: []const u8, label: []const u8, words: []const u8) !void {
+fn sounds(m: *Maker, n: *const sound.State, pins: []const []const u8, kind: sound.Kind, group: []const u8, label: []const u8, words: []const u8) !void {
     try m.group(group);
-    const names = try m.a.alloc([]const u8, n.many(kind));
-    if (names.len == 0) return;
-    var k: usize = 0;
-    var now: ?usize = null;
-    for (n.slice()) |*o| if (o.kind == kind) {
-        names[k] = o.name.slice();
-        if (o.chosen) now = k;
-        k += 1;
-    };
-    try m.row(.{ .label = label, .id = .{ .what = if (kind == .out) .out_device else .in_device }, .words = words, .kind = .{ .select = .{ .names = names, .now = now } } });
+    for (n.items()) |*o| if (o.kind == kind) try m.row(.{
+        .label = o.name.slice(),
+        .id = .{ .what = if (kind == .out) .out_device else .in_device, .n = o.key },
+        .full = try m.a.print("{s}: {s}", .{ label, o.name.slice() }),
+        .words = words,
+        .kind = .{ .device = .{ .chosen = o.chosen, .pinned = @import("../app.zig").holds(pins, o.id.slice()) } },
+    });
+    if (n.many(kind) > 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Pinned devices are in the sound menu, to switch with one click." } });
 }
 /// One of the desktop's own sounds.
 fn own(m: *Maker, label: []const u8, what: What, on: bool, now: u8, words: []const u8) !void {
@@ -836,12 +878,16 @@ fn brightness(m: *Maker, o: ?*const lamps.One) !void {
         .reason = how != .can,
         .help = switch (how) {
             .can, .looking => "",
-            .none => "Use the buttons on the display. It can't be changed from here.",
+            .none => "Use the buttons on the display. It can’t be changed from here.",
             .silent => "The display doesn't answer. Use its own buttons, or turn on DDC/CI in its menu.",
             .forbidden => "RyOS has no permission to change it. Use the buttons on the display.",
         },
         .kind = .{ .range = .{ .low = 0, .high = 100, .now = @floatFromInt(now), .zero = if (how == .can) null else "" } },
     });
+}
+/// A speaker and a microphone may have the same number.
+pub fn deviceKey(o: *const sound.One) u64 {
+    return o.key *% 2 +% @intFromBool(o.kind == .in);
 }
 fn volume(m: *Maker, label: []const u8, what: What, o: *const sound.One, most: u16, words: []const u8) !void {
     try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = o.volume, .most = most, .muted = sound.quiet(o), .sign = if (o.kind == .in) .mic else .speaker } } });

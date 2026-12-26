@@ -455,7 +455,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         draw(ui, app, i, q.x + 10 + listed / 2, y + row / 2, listed);
         const wants = i.is.status == .attention;
         _ = kit.put(ui, face, nameOf(app, i), q.x + words_at, y + row / 2, .left, q.w - words_at - 12 - if (wants) @as(f32, waits) else 0, p.txt);
-        if (wants) kit.circle(ui, q.right() - 10 - 3, y + row / 2, 3, p.hot);
+        if (wants) kit.circle(ui, q.right() - 10 - 3, y + row / 2, 3, p.note);
         y += row + 2;
         if (h.hit) {
             const on = app.toScreen(q.x + q.w / 2, q.y + row / 2);

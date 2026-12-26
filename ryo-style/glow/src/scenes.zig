@@ -7,6 +7,7 @@ const look = @import("look.zig");
 const prefs = @import("prefs.zig");
 const hands = @import("hands.zig");
 const kit = @import("kit.zig");
+const walls = @import("walls");
 const view_mod = @import("view.zig");
 const fault = @import("fault.zig");
 const app_mod = @import("app.zig");
@@ -47,26 +48,43 @@ pub const scenes = [_]Scene{
     .{ .name = "rest" },
     .{ .name = "rest-light", .choices = .{ .mode = .light } },
     .{ .name = "rest-mint", .choices = .{ .color = .mint } },
+    .{ .name = "rest-pink", .choices = .{ .color = .pink } },
+    .{ .name = "rest-pond", .choices = .{ .color = .pond } },
+    .{ .name = "rest-pond-light", .choices = .{ .color = .pond, .mode = .light } },
+    .{ .name = "bright", .choices = .{ .mode = .light, .color = .pond }, .run = brightWall },
+    .{ .name = "bright-bottom", .choices = .{ .panel = .{ .side = .bottom, .low = .clear }, .spaces = .{ .show = .numbers } }, .run = brightWall },
+    .{ .name = "solid", .choices = .{ .panel = .{ .bar = .solid, .memory_when = .always, .dock = .{ .fill = .solid } }, .spaces = .{ .show = .numbers } } },
+    .{ .name = "solid-light", .choices = .{ .mode = .light, .color = .pond, .panel = .{ .bar = .solid, .memory_when = .always, .memory = .number, .dock = .{ .fill = .solid } } } },
+    .{ .name = "time-left", .choices = .{ .panel = .{ .bar = .solid, .memory_when = .always }, .spaces = .{ .on = false } } },
+    .{ .name = "no-dock", .choices = .{ .panel = .{ .memory_when = .always, .dock = .{ .on = false } } } },
+    .{ .name = "no-dock-start", .choices = .{ .panel = .{ .bar = .solid, .dock = .{ .on = false } }, .spaces = .{ .on = false } }, .run = launcher },
+    .{ .name = "full", .choices = .{ .panel = .{ .memory_when = .always } }, .run = filled },
+    .{ .name = "dock-over", .choices = .{ .mode = .light }, .run = calledOver },
     .{ .name = "rest-1.25x", .scale = fine, .screen = .{ 1536, 864 } },
     .{ .name = "rest-2x", .scale = double, .screen = .{ 960, 540 } },
     .{ .name = "bottom", .choices = .{ .panel = .{ .side = .bottom } } },
+    .{ .name = "bottom-clear", .choices = .{ .panel = .{ .side = .bottom, .low = .clear, .memory_when = .always } } },
     .{ .name = "bottom-crowded", .screen = .{ 1280, 720 }, .choices = .{ .panel = .{ .side = .bottom } }, .run = crowded },
     .{ .name = "dock-grown", .run = dockGrown },
     .{ .name = "dock-grown-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .choices = .{ .mode = .light }, .run = dockGrown },
     .{ .name = "dock-largest", .choices = .{ .panel = .{ .dock = .{ .size = 64, .grow = 100 } } }, .run = dockGrown },
-    .{ .name = "dock-smallest", .choices = .{ .panel = .{ .dock = .{ .size = 28, .grow = 0 } } }, .run = dockGrown },
+    .{ .name = "dock-smallest", .choices = .{ .panel = .{ .dock = .{ .size = 16, .grow = 0 } } }, .run = dockGrown },
+    .{ .name = "dock-loading", .run = dockLoads },
+    .{ .name = "dock-loading-light", .choices = .{ .mode = .light, .panel = .{ .dock = .{ .fill = .glass } } }, .run = dockLoads },
     .{ .name = "dock-menu", .run = dockMenu },
-    .{ .name = "top", .choices = .{ .panel = .{ .side = .top } }, .run = calendar },
-    .{ .name = "graph", .choices = .{ .panel = .{ .memory = .graph, .twelve = true } } },
+    .{ .name = "bottom-solid", .choices = .{ .panel = .{ .side = .bottom, .low = .solid } }, .run = calendar },
+    .{ .name = "graph", .choices = .{ .panel = .{ .memory = .graph, .memory_when = .always, .twelve = true, .seconds = true } } },
     .{ .name = "clock-font", .choices = .{ .panel = .{ .clock = .text } } },
-    .{ .name = "bare", .choices = .{ .panel = .{ .memory = .off, .date = false, .seconds = false }, .spaces = .{ .on = false } } },
+    .{ .name = "bare", .choices = .{ .panel = .{ .memory_when = .never, .date = false }, .spaces = .{ .on = false } } },
     .{ .name = "crowded", .screen = .{ 1280, 720 }, .run = crowded },
     .{ .name = "start", .run = launcher },
+    .{ .name = "start-pins", .run = pinnedFolders },
+    .{ .name = "start-pins-light", .choices = .{ .mode = .light }, .run = pinnedFolders },
     .{ .name = "start-light", .choices = .{ .mode = .light }, .run = launcher },
     .{ .name = "start-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = launcher },
     .{ .name = "start-all", .run = everyApp },
     .{ .name = "start-all-light", .choices = .{ .mode = .light }, .run = everyApp },
-    .{ .name = "start-all-top", .choices = .{ .panel = .{ .side = .top }, .launcher = .list }, .run = everyApp },
+    .{ .name = "start-all-bottom", .choices = .{ .panel = .{ .side = .bottom }, .launcher = .list }, .run = everyApp },
     .{ .name = "start-list", .choices = .{ .launcher = .list }, .run = launcher },
     .{ .name = "start-found", .run = found },
     .{ .name = "start-deeds", .run = deedsFound },
@@ -76,7 +94,7 @@ pub const scenes = [_]Scene{
     .{ .name = "wifi-failed", .run = wifiFailed },
     .{ .name = "start-power", .run = power },
     .{ .name = "start-me", .run = aboutMe },
-    .{ .name = "start-me-top", .choices = .{ .panel = .{ .side = .top }, .mode = .light, .me = .{ .hue = 3 } }, .run = aboutMe },
+    .{ .name = "start-me-bottom", .choices = .{ .panel = .{ .side = .bottom }, .mode = .light, .me = .{ .hue = 3 } }, .run = aboutMe },
     .{ .name = "start-menu", .run = menu },
     .{ .name = "folders", .choices = with_folders, .run = launcher },
     .{ .name = "folders-light", .choices = light(with_folders), .run = launcher },
@@ -117,9 +135,9 @@ pub const scenes = [_]Scene{
     .{ .name = "sharing-light", .choices = .{ .mode = .light, .panel = .{ .side = .bottom } }, .run = sharing },
     .{ .name = "end", .run = ends },
     .{ .name = "end-failed", .choices = .{ .panel = .{ .side = .bottom } }, .run = endFailed },
-    .{ .name = "memory", .run = memorySeen },
-    .{ .name = "memory-light", .choices = .{ .mode = .light }, .run = memorySeen },
-    .{ .name = "memory-mint", .choices = .{ .color = .mint }, .run = memorySeen },
+    .{ .name = "memory", .choices = .{ .panel = .{ .memory_when = .always } }, .run = memorySeen },
+    .{ .name = "memory-light", .choices = .{ .mode = .light, .panel = .{ .memory_when = .always } }, .run = memorySeen },
+    .{ .name = "memory-mint", .choices = .{ .color = .mint, .panel = .{ .memory_when = .always } }, .run = memorySeen },
     .{ .name = "calendar", .run = calendar },
     .{ .name = "calendar-light", .choices = .{ .mode = .light }, .run = calendar },
     .{ .name = "panel-menu", .run = panelMenu },
@@ -128,6 +146,8 @@ pub const scenes = [_]Scene{
     .{ .name = "glass-light", .choices = .{ .mode = .light }, .soft = true, .run = soundSeen },
     .{ .name = "glass-dock-menu", .soft = true, .run = dockMenu },
     .{ .name = "sound-light", .choices = .{ .mode = .light, .loud = true }, .run = soundSeen },
+    .{ .name = "sound-pins", .choices = .{ .sounds = .{ .pins = &.{ "speakers", "webcam" } } }, .run = soundSeen },
+    .{ .name = "sound-pins-light", .choices = .{ .mode = .light, .color = .pond, .sounds = .{ .pins = &.{ "speakers", "monitor", "webcam" } } }, .run = soundSeen },
     .{ .name = "sound-small", .screen = .{ 1280, 420 }, .run = soundSmall },
     .{ .name = "sound-off", .run = soundOff },
     .{ .name = "quick", .run = quick },
@@ -137,10 +157,13 @@ pub const scenes = [_]Scene{
     .{ .name = "net-ask", .run = netAsk },
     .{ .name = "message", .run = message },
     .{ .name = "messages", .run = messages },
+    .{ .name = "memory-low", .run = memoryLow },
+    .{ .name = "memory-low-light", .choices = .{ .mode = .light, .color = .pond }, .run = memoryLow },
+    .{ .name = "memory-put-away", .run = memoryPutAway },
     .{ .name = "messages-light", .choices = .{ .mode = .light }, .run = messages },
     .{ .name = "messages-mint", .choices = .{ .color = .mint }, .run = messages },
     .{ .name = "messages-open", .run = messagesOpen },
-    .{ .name = "messages-top", .choices = .{ .panel = .{ .side = .top } }, .run = messagesOpen },
+    .{ .name = "messages-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = messagesOpen },
     .{ .name = "messages-top-right", .choices = .{ .notify = .{ .place = .top_right } }, .run = messagesOpen },
     .{ .name = "messages-2x", .scale = double, .screen = .{ 1200, 700 }, .run = messages },
     .{ .name = "messages-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = messagesOpen },
@@ -154,7 +177,7 @@ pub const scenes = [_]Scene{
     .{ .name = "bell-mint", .choices = .{ .color = .mint }, .run = bell },
     .{ .name = "bell-open", .run = bellOpen },
     .{ .name = "bell-flat", .choices = .{ .notify = .{ .group = false, .quiet = true }, .panel = .{ .twelve = true } }, .run = bell },
-    .{ .name = "bell-top", .choices = .{ .panel = .{ .side = .top } }, .run = bellOpen },
+    .{ .name = "bell-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = bellOpen },
     .{ .name = "bell-full", .screen = .{ 1280, 720 }, .run = bellFull },
     .{ .name = "bell-none", .run = bellNone },
     .{ .name = "more", .run = moreSeen },
@@ -174,20 +197,40 @@ pub const scenes = [_]Scene{
     .{ .name = "clip-none", .run = clipNone },
     .{ .name = "clip-off", .choices = .{ .clip = .{ .on = false } }, .run = clip },
     .{ .name = "clip-kinds", .run = clipKinds },
-    .{ .name = "clip-top", .choices = .{ .panel = .{ .side = .top } }, .run = clip },
+    .{ .name = "clip-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = clip },
     .{ .name = "clip-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = clip },
     .{ .name = "clip-2x", .scale = double, .screen = .{ 1200, 700 }, .run = clip },
     .{ .name = "shot", .run = shotBar },
     .{ .name = "shot-light", .choices = .{ .mode = .light }, .run = shotReady },
     .{ .name = "shot-mint", .choices = .{ .color = .mint }, .run = shotReady },
     .{ .name = "shot-window", .run = shotWindow },
-    .{ .name = "shot-top", .choices = .{ .panel = .{ .side = .top } }, .run = shotBar },
+    .{ .name = "shot-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = shotBar },
     .{ .name = "shot-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = shotReady },
     .{ .name = "shot-2x", .scale = double, .screen = .{ 960, 540 }, .run = shotWindow },
     .{ .name = "shot-taken", .run = shotTaken },
     .{ .name = "shot-taken-light", .choices = .{ .mode = .light }, .run = shotTaken },
     .{ .name = "clip-low", .screen = .{ 1280, 420 }, .run = clip },
 };
+
+/// The wallpaper is bright along all edges.
+fn brightWall(p: *Play) !void {
+    p.app.desk.bright = @bitCast(@as(u6, 63));
+    p.app.stir();
+    try p.wait(400);
+}
+/// A window fills the screen.
+fn filled(p: *Play) !void {
+    const w = p.app.desk.active() orelse return error.NoWindow;
+    try p.app.desk.take(w.number, w.desk, .{ .active = true, .maximized = true }, w.app, w.title);
+    p.app.stir();
+    try p.wait(400);
+}
+/// The dock was called while a window lies on its place.
+fn calledOver(p: *Play) !void {
+    p.covered = true;
+    try p.move(960, p.app.screen[1] - 1);
+    try p.wait(600);
+}
 
 fn kindOf(id: []const u8) @import("folders.zig").Kind {
     for ([_][]const u8{ "tape", "lull", "vlc" }) |i| if (std.mem.eql(u8, i, id)) return .media;
@@ -295,6 +338,7 @@ pub const Play = struct {
             p.app.pictures.went = false;
             p.app.stir();
         }
+        p.app.memory.card.step(p.app, false);
         _ = p.app.notes.step(p.app);
         _ = p.app.dock.step(p.app);
         _ = @import("hold.zig").step(p.app);
@@ -421,7 +465,7 @@ pub const Play = struct {
         return if (p.app.docked()) .dock else .bar;
     }
     pub fn ring(p: *Play) ![2]f32 {
-        return p.where(p.home(), "start");
+        return p.where(if (p.app.docks()) .dock else .bar, "start");
     }
     pub fn inList(p: *Play, from: app_mod.Held.From, id: []const u8) ![2]f32 {
         return p.whereN(.pop, "it", kit.hash(id) +% @backingInt(from));
@@ -705,6 +749,29 @@ fn memorySeen(p: *Play) !void {
     p.app.stir();
     try p.wait(500);
 }
+/// Memory runs low, or there is room again.
+fn fill(p: *Play, percent: u64) void {
+    var b: [120]u8 = undefined;
+    p.app.memory.second(std.fmt.bufPrint(&b, "MemTotal: {d} kB\nMemFree: 9 kB\nMemAvailable: {d} kB\n", .{ 16 << 20, (16 << 20) * (100 - percent) / 100 }) catch unreachable);
+    p.app.stir();
+}
+/// The apps were counted.
+fn count(p: *Play, all: []const struct { []const u8, f32 }) void {
+    p.app.memory.more = .{ .count = all.len };
+    for (all, 0..) |q, i| p.app.memory.more.tops[i] = .{ .id = .of(q[0]), .bytes = @intFromFloat(q[1] * (1 << 30)) };
+    p.app.memory.card.step(p.app, true);
+}
+fn memoryLow(p: *Play) !void {
+    fill(p, 88);
+    try p.frame();
+    count(p, &.{ .{ "RyOS", 11 }, .{ "firefox", 10 }, .{ "tape", 1 } });
+    try p.wait(900);
+}
+fn memoryPutAway(p: *Play) !void {
+    try memoryLow(p);
+    p.app.notes.remove(p.app, p.app.notes.find(p.app.memory.card.id).?, .dismissed);
+    try p.wait(900);
+}
 fn soundSeen(p: *Play) !void {
     try p.click(try p.where(.bar, "sound"));
     p.app.sound.level = 0.4;
@@ -748,6 +815,15 @@ fn netAsk(p: *Play) !void {
 fn launcher(p: *Play) !void {
     try p.click(try p.ring());
     try p.wait(300);
+}
+/// Folders pinned in Files, one with a long name, and more than have room.
+fn pinnedFolders(p: *Play) !void {
+    const l = &p.app.launcher.pins;
+    for ([_][]const u8{ "Projects", "Downloads", "Documents", "Letters to everybody I know", "Pictures", "Music", "Videos" }) |name| {
+        l.all[l.count] = .{ .name = .of(name), .path = try .from("/a") };
+        l.count += 1;
+    }
+    try launcher(p);
 }
 /// All apps, not only the favourites.
 fn everyApp(p: *Play) !void {
@@ -1026,6 +1102,18 @@ fn dockGrown(p: *Play) !void {
     try p.move(c[0] + 7, c[1]);
     try p.wait(300);
 }
+fn dockLoads(p: *Play) !void {
+    _ = try say(p, .{ .title = "Maya in #design", .body = "Hello" });
+    try p.wait(400);
+    const l = &p.app.loads;
+    const parts = [_]u16{ 300, 620, 1000, 40 };
+    for (p.app.bar.cells.items[0..@min(4, p.app.bar.cells.items.len)], parts[0..@min(4, p.app.bar.cells.items.len)]) |*c, part| {
+        l.all[l.count] = .{ .sender = .of(":1.9"), .app = .of(c.id), .part = part, .seen = true };
+        l.count += 1;
+    }
+    p.app.dock.version += 1;
+    try p.wait(400);
+}
 fn dockMenu(p: *Play) !void {
     try dockGrown(p);
     const c = try p.ring();
@@ -1173,6 +1261,14 @@ pub fn begin(p: *Play, app: *App, gpa: std.mem.Allocator, scene: Scene, fonts: *
     app.settings_at = try .from("/usr/bin/ryo-settings");
     app.store.set(scene.choices);
     app.dress();
+    {
+        // Where it is bright, as the window program says it.
+        const small = [2]u32{ 320, 180 };
+        const pixels = try gpa.alloc(u32, small[0] * small[1]);
+        defer gpa.free(pixels);
+        behind(app, pixels, small[0], small[1]);
+        app.desk.bright = .of(pixels, small[0], small[1]);
+    }
     const m = &app.memory;
     for (0..memory.steps) |i| {
         var b: [200]u8 = undefined;
@@ -1182,11 +1278,11 @@ pub fn begin(p: *Play, app: *App, gpa: std.mem.Allocator, scene: Scene, fonts: *
     }
     for ([_]struct { u8, []const u8, u32 }{ .{ 0, "firefox", 1 }, .{ 0, "folio", 0 }, .{ 1, "tape", 0 }, .{ 0, "gimp", 0 }, .{ 3, "steam", 0 } }, 1..) |w, i| try app.desk.take(@intCast(i), w[0], @bitCast(w[2]), w[1], "a title");
     for ([_]@import("sound.zig").One{
-        .{ .kind = .out, .key = 1, .name = .of("Headphones"), .volume = 27, .chosen = true },
-        .{ .kind = .out, .key = 2, .name = .of("Speakers"), .volume = 60 },
-        .{ .kind = .out, .key = 3, .name = .of("Monitor"), .volume = 100 },
-        .{ .kind = .in, .key = 4, .name = .of("Headset"), .volume = 64, .chosen = true },
-        .{ .kind = .in, .key = 5, .name = .of("Webcam"), .volume = 40, .muted = true },
+        .{ .kind = .out, .key = 1, .name = .of("Headphones"), .id = .of("headphones"), .volume = 27, .chosen = true },
+        .{ .kind = .out, .key = 2, .name = .of("Speakers"), .id = .of("speakers"), .volume = 60 },
+        .{ .kind = .out, .key = 3, .name = .of("Monitor"), .id = .of("monitor"), .volume = 100 },
+        .{ .kind = .in, .key = 4, .name = .of("Headset"), .id = .of("headset"), .volume = 64, .chosen = true },
+        .{ .kind = .in, .key = 5, .name = .of("Webcam"), .id = .of("webcam"), .volume = 40, .muted = true },
         .{ .kind = .app, .key = 6, .name = .of("Tape"), .id = .of("tape"), .volume = 100 },
         .{ .kind = .app, .key = 7, .name = .of("A player with a long name"), .id = .of("nobody-knows"), .volume = 40, .muted = true },
     }) |o| app.sound.now.add(o);
@@ -1250,13 +1346,18 @@ pub fn main(init: std.process.Init) !void {
     }
 }
 
-/// All surfaces over a plain ground, as a PNG.
+/// The wallpaper that is chosen.
+fn behind(app: *const App, pixels: []u32, w: u32, h: u32) void {
+    const c = app.choices();
+    walls.paint(pixels, w, h, walls.Name.of(c.wallName()) orelse .afterglow, &.{ .light = app.pal.light, .scheme = c.color, .plain = walls.solid(c.wallName()) orelse 0 });
+}
+/// All surfaces over the wallpaper, as a PNG.
 fn together(gpa: std.mem.Allocator, p: *Play) ![]u8 {
     const whole = p.scale.bufferSize(@intFromFloat(p.app.screen[0]), @intFromFloat(p.app.screen[1]));
     const pixels = try gpa.alloc(u32, @as(usize, whole[0]) * whole[1]);
     defer gpa.free(pixels);
     var c: zui.draw.Canvas = .init(pixels, whole[0], whole[1], .argb8888, p.scale);
-    c.box(.{ .x = 0, .y = 0, .w = p.app.screen[0], .h = p.app.screen[1] }, .{ .fill = p.app.pal.paper.mix(p.app.pal.light_blue, 0.12) });
+    behind(p.app, pixels, whole[0], whole[1]);
     for ([_]Kind{ .bar, .dock, .deck_a, .deck_b, .deck_c, .pop, .menu, .ask, .held, .quick, .capture }) |k| if (p.sheets.get(k)) |s| {
         c.image(.{ .x = @floatFromInt(s.place.at[0]), .y = @floatFromInt(s.place.at[1]), .w = @floatFromInt(s.place.size[0]), .h = @floatFromInt(s.place.size[1]) }, 0, 2, .{ .pixels = s.h.pixels, .width = @intCast(s.h.width), .height = @intCast(s.h.height), .id = 0 }, 1);
     };
@@ -1334,7 +1435,7 @@ const Tried = struct {
 
 test "the panel: apps, workspaces, the desktop" {
     var q: Tried = undefined;
-    try q.init(.{ .panel = .{ .side = .bottom } });
+    try q.init(.{ .panel = .{ .side = .bottom, .memory_when = .always } });
     defer q.deinit();
     const p = &q.p;
     // Not running: it starts. In use: it goes away. Open: it comes to the front.
@@ -1361,7 +1462,7 @@ test "the panel: apps, workspaces, the desktop" {
     try q.asked(.go, 0);
     // All apps: the ring is beside the first app, and they open in the middle of the screen.
     const ring = try p.ring();
-    try t.expectEqual(40, (try p.onBar("buzz"))[0] - ring[0]);
+    try t.expectEqual(37, (try p.onBar("buzz"))[0] - ring[0]);
     try p.click(.{ ring[0], 1079 });
     try t.expectEqual(.launcher, q.app.open);
     const all = q.app.popRect();
@@ -1448,7 +1549,7 @@ test "the dock: apps, all apps above it, and its own right click" {
         const at = try p.onBar(id);
         try p.move(at[0], 1050);
         try p.wait(200);
-        try p.click(.{ at[0], 1080 - d.shape.top() - 15 });
+        try p.click(.{ at[0], 1080 - d.shape.top() - 10 });
         try q.asked(.raise, window);
         try t.expectEqualStrings(id, q.app.bar.at(at[0]).?);
     }
@@ -1813,6 +1914,17 @@ test "the menu behind the name: with the keys and the mouse, and only what there
     try t.expectEqual(null, l.way);
     try p.key(.enter);
     try t.expect(l.foot == .me and q.app.open == .launcher);
+}
+
+test "a pinned folder opens in Files, and the menu is closed" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    try pinnedFolders(&q.p);
+    try q.p.click(try q.p.whereN(.pop, "pin", 1));
+    try q.p.wait(300);
+    try q.did("open /a");
+    try t.expect(q.app.open == .none);
 }
 
 test "the power menu: to lock the screen is asked of the login service, at once" {
@@ -2330,9 +2442,82 @@ test "the message of a picture: a click opens it, the button shows where it is" 
     try t.expect(q.app.notes.all.items.len == 0);
 }
 
-test "sound: the slider, devices, apps, the wheel" {
+test "memory runs low: one message, once, and the sign in its place when it was put away" {
     var q: Tried = undefined;
     try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    const c = &q.app.memory.card;
+    fill(p, 60);
+    try p.frame();
+    try t.expect(!c.asks(&q.app) and c.id == 0);
+    fill(p, 88);
+    // The panel leaves it to the message, and that waits for the name of the app.
+    try p.frame();
+    try t.expect(c.asks(&q.app) and c.id == 0 and c.speaks(&q.app));
+    count(p, &.{ .{ "RyOS", 11 }, .{ "firefox", 10 }, .{ "tape", 1 } });
+    try p.wait(900);
+    const n = q.app.notes.find(c.id).?;
+    try t.expectEqualStrings("Memory is 88% full", n.title.text);
+    try t.expectEqualStrings("Firefox uses the most, 10.0 of 16 GB.", n.body.text);
+    try t.expectEqual(2, n.actions.len);
+    try t.expectEqualStrings("Close Firefox", n.actions[0].label);
+    try t.expect(!c.asks(&q.app));
+    // It stays, follows, and is still one.
+    fill(p, 89);
+    try p.wait(100);
+    try t.expectEqualStrings("Memory is 88% full", q.app.notes.find(c.id).?.title.text);
+    fill(p, 91);
+    try p.wait(20_000);
+    try t.expectEqualStrings("Memory is 91% full", q.app.notes.find(c.id).?.title.text);
+    try t.expectEqual(1, q.app.notes.all.items.len);
+    try p.wait(12_000);
+    try t.expect(c.asks(&q.app));
+    // A program without a window can't be closed from here.
+    count(p, &.{.{ "python3", 9 }});
+    try t.expectEqual(1, q.app.notes.find(c.id).?.actions.len);
+    // Room again: it goes by itself, and tells the next shortage anew.
+    fill(p, 70);
+    try p.wait(900);
+    try t.expect(q.app.notes.all.items.len == 0 and !c.told);
+    fill(p, 85);
+    try p.frame();
+    count(p, &.{.{ "firefox", 9 }});
+    try p.wait(600);
+    q.app.notes.press(&q.app, q.app.notes.find(c.id).?, 0);
+    try t.expectEqualStrings("close firefox", q.app.did.slice());
+    try p.wait(600);
+    // Not again for the same shortage, and the panel says it now.
+    count(p, &.{.{ "firefox", 9 }});
+    try p.wait(600);
+    try t.expect(q.app.notes.all.items.len == 0 and !c.speaks(&q.app) and !c.asks(&q.app));
+    _ = try p.where(.bar, "memory");
+}
+
+test "memory runs low while nobody wants messages: the sign says it" {
+    var q: Tried = undefined;
+    try q.init(.{ .notify = .{ .quiet = true } });
+    defer q.deinit();
+    const p = &q.p;
+    fill(p, 90);
+    try p.frame();
+    count(p, &.{.{ "firefox", 9 }});
+    try p.wait(600);
+    try t.expectEqual(0, q.app.notes.all.items.len);
+    _ = try p.where(.bar, "memory");
+    // Nor with the sign switched off.
+    q.app.notes.setQuiet(&q.app, false);
+    var next = q.app.choices().*;
+    next.panel.memory_when = .never;
+    q.app.store.set(next);
+    count(p, &.{.{ "firefox", 9 }});
+    try p.wait(600);
+    try t.expectEqual(0, q.app.notes.all.items.len);
+}
+
+test "sound: the slider, devices, apps, the wheel" {
+    var q: Tried = undefined;
+    try q.init(.{ .sounds = .{ .pins = &.{"speakers"} } });
     defer q.deinit();
     const p = &q.p;
     const s = &q.app.sound;
@@ -2377,6 +2562,10 @@ test "sound: the slider, devices, apps, the wheel" {
     s.last = null;
     try p.click(try p.whereN(.pop, "device", 2));
     try t.expectEqual(null, s.last);
+    // Only those that are pinned, and the one in use.
+    q.app.stir();
+    try p.frame();
+    try t.expect(if (p.whereN(.pop, "device", 1)) |_| false else |_| true);
     // An app that is off and gets louder is on.
     const app = @as(u64, 7) * 8 + @backingInt(@import("sound.zig").Kind.app);
     try p.click(try p.whereN(.pop, "volume", app));
@@ -2404,7 +2593,7 @@ test "the internet: copying, DNS, joining a network" {
     try t.expectEqualStrings("192.168.1.1", q.app.copy.?.slice());
     q.app.copy = null;
     const d = try p.where(.pop, "servers");
-    try p.click(.{ d[0] + 120, d[1] });
+    try p.click(.{ d[0] + 100, d[1] });
     try t.expect(s.dns == .quad9 and s.asks.dns == .quad9);
     // An older look around doesn't undo it.
     s.heard("ipv4.dns:\n\n=\nenabled:enabled\n\n=\n :90:WPA2:Maple\n*:70:WPA2:Mine\n");
@@ -2559,7 +2748,7 @@ test "anything in any order" {
     var random: std.Random.DefaultPrng = .init(t.random_seed);
     errdefer std.debug.print("seed {d}\n", .{t.random_seed});
     const r = random.random();
-    for ([_]prefs.Prefs{ .{}, .{ .panel = .{ .side = .bottom } }, .{ .panel = .{ .side = .top }, .launcher = .list, .motion = 0 } }) |choices| {
+    for ([_]prefs.Prefs{ .{}, .{ .panel = .{ .side = .bottom } }, .{ .panel = .{ .dock = .{ .on = false }, .bar = .solid }, .launcher = .list, .motion = 0 } }) |choices| {
         var q: Tried = undefined;
         try q.init(choices);
         defer q.deinit();
@@ -2570,7 +2759,7 @@ test "anything in any order" {
                 s.h.check_every_frame = r.uintLessThan(u8, 40) == 0;
             };
             p.now += r.uintLessThan(u64, ms(60));
-            const top = q.app.choices().panel.side == .top;
+            const top = !q.app.docks() and !q.app.low();
             const x = r.float(f32) * 1920;
             const y = switch (r.uintLessThan(u8, 3)) {
                 0 => if (top) r.float(f32) * 40 else 1040 + r.float(f32) * 40,
@@ -2585,7 +2774,7 @@ test "anything in any order" {
                 },
                 22 => if (r.uintLessThan(u8, 4) == 0) {
                     var c = q.app.choices().*;
-                    c.panel.dock = .{ .show = r.enumValue(@TypeOf(c.panel.dock.show)), .size = r.intRangeAtMost(u8, 28, 64), .grow = r.uintAtMost(u8, 100) };
+                    c.panel.dock = .{ .on = r.uintLessThan(u8, 4) > 0, .fill = r.enumValue(prefs.Fill), .show = r.enumValue(@TypeOf(c.panel.dock.show)), .size = r.intRangeAtMost(u8, 16, 64), .grow = r.uintAtMost(u8, 100) };
                     q.app.store.set(c);
                     q.app.stir();
                     try p.frame();

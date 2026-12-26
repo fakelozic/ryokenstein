@@ -109,6 +109,14 @@ const steps = .{
         Step{ .how = .cut, .d = "M9 7h2v4H9Z" },
         Step{ .how = .cut, .d = "M13 7h2v4h-2Z" },
     } },
+    .pin = .{ usual, .{
+        Step{ .how = .ink, .d = "M6.5 2.5h7l-1 5.5 2.8 2.8a.7.7 0 0 1-.5 1.2H5.200a.7.7 0 0 1-.5-1.2L7.5 8Z" },
+        Step{ .how = .line, .d = "M10 12v5.5" },
+    } },
+    .folder = .{ usual, .{
+        Step{ .how = .blue, .d = "M2 8V5a2 2 0 0 1 2-2h3.200a2 2 0 0 1 1.400.6L10 5h6a2 2 0 0 1 2 2v1Z" },
+        Step{ .how = .ink, .d = "M2 9h16v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z" },
+    } },
     // Settings'.
     .minimize = .{ small, .{Step{ .how = .line, .d = "M4 8h8" }} },
     .maximize = .{ small, .{Step{ .how = .line, .d = rect(4, 4, 8, 8, 1) }} },

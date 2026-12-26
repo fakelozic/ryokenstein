@@ -22,6 +22,17 @@
     </event>
   </interface>
 
+  <interface name="ryo_display_v1" version="1">
+    <description summary="what the display can do that Wayland has no word for">
+      For the Settings, so they offer nothing that wouldn't happen.
+    </description>
+    <request name="destroy" type="destructor"/>
+    <event name="can">
+      <description summary="what it can do">Sent at once, and when it changes.</description>
+      <arg name="warm" type="uint" summary="1: the night light works"/>
+    </event>
+  </interface>
+
   <interface name="ryo_frost_v1" version="2">
     <description summary="the glass of one surface">
       It lies under the surface's picture. All that is said here counts with the surface's next commit.
@@ -61,7 +72,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="6">
+  <interface name="ryo_desk_v1" version="7">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -238,6 +249,20 @@
       <description summary="whether the dock is in the way, or wanted">Sent once it was said where it is, and with each change.</description>
       <arg name="covered" type="uint" summary="1: a window lies on its place"/>
       <arg name="near" type="uint" summary="1: the mouse touched the lower edge, and hasn't gone far since"/>
+    </event>
+    <enum name="edge" bitfield="true" since="7">
+      <entry name="top_left" value="1" summary="a quarter of the upper edge"/>
+      <entry name="top" value="2" summary="its middle half"/>
+      <entry name="top_right" value="4"/>
+      <entry name="bottom_left" value="8"/>
+      <entry name="bottom" value="16"/>
+      <entry name="bottom_right" value="32"/>
+    </enum>
+    <event name="wall" since="7">
+      <description summary="where the desktop's picture is bright">
+        Sent once there is one, and when that changes. White words can't be read there.
+      </description>
+      <arg name="bright" type="uint" enum="edge"/>
     </event>
     <event name="emptied" since="2">
       <description summary="an app emptied the clipboard itself">

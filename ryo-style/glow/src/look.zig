@@ -4,12 +4,65 @@ const std = @import("std");
 const zui = @import("zui");
 const Color = zui.draw.Color;
 const prefs = @import("prefs.zig");
+const walls = @import("walls");
 
-/// The panel is so high, and its buttons.
-pub const high = 40;
-/// With a dock it is a thin bar.
-pub const thin = 32;
-pub const button = 32;
+/// How large the panel is: the bar at the top, or the one at the bottom with the apps in it.
+pub const Bar = struct {
+    high: f32,
+    /// A button's ground, and from one sign to the next.
+    button: f32,
+    step: f32,
+    sign: f32,
+    /// Where the dot of what waits lies, from a sign's middle.
+    dot: [2]f32,
+    /// A workspace's ground, and from one to the next.
+    space: f32,
+    spaces: f32,
+    /// The same for dots; the one of the workspace one is on is as long as from one to the next.
+    point: f32,
+    points: f32,
+    text: f32,
+    clock: f32,
+    /// The icon of an app that goes on in the background.
+    tray: f32,
+    /// From one app to the next at most, and the room of the ring before them.
+    cell: f32,
+    ring: f32,
+    /// How wide the ring itself is: even as the bar is high, or it stands between two pixels.
+    circle: f32,
+    /// From the clock to the edge of the screen, and the strip in it that shows the desktop.
+    end: f32,
+    strip: f32,
+
+    pub fn mid(b: *const Bar) f32 {
+        return b.high / 2;
+    }
+    /// The ground of a button that begins at `x`.
+    pub fn ground(b: *const Bar, x: f32, w: f32) zui.draw.Rect {
+        return .{ .x = x, .y = (b.high - b.button) / 2, .w = w, .h = b.button };
+    }
+    /// That of a sign.
+    pub fn place(b: *const Bar, x: f32) zui.draw.Rect {
+        return b.ground(x, b.step - 2);
+    }
+    /// How large its signs are, of what they are drawn for.
+    pub fn signs(b: *const Bar) f32 {
+        return b.sign / 20;
+    }
+};
+pub const bar_top: Bar = .{ .high = 30, .button = 24, .step = 30, .sign = 18, .dot = .{ 7.5, -8 }, .space = 22, .spaces = 25, .point = 7, .points = 20, .text = 13, .clock = 13, .tray = 17, .cell = 36, .ring = 34, .circle = 18, .end = 10, .strip = 9 };
+pub const bar_low: Bar = .{ .high = 36, .button = 30, .step = 32, .sign = 19, .dot = .{ 8, -8.5 }, .space = 24, .spaces = 27, .point = 7, .points = 20, .text = 14, .clock = 15, .tray = 20, .cell = 38, .ring = 36, .circle = 20, .end = 13, .strip = 10 };
+pub const dock = struct {
+    /// Between its edge and the cells, and how round it is.
+    pub const pad = 5;
+    pub const round = 16;
+    /// Above and below the icons.
+    pub const above = 10;
+    pub const below = 11;
+    /// The ring and its line, as parts of an icon.
+    pub const ring = 22.0 / 28.0;
+    pub const line = 2.0 / 28.0;
+};
 /// What opens from it keeps so far away, from it and from the screen's edges.
 pub const gap = 8;
 /// Around what opens: room for its shadow.
@@ -18,7 +71,7 @@ pub const margin = 56;
 pub const round = 11;
 pub const inner = 5;
 /// A window's own, as ryo-cage cuts them.
-pub const window = 13;
+pub const window = 12;
 /// The corners' shape, as every window has it: Apple's curve, to within a hundredth of the radius. It begins to bend
 /// earlier than a circle's, so the same corner has a bigger radius here. DESIGN.md, "Corners".
 pub const exponent = 3.3;
@@ -49,9 +102,9 @@ pub const Head = struct {
     pub const bell: Head = .{ .high = 44 };
     pub const month: Head = .{ .high = 44 };
     /// Two lines.
-    pub const net: Head = .{ .high = 62 };
+    pub const net: Head = .{ .high = 56, .words = 13.5, .in = 14 };
 };
-/// The icon of an app that goes on in the background, on the panel.
+/// The icon of an app that goes on in the background, on the panel: the largest it gets.
 pub const waiting = 22;
 
 /// What the window program does behind glass. Nothing below is darker than `least` or brighter than `most` in it: a
@@ -114,6 +167,19 @@ pub const Pal = struct {
     /// A switch that is off: it is told from the ground, and its white knob from it.
     off: Color,
     good: Color,
+    /// Something is wrong, or nearly: words, lines and signs.
+    warn: Color = undefined,
+    /// What waits: a dot, or a number in `note_ink` on it.
+    note: Color = undefined,
+    note_ink: Color = undefined,
+    /// Where one is: the app in use, and what nobody may overlook.
+    sun: Color = undefined,
+    sun_ink: Color = undefined,
+    /// The workspace one is on, and the ground under its number.
+    mark: Color = undefined,
+    mark_ground: Color = undefined,
+    /// Under an app that is open, but not the one in use.
+    seat: Color = undefined,
     shade: Color,
     /// Around what lies over something else: in the dark a menu and a page have almost the same colour.
     edge: Color,
@@ -132,6 +198,7 @@ pub const Pal = struct {
     light_warm: Color,
 
     pub fn of(light: bool, scheme: prefs.Scheme) Pal {
+        if (scheme == .pond) return pond(light);
         var p: Pal = if (light) .{
             .light = true,
             .paper = .hex(0xe9ecf5),
@@ -161,36 +228,51 @@ pub const Pal = struct {
             .light_warm = .rgba(255, 84, 30, 1),
         } else .{
             .light = false,
-            .paper = .hex(0x0c0d13),
-            .bar = .hex(0x101116),
-            .pop = .hex(0x15171e),
-            .ink = .hex(0xf4f5fb),
-            .txt = .hex(0xd0d2dd),
-            .sub = .hex(0xa6aaba),
-            .dim = .hex(0x868b9f),
+            .paper = .hex(0x1e2143),
+            .bar = .hex(0x272d4e),
+            .pop = .hex(0x2b3152),
+            .ink = .hex(0xe8e9f3),
+            .txt = .hex(0xcccedd),
+            .sub = .hex(0xacb0c3),
+            .dim = .hex(0x989cb1),
             .hair = over(0xffffff, 0x17),
             .on = over(0xffffff, 0x21),
             .over = over(0xffffff, 0x12),
             .flat = over(0xffffff, 0x0c),
-            .hot = .hex(0xff8045),
+            .hot = .hex(0xff9560),
             .hot_ink = .hex(0x16100c),
-            .cool = .hex(0x8697ff),
-            .track = .hex(0x3b3f4e),
-            .off = .hex(0x3b3f4e),
+            .cool = .hex(0x9caaff),
+            .track = .hex(0x485079),
+            .off = .hex(0x485079),
             .good = .hex(0x62d5ac),
-            .shade = over(0, 0x66),
+            .shade = over(0x08091a, 0x73),
             .edge = over(0xffffff, 0x1f),
-            .glass = .rgba(31, 34, 47, 0.64),
-            .film = .{ .blur = 110, .saturation = 2, .brightness = 0.75, .most = 0.25 },
+            .glass = .rgba(43, 49, 82, 0.8),
+            .film = .{ .blur = 110, .saturation = 1.6, .brightness = 0.75, .most = 0.25 },
             .bar_tint = 0.7,
             .light_blue = .rgba(56, 75, 255, 1),
             .light_deep = .rgba(18, 13, 70, 1),
             .light_warm = .rgba(255, 84, 30, 1),
         };
         switch (scheme) {
-            .orange => {},
+            .orange, .pond => {},
             .pink => {
-                p.hot = if (light) .hex(0xdb146d) else .hex(0xff55a3);
+                p.hot = if (light) .hex(0xdb146d) else .hex(0xff7ab8);
+                // By night grey with a little plum in it.
+                if (!light) {
+                    p.paper = .hex(0x262338);
+                    p.bar = .hex(0x322d3a);
+                    p.pop = .hex(0x37313e);
+                    p.ink = .hex(0xebe9ed);
+                    p.txt = .hex(0xd1ced4);
+                    p.sub = .hex(0xb4b0b7);
+                    p.dim = .hex(0x9f9ba4);
+                    p.hot_ink = .hex(0x1c0b14);
+                    p.track = .hex(0x575060);
+                    p.off = p.track;
+                    p.shade = over(0x0a080e, 0x73);
+                    p.glass = .rgba(55, 49, 62, 0.8);
+                }
                 p.light_warm = if (light) .rgba(246, 32, 124, 1) else .rgba(255, 56, 143, 1);
             },
             .mint => if (light) {
@@ -217,29 +299,157 @@ pub const Pal = struct {
                 p.light_deep = .rgba(4, 62, 46, 1);
                 p.light_warm = .rgba(60, 214, 152, 1);
             } else {
-                p.paper = .hex(0x0c0e0d);
-                p.bar = .hex(0x101211);
-                p.pop = .hex(0x161817);
-                p.ink = .hex(0xf4f6f5);
-                p.txt = .hex(0xd0d4d2);
-                p.sub = .hex(0xa6acaa);
-                p.dim = .hex(0x868d8a);
-                p.hot = .hex(0x4fe0a4);
+                p.paper = .hex(0x1a2522);
+                p.bar = .hex(0x2d302f);
+                p.pop = .hex(0x313433);
+                p.ink = .hex(0xeaedec);
+                p.txt = .hex(0xcfd4d2);
+                p.sub = .hex(0xacb2b0);
+                p.dim = .hex(0x979e9c);
+                p.hot = .hex(0x5fe4ad);
                 p.hot_ink = .hex(0x04140d);
-                p.cool = .hex(0x5ccbb6);
-                p.track = .hex(0x3c413f);
+                p.cool = .hex(0x74d6c3);
+                p.track = .hex(0x4f5553);
                 p.off = p.track;
-                p.glass = .rgba(32, 36, 34, 0.64);
+                p.shade = over(0x080c0a, 0x73);
+                p.glass = .rgba(49, 52, 51, 0.8);
                 p.light_blue = .rgba(20, 158, 112, 1);
                 p.light_deep = .rgba(5, 48, 37, 1);
                 p.light_warm = .rgba(132, 255, 204, 1);
             },
         }
-        p.sheets = if (light) .{ p.pop.mix(p.ink, 0.09), p.pop.mix(p.ink, 0.15) } else .{ p.pop, p.pop };
-        p.sheet_edge = if (light) p.ink.withAlpha(0.17) else p.hair;
+        p.warn = p.hot;
+        p.note = p.hot;
+        p.note_ink = p.hot_ink;
+        p.sun = p.hot;
+        p.sun_ink = p.hot_ink;
+        p.mark = p.ink;
+        p.mark_ground = p.on;
+        p.under();
+        return p;
+    }
+    fn under(p: *Pal) void {
+        p.seat = p.ink.withAlpha(0.5);
+        p.sheets = if (p.light) .{ p.pop.mix(p.ink, 0.09), p.pop.mix(p.ink, 0.15) } else .{ p.pop, p.pop };
+        p.sheet_edge = if (p.light) p.ink.withAlpha(0.17) else p.hair;
+    }
+
+    /// Quiet blue greys. All that can be chosen is blue; yellow is only where one is, and orange only
+    /// what waits.
+    fn pond(light: bool) Pal {
+        var p: Pal = if (light) .{
+            .light = true,
+            .paper = .hex(0xf1f4f7),
+            .bar = .hex(0xf2f5f8),
+            .pop = .hex(0xfafbfd),
+            .ink = .hex(0x1a252e),
+            .txt = .hex(0x33414d),
+            .sub = .hex(0x50606d),
+            .dim = .hex(0x616f7c),
+            .hair = over(0x1a252e, 0x1f),
+            .on = over(0x1a252e, 0x1f),
+            .over = over(0x1a252e, 0x0f),
+            .flat = over(0x1a252e, 0x0b),
+            .hot = .hex(0x2a679f),
+            .hot_ink = .hex(0xffffff),
+            .cool = .hex(0x2a679f),
+            .track = .hex(0xc3ccd3),
+            .off = .hex(0x80909d),
+            .good = .hex(0x2c7d37),
+            .warn = .hex(0xa35200),
+            .note = .hex(0xff9f43),
+            .note_ink = .hex(0x2b1700),
+            .sun = .hex(0xffcb47),
+            .sun_ink = .hex(0x3a2a00),
+            .mark = .hex(0x7a4e00),
+            .mark_ground = over(0x1a252e, 0x1f),
+            .shade = over(0x0b1a2a, 0x3d),
+            .edge = over(0x0c1c2c, 0x42),
+            .glass = .rgba(248, 250, 252, 0.84),
+            .film = .{ .blur = 110, .saturation = 1.5, .brightness = 1.04, .least = 0.7 },
+            .bar_tint = 0.86,
+            .light_blue = .hex(0x79b0dc),
+            .light_deep = .hex(0xb4d8f3),
+            .light_warm = .hex(0xfff0c9),
+        } else .{
+            .light = false,
+            .paper = .hex(0x1e2a34),
+            .bar = .hex(0x22303c),
+            .pop = .hex(0x263440),
+            .ink = .hex(0xe4ebf1),
+            .txt = .hex(0xc6d1da),
+            .sub = .hex(0xa0afbb),
+            .dim = .hex(0x8e9eab),
+            .hair = over(0xffffff, 0x17),
+            .on = over(0xffffff, 0x20),
+            .over = over(0xffffff, 0x11),
+            .flat = over(0xffffff, 0x0c),
+            .hot = .hex(0x7db3e0),
+            .hot_ink = .hex(0x0b1a26),
+            .cool = .hex(0x7db3e0),
+            .track = .hex(0x435463),
+            .off = .hex(0x4f6171),
+            .good = .hex(0x7fcf86),
+            .warn = .hex(0xffa95a),
+            .note = .hex(0xff9f43),
+            .note_ink = .hex(0x2b1700),
+            .sun = .hex(0xdfae42),
+            .sun_ink = .hex(0x241900),
+            .mark = .hex(0xedd199),
+            .mark_ground = over(0xffffff, 0x20),
+            .shade = over(0, 0x77),
+            .edge = over(0xffffff, 0x21),
+            .glass = .rgba(34, 46, 57, 0.74),
+            .film = .{ .blur = 110, .saturation = 1.5, .brightness = 0.7, .most = 0.25 },
+            .bar_tint = 0.7,
+            .light_blue = .hex(0x6d9fca),
+            .light_deep = .hex(0x33618a),
+            .light_warm = .hex(0xc9d6de),
+        };
+        p.under();
         return p;
     }
 
+    /// For what stands right on the desktop's picture: white, or dark where it is bright. Where one is has the warm
+    /// colour, pale on a dark picture and deep on a bright one.
+    pub fn bare(light: bool, scheme: prefs.Scheme, bright: bool) Pal {
+        var p: Pal = .of(light, scheme);
+        const note = p.note;
+        const note_ink = p.note_ink;
+        const base: u24 = if (bright) 0x1a252e else 0xffffff;
+        p.light = bright;
+        p.ink = .hex(base);
+        p.txt = p.ink;
+        p.sub = p.ink.withAlpha(if (bright) 0.85 else 0.94);
+        p.dim = p.ink.withAlpha(if (bright) 0.75 else 0.8);
+        p.hair = p.ink.withAlpha(0.22);
+        p.on = p.ink.withAlpha(if (bright) 0.14 else 0.2);
+        p.over = p.ink.withAlpha(if (bright) 0.08 else 0.12);
+        p.flat = p.ink.withAlpha(0.08);
+        p.track = p.ink.withAlpha(if (bright) 0.24 else 0.27);
+        p.cool = p.ink;
+        p.sun = .hex(if (bright) @as(u24, switch (scheme) {
+            .orange => 0x9c3408,
+            .pink => 0xa50f50,
+            .mint => 0x006546,
+            .pond => 0x7a4e00,
+        }) else switch (scheme) {
+            .orange => 0xffc0a0,
+            .pink => 0xffb0d7,
+            .mint => 0x7de8bd,
+            .pond => 0xffcb47,
+        });
+        p.sun_ink = if (bright) .white else .hex(0x241206);
+        p.hot = p.sun;
+        p.hot_ink = p.sun_ink;
+        p.warn = p.sun;
+        p.mark = if (bright) p.sun else p.sun.mix(.white, 0.42);
+        p.mark_ground = if (bright) Color.white.withAlpha(0.58) else over(0x04152e, 0x3d);
+        p.seat = p.ink.withAlpha(if (bright) 0.72 else 0.82);
+        p.note = note;
+        p.note_ink = note_ink;
+        return p;
+    }
     /// A switch on its way from off, 0, to on, 1: its ground, and its knob. The knob is white, or in the dark design dark
     /// once it lies on the bright ground of one that is on.
     pub fn switched(p: *const Pal, t: f32) [2]Color {
@@ -294,21 +504,54 @@ test "the curve is the design's" {
     try t.expect(settle.at(1) == 1 and settle.at(0) == 0);
 }
 
+/// `c` on `ground` differs from it by at least so much, and says which doesn't.
+fn enough(what: []const u8, c: Color, ground: Color, least: f32) bool {
+    const is = zui.draw.color.contrast(ground.mix(c.withAlpha(1), c.a), ground);
+    if (is >= least) return true;
+    std.debug.print("{s}: {d:.2} of {d:.1}\n", .{ what, is, least });
+    return false;
+}
+
 test "all words can be read" {
-    const contrast = zui.draw.color.contrast;
+    var good = true;
     for ([_]bool{ false, true }) |light| for (std.enums.values(prefs.Scheme)) |s| {
         const p: Pal = .of(light, s);
         for ([_]Color{ p.bar, p.pop }) |ground| {
-            for ([_]Color{ p.ink, p.txt, p.sub }) |c| try std.testing.expect(contrast(c, ground) > 5.5);
-            for ([_]Color{ p.dim, p.hot }) |c| try std.testing.expect(contrast(c, ground) >= 4.5);
+            var b: [60]u8 = undefined;
+            inline for (.{ "ink", "txt", "sub", "dim", "hot", "warn" }, 0..) |name, i| good = enough(std.fmt.bufPrint(&b, "{t}, light {}: {s}", .{ s, light, name }) catch unreachable, @field(p, name), ground, if (i < 3) 5.5 else 4.5) and good;
         }
-        try std.testing.expect(contrast(p.hot_ink, p.hot) >= 4.5);
+        for ([_][2]Color{ .{ p.hot_ink, p.hot }, .{ p.note_ink, p.note }, .{ p.sun_ink, p.sun } }, [_][]const u8{ "hot_ink", "note_ink", "sun_ink" }) |q, name| good = enough(name, q[0], q[1], 4.5) and good;
         // Glass over the hardest there can be behind it, also under the mouse.
-        try std.testing.expect(p.film.hardest(p.ink, &.{p.glass}) > 7 and p.film.hardest(p.txt, &.{ p.glass, p.over }) > 6);
-        try std.testing.expect(p.film.hardest(p.sub, &.{p.glass}) > 5 and p.film.hardest(p.sub, &.{ p.glass, p.over }) >= 4.5);
         const bar = p.bar.withAlpha(p.bar_tint);
-        try std.testing.expect(barFilm(light).hardest(p.txt, &.{bar}) > 6 and barFilm(light).hardest(p.sub, &.{bar}) >= 4.5);
+        const f = barFilm(light);
+        for ([_]f32{ p.film.hardest(p.ink, &.{p.glass}), p.film.hardest(p.txt, &.{ p.glass, p.over }), p.film.hardest(p.sub, &.{p.glass}), p.film.hardest(p.sub, &.{ p.glass, p.over }), f.hardest(p.txt, &.{bar}), f.hardest(p.sub, &.{bar}) }, [_]f32{ 7, 6, 5, 4.5, 6, 4.5 }, [_][]const u8{ "ink", "txt, mouse", "sub", "sub, mouse", "bar txt", "bar sub" }) |is, least, name| {
+            if (is >= least) continue;
+            std.debug.print("{t}, light {}: {s} on glass: {d:.2} of {d:.1}\n", .{ s, light, name, is, least });
+            good = false;
+        }
     };
+    try std.testing.expect(good);
+}
+
+test "what stands right on the desktop can be read" {
+    var good = true;
+    // By itself where the picture is well on one side; in the middle it has a shadow of its own.
+    for (std.enums.values(prefs.Scheme)) |s| for ([_]bool{ false, true }) |light| for ([_]bool{ false, true }) |bright| {
+        const p: Pal = .bare(light, s, bright);
+        const ground: Color = if (bright) .hex(0xb9cfff) else .hex(walls.still(false, s));
+        var b: [60]u8 = undefined;
+        inline for (.{ "ink", "sub", "dim", "sun", "mark" }) |name| good = enough(std.fmt.bufPrint(&b, "bare {t}, bright {}: {s}", .{ s, bright, name }) catch unreachable, @field(p, name), ground, 4.5) and good;
+        good = enough("mark on its ground", p.mark, ground.mix(p.mark_ground.withAlpha(1), p.mark_ground.a), 4.5) and good;
+        good = enough("bare sun_ink", p.sun_ink, p.sun, 4.5) and good;
+    };
+    // And on every "Still".
+    for ([_]bool{ false, true }) |light| for (std.enums.values(prefs.Scheme)) |s| {
+        const ground: Color = .hex(walls.still(light, s));
+        const p: Pal = .bare(light, s, false);
+        var b: [60]u8 = undefined;
+        inline for (.{ "ink", "mark", "sun" }) |name| good = enough(std.fmt.bufPrint(&b, "still {t}, light {}: {s}", .{ s, light, name }) catch unreachable, @field(p, name), ground, if (name.len == 3 and name[0] == 'i') 4.5 else 3) and good;
+    };
+    try std.testing.expect(good);
 }
 
 test "a switch shows how it is, and what lies over something else has an edge" {

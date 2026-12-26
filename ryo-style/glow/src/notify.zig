@@ -85,6 +85,8 @@ pub const Note = struct {
     file: [:0]const u8 = "",
     /// It was waiting at the edge of the screen when we ended by accident (`comeBack`).
     back: bool = false,
+    /// Ours, and more than words: what it does is written there.
+    kind: enum { words, memory } = .words,
     /// It says what became of something somebody just asked for (`App.tell`).
     answers: bool = false,
     /// It wants to be in the list only.
@@ -582,6 +584,7 @@ pub const Notes = struct {
 
     /// A click on it: what it is about comes to the front. `with`: so do all others of its deck go.
     pub fn go(s: *Notes, app: *App, n: *Note, with: ?u8) void {
+        if (n.kind == .memory) return app.memory.card.press(app, null);
         const id: Name = .of(n.app);
         const tells = n.default != null and (n.sender.len > 0 or n.portal != null);
         if (tells) s.tell(.{ .note = n, .what = .{ .action = .{ .act = n.default.?, .go = true } } });
@@ -605,6 +608,7 @@ pub const Notes = struct {
     /// One of its buttons.
     pub fn press(s: *Notes, app: *App, n: *Note, i: usize) void {
         if (i >= n.actions.len) return;
+        if (n.kind == .memory) return app.memory.card.press(app, n.actions[i].key);
         if (n.file.len > 0) {
             app.showFile(n.file);
             return s.answered(app, n);

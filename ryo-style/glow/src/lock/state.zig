@@ -114,12 +114,7 @@ pub const Lock = struct {
         const app = &l.app;
         app.dress();
         const c = app.choices();
-        const name = if (c.lock.wall.len > 0) c.lock.wall else c.wall.name;
-        l.wish = .of(name, .{ .light = app.pal.light, .scheme = switch (c.color) {
-            .orange => .orange,
-            .pink => .pink,
-            .mint => .mint,
-        } }, if (c.lock.layout == .beside) .left else .middle);
+        l.wish = .of(c.lockWall(), .{ .light = app.pal.light, .scheme = c.color }, if (c.lock.layout == .beside) .left else .middle);
         // On a photo it is always night: white words are read on any picture under a shade.
         if (l.wish.kind == .photo) app.pal = .of(false, c.color);
     }

@@ -18,7 +18,7 @@ pub const Style = struct {
 
     /// The corners of windows, in units. All of our own round things follow from it.
     pub const Corner = struct {
-        radius: f32 = 13,
+        radius: f32 = 12,
         /// 2 is a part of a circle, more bends earlier and softer. 3.3 is Apple's curve.
         exponent: f32 = 3.3,
     };
@@ -31,7 +31,7 @@ pub const Style = struct {
     };
 
     pub const Bar = struct {
-        height: u8 = 34,
+        height: u8 = 36,
         text: f32 = 13,
     };
 
@@ -67,18 +67,18 @@ pub const Style = struct {
     };
 
     pub const Colors = struct {
-        paper: u24 = 0x101116,
-        bar: u24 = 0x1a1c25,
-        bar_idle: u24 = 0x15161d,
-        ink: u24 = 0xf4f5fb,
-        ink_idle: u24 = 0x858a9e,
+        paper: u24 = 0x1e2143,
+        bar: u24 = 0x2b3151,
+        bar_idle: u24 = 0x262b4a,
+        ink: u24 = 0xe8e9f3,
+        ink_idle: u24 = 0x8d91a6,
         /// The fine line around windows, and what lies under a button with the mouse on it. Both
         /// are mostly see-through.
         hair: u24 = 0xffffff,
         /// Behind the windows to choose from.
-        panel: u24 = 0x1a1c25,
-        cool: u24 = 0x8697ff,
-        hot: u24 = 0xff8045,
+        panel: u24 = 0x2b3152,
+        cool: u24 = 0x9caaff,
+        hot: u24 = 0xff9560,
     };
 
     /// The same names with the day's own values: a file that changes one of them keeps the others.
@@ -93,6 +93,33 @@ pub const Style = struct {
         cool: u24 = 0x364ddc,
         hot: u24 = 0xd0440f,
     };
+
+    /// The colours of Pond: quiet blue greys, and shadows that stay small and close. What a file of one's own
+    /// says about shadows counts more.
+    pub fn pond(s: *Style) void {
+        s.night = .{
+            .paper = 0x1e2a34,
+            .bar = 0x26343f,
+            .bar_idle = 0x22303b,
+            .ink = 0xe4ebf1,
+            .ink_idle = 0x8e9eab,
+            .panel = 0x263440,
+            .cool = 0x7db3e0,
+            .hot = 0x7db3e0,
+        };
+        s.day = .{
+            .paper = 0xf1f4f7,
+            .bar = 0xedf1f5,
+            .bar_idle = 0xf4f7f9,
+            .ink = 0x1a252e,
+            .ink_idle = 0x64737f,
+            .hair = 0x0c1c2c,
+            .panel = 0xfafbfd,
+            .cool = 0x2a679f,
+            .hot = 0x2a679f,
+        };
+        if (std.meta.eql(s.shadow, Shadow{})) s.shadow = .{ .size = 18, .down = 6, .strength = 0.4 };
+    }
 
     pub fn colors(s: *const Style) Colors {
         if (s.look == .night) return s.night;

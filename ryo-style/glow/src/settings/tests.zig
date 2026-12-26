@@ -105,9 +105,9 @@ test "with the keys alone: through the list, a page, its choices and its sliders
     try t.expect(s.focus.?.what == .wall);
     try p.press(.right, .{});
     try p.press(.right, .{});
-    const was = s.choices().wall.name;
+    const was = s.choices().wallName();
     try p.press(.space, .{});
-    try t.expect(!std.mem.eql(u8, was, s.choices().wall.name));
+    try t.expect(!std.mem.eql(u8, was, s.choices().wallName()));
     // Back with Shift, all the way round.
     const all = s.stops.items.len;
     const from = s.focus.?;
@@ -174,6 +174,7 @@ test "the search finds what is meant" {
         .{ "turn off animations", .effects, .motion },
         .{ "125%", .screen, .scale },
         .{ "mouse speed", .mouse, .speed },
+        .{ "blue light", .screen, .night },
         .{ "dns", .net, .dns },
         .{ "walpaper", .look, .wall },
         .{ "browser", .apps, .web },
@@ -208,6 +209,27 @@ test "the search finds what is meant" {
     try t.expectEqual(.bell, s.page);
 }
 
+test "the night light, and a computer that can't have one" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.screen);
+    try p.draw();
+    try t.expect(!(try row(p, .night)).off and (try row(p, .warmth)).off);
+    s.set(.{ .what = .night }, .{ .on = true });
+    try p.draw();
+    try t.expect(s.choices().night.on and !(try row(p, .warmth)).off);
+    s.set(.{ .what = .warmth }, .{ .number = 80 });
+    try t.expectEqual(80, s.choices().night.warmth);
+    // It says why, and keeps what was chosen for a display that can.
+    s.can_warm = false;
+    s.stir();
+    try p.draw();
+    const r = try row(p, .night);
+    try t.expect(r.off and r.reason and !r.kind.toggle and (try row(p, .warmth)).off);
+    try t.expect(s.choices().night.on);
+}
+
 test "what is grey stays where it is, does nothing, and shows the way to its switch" {
     const p = try play();
     defer done(p);
@@ -216,25 +238,26 @@ test "what is grey stays where it is, does nothing, and shows the way to its swi
     try p.draw();
     const seconds = try p.where(.{ .what = .seconds });
     const as = try p.where(.{ .what = .memory_as });
-    try p.click(.{ .what = .memory });
-    try t.expectEqual(.off, s.choices().panel.memory);
+    s.set(.{ .what = .memory }, .{ .pick = 2 });
+    try p.draw();
+    try t.expectEqual(.never, s.choices().panel.memory_when);
     try t.expectEqual(seconds.y, (try p.where(.{ .what = .seconds })).y);
     try t.expect((try row(p, .memory_as)).off);
     try p.clickAt(as.right() - 20, as.y + as.h / 2);
-    try t.expectEqual(.off, s.choices().panel.memory);
+    try t.expectEqual(.meter, s.choices().panel.memory);
     try p.press(.f, .{ .ctrl = true });
     try p.write((try row(p, .memory_as)).alone());
     try t.expect(s.hits[0].owner != null);
     try p.press(.enter, .{});
     try t.expectEqual(What.memory, s.found.?.id.what);
     try t.expect(std.mem.startsWith(u8, s.snack.words.slice(), "First turn on"));
-    try p.click(.{ .what = .memory });
+    s.set(.{ .what = .memory }, .{ .pick = 1 });
+    try p.draw();
     const again = try p.where(.{ .what = .memory_as });
     try p.clickAt(again.right() - 20, again.y + again.h / 2);
     try t.expectEqual(.number, s.choices().panel.memory);
     // Off and on again: it is as it was.
-    try p.click(.{ .what = .memory });
-    try p.click(.{ .what = .memory });
+    for ([_]usize{ 2, 0 }) |k| s.set(.{ .what = .memory }, .{ .pick = k });
     try t.expectEqual(.number, s.choices().panel.memory);
 }
 
@@ -271,7 +294,7 @@ test "a display is only changed when it is said to stay" {
     const s = &p.s;
     s.go(.screen);
     try p.draw();
-    s.set(.{ .what = .scale }, .{ .pick = 1 });
+    s.set(.{ .what = .scale }, .{ .pick = 3 });
     try p.draw();
     try t.expectEqual(125, s.choices().trial.?.scale);
     try t.expect(std.mem.endsWith(u8, s.dialog.?.words.slice(), "if you do nothing."));
@@ -282,7 +305,7 @@ test "a display is only changed when it is said to stay" {
     try p.draw();
     try t.expect(s.dialog == null and s.choices().trial == null and s.choices().displays.len == 0);
 
-    s.set(.{ .what = .scale }, .{ .pick = 2 });
+    s.set(.{ .what = .scale }, .{ .pick = 4 });
     try p.draw();
     // Nothing under the question can be pressed.
     try p.clickAt(120, 277);
@@ -290,7 +313,7 @@ test "a display is only changed when it is said to stay" {
     try p.press(.escape, .{});
     try t.expect(s.dialog == null and s.choices().displays.len == 0);
 
-    s.set(.{ .what = .scale }, .{ .pick = 2 });
+    s.set(.{ .what = .scale }, .{ .pick = 4 });
     try p.draw();
     try p.click(.{ .what = .yes });
     try t.expect(s.dialog == null and s.choices().trial == null);
@@ -487,7 +510,7 @@ test "without workspaces their shortcuts are grey, and there is only one" {
     try t.expect(!keys.off);
     try t.expectEqualStrings("Super + 1 – 6", keys.kind.fixed);
     try t.expectEqual(6, s.choices().desks());
-    s.go(.wins);
+    s.go(.panel);
     try p.draw();
     try p.click(.{ .what = .spaces_on });
     try t.expectEqual(1, s.choices().desks());
@@ -697,7 +720,7 @@ test "a wallpaper seen large: another one, taken, or left alone" {
     const p = try play();
     defer done(p);
     const s = &p.s;
-    const was: @import("../app.zig").Name = .of(s.choices().wall.name);
+    const was: @import("../app.zig").Name = .of(s.choices().wallName());
     // It comes up under the mouse, or when the keys are there.
     const ours: Id = .{ .what = .large, .n = kit.hash(was.slice()) };
     try p.click(.{ .what = .wall, .n = ours.n });
@@ -708,14 +731,14 @@ test "a wallpaper seen large: another one, taken, or left alone" {
     try p.press(.right, .{});
     try p.press(.escape, .{});
     try t.expect(s.viewer == null);
-    try t.expectEqualStrings(was.slice(), s.choices().wall.name);
+    try t.expectEqualStrings(was.slice(), s.choices().wallName());
     // The keys are where they were.
     try t.expect(s.focused(ours));
     try p.press(.enter, .{});
     try p.press(.left, .{});
     try p.press(.enter, .{});
     try t.expect(s.viewer == null);
-    try t.expect(!std.mem.eql(u8, was.slice(), s.choices().wall.name));
+    try t.expect(!std.mem.eql(u8, was.slice(), s.choices().wallName()));
 }
 
 test "the three on the first page: they stay where they are until one comes back" {
@@ -727,7 +750,7 @@ test "the three on the first page: they stay where they are until one comes back
     try t.expectEqualStrings("afterglow", all[before[0]].slice());
     const third: Id = .{ .what = .wall, .n = kit.hash(all[before[2]].slice()) };
     try p.click(third);
-    try t.expectEqualStrings(all[before[2]].slice(), s.choices().wall.name);
+    try t.expectEqualStrings(all[before[2]].slice(), s.choices().wallName());
     try t.expectEqualSlices(usize, &before, s.threeNow());
     s.go(.panel);
     s.go(.look);
@@ -755,7 +778,7 @@ test "all wallpapers: the parts of the list, the search, the keys, and one's own
     try t.expectEqual(0, s.shelved(.own));
     // One alone is used at once; of many, none.
     try p.bring(&.{"Beach"});
-    try t.expectEqualStrings("Beach", pictures.titleOf(s.choices().wall.name));
+    try t.expectEqualStrings("Beach", pictures.titleOf(s.choices().wallName()));
     try t.expectEqual(.own, s.shelf);
     try p.bring(&.{ "Hill", "Lake", "Town" });
     try t.expectEqual(4, s.shelfNow().len);
@@ -766,19 +789,19 @@ test "all wallpapers: the parts of the list, the search, the keys, and one's own
     try t.expectEqual(1, s.shelfNow().len);
     try p.press(.down, .{});
     try p.press(.enter, .{});
-    try t.expectEqualStrings("Lake", pictures.titleOf(s.choices().wall.name));
+    try t.expectEqualStrings("Lake", pictures.titleOf(s.choices().wallName()));
     // The one in use goes: another takes its place, and with Undo it is there again.
     s.clearSearch();
     try p.draw();
-    s.focus = .{ .what = .wall, .n = kit.hash(s.choices().wall.name) };
-    const lake: @import("../app.zig").Name = .of(s.choices().wall.name);
+    s.focus = .{ .what = .wall, .n = kit.hash(s.choices().wallName()) };
+    const lake: @import("../app.zig").Name = .of(s.choices().wallName());
     try p.press(.delete, .{});
     try t.expectEqual(3, s.shelfNow().len);
-    try t.expectEqualStrings("afterglow", s.choices().wall.name);
+    try t.expectEqualStrings("afterglow", s.choices().wallName());
     try t.expect(s.focus.?.what == .wall and s.focus.?.n != kit.hash(lake.slice()));
     try p.click(.{ .what = .undo });
     try t.expectEqual(4, s.shelfNow().len);
-    try t.expectEqualStrings(lake.slice(), s.choices().wall.name);
+    try t.expectEqualStrings(lake.slice(), s.choices().wallName());
     // The arrows go from picture to picture, up and down by a whole row.
     s.shelve(.all);
     try p.draw();
@@ -860,13 +883,13 @@ test "the lock screen: what is chosen there, and a wallpaper of its own" {
     }
     // One of its own begins as the desktop's, and the desktop keeps what it has.
     try t.expectError(error.NoSuchRow, row(p, .wall));
-    const desktop: @import("../app.zig").Name = .of(s.choices().wall.name);
+    const desktop: @import("../app.zig").Name = .of(s.choices().wallName());
     try p.click(.{ .what = .lock_same });
     try t.expectEqualStrings(desktop.slice(), s.choices().lock.wall);
     const other = s.wallsNow()[s.threeNow()[2]];
     try p.click(.{ .what = .wall, .n = kit.hash(other.slice()) });
     try t.expectEqualStrings(other.slice(), s.choices().lock.wall);
-    try t.expectEqualStrings(desktop.slice(), s.choices().wall.name);
+    try t.expectEqualStrings(desktop.slice(), s.choices().wallName());
     // On the desktop's page it is the desktop's that is marked and changed.
     s.go(.look);
     try p.draw();
@@ -885,7 +908,7 @@ test "all wallpapers, for the desktop or for the lock screen: one's own goes fro
     const s = &p.s;
     try p.walls(.{ 1320, 900 });
     try p.bring(&.{"Beach"});
-    const beach: @import("../app.zig").Name = .of(s.choices().wall.name);
+    const beach: @import("../app.zig").Name = .of(s.choices().wallName());
     try t.expectEqualStrings("", s.choices().lock.wall);
     const r = try p.where(.{ .what = .whom });
     try p.clickAt(r.right() - 20, r.y + r.h / 2);
@@ -895,27 +918,27 @@ test "all wallpapers, for the desktop or for the lock screen: one's own goes fro
     try p.bring(&.{"Hill"});
     const hill: @import("../app.zig").Name = .of(s.choices().lock.wall);
     try t.expectEqualStrings("Hill", pictures.titleOf(hill.slice()));
-    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+    try t.expectEqualStrings(beach.slice(), s.choices().wallName());
     // The lock screen's own goes: it has the desktop's again.
     s.focus = .{ .what = .wall, .n = kit.hash(hill.slice()) };
     try p.press(.delete, .{});
     try t.expectEqualStrings("", s.choices().lock.wall);
-    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+    try t.expectEqualStrings(beach.slice(), s.choices().wallName());
     try p.click(.{ .what = .undo });
     try t.expectEqualStrings(hill.slice(), s.choices().lock.wall);
-    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+    try t.expectEqualStrings(beach.slice(), s.choices().wallName());
     // One that both have.
     var c = s.choices().*;
-    c.lock.wall = c.wall.name;
+    c.lock.wall = c.wallName();
     s.app.store.set(c);
     try p.draw();
     s.focus = .{ .what = .wall, .n = kit.hash(beach.slice()) };
     try p.press(.delete, .{});
     try t.expectEqualStrings("", s.choices().lock.wall);
-    try t.expectEqualStrings("afterglow", s.choices().wall.name);
+    try t.expectEqualStrings("afterglow", s.choices().wallName());
     try p.click(.{ .what = .undo });
     try t.expectEqualStrings(beach.slice(), s.choices().lock.wall);
-    try t.expectEqualStrings(beach.slice(), s.choices().wall.name);
+    try t.expectEqualStrings(beach.slice(), s.choices().wallName());
 }
 
 test "fonts and the size of words" {
@@ -1165,7 +1188,7 @@ test "a question that comes while another is open" {
     scenes.radio(s);
     s.go(.screen);
     try p.draw();
-    s.set(.{ .what = .scale }, .{ .pick = 1 });
+    s.set(.{ .what = .scale }, .{ .pick = 3 });
     try t.expect(s.dialog.?.what == .display and s.choices().trial != null);
     // The network didn't work out meanwhile: that is said, and the question stays.
     const i = &s.app.internet;
@@ -1233,7 +1256,7 @@ test "all of it is kept for next time, and another Settings sees it" {
     const p = try play();
     defer done(p);
     p.s.set(.{ .what = .color }, .{ .pick = 1 });
-    p.s.set(.{ .what = .side }, .{ .pick = 2 });
+    p.s.set(.{ .what = .side }, .{ .pick = 1 });
     p.s.set(.{ .what = .keep, .n = kit.hash("slack") }, .{ .on = true });
     p.s.set(.{ .what = .mute, .n = kit.hash("slack") }, .{ .on = false });
     p.s.set(.{ .what = .corner }, .{ .pick = 0 });
@@ -1242,7 +1265,7 @@ test "all of it is kept for next time, and another Settings sees it" {
     defer other.deinit();
     const c = other.choices();
     try t.expectEqual(.pink, c.color);
-    try t.expectEqual(.top, c.panel.side);
+    try t.expectEqual(.bottom, c.panel.side);
     try t.expectEqual(.bottom_right, c.notify.place.?);
     try t.expect(pages.has(c.tray.keep, "slack") and pages.has(c.notify.muted, "slack"));
 }
@@ -1258,7 +1281,7 @@ test "a new wallpaper is on the small screen of Displays in the very next pictur
         const before = try t.allocator.dupe(u32, p.h.pixels);
         defer t.allocator.free(before);
         const other = for (s.wallsNow(), 0..) |*w, i| {
-            if (!std.mem.eql(u8, w.slice(), s.choices().wall.name)) break i;
+            if (!std.mem.eql(u8, w.slice(), s.choices().wallName())) break i;
         } else return error.OnlyOne;
         if (elsewhere) {
             var there: state.Settings = undefined;

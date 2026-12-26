@@ -445,20 +445,22 @@ fn radioOf(said: []const u8) ?bool {
 
 // ── what opens ───────────────────────────────────────────────────────────────────────────────
 
-const wide = 412;
+const wide = 345;
 const top_kind: look.Head = .net;
 const head = top_kind.high;
-const shine = 76;
-const facts = 6 + 5 * 30 + 8;
-const line = 44;
-const row = 38;
+const shine = 58;
+const fact = 25;
+const facts = 5 + 5 * fact + 7;
+const line = 39;
+const row = 31;
+const in = top_kind.in;
 
 fn whole(s: *const Internet) f32 {
-    var h: f32 = head + 4;
+    var h: f32 = head;
     if (s.net.link.way != .none) h += shine + facts + if (s.dns != null) @as(f32, line) else 0;
     if (s.radio) |on| {
         h += line;
-        if (on) h += @as(f32, @floatFromInt(@max(1, s.count))) * row;
+        if (on) h += @as(f32, @floatFromInt(@max(1, s.count))) * row + 4;
     }
     return h;
 }
@@ -473,7 +475,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     var b: [80]u8 = undefined;
     if (kit.headGear(ui, app, r, top_kind, "net")) return;
     kit.element(ui, "head");
-    kit.sign(ui, app, sign(s), r.x + 16 + 11, r.y + head / 2, p.ink);
+    kit.sign(ui, app, sign(s), r.x + 24, r.y + 30, p.ink);
     const title: []const u8 = switch (l.way) {
         .none => "Not connected",
         .wired => "Wired",
@@ -482,25 +484,25 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         } else "Wi-Fi",
         .other => "VPN",
     };
-    const x = r.x + 50;
-    const right = r.right() - @as(f32, if (app.settings_at != null) 46 else 16);
-    const room = right - 96 - 12 - x;
-    const w = put(ui, style(.bold, 15), title, x, r.y + 21, .left, room, p.ink);
-    if (l.speed > 0) _ = put(ui, style(.text, 15), speedWords(&b, l.speed), x + w, r.y + 21, .left, null, p.sub);
-    _ = put(ui, style(.text, 13.5), if (l.way == .none) (if (s.radio != null) "Choose a Wi-Fi network, or plug in a cable" else "Is the cable plugged in?") else if (s.trial.phase == .failed) "The test didn't work" else forWords(&b, app.time, l.since), x, r.y + 42, .left, if (l.way == .none) null else room, p.sub);
+    const x = r.x + 44;
+    const right = r.right() - @as(f32, if (app.settings_at != null) 44 else in);
+    const room = right - 84 - 10 - x;
+    const w = put(ui, style(.bold, top_kind.words), title, x, r.y + 21, .left, room, p.ink);
+    if (l.speed > 0) _ = put(ui, style(.text, top_kind.words), speedWords(&b, l.speed), x + w, r.y + 21, .left, null, p.sub);
+    _ = put(ui, style(.text, 12.5), if (l.way == .none) (if (s.radio != null) "Choose a Wi-Fi network, or plug in a cable" else "Is the cable plugged in?") else if (s.trial.phase == .failed) "The test didn't work" else forWords(&b, app.time, l.since), x, r.y + 40, .left, if (l.way == .none) null else room, p.sub);
     if (l.way != .none) {
         const words = switch (s.trial.phase) {
             .none => "Test speed",
             .down, .up => "Testing",
             .done, .failed => "Test again",
         };
-        const face = style(.medium, 13.5);
-        const full = kit.wide(ui, face, words) + 22;
-        const q: Rect = .{ .x = right - full, .y = r.y + head / 2 - 15, .w = full, .h = 30 };
+        const face = style(.medium, 13);
+        const full = @ceil(kit.wide(ui, face, words)) + 16;
+        const q: Rect = .{ .x = right - full, .y = r.y + 16, .w = full, .h = 28 };
         const h = kit.press(ui, "test", q);
         kit.element(ui, "test");
         kit.plate(ui, q, if (h.over and !s.trial.runs()) p.track else p.on);
-        _ = put(ui, face, words, q.x + full / 2, r.y + head / 2, .middle, null, if (s.trial.runs()) p.sub else p.ink);
+        _ = put(ui, face, words, q.x + full / 2, r.y + 30, .middle, null, if (s.trial.runs()) p.sub else p.ink);
         if (h.hit) {
             s.begins(app);
             app.stir();
@@ -512,7 +514,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     defer s.scroll.end(ui, app);
     if (l.way != .none) {
         shining(ui, app, .{ .x = r.x, .y = y, .w = r.w, .h = shine });
-        y += shine + 6;
+        y += shine + 5;
         const rates = if (s.trial.phase == .done) s.trial.result else s.net.rate;
         const lost = s.ping.lost(app.time);
         const answer = s.ping.answer();
@@ -526,34 +528,34 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
             .{ "Sent", sizeWords(b[68..80], n.total[1]) },
         };
         kit.element(ui, "facts");
-        const half = (r.w - 8) / 2;
+        const half = (r.w - 6) / 2;
         for (pairs, 0..) |one, i| {
-            const at = r.x + 4 + half * @as(f32, @floatFromInt(i % 2));
-            const mid = y + 30 * @as(f32, @floatFromInt(i / 2)) + 15;
-            _ = put(ui, style(.text, 13.5), one[0], at + 12, mid, .left, null, p.sub);
-            _ = put(ui, style(.medium, 13.5), one[1], at + half - 12, mid, .right, null, p.ink);
+            const at = r.x + 3 + half * @as(f32, @floatFromInt(i % 2));
+            const mid = y + fact * @as(f32, @floatFromInt(i / 2)) + fact / 2;
+            _ = put(ui, style(.text, 13), one[0], at + 10, mid, .left, null, p.sub);
+            _ = put(ui, style(.medium, 13), one[1], at + half - 10, mid, .right, null, p.ink);
         }
-        y += 90;
+        y += 3 * fact;
         for ([_]*const Name{ &l.here, &l.router }, [_][]const u8{ "This computer", "Router" }, 0..) |v, words, i| {
-            const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = 30 };
+            const q: Rect = .{ .x = r.x + 3, .y = y, .w = r.w - 6, .h = fact };
             const h = kit.row(ui, app, "address", i, q);
             const told = s.copied.until > app.time and s.copied.router == (i == 1);
-            _ = put(ui, style(.text, 13.5), words, q.x + 12, y + 15, .left, null, p.sub);
-            _ = put(ui, style(.medium, 13.5), if (told) "Copied" else if (v.len > 0) v.slice() else dash, q.right() - 12, y + 15, .right, q.w - 100, p.ink);
+            _ = put(ui, style(.text, 13), words, q.x + 10, y + fact / 2, .left, null, p.sub);
+            _ = put(ui, style(.medium, 13), if (told) "Copied" else if (v.len > 0) v.slice() else dash, q.right() - 10, y + fact / 2, .right, q.w - 100, p.ink);
             if (h.hit and v.len > 0) {
                 app.copy = v.*;
                 s.copied = .{ .router = i == 1, .until = app.time + 900 * ms };
                 app.stir();
             }
-            y += 30;
+            y += fact;
         }
-        y += 8;
+        y += 7;
         if (s.dns) |d| {
             kit.element(ui, "dns");
             kit.level(ui, r.x, y, r.w, p.hair);
-            _ = put(ui, style(.text, 14), "DNS", r.x + 16, y + line / 2, .left, null, p.txt);
+            _ = put(ui, style(.text, 13.5), "DNS", r.x + in, y + line / 2, .left, null, p.txt);
             const names = [_][]const u8{ "Automatic", "Cloudflare", "Google", "Quad9", "Own" };
-            const new = kit.segmented(ui, app, "servers", r.right() - 16, y + line / 2, names[0..if (d == .own) 5 else 4], 9, @backingInt(d), &s.slide);
+            const new = kit.segmented(ui, app, "servers", r.right() - in, y + line / 2, names[0..if (d == .own) 5 else 4], .small, @backingInt(d), &s.slide);
             if (new) |i| {
                 s.slide.ready = d != .own;
                 s.setDns(@fromBackingInt(@as(u3, @intCast(i))));
@@ -565,8 +567,8 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const on = s.radio orelse return;
     kit.element(ui, "radio");
     kit.level(ui, r.x, y, r.w, p.hair);
-    _ = put(ui, style(.text, 14), "Wi-Fi", r.x + 16, y + line / 2, .left, null, p.txt);
-    if (kit.toggle(ui, app, "wifi", r.right() - 16 - 36, y + line / 2, &s.switched, on)) {
+    _ = put(ui, style(.text, 13.5), "Wi-Fi", r.x + in, y + line / 2, .left, null, p.txt);
+    if (kit.toggleOf(ui, app, "wifi", r.right() - in - kit.Switch.small.wide, y + line / 2, .small, &s.switched, on)) {
         s.setRadio(!on);
         return app.stir();
     }
@@ -574,12 +576,12 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     if (!on) return;
     if (s.count == 0) {
         kit.element(ui, "looking");
-        _ = put(ui, style(.text, 14), "Looking for networks", r.x + 16, y + 18, .left, null, p.sub);
+        _ = put(ui, style(.text, 13.5), "Looking for networks", r.x + in, y + 15, .left, null, p.sub);
     }
     for (s.spots[0..s.count]) |*o| {
-        const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = 36 };
+        const q: Rect = .{ .x = r.x + 5, .y = y, .w = r.w - 10, .h = 30 };
         const h = kit.row(ui, app, "spot", kit.hash(o.name.slice()), q);
-        const mid = y + 18;
+        const mid = y + 15;
         const joining = std.mem.eql(u8, o.name.slice(), s.joining.slice());
         for (0..4) |i| {
             const high = ([_]f32{ 5, 7, 9, 12 })[i];
@@ -587,9 +589,9 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         }
         const wrong: ?fault.Heard = if (s.joined) |*j| (if (std.mem.eql(u8, o.name.slice(), j.name.slice())) j.wrong else null) else null;
         const says = if (joining) (if (h.over) "Stop" else "Connecting") else if (wrong) |why| fault.short(why) else if (o.on) "Connected" else if (o.open) "No password" else "";
-        const took = put(ui, style(.text, 13.5), says, q.right() - 12 - 18 - 11, mid, .right, null, p.sub);
+        const took = put(ui, style(.text, 13), says, q.right() - 12 - 18 - 11, mid, .right, null, p.sub);
         if (o.on) kit.chosen(ui, app, q);
-        _ = put(ui, style(.text, 14), o.name.slice(), q.x + 12, mid, .left, q.w - 24 - 18 - 11 - took - 11, if (o.on or h.over) p.ink else p.txt);
+        _ = put(ui, style(.text, 13.5), o.name.slice(), q.x + 12, mid, .left, q.w - 24 - 18 - 11 - took - 11, if (o.on or h.over) p.ink else p.txt);
         if (h.hit and !o.on) {
             const name = o.name;
             const ask = o.asks;
