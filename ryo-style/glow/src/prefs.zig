@@ -45,7 +45,7 @@ pub const Prefs = struct {
         pins: []const []const u8 = &.{},
     } = .{},
     /// Kept on the panel, in this order. The names of their .desktop files, without the ending.
-    pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" },
+    pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "ghost-kitty", "ryo-settings" },
     /// Null: the first twelve of `pins`.
     favourites: ?[]const []const u8 = null,
     /// Those that lie together among the favourites. There a folder stands by its id.

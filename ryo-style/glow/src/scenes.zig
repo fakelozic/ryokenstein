@@ -253,7 +253,7 @@ pub const installed = [_]Known{
     known("firefox", "Firefox", "firefox"),
     known("flat", "Flat Pack", "no-such-icon"),
     known("lull", "Focus Sounds", "lull"),
-    known("com.mitchellh.ghostty", "Ghostty", "com.mitchellh.ghostty"),
+    known("ghost-kitty", "Ghost Kitty", "ghost-kitty"),
     known("gimp", "GIMP", "gimp"),
     known("glance", "Image Viewer", "glance"),
     known("org.kde.konsole", "Konsole", "utilities-terminal"),
@@ -853,7 +853,7 @@ const some_folders = [_]prefs.Prefs.Folder{
     .{ .id = "folder:2", .name = "Tools", .apps = &.{ "tally", "noon", "watchtower", "org.kde.ark", "gimp" } },
 };
 const with_folders: prefs.Prefs = .{
-    .favourites = &.{ "buzz", "folio", "folder:1", "firefox", "com.mitchellh.ghostty", "folder:2", "steam", "glance" },
+    .favourites = &.{ "buzz", "folio", "folder:1", "firefox", "ghost-kitty", "folder:2", "steam", "glance" },
     .folders = &some_folders,
 };
 fn listed(p: prefs.Prefs) prefs.Prefs {
@@ -1068,7 +1068,7 @@ fn root(p: *Play) !void {
     try p.type_("secret");
 }
 fn rootApp(p: *Play) !void {
-    try wants(p, "com.mitchellh.ghostty", "org.freedesktop.policykit.exec", "Authentication is needed to run `/usr/bin/id' as the super user", "/usr/bin/id", "");
+    try wants(p, "ghost-kitty", "org.freedesktop.policykit.exec", "Authentication is needed to run `/usr/bin/id' as the super user", "/usr/bin/id", "");
 }
 fn rootWrong(p: *Play) !void {
     try root(p);
@@ -1081,7 +1081,7 @@ fn rootNone(p: *Play) !void {
 }
 /// Nothing in our list, and too long for a title.
 fn rootLong(p: *Play) !void {
-    try wants(p, "com.mitchellh.ghostty", "com.example.rules", "Authentication is required to change what every program on this computer may do from now on.", "", "");
+    try wants(p, "ghost-kitty", "com.example.rules", "Authentication is required to change what every program on this computer may do from now on.", "", "");
 }
 fn tooMany(p: *Play) !void {
     try ask(p);
@@ -1706,7 +1706,7 @@ fn everyAgain(p: *Play) !void {
 test "the launcher: finding, keys, and closing one thing at a time" {
     var q: Tried = undefined;
     // Eight that are installed, and one that isn't.
-    try q.init(.{ .pins = &.{ "buzz", "folio", "tally", "watchtower", "tape", "lull", "firefox", "com.mitchellh.ghostty", "ryo-settings" } });
+    try q.init(.{ .pins = &.{ "buzz", "folio", "tally", "watchtower", "tape", "lull", "firefox", "ghost-kitty", "ryo-settings" } });
     defer q.deinit();
     const p = &q.p;
     try launcher(p);
@@ -1742,7 +1742,7 @@ test "the launcher: finding, keys, and closing one thing at a time" {
         try t.expectEqual(step[1], l.pick);
     }
     try p.key(.enter);
-    try q.did("start com.mitchellh.ghostty");
+    try q.did("start ghost-kitty");
     // All apps, in rows of three; the line leads back. It gets higher at once and stands where it stood.
     try launcher(p);
     const foot = l.card.bottom();

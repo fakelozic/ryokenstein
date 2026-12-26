@@ -336,8 +336,8 @@ fn split(a: std.mem.Allocator, s: []const u8, name: []const u8) ![]const [*:0]co
     return out.items;
 }
 
-/// Terminals, and how each is told to run something. Ghostty is ours.
-const terminals = [_][2][]const u8{ .{ "ghostty", "-e" }, .{ "xdg-terminal-exec", "" }, .{ "foot", "" }, .{ "kitty", "" }, .{ "alacritty", "-e" }, .{ "konsole", "-e" }, .{ "xterm", "-e" } };
+/// Terminals, and how each is told to run something. ghost-kitty is ours.
+const terminals = [_][2][]const u8{ .{ "ghost-kitty", "-e" }, .{ "ghostty", "-e" }, .{ "xdg-terminal-exec", "" }, .{ "foot", "" }, .{ "kitty", "" }, .{ "alacritty", "-e" }, .{ "konsole", "-e" }, .{ "xterm", "-e" } };
 
 /// The program and the words that start it, in `a`.
 pub fn command(a: std.mem.Allocator, env: sys.Environ, app: *const App) ?[]const [*:0]const u8 {

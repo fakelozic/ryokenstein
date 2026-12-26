@@ -782,7 +782,7 @@ fn pasteOf(app: *const App, w: *const Window) Paste {
     return .usual;
 }
 /// Those that don't always say so themselves.
-const terminals = [_][]const u8{ "ghostty", "konsole", "kitty", "foot", "footclient", "alacritty", "wezterm", "ptyxis", "console", "terminal", "gnome-terminal", "gnome-terminal-server", "xfce4-terminal", "terminator", "tilix", "yakuake", "blackbox", "rio", "contour", "st", "urxvt" };
+const terminals = [_][]const u8{ "ghost-kitty", "ghostty", "konsole", "kitty", "foot", "footclient", "alacritty", "wezterm", "ptyxis", "console", "terminal", "gnome-terminal", "gnome-terminal-server", "xfce4-terminal", "terminator", "tilix", "yakuake", "blackbox", "rio", "contour", "st", "urxvt" };
 
 test {
     _ = @import("clip_tests.zig");

@@ -160,7 +160,7 @@ pub const Defaults = struct {
             if (u == .term) {
                 const p = config(env, terminals) orelse continue;
                 d.now.set(u, first(list, std.mem.trim(u8, firstLine(read(a, p.slice()) orelse ""), " \t")));
-                if (d.now.get(u) == null) d.now.set(u, first(list, "com.mitchellh.ghostty.desktop"));
+                if (d.now.get(u) == null) d.now.set(u, first(list, "ghost-kitty.desktop"));
                 continue;
             }
             for (lists.items, 0..) |t, i| {
