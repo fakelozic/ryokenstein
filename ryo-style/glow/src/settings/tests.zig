@@ -1141,6 +1141,32 @@ test "to be logged in without a password is asked for with one" {
     try t.expect(s.dialog == null and s.doing == .nothing);
 }
 
+test "going back is asked for with its day, and with a password" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.back);
+    try p.draw();
+    s.asking(.go_back, "11");
+    const d = &s.dialog.?;
+    try t.expect(d.what == .admin and d.secret and std.mem.startsWith(u8, d.title.slice(), "Go back to ") and std.mem.endsWith(u8, d.title.slice(), "?"));
+    try t.expectEqualStrings("Go back", d.yes);
+    try p.draw();
+    s.answer(false);
+    try t.expect(s.doing == .nothing and s.dialog == null);
+    // One that is gone meanwhile.
+    s.asking(.go_back, "12");
+    try t.expect(s.dialog == null and s.doing == .nothing);
+    // A system without them has the page, and says so; "About" doesn't lead there.
+    s.app.gpa.free(s.backs.?);
+    s.backs = null;
+    s.stir();
+    try p.draw();
+    s.go(.info);
+    try p.draw();
+    for (s.rowsNow()) |g| for (g.rows) |r| try t.expect(r.kind != .jump);
+}
+
 test "the network: a password that is wrong, then right" {
     const p = try play();
     defer done(p);

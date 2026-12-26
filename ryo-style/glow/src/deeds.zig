@@ -67,6 +67,7 @@ pub const Deed = union(enum) {
                 .users => "account password picture person login",
                 .time => "date clock timezone",
                 .info => "version system device name",
+                .back => "go back undo update restore rollback backup",
             },
         };
     }

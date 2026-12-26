@@ -138,6 +138,7 @@ test "a panel takes its edge, and windows fill what is left" {
     try testing.expectEqual(@as(u32, 0xff0000ff), d.at(500, 560));
     try testing.expectEqual(@as(u32, t.background), d.at(500, 559));
     try testing.expectEqual(Rect.of(0, 0, 1000, 560), d.server.work());
+    try testing.expect(d.server.inUse());
 
     try p.xdg_toplevel.set_maximized(&r.k.app.conn, r.k.win.toplevel);
     try follow(&r.k, d);

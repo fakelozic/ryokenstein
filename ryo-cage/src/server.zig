@@ -1105,6 +1105,13 @@ pub const Server = struct {
         try card.draw(painter);
     }
 
+    /// There is something for the person: the panel, or a lock screen. Without them there is only a wallpaper.
+    pub fn inUse(v: *const Server) bool {
+        if (v.lock.on) return v.lock.window != null;
+        for (v.layers.items) |w| if (w.shown) return true;
+        return false;
+    }
+
     /// The last picture is on the screen now: apps may draw their next one.
     pub fn shown(v: *Server, now: u64) void {
         if (!v.screen.pace.shown()) return;

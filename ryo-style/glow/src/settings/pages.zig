@@ -10,6 +10,7 @@ const kit = @import("../kit.zig");
 const prefs = @import("../prefs.zig");
 const internet = @import("../internet.zig");
 const sound = @import("../sound.zig");
+const clock = @import("../clock.zig");
 const files = @import("files.zig");
 const shared = @import("../lock/shared.zig");
 const page_names = @import("names.zig");
@@ -186,6 +187,9 @@ pub const What = enum {
     // Time and about
     zone,
     name,
+    snapshot,
+    go_back,
+    dont_go,
     value,
     // The window's own
     jump,
@@ -813,13 +817,39 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.fact("Graphics", p.graphics.slice(), "gpu");
             try m.fact("Storage", p.storage.slice(), "disk space");
             try m.group("System");
+            try m.fact("Version", p.version.slice(), "release build");
+            if (s.backs) |all| try m.jump("Snapshots", .back, if (all.len == 0) "None yet" else try a.print("{d}", .{all.len}), "go back undo update restore rollback");
             try m.fact("Desktop", "Ryokenstein", "ryo-cage ryo-style");
             try m.fact("Session", "Wayland", "");
             try m.fact("Architecture", p.kind.slice(), "");
         },
+        .back => {
+            const all = s.backs orelse &.{};
+            if (s.backs == null) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "This system has no snapshots." } }) else {
+                try m.row(.{ .label = "RyOS as it is now", .id = .{ .what = .snapshot }, .kind = .{ .button = .{ .words = "Take a snapshot", .ready = s.doing == .nothing } }, .help = "Before each update RyOS takes one by itself.", .words = "create make new save" });
+            }
+            try m.group("Go back to");
+            for (all) |*b| {
+                const about = if (b.version.len > 0) try a.print("{s} · RyOS {s}", .{ b.words.slice(), b.version.slice() }) else b.words.slice();
+                try m.row(.{
+                    .label = try moment(a, b.at, c.panel.twelve),
+                    .id = .{ .what = if (b.next) .dont_go else .go_back, .n = b.number },
+                    .help = if (b.next) "Restart to finish. Then RyOS is as it was." else about,
+                    .kind = .{ .button = .{ .words = if (b.next) "Don’t go back" else "Go back…", .ready = s.doing == .nothing } },
+                });
+            }
+        },
     }
     try m.close();
     return m.groups.items;
+}
+
+/// "26 December, 14:02"
+pub fn moment(a: Allocator, at_: i64, twelve: bool) ![]const u8 {
+    const t = clock.local(at_);
+    const day = clock.months[t.month - 1];
+    if (twelve) return a.print("{d} {s}, {d}:{d:0>2} {s}", .{ t.day, day, (t.hour + 11) % 12 + 1, t.minute, if (t.hour < 12) "AM" else "PM" });
+    return a.print("{d} {s}, {d:0>2}:{d:0>2}", .{ t.day, day, t.hour, t.minute });
 }
 
 const buttons = [_][]const u8{ "Sleep", "Shut down", "Nothing" };

@@ -2,7 +2,7 @@
 
 const Sign = @import("../signs.zig").Name;
 
-pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, net, wired, bt, sound, mixer, screen, power, bell, clip, keys, shortcuts, mouse, touchpad, users, time, info };
+pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, net, wired, bt, sound, mixer, screen, power, bell, clip, keys, shortcuts, mouse, touchpad, users, time, info, back };
 
 pub fn title(p: Page) []const u8 {
     return switch (p) {
@@ -32,6 +32,7 @@ pub fn title(p: Page) []const u8 {
         .users => "Users",
         .time => "Time",
         .info => "About",
+        .back => "Snapshots",
     };
 }
 pub fn sign(p: Page) Sign {
@@ -53,7 +54,7 @@ pub fn sign(p: Page) Sign {
         .keys, .shortcuts => .keyboard,
         .mouse, .touchpad => .mouse,
         .users => .person,
-        .time => .time,
+        .time, .back => .time,
         .info => .info,
     };
 }
@@ -67,6 +68,7 @@ pub fn parent(p: Page) ?Page {
         .mixer => .sound,
         .shortcuts => .keys,
         .touchpad => .mouse,
+        .back => .info,
         else => null,
     };
 }

@@ -132,6 +132,7 @@ fn run(init: std.process.Init) !void {
     server.scene.pen.faces.aside(env);
     // It was asked for already, when nothing could be found yet.
     server.scene.pen.faces.start();
+    var on_screen = false;
     var frame: Frame = .{ .gpa = gpa, .real = real, .wish = o.real.wish, .first = server.screen.shape() };
     defer frame.deinit();
     try frame.begin(&server);
@@ -319,6 +320,10 @@ fn run(init: std.process.Init) !void {
             timing.seen(at);
             last_seen = at;
             server.shown(at);
+            if (real != null and !on_screen and server.inUse()) {
+                on_screen = true;
+                tellSystem(runtime);
+            }
         }
         if (real) |it| {
             if (it.quit) break;
@@ -573,6 +578,13 @@ fn endApps(apps: []const App) void {
         _ = spawn.wait(app.pid) catch {};
         sys.close(app.fd);
     }
+}
+
+/// The system may want to know that this start was a good one (ryo-back does, after an update): there is a file in the
+/// runtime folder from now on.
+fn tellSystem(runtime: []const u8) void {
+    const path = sys.Path.join(&.{ runtime, "ryo-on-screen" }) catch return;
+    sys.close(sys.open(path.z(), .{ .ACCMODE = .WRONLY, .CREAT = true }, 0o600) catch return);
 }
 
 /// The kernel ends us unless this is called again within so many seconds; 0 takes it back. logind

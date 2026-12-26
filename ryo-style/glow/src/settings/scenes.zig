@@ -12,6 +12,7 @@ const Id = state.Id;
 const Harness = zui.ui.testing.Harness;
 const screens = @import("screens.zig");
 const hands = @import("hands.zig");
+const back = @import("back.zig");
 const Rect = zui.draw.Rect;
 const Icons = @import("pictures").icons.Icons;
 const sys = zui.os.sys;
@@ -202,7 +203,7 @@ const installed = [_][5][]const u8{
 pub fn pretend(s: *Settings) !void {
     const gpa = s.app.gpa;
     s.copies = 17;
-    s.pc = .{ .ready = true, .name = .of("Studio PC"), .processor = .of("AMD Ryzen 5 7600"), .memory = .of("16 GB"), .graphics = .of("NVIDIA GeForce RTX 3060"), .storage = .of("214 GB free of 512 GB"), .kind = .of("64-bit · x86_64") };
+    s.pc = .{ .ready = true, .name = .of("Studio PC"), .processor = .of("AMD Ryzen 5 7600"), .memory = .of("16 GB"), .graphics = .of("NVIDIA GeForce RTX 3060"), .storage = .of("214 GB free of 512 GB"), .kind = .of("64-bit · x86_64"), .version = .of("0.1.302") };
     s.zone = .of("Europe/Lisbon");
     s.heard = .{ .notify = &.{ "slack", "org.telegram.desktop", "com.discordapp.Discord" }, .tray = &.{ "slack", "org.telegram.desktop", "com.discordapp.Discord", "com.obsproject.Studio" } };
     const n = &s.app.sound.now;
@@ -231,6 +232,11 @@ pub fn pretend(s: *Settings) !void {
         s.bus.devices[k] = .{ .path = .of(d[0]), .name = .of(d[1]), .named = true, .paired = true, .connected = d[2] };
         s.bus.count = k + 1;
     }
+    s.backs = try gpa.dupe(back.Snapshot, &.{
+        .{ .number = 14, .at = 1798261320, .words = .of("Before an update"), .version = .of("0.1.302"), .next = false },
+        .{ .number = 11, .at = 1798102500, .words = .of("Taken by you"), .version = .of("0.1.297"), .next = false },
+        .{ .number = 9, .at = 1797585900, .words = .of("Before an update"), .version = .of("0.1.297"), .next = false },
+    });
     // Nobody real: these are seen in pictures.
     s.itself = false;
     s.accounts.begun = true;
@@ -530,6 +536,19 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             try p.draw();
             try p.click(.{ .what = .name });
             _ = p.keyDown(.left, .{ .shift = true, .ctrl = true }, .pressed);
+        }
+    }.f },
+    .{ "going-back", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.back);
+            try p.draw();
+            p.s.asking(.go_back, "11");
+        }
+    }.f },
+    .{ "gone-back", struct {
+        fn f(p: *Play) !void {
+            @constCast(&p.s.backs.?[1]).next = true;
+            p.s.go(.back);
         }
     }.f },
     .{ "narrow", struct {

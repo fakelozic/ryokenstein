@@ -875,7 +875,7 @@ test "the login screen: locked from the first picture, and its end is the end of
     l.beginLogin(&d.server);
     d.turn();
     try expectAll(&d, ground);
-    try testing.expect(l.alone() and !l.let_in);
+    try testing.expect(l.alone() and !l.let_in and !d.server.inUse());
     // Another program can't have it, and one that dies lets nobody in.
     {
         var other: Guard = undefined;
@@ -888,8 +888,9 @@ test "the login screen: locked from the first picture, and its end is the end of
     try g.init(&d, true);
     try g.lock(&d, blue);
     try expectAll(&d, blue);
+    try testing.expect(d.server.inUse());
     g.die(&d);
-    try testing.expect(l.alone() and !l.let_in);
+    try testing.expect(l.alone() and !l.let_in and !d.server.inUse());
     try expectAll(&d, ground);
     try g.init(&d, true);
     defer g.deinit();

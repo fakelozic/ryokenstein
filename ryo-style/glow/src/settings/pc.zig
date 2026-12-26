@@ -16,6 +16,8 @@ pub const Pc = struct {
     graphics: Name = .{},
     storage: Name = .{},
     kind: Name = .{},
+    /// Of RyOS; nothing on another system.
+    version: Name = .{},
 
     pub fn look(p: *Pc, gpa: Allocator, env: sys.Environ) void {
         if (p.ready) return;
@@ -26,6 +28,8 @@ pub const Pc = struct {
         p.name = nameNow(a);
         if (field(read(a, "/proc/cpuinfo") orelse "", "model name")) |m| p.processor = processor(m);
         if (field(read(a, "/proc/meminfo") orelse "", "MemTotal")) |m| p.memory = memory(m);
+        const os = read(a, "/etc/os-release") orelse "";
+        if (std.mem.eql(u8, line(os, "ID") orelse "", "ryos")) p.version = .of(line(os, "VERSION_ID") orelse "");
         p.graphics = card(a);
         p.storage = room(env.folder("HOME") orelse "/");
         var u: linux.utsname = undefined;
@@ -50,6 +54,15 @@ fn nameNow(a: Allocator) Name {
     return .of(std.mem.sliceTo(&u.nodename, 0));
 }
 
+/// A line "KEY=value" or KEY="value".
+fn line(text: []const u8, key: []const u8) ?[]const u8 {
+    var lines = std.mem.tokenizeScalar(u8, text, '\n');
+    while (lines.next()) |l| {
+        const k, const v = std.mem.cutScalar(u8, l, '=') orelse continue;
+        if (std.mem.eql(u8, k, key)) return std.mem.trim(u8, v, "\"'");
+    }
+    return null;
+}
 fn field(text: []const u8, key: []const u8) ?[]const u8 {
     var lines = std.mem.tokenizeScalar(u8, text, '\n');
     while (lines.next()) |l| {

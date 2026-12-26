@@ -14,6 +14,7 @@ const Families = @import("families.zig").Families;
 const fault = @import("../fault.zig");
 const pages = @import("pages.zig");
 const search = @import("search.zig");
+const snapshots = @import("back.zig");
 const files = @import("files.zig");
 const walls = @import("walls");
 const pictures = @import("pictures.zig");
@@ -233,9 +234,11 @@ pub const Settings = struct {
     families: Families,
     /// Another program that changes what only it may.
     job: Job = .{},
-    doing: enum { nothing, zone, name, itself, net } = .nothing,
+    doing: enum { nothing, zone, name, itself, net, snapshot, go_back, dont_go } = .nothing,
     /// The computer logs this person in by itself when it starts. Null: that isn't to be had.
     itself: ?bool = null,
+    /// What RyOS can go back to. Null: it can't.
+    backs: ?[]const snapshots.Snapshot = null,
     /// What it is asked for: a time zone, a name.
     want: Name = .{},
     /// It was refused, and is tried again with a password.
@@ -317,6 +320,7 @@ pub const Settings = struct {
         s.job.deinit(gpa);
         s.families.deinit(gpa);
         s.lists.deinit();
+        if (s.backs) |old| s.app.gpa.free(old);
         s.app.deinit();
     }
 
@@ -523,6 +527,7 @@ pub const Settings = struct {
                 s.accounts.start(s.app.env, true);
                 s.itself = files.loginsItself(s.accounts.me().login.slice());
             },
+            .info, .back => s.lookBack(),
             .wins => s.places = files.places(s.app.gpa, s.app.env),
             .clip => s.recount(),
             .look => if (s.families.sans.len == 0) s.families.look(s.app.env),
@@ -1076,6 +1081,12 @@ pub const Settings = struct {
             },
             .password => return s.askChange(),
             .no_password => return s.ask(.itself, if (v.on) "on" else "off"),
+            .snapshot => return s.ask(.snapshot, "Taken by you"),
+            .dont_go => return s.ask(.dont_go, "stay"),
+            .go_back => {
+                var b: [16]u8 = undefined;
+                return s.ask(.go_back, std.fmt.bufPrint(&b, "{d}", .{id.n}) catch return);
+            },
             .me_name => {
                 // The system keeps more than the name in that line, with commas between.
                 if (std.mem.findAny(u8, v.words, ",:=") != null) return s.say("Use a name without commas, colons or equals signs.", .{});
@@ -1445,14 +1456,15 @@ pub const Settings = struct {
             .zone => s.zone = .of(value),
             .name => s.pc.name = .of(value),
             .itself => s.itself = std.mem.eql(u8, value, "on"),
+            .snapshot, .go_back, .dont_go => {},
             .nothing, .net => unreachable,
         }
         s.stir();
         if (!s.app.live) return;
         s.job.stop();
         s.doing = what;
-        // That one always wants a password.
-        if (what == .itself) s.askWord() else s.begin("");
+        // Those always want a password.
+        if (rights(what)) s.askWord() else s.begin("");
     }
     /// The rows say again how it is.
     fn asWas(s: *Settings) void {
@@ -1460,21 +1472,65 @@ pub const Settings = struct {
         s.want = .{};
         s.pc.ready = false;
         if (s.itself != null and s.app.live) s.itself = files.loginsItself(s.accounts.me().login.slice());
+        if (s.app.live and s.page == .back) s.lookBack();
+    }
+    /// As if it had just been pressed, for tests and pictures: there no program is started.
+    pub fn asking(s: *Settings, what: @FieldType(Settings, "doing"), value: []const u8) void {
+        s.want = .of(value);
+        s.doing = what;
+        s.askWord();
+    }
+    fn rights(what: @FieldType(Settings, "doing")) bool {
+        return switch (what) {
+            .itself, .snapshot, .go_back, .dont_go => true,
+            else => false,
+        };
+    }
+    fn lookBack(s: *Settings) void {
+        if (s.backs) |old| s.app.gpa.free(old);
+        s.backs = snapshots.look(s.app.gpa);
+    }
+    /// "Go back to 26 December, 14:02?"
+    fn backTo(s: *const Settings) ?Name {
+        const n = std.fmt.parseInt(u32, s.want.slice(), 10) catch return null;
+        for (s.backs orelse return null) |*q| if (q.number == n) {
+            var b: [64]u8 = undefined;
+            var fixed: std.heap.FixedBufferAllocator = .init(&b);
+            return titled("Go back to {s}?", pages.moment(fixed.allocator(), q.at, s.choices().panel.twelve) catch return null);
+        };
+        return null;
     }
     /// The password for what is wanted.
     fn askWord(s: *Settings) void {
+        var words: []const u8 = "";
+        var title: Name = .{};
         const w: [2][]const u8 = switch (s.doing) {
             .zone => .{ "Change the time zone?", "Change time zone" },
             .name => .{ "Change the device name?", "Change device name" },
             .itself => if (s.itself.?) .{ "Turn on automatic login?", "Turn on" } else .{ "Turn off automatic login?", "Turn off" },
+            .snapshot => .{ "Take a snapshot?", "Take snapshot" },
+            .dont_go => .{ "Stay with RyOS as it is?", "Stay" },
+            .go_back => go: {
+                title = s.backTo() orelse return s.ended(false);
+                words = "It happens when you restart. Your own files stay as they are.";
+                break :go .{ title.slice(), "Go back" };
+            },
             .nothing, .net => unreachable,
         };
         s.askSecret(.admin, .of(w[0]), w[1], "");
+        s.dialog.?.words = .of(words);
     }
     fn begin(s: *Settings, secret: []const u8) void {
         const v = sys.Path.from(s.want.slice()) catch return;
         const zone = s.doing == .zone;
-        const good = if (s.doing == .itself)
+        const way: [*:0]const u8 = switch (s.doing) {
+            .snapshot => "take",
+            .go_back => "go",
+            else => "stay",
+        };
+        const good = if (s.doing == .snapshot or s.doing == .go_back or s.doing == .dont_go)
+            s.job.start(s.app.env, &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", "ryo-back", way, v.z() }, secret)
+        else if (s.doing == .itself)
             s.job.start(s.app.env, &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", files.no_password, v.z() }, secret)
         else if (secret.len == 0)
             s.job.start(s.app.env, if (zone) &.{ "sh", "-c", aloud, "sh", "timedatectl", "--no-ask-password", "set-timezone", v.z() } else &.{ "sh", "-c", aloud, "sh", "hostnamectl", "--no-ask-password", "set-hostname", "--", v.z() }, "")
@@ -1491,7 +1547,7 @@ pub const Settings = struct {
         switch (what) {
             .nothing => {},
             .net => if (good and s.job.said.items.len > 0) s.heardNet(s.job.said.items),
-            .zone, .name, .itself => {
+            .zone, .name, .itself, .snapshot, .go_back, .dont_go => {
                 if (good) {
                     s.shut();
                     @import("../clock.zig").settle();
