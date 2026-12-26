@@ -28,4 +28,4 @@ scripts/ready.sh
 [`ryo-cage/README.md`](ryo-cage/README.md) shows how to run it unseen, in memory, or on a text screen.
 [RyOS](https://github.com/fakelozic/ryos/tree/main/os) installs it on Arch Linux in a virtual machine.
 
-The code is GPL-3.0.
+The code is GPL-3.0. [Thanks](THANKS.md) says from whom we learned, what, and where it is.
