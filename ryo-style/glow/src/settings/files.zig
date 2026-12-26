@@ -311,6 +311,7 @@ pub fn forgetPlaces(env: sys.Environ) bool {
 
 fn zon(T: type, a: Allocator, text: []const u8) ?T {
     const source = a.dupeSentinel(u8, text, 0) catch return null;
+    if (!zui.os.zon.readable(source)) return null;
     var wrong: std.zon.parse.Diagnostics = undefined;
     return std.zon.parse.fromSlice(T, .{ .gpa = a, .arena = a, .source = source, .diagnostics = &wrong, .ignore_unknown_fields = true }) catch null;
 }

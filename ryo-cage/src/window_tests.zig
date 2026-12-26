@@ -33,6 +33,7 @@ pub const key = struct {
     pub const alt = 56;
     pub const meta = 125;
     pub const backspace = 14;
+    pub const enter = 28;
     pub const up = 103;
     pub const left = 105;
     pub const right = 106;
@@ -749,6 +750,122 @@ test "the keys follow the mouse after a moment, and a click on the window beside
         try testing.expect(v.time - from <= 250);
     }
     try testing.expect(v.time - from >= 240);
+}
+
+test "a window that comes by itself takes no letters away from somebody who writes" {
+    var d: Desk = try .init(testing.allocator, 400, 300, 120);
+    defer d.deinit();
+    const v = &d.server;
+    const writing = @import("server.zig").writing;
+    var a: Person = undefined;
+    try a.init(&d, 0, 0, 100, 100, 0xff0000);
+    defer a.deinit();
+    const text = v.in_use.?;
+    // What was pressed last, how long ago, whether the other app was there before that, and whether its window takes
+    // the keys.
+    const cases = [_]struct { []const u32, u32, bool, bool }{
+        .{ &.{key.d}, 100, true, false },
+        .{ &.{ key.shift, key.d }, 100, true, false },
+        .{ &.{ key.d, key.backspace, key.left, key.shift }, 100, true, false },
+        // In the middle of a word it doesn't matter when the other one started. The same letter again is no word.
+        .{ &.{ key.d, key.f, key.d, key.q }, 100, false, false },
+        .{ &.{ key.d, key.d, key.d, key.d, key.q }, 100, false, true },
+        // Long ago.
+        .{ &.{key.d}, writing + 1, true, true },
+        // The letter is what started it.
+        .{ &.{key.d}, 100, false, true },
+        // Enter, Escape and shortcuts may mean it.
+        .{ &.{ key.d, key.enter }, 100, true, true },
+        .{ &.{ key.d, key.esc }, 100, true, true },
+        .{ &.{ key.ctrl, key.d }, 100, true, true },
+        .{ &.{ key.alt, key.d }, 100, true, true },
+        // Nobody wrote.
+        .{ &.{key.left}, 100, true, true },
+    };
+    for (cases) |c| {
+        const codes, const ago, const before, const takes = c;
+        errdefer std.debug.print("{any}\n", .{c});
+        v.raise(text);
+        v.focus.typed = null;
+        v.time +%= 10_000;
+        var b: App = undefined;
+        if (before) b = try .init(&d);
+        v.time +%= 10;
+        // Shift, Ctrl and Alt are held; the others are pressed one after the other.
+        if (codes[0] == key.d) {
+            for (codes) |code| press(&d, &.{code});
+        } else press(&d, codes);
+        v.time +%= 10;
+        if (!before) b = try .init(&d);
+        defer b.deinit();
+        v.time +%= ago - 10;
+        const w: Win = try .init(&b, &d);
+        var paper: Paper = try .init(&b, 60, 40, t.xrgb, 0xff);
+        defer paper.deinit();
+        try w.show(&b, &d, &paper);
+        try testing.expectEqual(2, v.windows.items.len);
+        try testing.expectEqual(takes, v.in_use.? != text);
+        // It lies right behind, and is the next one to go to.
+        try testing.expectEqual(takes, v.windows.items[0] == text);
+        if (!takes) {
+            press(&d, &.{ key.alt, key.tab });
+            try testing.expect(v.in_use.? != text);
+        }
+    }
+    // Its own dialogs come up all the same, and so does what it asked another app to bring.
+    v.raise(text);
+    v.time +%= 10;
+    press(&d, &.{key.d});
+    v.time +%= 10;
+    const own: Win = try .init(&a.app, &d);
+    var paper: Paper = try .init(&a.app, 60, 40, t.xrgb, 0xff);
+    defer paper.deinit();
+    try own.show(&a.app, &d, &paper);
+    try testing.expect(v.in_use.? != text);
+    v.raise(text);
+    var b: Person = undefined;
+    b.app = try .init(&d);
+    defer b.app.deinit();
+    try b.hands.init(&b.app, 9);
+    defer b.hands.deinit();
+    v.time +%= 10;
+    press(&d, &.{key.d});
+    v.time +%= 10;
+    const V = p.xdg_activation_v1;
+    const ask = try V.get_activation_token(&a.app.conn, a.hands.activation);
+    try p.xdg_activation_token_v1.commit(&a.app.conn, ask);
+    try a.app.sync(&d);
+    const w: Win = try .init(&b.app, &d);
+    try V.activate(&b.app.conn, b.hands.activation, a.hands.token, w.surface);
+    var page: Paper = try .init(&b.app, 60, 40, t.xrgb, 0xff);
+    defer page.deinit();
+    try w.show(&b.app, &d, &page);
+    try testing.expect(v.in_use.?.surface.client == b.app.client);
+    try d.checkRedraw();
+}
+
+test "behind somebody who writes, a dialog is still in front of its own window" {
+    var d: Desk = try .init(testing.allocator, 400, 300, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var b: Person = undefined;
+    try b.init(&d, 0, 0, 100, 100, 0xff00);
+    defer b.deinit();
+    const other = v.in_use.?;
+    var a: Person = undefined;
+    try a.init(&d, 0, 0, 100, 100, 0xff0000);
+    defer a.deinit();
+    const text = v.in_use.?;
+    v.time +%= 10;
+    press(&d, &.{key.d});
+    const w: Win = try .init(&b.app, &d);
+    try p.xdg_toplevel.set_parent(&b.app.conn, w.toplevel, b.win.toplevel);
+    var paper: Paper = try .init(&b.app, 60, 40, t.xrgb, 0xff);
+    defer paper.deinit();
+    try w.show(&b.app, &d, &paper);
+    try testing.expectEqual(text, v.in_use.?);
+    try testing.expectEqual(3, v.windows.items.len);
+    try testing.expect(v.windows.items[0] == other and v.windows.items[1].over == other and v.windows.items[2] == text);
 }
 
 test "an app that hangs can be ended with a click" {

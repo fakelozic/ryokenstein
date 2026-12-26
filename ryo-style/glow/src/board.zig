@@ -107,6 +107,7 @@ const Main = struct {
     clipboard: input.Clipboard,
     folder: ?sys.Path,
     board: state.Board,
+    loaded: bool = false,
     shelf: shelf_mod.Shelf,
     ground: surface.layer.Catcher = undefined,
     paper: ?*Paper = null,
@@ -283,7 +284,7 @@ const Main = struct {
         const kind = m.given() orelse return;
         m.dropPaste();
         m.spot = at;
-        switch (m.clipboard.paste(kind, shelf_mod.most_file) catch .none) {
+        switch (m.clipboard.paste(kind, photo.most_file) catch .none) {
             .none => {},
             .now => |s| {
                 defer m.gpa.free(s);
@@ -322,7 +323,7 @@ const Main = struct {
             if (rest.len == 0 or rest[0] != '/' or rest.len > buf.len) continue;
             @memcpy(buf[0..rest.len], rest);
             const path = sys.Path.from(std.Uri.percentDecodeInPlace(buf[0..rest.len])) catch continue;
-            const data = zui.os.private_file.readAlloc(m.gpa, path.z(), shelf_mod.most_file, null) catch continue;
+            const data = zui.os.private_file.readAlloc(m.gpa, path.z(), photo.most_file, null) catch continue;
             defer m.gpa.free(data);
             m.put(data) catch {};
         }
@@ -365,7 +366,7 @@ const Main = struct {
     fn copied(m: *Main, n: *const state.Note) !void {
         var name: [32]u8 = undefined;
         const path = try sys.Path.join(&.{ (m.folder orelse return error.NoFolder).slice(), n.file(&name) });
-        const data = try zui.os.private_file.readAlloc(m.gpa, path.z(), shelf_mod.most_file, null);
+        const data = try zui.os.private_file.readAlloc(m.gpa, path.z(), photo.most_file, null);
         defer m.gpa.free(data);
         if (n.kind == .png) return m.clipboard.copy(.{ .png = data }, m.seat.lastSerial());
         const raw = try photo.decode(m.gpa, data);
@@ -398,7 +399,8 @@ const Main = struct {
         }
         try m.pasting(loop, now);
         m.begin(loop, now);
-        for (m.display.outputs()) |*o| if (o.width > 0) {
+        const known = for (m.display.outputs()) |*o| {
+            if (o.width <= 0) continue;
             const size: [2]f32 = .{ @floatFromInt(o.width), @floatFromInt(o.height) };
             if (!std.meta.eql(size, app.screen)) {
                 app.screen = size;
@@ -406,11 +408,17 @@ const Main = struct {
                 m.board.version += 1;
                 app.close();
             }
-            break;
-        };
+            break true;
+        } else false;
         if (m.ground.layer.closed) return loop.stop();
         try m.ground.present();
+        // Once it is known how large the screen is: pictures that lost their place are laid out on it.
+        if (!m.loaded and known and m.ground.layer.surface.configured) {
+            m.loaded = true;
+            if (m.folder) |f| m.board.load(f, m.scale());
+        }
         try m.arrange();
+        if (m.around) |s| try s.present();
         if (m.menu) |s| try s.step(app, &m.display.conn, &m.renderer, loop, now);
         // What was chosen in it closed it, and is done now.
         if (app.wish != null or (app.menu == null) != (m.menu == null)) loop.wakeAt(now);
@@ -513,8 +521,6 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .shelf = .{ .gpa = gpa, .folder = folder orelse sys.Path.from("/") catch unreachable },
         .tickets = .{ .display = &display, .seat = &seat },
     };
-    // Only what can be read is swept: with a list that can't, every picture would look forgotten.
-    if (folder) |f| if (m.board.load(f)) |_| m.board.sweep(f) else |_| {};
     try m.ground.init(&display, .{ .layer = .bottom, .namespace = "desktop", .keyboard = .on_demand, .region = null });
     defer m.deinit();
     var loop: surface.Loop = .init(&display.conn);

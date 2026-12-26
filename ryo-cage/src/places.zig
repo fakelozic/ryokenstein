@@ -84,6 +84,7 @@ pub const Places = struct {
     fn read(p: *const Places, a: Allocator) []const Place {
         const text = private_file.readAlloc(a, p.path.z(), most_bytes, null) catch return &.{};
         const whole = a.dupeSentinel(u8, text, 0) catch return &.{};
+        if (!zui.os.zon.readable(whole)) return &.{};
         var wrong: std.zon.parse.Diagnostics = undefined;
         return std.zon.parse.fromSlice([]const Place, .{ .gpa = a, .arena = a, .source = whole, .diagnostics = &wrong }) catch &.{};
     }

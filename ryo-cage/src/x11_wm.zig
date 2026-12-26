@@ -185,6 +185,7 @@ const Extension = enum {
     Composite,
     SYNC,
     SHAPE,
+    RENDER,
 
     const count = @typeInfo(Extension).@"enum".field_names.len;
 };
@@ -201,6 +202,8 @@ pub const Ask = union(enum) {
     size: struct { window: u32, number: u32 },
     pid,
     corner,
+    /// How the server keeps pictures.
+    formats,
     share: Share.Ask,
 };
 
@@ -278,6 +281,12 @@ pub const XWin = struct {
     shaped: bool = false,
     /// It shows itself without wanting the keys.
     quiet: bool = false,
+    /// It came with a ticket from the app that was in use.
+    invited: bool = false,
+    /// When it was made, as `Server.time`.
+    since: u32,
+    /// It never asked for full screen. It is, because it made itself as large as the screen.
+    fills: bool = false,
     /// Nothing of it is to be seen, by its own wish: it is no window to anybody but the X11 server.
     unseen: bool = false,
     want: Want = .{},
@@ -444,8 +453,9 @@ pub const XWin = struct {
             },
             .kind => x.kind = x.kindOf(q),
             .ticket => {
-                if (x.phase != .shown or q.text().len == 0 or q.text().len > 64) return;
-                if (m.server.useTicket(q.text())) if (x.window) |w| m.server.raise(w);
+                if (q.text().len == 0 or q.text().len > 64 or !m.server.useTicket(q.text())) return;
+                if (x.window) |w| if (w.shown) return m.server.raise(w);
+                x.invited = true;
             },
             .extents => {
                 const was = x.extents;
@@ -512,7 +522,10 @@ pub const XWin = struct {
                 w.tell();
             },
             .over => x.hang(w),
-            .screen => w.tell(),
+            .screen => {
+                if (x.covers(x.at, x.size) and w.want.mode() == .normal) return x.fill(w);
+                w.tell();
+            },
             else => {},
         }
     }
@@ -520,7 +533,7 @@ pub const XWin = struct {
     /// Hands on what it says to its window.
     fn dress(x: *XWin, w: *Window) void {
         if (w.kind != .window) return;
-        w.wants_frame = !x.bare and !x.shaped and x.extents == null and x.kind != .splash;
+        w.wants_frame = x.framed();
         const e = x.extents orelse @as([4]i32, @splat(0));
         const l = &x.limits;
         for (0..2) |k| {
@@ -585,7 +598,10 @@ pub const XWin = struct {
                 return list[0] == atom or list[1] == atom;
             }
         }.has;
-        if (has(which, m.a(._NET_WM_STATE_FULLSCREEN))) to.fullscreen = Is.one(how, to.fullscreen);
+        if (has(which, m.a(._NET_WM_STATE_FULLSCREEN))) {
+            to.fullscreen = Is.one(how, to.fullscreen);
+            x.fills = false;
+        }
         // Only one way is nothing we have.
         if (has(which, m.a(._NET_WM_STATE_MAXIMIZED_VERT)) and has(which, m.a(._NET_WM_STATE_MAXIMIZED_HORZ)) and w.resizable()) {
             const larger = Is.one(how, to.maximized);
@@ -595,6 +611,15 @@ pub const XWin = struct {
         if (has(which, m.a(._NET_WM_STATE_SKIP_TASKBAR))) x.skips = Is.one(how, x.skips);
         if (has(which, m.a(._NET_WM_STATE_MODAL))) x.modal = Is.one(how, x.modal);
         w.become(to, null);
+    }
+
+    /// When its app came: with the first window it still has. All of them come on one line, so that says nothing.
+    pub fn appSince(x: *const XWin) u32 {
+        var first = x.since;
+        for (x.m.windows.values()) |other| if (x.m.conn.sameApp(x.id, other.id) and first -% other.since < 1 << 31) {
+            first = other.since;
+        };
+        return first;
     }
 
     /// Whether it wants the keyboard at all.
@@ -645,8 +670,9 @@ pub const XWin = struct {
         x.told_bar = null;
         x.told_desk = null;
         if (x.kind != .loose) {
-            const framed = !x.bare and !x.shaped and x.extents == null and x.kind != .splash;
-            const high = if (framed and !x.want.fullscreen) v.barHeight() else 0;
+            x.fills = x.want.mode() == .normal and x.covers(x.at, x.size);
+            if (x.fills) x.want.fullscreen = true;
+            const high = if (x.framed() and !x.want.fullscreen) v.barHeight() else 0;
             const area = v.work();
             const e = x.extents orelse @as([4]i32, @splat(0));
             const inner = Size{ x.size[0] - e[0] - e[1], x.size[1] - e[2] - e[3] };
@@ -680,9 +706,30 @@ pub const XWin = struct {
         m.conn.request(op.map_window, 0, &.{x.id});
     }
 
+    /// It has our title bar.
+    fn framed(x: *const XWin) bool {
+        return !x.bare and !x.shaped and x.extents == null and x.kind != .splash;
+    }
+
+    /// Older games know nothing of full screen: they make a window without a title bar as large as the screen and put it
+    /// into its corner. All other desktops take that for what it means, too.
+    fn covers(x: *const XWin, at: [2]i32, size: Size) bool {
+        if (x.kind != .normal or x.over != 0 or !x.bare or x.shaped or x.extents != null) return false;
+        const all = x.screen orelse x.m.server.screenPixels();
+        for (at, size, all) |from, n, most| if (from > 0 or from + n < most) return false;
+        return true;
+    }
+    fn fill(x: *XWin, w: *Window) void {
+        x.fills = true;
+        w.become(.{ .fullscreen = true }, null);
+    }
+
     /// It is off the screen, by its own wish.
     fn withdraw(x: *XWin) void {
         const m = x.m;
+        // Whether it is as large as the screen is looked at anew.
+        if (x.fills) x.want.fullscreen = false;
+        x.fills = false;
         x.leave();
         if (x.phase == .shown and !x.free and x.kind != .loose) {
             m.conn.setProperty(x.id, m.a(.WM_STATE), m.a(.WM_STATE), &.{ 0, 0 });
@@ -705,6 +752,8 @@ pub const XWin = struct {
         w.kind = if (x.free or x.kind == .loose) .loose else .window;
         w.started = true;
         w.answered = true;
+        w.invited = x.invited;
+        x.invited = false;
         if (w.kind == .window) {
             try w.setText(.app_id, x.app);
             try w.setText(.title, x.title);
@@ -968,7 +1017,15 @@ pub const XWin = struct {
         }
         // It wants to be in front: as if it asked for that.
         if (which & 64 != 0 and b.byte(1) == 0 and m.mayRaise(x)) v.raise(w);
+        if (x.fills and w.want.fullscreen and which & 12 != 0 and !x.covers(at, size)) {
+            // A window again, as large as it says now.
+            x.fills = false;
+            x.natural = size;
+            if (w.before) |was| w.before = .of(was.x0, was.y0, x.units(size[0]), x.units(size[1]));
+            return w.become(.{}, null);
+        }
         if (w.want.mode() != .normal or w.goal.mode != .normal or v.focus.carries(w) or v.focus.pulls(w)) return x.tellPlace();
+        if (x.covers(at, size)) return x.fill(w);
         const moves = which & 3 != 0;
         if (std.meta.eql(size, x.size) and !moves) return x.tellPlace();
         if (moves and w.placed) {
@@ -1175,6 +1232,9 @@ pub const Manager = struct {
     /// The cursor theme they heard of.
     told_cursor: []const u8 = "",
     settings_serial: u32 = 0,
+    /// The server's number for pictures that may be see-through, and our arrow there. 0: none.
+    clear_format: u32 = 0,
+    arrow: u32 = 0,
     share: Share = .{},
 
     const Root = struct { desks: u32 = 0, desk: u32 = 0, work: Rect = .{}, screen: Size = .{ 0, 0 } };
@@ -1270,6 +1330,10 @@ pub const Manager = struct {
                     x.lies(.{ it.bytes.signed(12), it.bytes.signed(14) }, .{ it.bytes.half(16), it.bytes.half(18) });
                 },
                 .corner => m.atCorner(),
+                .formats => {
+                    m.clear_format = clearFormat(it.bytes);
+                    try m.drawArrow();
+                },
                 .pid => {
                     const b = it.bytes;
                     if (b.all.len < 32 + 16 or b.word(8) == 0 or b.word(32 + 8) < 4) return;
@@ -1322,6 +1386,12 @@ pub const Manager = struct {
         if (m.has(.@"X-Resource")) |x| {
             c.request(x.code, 0, &.{1 | 2 << 8});
             c.expect(.nothing);
+        }
+        if (m.has(.RENDER)) |x| {
+            c.request(x.code, 0, &.{ 0, 11 });
+            c.expect(.nothing);
+            c.request(x.code, 1, &.{});
+            c.expect(.formats);
         }
         // Outside of the screen, sees nothing, shows nothing.
         m.nobody = c.newId();
@@ -1401,7 +1471,7 @@ pub const Manager = struct {
         errdefer _ = m.windows.pop();
         const x = try gpa.create(XWin);
         m.numbers +%= 1;
-        x.* = .{ .m = m, .id = id, .number = m.numbers, .free = free, .size = .{ 1, 1 } };
+        x.* = .{ .m = m, .id = id, .number = m.numbers, .free = free, .size = .{ 1, 1 }, .since = m.server.time };
         entry.value_ptr.* = x;
         return x;
     }
@@ -1463,7 +1533,8 @@ pub const Manager = struct {
     // ── what apps ask for ────────────────────────────────────────────────────────────────────
 
     /// Whether an app may put this window in front.
-    fn mayRaise(m: *const Manager, _: *const XWin) bool {
+    fn mayRaise(m: *const Manager, x: *const XWin) bool {
+        if (x.window) |w| if (m.server.interrupts(w)) return false;
         // They can see and press each other's keys anyway: among them there is nothing to guard. But none of
         // them takes the keys away from a Wayland app.
         const now = m.server.in_use orelse return true;
@@ -1712,6 +1783,48 @@ pub const Manager = struct {
         out.number("Gtk/CursorThemeSize", @divFloor(24 * per + 60, 120 * whole));
         out.words("Gtk/CursorThemeName", m.told_cursor);
         c.setText(m.nobody, m.a(._XSETTINGS_SETTINGS), m.a(._XSETTINGS_SETTINGS), out.bytes[0..out.len]);
+        m.drawArrow() catch m.outOfMemory();
+    }
+
+    /// An app that names no pointer gets the one of the root window, and there the server has a tiny black "x" from the
+    /// eighties. So the root gets our arrow.
+    fn drawArrow(m: *Manager) Allocator.Error!void {
+        const c = &m.conn;
+        const render = m.has(.RENDER) orelse return;
+        if (m.clear_format == 0) return;
+        const v = m.server;
+        const image = try v.cursors.get(v.gpa, .arrow, 0);
+        const size = two(image.width, image.height);
+        const pixmap = c.newId();
+        c.request(op.create_pixmap, 32, &.{ pixmap, c.root, size });
+        const gc = c.newId();
+        c.request(op.create_gc, 0, &.{ gc, pixmap, 0 });
+        // Row by row: at no scale is one of them too long for a request.
+        for (0..image.height) |y| c.requestWith(op.put_image, 2, &.{ pixmap, gc, two(image.width, 1), two(0, y), 32 << 8 }, std.mem.sliceAsBytes(image.pixels[y * image.width ..][0..image.width]));
+        const picture = c.newId();
+        c.request(render.code, 4, &.{ picture, pixmap, m.clear_format, 0 });
+        const old = m.arrow;
+        m.arrow = c.newId();
+        c.request(render.code, 27, &.{ m.arrow, picture, two(image.tip[0], image.tip[1]) });
+        c.request(op.change_attributes, 0, &.{ c.root, 1 << 14, m.arrow });
+        c.request(render.code, 7, &.{picture});
+        c.request(op.free_gc, 0, &.{gc});
+        c.request(op.free_pixmap, 0, &.{pixmap});
+        if (old != 0) c.request(op.free_cursor, 0, &.{old});
+    }
+
+    /// The one with 8 bits each of blue, green, red and how solid, from the lowest on.
+    fn clearFormat(b: Bytes) u32 {
+        for (0..b.word(8)) |i| {
+            const at = 32 + i * 28;
+            if (at + 28 > b.all.len) break;
+            const colours = [_]u16{ 16, 0xff, 8, 0xff, 0, 0xff, 24, 0xff };
+            const same = for (colours, 0..) |n, k| {
+                if (b.half(at + 8 + k * 2) != n) break false;
+            } else true;
+            if (same and b.byte(at + 4) == 1 and b.byte(at + 5) == 32) return b.word(at);
+        }
+        return 0;
     }
 
     /// A list of settings in the form that apps expect.

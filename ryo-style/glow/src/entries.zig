@@ -3,6 +3,7 @@
 //! beside it. What nobody chose isn't written, so whoever else reads the file can tell that nobody did.
 
 const std = @import("std");
+const zui = @import("zui");
 const Allocator = std.mem.Allocator;
 const Ast = std.zig.Ast;
 const Zoir = std.zig.Zoir;
@@ -11,6 +12,7 @@ const Text = struct {
     ast: Ast,
     zoir: Zoir,
     fn of(a: Allocator, text: [:0]const u8) error{ OutOfMemory, Broken }!Text {
+        if (!zui.os.zon.readable(text)) return error.Broken;
         const ast = try Ast.parse(a, text, .{ .mode = .zon });
         const zoir = try std.zig.ZonGen.generate(a, ast, .{ .parse_str_lits = false });
         return if (zoir.hasCompileErrors()) error.Broken else .{ .ast = ast, .zoir = zoir };
@@ -158,7 +160,7 @@ test "only what was changed is written, and nothing else in the file is touched"
     // What has its place, but is something else.
     const odd = try change(Trial, a, ".{ .keyboard = 4 }", &none, &.{ .keyboard = .{ .layout = "fr" } });
     try t.expectEqualStrings("fr", (try read(Trial, a, odd)).keyboard.layout);
-    for ([_][:0]const u8{ "", ".{", ".{ .mode = }", "}" }) |broken| {
+    for ([_][:0]const u8{ "", ".{", ".{ .mode = }", "}", ".{ .mode = " ++ @as([100_000]u8, @splat('-')) ++ "1 }" }) |broken| {
         try t.expectError(error.Broken, read(Trial, a, broken));
         try t.expectError(error.Broken, change(Trial, a, broken, &none, &next));
     }

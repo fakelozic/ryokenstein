@@ -38,6 +38,7 @@ fn write(gpa: Allocator, path: sys.Path, what: anytype) !void {
 fn read(comptime T: type, a: Allocator, path: ?sys.Path) ?T {
     const bytes = private_file.readAlloc(a, (path orelse return null).z(), most_bytes, null) catch return null;
     const source = a.dupeSentinel(u8, bytes, 0) catch return null;
+    if (!zui.os.zon.readable(source)) return null;
     @setEvalBranchQuota(4000);
     var wrong: std.zon.parse.Diagnostics = undefined;
     // A file nobody can read is as none.

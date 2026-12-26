@@ -118,6 +118,8 @@ pub const Window = struct {
     placed: bool = false,
     /// Its size at the last commit, without our title bar.
     size: [2]i32 = .{ 0, 0 },
+    /// It came with a ticket from the app that was in use: somebody asked for it.
+    invited: bool = false,
     /// Where it was, and how large, before it filled the screen or a part of it.
     before: ?Rect = null,
     /// A smaller screen pushed it from here to there, and made it smaller if it had to. When there is room again, it is

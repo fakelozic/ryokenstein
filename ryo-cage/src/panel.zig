@@ -45,6 +45,8 @@ pub const Panel = struct {
     pub fn work(q: *Panel, server: *Server, now: u64) ?anyerror {
         if (q.is == .lock) {
             server.lock.lose(server, q.fails >= too_often);
+            // It took the lock and hangs now: all stays locked, and the next one lets the person in.
+            if (server.lock.closing.stuck) if (q.running) |r| spawn.signalGroup(r.pid, .KILL);
             if (!server.lock.alone()) return null;
             if (q.running) |r| if (now -| r.since >= hangs) spawn.signalGroup(r.pid, .KILL);
         }
@@ -60,6 +62,7 @@ pub const Panel = struct {
     /// When `work` has something to do that nobody will tell us about.
     pub fn next(q: *const Panel, server: *const Server) ?u64 {
         if (q.is == .lock) {
+            if (server.lock.closing.stuck and q.running != null) return 0;
             if (!server.lock.alone()) return null;
             // Again and again until it is gone: it was told to go, and that takes no time.
             if (q.running) |r| return r.since + hangs;

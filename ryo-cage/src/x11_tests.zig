@@ -39,6 +39,7 @@ const fixes = 141;
 const composite = 142;
 const sync = 143;
 const shape = 144;
+const render = 145;
 /// The first events of the two that have some.
 const fixes_event = 87;
 const sync_event = 83;
@@ -168,7 +169,7 @@ const Fake = struct {
             },
             op.query_extension => {
                 const name = s.bytes[4..][0..@as(u16, @truncate(s.words[0]))];
-                for ([_][]const u8{ "X-Resource", "XFIXES", "Composite", "SYNC", "SHAPE" }, [_]u8{ res, fixes, composite, sync, shape }, [_]u8{ 0, fixes_event, 0, sync_event, shape_event }) |known, code, first| if (std.mem.eql(u8, name, known) and !f.poor) {
+                for ([_][]const u8{ "X-Resource", "XFIXES", "Composite", "SYNC", "SHAPE", "RENDER" }, [_]u8{ res, fixes, composite, sync, shape, render }, [_]u8{ 0, fixes_event, 0, sync_event, shape_event, 0 }) |known, code, first| if (std.mem.eql(u8, name, known) and !f.poor) {
                     r[8] = 1;
                     r[9] = code;
                     r[10] = first;
@@ -208,6 +209,18 @@ const Fake = struct {
                 try f.reply(&r, &ids);
             },
             fixes, composite, sync => if (s.beside == 0) try f.reply(&r, ""),
+            render => if (s.beside == 0) try f.reply(&r, "") else if (s.beside == 1) {
+                // Three ways to keep a picture: only how solid it is, without that, and all.
+                var all: [3 * 28]u8 = @splat(0);
+                for ([_][10]u16{ .{ 8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff }, .{ 24, 0, 16, 0xff, 8, 0xff, 0, 0xff, 0, 0 }, .{ 32, 0, 16, 0xff, 8, 0xff, 0, 0xff, 24, 0xff } }, 0..) |one, i| {
+                    put(&all, i * 28, @intCast(0x31 + i));
+                    all[i * 28 + 4] = 1;
+                    all[i * 28 + 5] = @intCast(one[0]);
+                    for (one[2..], 0..) |n, k| put16(&all, i * 28 + 8 + k * 2, n);
+                }
+                put(&r, 8, 3);
+                try f.reply(&r, &all);
+            },
             shape => if (s.beside == 5) {
                 r[8] = @intFromBool(f.shaped);
                 try f.reply(&r, "");
@@ -1006,6 +1019,43 @@ test "nobody takes the keys from another app" {
     try testing.expect(given > 0 and given <= 20);
 }
 
+test "an X11 window that comes by itself takes no letters away from somebody who writes" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var f: Fake = undefined;
+    try f.init(&d);
+    defer f.deinit();
+    const old = try f.show(0x600001, 300, 200, 0x000000ff);
+    const x = try f.show(0x400001, 300, 200, 0x00ff0000);
+    v.time +%= 10;
+    wt.press(&d, &.{key.d});
+    v.time +%= 10;
+    // An app that was there already, with one more window, and it asks to be in front as well.
+    const y = try f.show(0x600002, 300, 200, 0x0000ff00);
+    try testing.expectEqual(x.window(), v.in_use.?);
+    try f.message(y.id, "_NET_ACTIVE_WINDOW", .{ 1, 0, 0, 0, 0 });
+    try testing.expectEqual(x.window(), v.in_use.?);
+    try testing.expect(v.windows.items[0] == old.window() and v.windows.items[1] == y.window());
+    // One of the same app, and one that starts now.
+    const z = try f.show(0x400002, 300, 200, 0x0000ff00);
+    try testing.expectEqual(z.window(), v.in_use.?);
+    v.raise(x.window());
+    wt.press(&d, &.{key.d});
+    v.time +%= 10;
+    const new = try f.show(0x800001, 300, 200, 0x0000ff00);
+    try testing.expectEqual(new.window(), v.in_use.?);
+    // And one that was asked for.
+    v.raise(x.window());
+    v.time +%= 10;
+    wt.press(&d, &.{key.d});
+    var buf: [32]u8 = undefined;
+    try f.create(0x600003, .of(0, 0, 300, 200), false);
+    try f.set(0x600003, try f.atomOf("_NET_STARTUP_ID"), try f.atomOf("UTF8_STRING"), u8, v.ticket(&buf, true));
+    const asked = try f.map(0x600003, 0x0000ff00);
+    try testing.expectEqual(asked.window(), v.in_use.?);
+}
+
 test "an X11 window on a screen that isn't at 100 percent is still sharp" {
     for ([_]u32{ 150, 180, 210, 240 }) |scale| {
         var d: Desk = try .init(testing.allocator, 1003, 601, scale);
@@ -1066,6 +1116,99 @@ test "a game thinks the screen is smaller, and fills it all the same" {
     try x.draw(.{ 500, 300 }, 0x000000ff);
     try x.expectPlace(.of(0, 0, 1000, 600));
     try testing.expectEqual(@as(u32, 0xff0000ff), d.at(999, 599));
+}
+
+test "an older game that is as large as the screen fills it, and is a window again when it is smaller" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 150);
+    defer d.deinit();
+    var f: Fake = undefined;
+    try f.init(&d);
+    defer f.deinit();
+    const none = [_]u32{ 2, 0, 0, 0, 0 };
+    // From the start.
+    try f.create(0x400001, .of(0, 0, 1000, 600), false);
+    try f.setWords(0x400001, "_MOTIF_WM_HINTS", &none);
+    const x = try f.map(0x400001, 0x00ff0000);
+    try testing.expectEqual(.fullscreen, x.window().goal.mode);
+    try f.expectAtoms(x.id, "_NET_WM_STATE", &.{ "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_FOCUSED" });
+    try testing.expectEqual(0xffff0000, d.at(0, 0));
+    try testing.expectEqual(0xffff0000, d.at(999, 599));
+    // It says once more what it is, and that it is now smaller.
+    const Ask = struct {
+        fn place(fake: *Fake, id: u32, at: [2]i32, size: [2]i32) !void {
+            try fake.event(.{ ev.configure_request, root, id, 0, two(at[0], at[1]), two(size[0], size[1]), 15 << 16, 0 });
+            try fake.run();
+        }
+    };
+    try Ask.place(&f, x.id, .{ 0, 0 }, .{ 1000, 600 });
+    try testing.expectEqual(.fullscreen, x.window().goal.mode);
+    try Ask.place(&f, x.id, .{ 0, 0 }, .{ 640, 480 });
+    try testing.expectEqual([2]i32{ 640, 480 }, x.size());
+    try x.draw(.{ 640, 480 }, 0x0000ff00);
+    try testing.expectEqual(.normal, x.window().goal.mode);
+    // And large again.
+    try Ask.place(&f, x.id, .{ 0, 0 }, .{ 1000, 600 });
+    try testing.expectEqual([2]i32{ 1000, 600 }, x.size());
+    try x.draw(.{ 1000, 600 }, 0x000000ff);
+    try testing.expectEqual(0xff0000ff, d.at(0, 0));
+    try Ask.place(&f, x.id, .{ 100, 60 }, .{ 500, 300 });
+    try x.draw(.{ 500, 300 }, 0x0000ff00);
+    try testing.expectEqual(.normal, x.window().goal.mode);
+    try testing.expectEqual([2]i32{ 500, 300 }, x.size());
+    // Hidden and shown in between, it is what it is then.
+    try Ask.place(&f, x.id, .{ 0, 0 }, .{ 1000, 600 });
+    try x.draw(.{ 1000, 600 }, 0x000000ff);
+    try f.event(.{ ev.unmap, root, x.id, 0, 0, 0, 0, 0 });
+    try Ask.place(&f, x.id, .{ 0, 0 }, .{ 400, 300 });
+    const again = try f.map(x.id, 0x00ff0000);
+    try testing.expectEqual(.normal, again.window().goal.mode);
+    // One with a title bar, a dialog, and one that isn't in the corner are no games.
+    const others = [_]struct { u32, Rect, bool, []const u8 }{
+        .{ 0x500001, .of(0, 0, 1000, 600), false, "_NET_WM_WINDOW_TYPE_NORMAL" },
+        .{ 0x500002, .of(0, 0, 1000, 600), true, "_NET_WM_WINDOW_TYPE_DIALOG" },
+        .{ 0x500003, .of(5, 0, 1000, 600), true, "_NET_WM_WINDOW_TYPE_NORMAL" },
+        .{ 0x500004, .of(0, 0, 1000, 599), true, "_NET_WM_WINDOW_TYPE_NORMAL" },
+    };
+    for (others) |o| {
+        try f.create(o[0], o[1], false);
+        if (o[2]) try f.setWords(o[0], "_MOTIF_WM_HINTS", &none);
+        try f.setAtoms(o[0], "_NET_WM_WINDOW_TYPE", &.{o[3]});
+        try testing.expectEqual(.normal, (try f.map(o[0], 0x00ff0000)).window().goal.mode);
+    }
+    try d.checkRedraw();
+}
+
+test "an X11 app that names no pointer has our arrow, at the size of the screen" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    var f: Fake = undefined;
+    try f.init(&d);
+    defer f.deinit();
+    const was = f.m.arrow;
+    try testing.expect(was != 0);
+    for ([_]u32{ 240, 480 }, [_]@import("cursor.zig").Body{ .black, .white }) |scale, body| {
+        f.clear();
+        d.server.cursors.become(testing.allocator, scale, body);
+        f.m.settle();
+        try f.run();
+        const now = f.find(op.change_attributes, &.{ root, 1 << 14 }).?.words[2];
+        try testing.expect(now == f.m.arrow and now != was);
+        const image = try d.server.cursors.get(testing.allocator, .arrow, 0);
+        const paper = f.find(op.create_pixmap, &.{}).?;
+        try testing.expectEqual(32, paper.beside);
+        try testing.expectEqual(two(image.width, image.height), paper.words[2]);
+        // The way to keep it that may be see-through, and every pixel as we have it.
+        try testing.expectEqual(0x33, f.find(render, &.{ f.find(render, &.{now}).?.words[1], paper.words[0] }).?.words[2]);
+        var y: u32 = 0;
+        for (f.said.items) |s| if (s.code == op.put_image) {
+            try testing.expectEqual(two(0, y), s.words[3]);
+            try testing.expectEqualSlices(u32, image.pixels[y * image.width ..][0..image.width], s.words[5..]);
+            y += 1;
+        };
+        try testing.expectEqual(image.height, y);
+        // The one before goes once nothing shows it.
+        try testing.expectEqual(op.free_cursor, f.said.items[f.said.items.len - 1].code);
+    }
 }
 
 /// An app that has copied something, and one that pastes, both in X11.

@@ -54,6 +54,11 @@ pub const Ours = struct {
 /// What is at a place on the screen.
 pub const Under = union(enum) { app: Hit, ours: Ours };
 
+/// After the last letter somebody counts as writing for so long, in milliseconds.
+pub const writing = 3000;
+/// So many letters in a run are writing, whatever the app does with single ones.
+const words = 4;
+
 pub const Server = struct {
     gpa: Allocator,
     screen: Screen,
@@ -243,7 +248,7 @@ pub const Server = struct {
             return err;
         };
         errdefer v.gpa.destroy(c);
-        c.* = .{ .server = v, .conn = try .init(v.gpa, fd) };
+        c.* = .{ .server = v, .conn = try .init(v.gpa, fd), .since = v.time };
         errdefer c.conn.deinit();
         try v.clients.append(v.gpa, c);
         return c;
@@ -258,8 +263,53 @@ pub const Server = struct {
         w.minimized = false;
         w.desk = v.desk;
         v.join(w);
-        v.raise(w);
+        if (v.interrupts(w)) v.slip(w) else v.raise(w);
+        w.invited = false;
         v.scene.appear(v, w);
+    }
+
+    /// Somebody is writing, and this window would take the next letters away. It comes by itself, or was asked for
+    /// before they went on writing.
+    pub fn interrupts(v: *const Server, w: *const Window) bool {
+        const typed = v.focus.typed orelse return false;
+        const now = v.in_use orelse return false;
+        if (typed.window != now or v.time -% typed.at > writing) return false;
+        // What belongs to the window in use may always come up, and what another one was asked to bring.
+        if (w.invited or w.isUnder(now)) return false;
+        const since = if (w.xwin) |x| since: {
+            if (now.xwin) |other| if (x.m.conn.sameApp(x.id, other.id)) return false;
+            break :since x.appSince();
+        } else since: {
+            if (w.surface.client == now.surface.client) return false;
+            break :since w.surface.client.since;
+        };
+        if (typed.run >= words) return true;
+        // An app that started after a single letter may be what that was for: "o" for "open", say.
+        const after = typed.at -% since;
+        return after > 0 and after < 1 << 31;
+    }
+
+    /// A new window lies right behind the one in use, and doesn't get the keys.
+    fn slip(v: *Server, w: *Window) void {
+        const now = v.in_use.?;
+        const list = v.windows.items;
+        std.debug.assert(list[list.len - 1] == w);
+        const to = to: {
+            // A dialog stays in front of its own window.
+            if (w.root() != w) {
+                var i = list.len - 1;
+                while (i > 0) : (i -= 1) if (list[i - 1].root() == w.root()) break :to i;
+            }
+            for (list, 0..) |other, i| if (other.root() == now.root()) break :to i;
+            unreachable;
+        };
+        std.mem.copyBackwards(*Window, list[to + 1 ..], list[to .. list.len - 1]);
+        list[to] = w;
+        // The next one that Alt+Tab goes to.
+        v.uses += 2;
+        w.used = v.uses - 1;
+        now.used = v.uses;
+        v.changed();
     }
 
     /// A window and its dialogs are on one workspace: that of the window they hang on, if it is
@@ -1070,6 +1120,7 @@ pub const Server = struct {
             least = @min(least orelse left, left);
         };
         if (v.lock.due(now)) |left| least = @min(least orelse left, left);
+        if (v.lock.closing.due(now)) |left| least = @min(least orelse left, left);
         if (v.rest.due(v)) |left| least = @min(least orelse left, left);
         if (v.x11) |m| if (m.due(now)) |left| {
             least = @min(least orelse left, left);

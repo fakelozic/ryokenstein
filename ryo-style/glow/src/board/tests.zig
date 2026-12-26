@@ -140,22 +140,85 @@ test "it is there again after a restart, and what nobody can bring back is gone"
     try t.expect(!b.changed);
     var c: Board = .{ .gpa = t.allocator };
     defer c.deinit();
-    try c.load(dir);
+    c.load(dir, 1);
     try t.expectEqualSlices(state.Note, b.notes.items, c.notes.items);
-    c.sweep(dir);
+    try t.expect(!c.changed);
     for ([_]struct { []const u8, bool }{ .{ "1.png", true }, .{ "2.jpg", true }, .{ "3.png", false }, .{ "ff.webp", false }, .{ "notes.txt", true }, .{ "7.txt", true }, .{ "me.png", true }, .{ "board", true } }) |f| {
-        const there = if (sys.stat((try sys.Path.join(&.{ dir.slice(), f[0] })).z(), true)) |_| true else |_| false;
-        try t.expectEqual(f[1], there);
+        try t.expectEqual(f[1], there(dir, f[0]));
     }
     // Lines that make no sense, and one that comes twice.
     try private_file.replace((try sys.Path.join(&.{ dir.slice(), "board" })).slice(), "a png 1 2 30 40\n\nhello\nb gif 1 2 3 4\nc png nan 2 3 4\nd png 1 2 0 4\ne png 1 2 3\na png 9 9 9 9\nf webp -5 2e3 30 40 more\n");
     var d: Board = .{ .gpa = t.allocator, .screen = .{ 800, 600 } };
     defer d.deinit();
-    try d.load(dir);
+    d.load(dir, 1);
     try t.expectEqual(2, d.notes.items.len);
     // From a larger screen: a part of it is in reach, and its place isn't forgotten.
     try t.expectEqual(568, d.shown(&d.notes.items[1]).y);
     try t.expectEqual(2000, d.notes.items[1].y);
+}
+
+test "a list that is damaged or gone costs no picture: they come back" {
+    const dir = try private_file.testing_dir.make("ryo-board");
+    defer private_file.testing_dir.removeTree(dir.slice()) catch {};
+    const png = try zui.draw.png.encode(t.allocator, 2, 1, &.{ 1, 2, 3, 255, 4, 5, 6, 255 });
+    defer t.allocator.free(png);
+    const lists = [_]struct { ?[]const u8, usize }{
+        .{ null, 0 },
+        .{ "", 0 },
+        .{ "\x00\x00\x00\x00", 0 },
+        // Cut off between two lines, in the middle of one, and with one in the middle that makes no sense.
+        .{ "1 png 5 6 70 80\n", 1 },
+        .{ "1 png 5 6 70 80\n2 pn", 1 },
+        .{ "1 png 5 6 70 80\n2 png ? 6 70 80\nend\n", 1 },
+        .{ "1 png 5 6 70 80\nend\n2 png 5 6 70 80\n", 1 },
+    };
+    for (lists) |l| {
+        const list = try sys.Path.join(&.{ dir.slice(), "board" });
+        for ([_][]const u8{ "1.png", "2.png", "a.png" }) |f| try private_file.replace((try sys.Path.join(&.{ dir.slice(), f })).slice(), png);
+        try private_file.replace((try sys.Path.join(&.{ dir.slice(), "b.jpg" })).slice(), "not a picture");
+        if (l[0]) |words| try private_file.replace(list.slice(), words) else sys.removeIfThere(list.z()) catch {};
+        var b: Board = .{ .gpa = t.allocator };
+        defer b.deinit();
+        b.load(dir, 1);
+        try t.expectEqual(3, b.notes.items.len);
+        try t.expect(b.whole and b.changed);
+        // The one that is still in the list lies where it lay, the others follow, and none hides another.
+        if (l[1] == 1) try t.expectEqual(5, b.notes.items[0].x);
+        try t.expect(b.notes.items[1].x != b.notes.items[2].x);
+        for ([_]u64{ 1, 2, 10 }, b.notes.items) |number, *n| try t.expectEqual(number, n.number);
+        // What can't be read is no picture, but nothing throws it away.
+        try t.expect(there(dir, "b.jpg.broken") and !there(dir, "b.jpg"));
+        try b.save(dir);
+        // Now the list is whole again, and the next start changes nothing.
+        var c: Board = .{ .gpa = t.allocator };
+        defer c.deinit();
+        c.load(dir, 1);
+        try t.expectEqual(3, c.notes.items.len);
+        try t.expect(c.whole and !c.changed);
+        try t.expect(there(dir, "2.png") and there(dir, "b.jpg.broken"));
+    }
+}
+
+test "more pictures than there is room for: those that don't come back stay in the folder" {
+    const dir = try private_file.testing_dir.make("ryo-board");
+    defer private_file.testing_dir.removeTree(dir.slice()) catch {};
+    const png = try zui.draw.png.encode(t.allocator, 1, 1, &.{ 1, 2, 3, 255 });
+    defer t.allocator.free(png);
+    var name: [32]u8 = undefined;
+    for (1..203) |i| try private_file.replace((try sys.Path.join(&.{ dir.slice(), try std.fmt.bufPrint(&name, "{x}.png", .{i}) })).slice(), png);
+    for (0..2) |_| {
+        var b: Board = .{ .gpa = t.allocator };
+        defer b.deinit();
+        b.load(dir, 1);
+        try t.expectEqual(200, b.notes.items.len);
+        try t.expect(!b.whole);
+        try b.save(dir);
+        try t.expect(there(dir, "ca.png") and there(dir, "1.png"));
+    }
+}
+
+fn there(dir: sys.Path, name: []const u8) bool {
+    return if (sys.stat((sys.Path.join(&.{ dir.slice(), name }) catch return false).z(), true)) |_| true else |_| false;
 }
 
 test "drawn: each once in its own size, with a ring around the picked one" {

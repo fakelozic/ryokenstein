@@ -164,6 +164,7 @@ fn read(app: *App, a: Allocator, leaf: []const u8, comptime T: type) ?T {
     const path = pathOf(app.env, leaf) orelse return null;
     const bytes = private_file.readAlloc(a, path.z(), most_bytes, null) catch return null;
     const source = a.dupeSentinel(u8, bytes, 0) catch return null;
+    if (!zui.os.zon.readable(source)) return null;
     @setEvalBranchQuota(4000);
     var wrong: std.zon.parse.Diagnostics = undefined;
     // A file nobody can read is as none.

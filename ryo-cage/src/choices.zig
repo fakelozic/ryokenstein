@@ -237,6 +237,10 @@ pub const Kept = struct {
     /// Takes the choices in `text`. `Bad`: there is a mistake in it (`why`), and the old ones stay.
     pub fn take(k: *Kept, text: [:0]const u8, why: *std.Io.Writer) error{ OutOfMemory, Bad }!void {
         @setEvalBranchQuota(4000);
+        if (!zui.os.zon.readable(text)) {
+            why.writeAll("settings.zon: not a list of choices, or one that lies too deep in itself\n") catch {};
+            return error.Bad;
+        }
         var arena: std.heap.ArenaAllocator = .init(k.arena.child_allocator);
         errdefer arena.deinit();
         const a = arena.allocator();
@@ -279,7 +283,10 @@ test "the file of Settings is read, what isn't ours is passed over, and a mistak
     try t.expectEqual(@as(u16, 125), k.now.display("DP-1").?.scale);
     try t.expectEqual(@as(u16, 200), k.now.display("HDMI-A-1").?.scale);
     try t.expectEqual(null, k.now.display("DP-2"));
-    for ([_][:0]const u8{ "", ".{", ".{ .focus = .wink }", ".{ .motion = -1 }" }) |bad| {
+    // Lying so deep in itself, the parser would use up the stack on it.
+    var deep = std.mem.zeroes([200_000:0]u8);
+    for (&deep, 0..) |*c, i| c.* = ".{"[i % 2];
+    for ([_][:0]const u8{ "", ".{", ".{ .focus = .wink }", ".{ .motion = -1 }", &deep }) |bad| {
         try t.expectError(error.Bad, k.take(bad, &why));
         try t.expectEqual(.hover, k.now.focus.?);
     }

@@ -135,6 +135,8 @@ const paste_within = 1000;
 /// Its app has looked at the keyboard it got. So many milliseconds later it is ready for shortcuts:
 /// Qt first makes its window the one in use, and until then a shortcut does nothing.
 const paste_rest = 25;
+/// Between two letters of a word it takes no longer, in milliseconds.
+const pause = 600;
 const super_left = 0xffeb;
 const super_right = 0xffec;
 const shift_left = 0xffe1;
@@ -205,6 +207,15 @@ pub const Focus = struct {
     killing: bool = false,
     /// A window that gets the keys for pasting, once it has the keyboard back.
     pasting: ?Pasting = null,
+    /// The last letter of a text that went into a window. Null again with whatever may be meant to open something.
+    typed: ?struct {
+        window: *Window,
+        at: u32,
+        letter: u32,
+        /// So many came quickly one after the other, each unlike the one before: words, not a key that means something
+        /// to the app.
+        run: u8,
+    } = null,
     /// The last press an app heard of: what it may answer with a menu or a copy.
     press: struct { serial: u32 = 0, client: ?*Client = null } = .{},
     /// The last button an app heard go down: what it may start to drag something with.
@@ -470,6 +481,7 @@ pub const Focus = struct {
 
     /// `code` is the kernel's number of the button.
     pub fn button(f: *Focus, v: *Server, time: u32, code: u32, pressed: bool) void {
+        if (pressed) v.lock.knock(v);
         if (pressed and v.rest.eats(v)) return;
         if (!pressed) {
             const i = for (f.buttons[0..f.button_count], 0..) |b, i| {
@@ -489,6 +501,7 @@ pub const Focus = struct {
             return;
         }
         f.pasting = null;
+        f.typed = null;
         if (f.button_count == max_down) return;
         for (f.buttons[0..f.button_count]) |b| if (b.code == code) return;
         f.tap = null;
@@ -702,6 +715,7 @@ pub const Focus = struct {
     // ── the keys ─────────────────────────────────────────────────────────────────────────────
 
     pub fn key(f: *Focus, v: *Server, time: u32, code: u32, pressed: bool) void {
+        if (pressed) v.lock.knock(v);
         if (pressed and v.rest.eats(v)) return;
         const at = for (f.down[0..f.down_count], 0..) |k, i| {
             if (k.code == code) break i;
@@ -728,6 +742,7 @@ pub const Focus = struct {
             // A click just before may have changed whose keys they are.
             f.aimKeys(v);
             ours = f.forUs(v, code);
+            f.listen(v, code, ours);
             f.down[f.down_count] = .{ .code = code, .ours = ours };
             f.down_count += 1;
         }
@@ -762,6 +777,24 @@ pub const Focus = struct {
     }
 
     /// Does what a key means for windows. True: the app doesn't hear of it.
+    /// Whether somebody writes, and where.
+    fn listen(f: *Focus, v: *Server, code: u32, ours: bool) void {
+        const s = f.keyboard.plain(code);
+        if (keyboard_mod.isModifier(s)) return;
+        const mods = f.heldMods();
+        // Enter, Escape, and all shortcuts.
+        if (ours or mods.ctrl or mods.alt or mods.meta or s == 0xff0d or s == 0xff8d or s == shortcuts.escape) {
+            f.typed = null;
+            return;
+        }
+        // Letters, digits and signs of any language, and the way back over one. Arrows and the like say nothing.
+        const text = (s >= 0x20 and s < 0xfe00) or s > 0xffff or s == 0xff08;
+        const w = (f.keys_on orelse return).topWindow() orelse return;
+        if (!text or w.kind != .window) return;
+        const run = if (f.typed) |q| (if (q.window == w and v.time -% q.at <= pause) q.run +| @intFromBool(q.letter != s) else 1) else 1;
+        f.typed = .{ .window = w, .at = v.time, .letter = s, .run = run };
+    }
+
     fn forUs(f: *Focus, v: *Server, code: u32) bool {
         const s = f.keyboard.plain(code);
         if (keyboard_mod.isModifier(s)) return false;
@@ -1314,6 +1347,9 @@ pub const Focus = struct {
         };
         if (f.pasting) |q| if (q.window == w) {
             f.pasting = null;
+        };
+        if (f.typed) |q| if (q.window == w) {
+            f.typed = null;
         };
         if (f.walking != null) f.walkWithout(w);
     }

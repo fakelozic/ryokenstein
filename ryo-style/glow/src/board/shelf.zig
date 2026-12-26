@@ -9,8 +9,7 @@ const Image = zui.draw.canvas.Image;
 const Allocator = std.mem.Allocator;
 const sys = zui.os.sys;
 
-/// The largest file that is taken.
-pub const most_file = 96 << 20;
+const most_file = photo.most_file;
 
 pub const Shown = struct {
     number: u64,
@@ -62,14 +61,21 @@ pub const Shelf = struct {
     }
 
     /// Reads one of those that are wanted, a few hundredths of a second for a large one. Gives back what came of it, or
-    /// null when there is nothing left to do.
+    /// null when there is nothing left to do. A `broken` one is put aside.
     pub fn step(s: *Shelf) ?union(enum) { came, broken: u64 } {
         const w = s.wants.pop() orelse return null;
-        s.read(w) catch |e| return if (e == error.OutOfMemory) .came else .{ .broken = w.number };
+        s.read(w) catch |e| {
+            if (e == error.OutOfMemory) return .came;
+            state.aside(s.folder, &note(w));
+            return .{ .broken = w.number };
+        };
         return .came;
     }
+    fn note(w: Want) state.Note {
+        return .{ .number = w.number, .kind = w.kind, .x = 0, .y = 0, .w = 1, .h = 1 };
+    }
     fn read(s: *Shelf, w: Want) !void {
-        const n: state.Note = .{ .number = w.number, .kind = w.kind, .x = 0, .y = 0, .w = 1, .h = 1 };
+        const n = note(w);
         var b: [32]u8 = undefined;
         const at = try sys.Path.join(&.{ s.folder.slice(), n.file(&b) });
         const data = try zui.os.private_file.readAlloc(s.gpa, at.z(), most_file, null);

@@ -24,6 +24,9 @@ const webp = zui.os.load.Library(struct {
     WebPDecodeRGBAInto: *const fn ([*]const u8, usize, [*]u8, usize, c_int) callconv(.c) ?[*]u8,
 }, "libwebp.so.7");
 
+/// The largest file that is taken.
+pub const most_file = 96 << 20;
+
 pub const Kind = enum { png, jpg, webp };
 /// Seen in the file itself: its name may say anything. Null: none of these.
 pub fn kindOf(data: []const u8) ?Kind {

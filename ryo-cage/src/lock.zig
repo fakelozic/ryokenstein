@@ -20,6 +20,7 @@ const Request = @import("wire.zig").Request;
 const op = @import("wire.zig").op;
 const Plate = @import("objects.zig").Plate;
 const paint = @import("paint.zig");
+const Closing = @import("closing.zig").Closing;
 const Choices = @import("choices.zig").Choices;
 const Rect = @import("region.zig").Rect;
 
@@ -70,6 +71,8 @@ pub const Lock = struct {
     wants: Choices.Lock = .{},
     /// Who may open it.
     holder: ?struct { client: *Client, id: u32 } = null,
+    /// Our program is asked whether it is still there, whenever somebody wants in. One that hangs is started again.
+    closing: Closing = .{},
     /// The holder's surface, once it has a picture.
     window: ?*Window = null,
     /// When it began, as `Server.time`.
@@ -166,7 +169,20 @@ pub const Lock = struct {
         const h = l.holder orelse return;
         if (h.client != c) return;
         l.holder = null;
+        l.closing = .{};
         l.ours = true;
+    }
+
+    /// Somebody pressed a key or a button. Nothing would happen if the program hangs, and nobody could get in.
+    pub fn knock(l: *Lock, v: *Server) void {
+        const h = l.holder orelse return;
+        if (!h.client.is_lock or l.closing.number != null or phaseOf(h.client, h.id) != .locked) return;
+        const number = v.nextSerial();
+        if (h.client.ping(number)) l.closing.ask(number, v.time);
+    }
+    pub fn answered(l: *Lock, c: *const Client, number: u32) void {
+        const h = l.holder orelse return;
+        if (h.client == c) l.closing.answered(number);
     }
 
     // ── each turn ────────────────────────────────────────────────────────────────────────────
@@ -174,6 +190,7 @@ pub const Lock = struct {
     /// Before anything is drawn.
     pub fn work(l: *Lock, v: *Server) void {
         if (!l.on) return;
+        l.closing.look(v.time);
         // Nobody sees anything: a monitor that is off, or another text screen. What comes next is locked.
         const unseen = v.rest.dark() or v.rest.elsewhere;
         if (!l.covered and (unseen or l.window != null or v.time -% l.since >= patience)) {
@@ -270,6 +287,7 @@ pub const Lock = struct {
                 // It thought better of it before anything was covered.
                 .asked => {
                     l.holder = null;
+                    l.closing = .{};
                     if (!l.ours) l.end(v);
                 },
             },

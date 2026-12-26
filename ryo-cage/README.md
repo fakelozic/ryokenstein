@@ -7,7 +7,7 @@ It can present frames on a physical display or render them to an image in memory
 **Step 6 of 7.** Panels, launchers and pop-ups of other programs lie above the windows, with real glass: what is behind
 them shows through, blurred. RyOS's own panel is a program of its own (`--panel`), and is started again if it ends. Windows lie freely, as in KDE. Drag one to the left or right edge for half of the screen, to the top
 for all of it, to a corner for a quarter. They have title bars, shadows and round corners, and move smoothly. There are
-six workspaces (the panel can make it one to ten), and Alt+Tab shows the windows to choose from. Click a window to bring it forward and give it keyboard focus.
+six workspaces (the panel can make it one to ten), and Alt+Tab shows the windows to choose from. Click a window to bring it forward and give it keyboard focus. A window that opens by itself while you type stays behind yours and leaves you the keyboard.
 Menus, clipboard transfers and pointer capture for games work. On supported hardware,
 the compositor can import GPU buffers from Firefox and games without copying the
 pixels through the CPU. A software renderer is available when GPU rendering is

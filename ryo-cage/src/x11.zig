@@ -30,6 +30,12 @@ pub const op = struct {
     pub const send_event = 25;
     pub const set_input_focus = 42;
     pub const get_input_focus = 43;
+    pub const create_pixmap = 53;
+    pub const free_pixmap = 54;
+    pub const create_gc = 55;
+    pub const free_gc = 60;
+    pub const put_image = 72;
+    pub const free_cursor = 95;
     pub const query_extension = 98;
     pub const kill_client = 113;
 };

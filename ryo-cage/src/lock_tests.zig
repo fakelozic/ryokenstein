@@ -825,6 +825,63 @@ test "our own program is started only while it is locked, killed when it hangs, 
     try testing.expect(q.running == null);
 }
 
+test "our program hangs after it has locked: a key finds that out, and the next one lets the person in" {
+    var r: Room = undefined;
+    try r.init(null);
+    defer r.deinit();
+    const d = &r.d;
+    const v = &d.server;
+    v.lock.own_program = true;
+    // Stands for the program: what the desktop started, and ends.
+    const pid = try spawn.spawn("/bin/sleep", &.{ "/bin/sleep", "100" }, .{ .environ = .empty, .own_group = true });
+    var q: @import("panel.zig").Panel = .{ .is = .lock, .path = "/bin/true", .environ = .empty, .display = "x", .running = .{ .pid = pid, .fd = try spawn.exitFd(pid), .since = 0 } };
+    try testing.expect(v.lock.want(v));
+    var g: Guard = undefined;
+    try g.init(d, true);
+    var alive = true;
+    defer if (alive) g.deinit();
+    try g.lock(d, blue);
+    // It answers: nothing happens, however long it takes.
+    press(d, &.{letter});
+    try g.app.sync(d);
+    try g.app.sync(d);
+    pass(d, 60_000);
+    try testing.expectEqual(null, q.work(v, 1));
+    try testing.expect(!v.lock.closing.stuck and v.lock.closing.number == null and q.next(v) == null);
+    // Without a key nobody asks, and it may sleep.
+    g.app.answers = false;
+    pass(d, 60_000);
+    try testing.expect(v.lock.closing.number == null);
+    // It has five seconds, also while somebody goes on pressing.
+    press(d, &.{letter});
+    try testing.expectEqual(5000, v.due(v.time));
+    pass(d, 3000);
+    click(d);
+    try testing.expectEqual(2000, v.due(v.time));
+    try testing.expectEqual(null, q.work(v, 1));
+    var fds = [_]linux.pollfd{.{ .fd = q.running.?.fd, .events = linux.POLL.IN, .revents = 0 }};
+    try sys.poll(&fds, 20 * std.time.ns_per_ms);
+    try testing.expect(fds[0].revents == 0);
+    pass(d, 2000);
+    try testing.expectEqual(0, q.next(v));
+    try testing.expectEqual(null, q.work(v, 1));
+    try sys.poll(&fds, 5 * std.time.ns_per_s);
+    try testing.expect(fds[0].revents != 0);
+    _ = q.ended(1);
+    alive = false;
+    g.die(d);
+    // All stays locked, and the next one is due soon.
+    try testing.expect(v.lock.on and v.lock.alone() and !v.lock.closing.stuck);
+    try expectAll(d, ground);
+    try testing.expect(q.next(v).? <= std.time.ns_per_s);
+    var next: Guard = undefined;
+    try next.init(d, true);
+    defer next.deinit();
+    try next.lock(d, blue);
+    try next.open(d);
+    try testing.expect(!v.lock.on);
+}
+
 test "when our program can't start, the screen says how to get in without it" {
     for ([_]bool{ false, true }) |login| for ([_]u32{ 120, 180 }) |scale| {
         var d: Desk = try .initWith(testing.allocator, 800, 480, scale, null);

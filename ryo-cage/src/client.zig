@@ -141,6 +141,8 @@ pub const Client = struct {
     is_panel: bool = false,
     /// We started it to lock the screen.
     is_lock: bool = false,
+    /// When it came, as `Server.time`.
+    since: u32 = 0,
     /// It runs in a sandbox, and doesn't get all that others do.
     boxed: bool = false,
     /// It films this, and gets nothing that isn't needed for it.
@@ -725,6 +727,7 @@ pub const Client = struct {
         const I = p.xdg_wm_base;
         if (r.opcode == op(I, "pong")) {
             c.server.focus.answered(c.server, c, r.uint(0));
+            c.server.lock.answered(c, r.uint(0));
             for (c.server.windows.items) |w| if (w.surface.client == c) w.closing.answered(r.uint(0));
             return;
         }
@@ -1722,7 +1725,9 @@ pub const Client = struct {
         const s = c.surfaceOf(r.object(1)) orelse return;
         // Only with a ticket from the app that was in use, and each ticket once.
         if (!c.server.useTicket(r.string(0))) return;
-        if (s.topWindow()) |w| c.server.raise(w);
+        const w = s.topWindow() orelse return;
+        // Many say so before their window has its first picture.
+        if (w.shown) c.server.raise(w) else w.invited = true;
     }
 
     fn onToken(c: *Client, r: *Request) Allocator.Error!void {

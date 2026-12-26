@@ -3,6 +3,7 @@
 //! changes nothing; the old design stays, and `read` says what is wrong and where.
 
 const std = @import("std");
+const zui = @import("zui");
 const Accent = @import("accent").Accent;
 const Allocator = std.mem.Allocator;
 
@@ -139,6 +140,10 @@ pub const Style = struct {
 /// Reads a design. `Bad`: `why` says what is wrong with it.
 pub fn read(gpa: Allocator, text: [:0]const u8, why: *std.Io.Writer) error{ OutOfMemory, Bad }!Style {
     @setEvalBranchQuota(4000);
+    if (!zui.os.zon.readable(text)) {
+        why.writeAll("style.zon: not a design, or one that lies too deep in itself\n") catch {};
+        return error.Bad;
+    }
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var notes: std.zon.parse.Diagnostics = undefined;
