@@ -350,22 +350,27 @@ fn shortcut(s: *Settings, k: *const KeyEvent) void {
     const last = called(k, &name) orelse return;
     var b: [96]u8 = undefined;
     const words = std.fmt.bufPrint(&b, "{s}{s}{s}{s}{s}", .{ if (m.super) "Super + " else "", if (m.ctrl) "Ctrl + " else "", if (m.alt) "Alt + " else "", if (m.shift) "Shift + " else "", last }) catch return;
-    s.bound(words, if (m.none()) "Add Ctrl, Alt, Shift or Super." else if (m.types() and k.text().len > 0) "Add Ctrl, Alt or Super." else null);
+    s.bound(words, if (m.none() or m.types() and k.text().len > 0) "Add Ctrl, Alt or Super." else null);
 }
 
-/// The key as XKB calls it, with a space for its underscore. Letters are large, as they are on the keys.
+/// The key as the window program reads it again (`Combo.read` in its `shortcuts.zig`). Letters are large, as they are on the keys.
 fn called(k: *const KeyEvent, b: *[16]u8) ?[]const u8 {
-    if (k.label >= 'a' and k.label <= 'z') {
-        b[0] = std.ascii.toUpper(@intCast(k.label));
-        return b[0..1];
-    }
+    // A sign is what this keyboard has on the key, whatever it is called on others.
+    const sign: u21 = switch (k.label) {
+        '+' => return "Plus",
+        'a'...'z', 0xe0...0xf6, 0xf8...0xfe => @intCast(k.label - 0x20),
+        0x21...'*', ','...'`', '{'...'~', 0xa1...0xdf, 0xf7, 0xff => @intCast(k.label),
+        0x1000100...0x110ffff => @intCast(k.label - 0x1000000),
+        else => 0,
+    };
+    if (sign != 0) return b[0 .. std.unicode.utf8Encode(sign, b) catch return null];
     return switch (k.key) {
         .escape => "Escape",
         .tab => "Tab",
         .space => "Space",
         .enter => "Return",
-        .kp_enter => "KP Enter",
-        .backspace => "BackSpace",
+        .kp_enter => "Keypad Enter",
+        .backspace => "Backspace",
         .delete => "Delete",
         .insert => "Insert",
         .home => "Home",
@@ -378,17 +383,17 @@ fn called(k: *const KeyEvent, b: *[16]u8) ?[]const u8 {
         .down => "Down",
         .print => "Print",
         .menu => "Menu",
-        .minus => "minus",
-        .equal => "equal",
-        .comma => "comma",
-        .dot => "period",
-        .slash => "slash",
-        .semicolon => "semicolon",
-        .apostrophe => "apostrophe",
-        .grave => "grave",
-        .backslash => "backslash",
-        .left_bracket => "bracketleft",
-        .right_bracket => "bracketright",
+        .minus => "-",
+        .equal => "=",
+        .comma => ",",
+        .dot => ".",
+        .slash => "/",
+        .semicolon => ";",
+        .apostrophe => "'",
+        .grave => "`",
+        .backslash => "\\",
+        .left_bracket => "[",
+        .right_bracket => "]",
         .digit_1, .digit_2, .digit_3, .digit_4, .digit_5, .digit_6, .digit_7, .digit_8, .digit_9, .digit_0 => {
             b[0] = '0' + k.key.digit().?;
             return b[0..1];

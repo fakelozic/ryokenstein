@@ -22,7 +22,7 @@ pub fn style(face: Face, size: f32) text.Style {
     return .{ .face = face.id(), .size = size, .spacing = if (face == .mono or face == .mono_bold) 0 else if (face == .big) -0.03 * size else -0.07, .tabular = true };
 }
 
-/// What was chosen under "Text & icons". It is one choice for the whole program.
+/// What was chosen under "Text". It is one choice for the whole program.
 pub var type_now: struct {
     /// How much larger they are than designed.
     larger: f32 = 1,

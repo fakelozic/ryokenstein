@@ -2,24 +2,25 @@
 
 const Sign = @import("../signs.zig").Name;
 
-pub const Page = enum { look, lock, effects, type, panel, tray, wins, apps, startup, net, wired, wireless, bt, sound, screen, power, bell, clip, keys, shortcuts, mouse, users, time, info };
+pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, net, wired, bt, sound, mixer, screen, power, bell, clip, keys, shortcuts, mouse, touchpad, users, time, info };
 
 pub fn title(p: Page) []const u8 {
     return switch (p) {
         .look => "Appearance",
         .lock => "Lock screen",
         .effects => "Motion",
-        .type => "Text & icons",
+        .type => "Text",
         .panel => "Panel",
+        .dock => "Dock",
         .tray => "Background apps",
         .wins => "Windows",
         .apps => "Apps",
         .startup => "Open at login",
         .net => "Network",
-        .wired => "Ethernet",
-        .wireless => "Wi-Fi",
+        .wired => "Connection details",
         .bt => "Bluetooth",
         .sound => "Sound",
+        .mixer => "Volume by app",
         .screen => "Displays",
         .power => "Power",
         .bell => "Notifications",
@@ -27,6 +28,7 @@ pub fn title(p: Page) []const u8 {
         .keys => "Keyboard",
         .shortcuts => "Keyboard shortcuts",
         .mouse => "Mouse & Touchpad",
+        .touchpad => "Touchpad",
         .users => "Users",
         .time => "Time",
         .info => "About",
@@ -38,21 +40,33 @@ pub fn sign(p: Page) Sign {
         .lock => .lockscreen,
         .effects => .sliders,
         .type => .words,
-        .panel => .panel,
+        .panel, .dock => .panel,
         .tray, .apps, .startup => .apps,
         .wins => .windows,
         .net, .wired => .net,
-        .wireless => .wifi,
         .bt => .bluetooth,
-        .sound => .sound,
+        .sound, .mixer => .sound,
         .screen => .screen,
         .power => .battery,
         .bell => .bell,
         .clip => .clipboard,
         .keys, .shortcuts => .keyboard,
-        .mouse => .mouse,
+        .mouse, .touchpad => .mouse,
         .users => .person,
         .time => .time,
         .info => .info,
+    };
+}
+/// The page it hangs under.
+pub fn parent(p: Page) ?Page {
+    return switch (p) {
+        .effects, .type => .look,
+        .dock, .tray => .panel,
+        .startup => .apps,
+        .wired => .net,
+        .mixer => .sound,
+        .shortcuts => .keys,
+        .touchpad => .mouse,
+        else => null,
     };
 }

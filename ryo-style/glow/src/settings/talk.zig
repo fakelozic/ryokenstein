@@ -89,8 +89,8 @@ pub const Talk = struct {
         w.string("Settings");
         w.uint32(0);
         w.string("ryo-settings");
-        w.string("This is a test");
-        w.string("Messages from your apps look like this.");
+        w.string("Test notification");
+        w.string("This is how notifications appear.");
         w.endArray(w.beginArray(4));
         const hints = w.beginArray(8);
         w.entry("desktop-entry", "s", "ryo-settings");

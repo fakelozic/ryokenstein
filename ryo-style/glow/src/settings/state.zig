@@ -85,7 +85,7 @@ pub const Menu = struct {
 /// Another program, in English, with its complaints. And one behind sudo, which makes our mark first (fault.zig).
 const aloud: [*:0]const u8 = "export LC_ALL=C; exec \"$@\" 2>&1";
 const marked: [*:0]const u8 = "printf '\\006'; exec \"$@\"";
-const press_them = "Press the new keys.";
+const press_them = "Press a key combination.";
 
 pub const Dialog = struct {
     what: enum { display, forget, keys, reset_keys, wifi, admin, password, clear },
@@ -352,12 +352,12 @@ pub const Settings = struct {
         if (got.face) return s.faced(got);
         if (got.good == 1 and got.bad == 0) s.useOwn(got.last.slice());
         if (got.good > 0) s.shelve(.own);
-        if (got.bad == 1) s.sayFor(8, "One image couldn’t be added. Try PNG, JPEG or WebP.", .{}) else if (got.bad > 1) s.sayFor(8, "{d} images couldn’t be added. Try PNG, JPEG or WebP.", .{got.bad});
+        if (got.bad == 1) s.sayFor(8, "Couldn’t add one image. Try PNG, JPEG or WebP.", .{}) else if (got.bad > 1) s.sayFor(8, "Couldn’t add {d} images. Try PNG, JPEG or WebP.", .{got.bad});
         s.stir();
     }
     /// The person has another picture.
     fn faced(s: *Settings, got: *const pictures.Added) void {
-        if (got.good == 0) return s.sayFor(8, "This picture couldn’t be opened. Try PNG, JPEG or WebP.", .{});
+        if (got.good == 0) return s.sayFor(8, "Couldn’t open the picture. Try PNG, JPEG or WebP.", .{});
         var p = s.choices().*;
         p.me.photo = got.last.slice();
         p.me.letter = false;
@@ -443,7 +443,7 @@ pub const Settings = struct {
         const next: ?Name = for (s.order.items, 0..) |i, j| {
             if (i == at) break if (j + 1 < s.order.items.len) s.wallsNow()[s.order.items[j + 1]].name else if (j > 0) s.wallsNow()[s.order.items[j - 1]].name else null;
         } else null;
-        if (!s.pictures.remove(name.slice()[pictures.own.len..])) return s.say("Couldn’t remove the image.", .{});
+        if (!s.pictures.remove(name.slice()[pictures.own.len..])) return s.say("Couldn’t remove the wallpaper. Try again.", .{});
         if (was or was_lock) {
             var p = s.choices().*;
             if (was) p.wall.name = "";
@@ -452,13 +452,13 @@ pub const Settings = struct {
             s.change(p);
         }
         s.focus = if (next) |*q| .{ .what = .wall, .n = kit.hash(q.slice()) } else null;
-        s.sayFor(8, "Removed “{s}”. The original stays where it is.", .{pictures.titleOf(name.slice())});
+        s.sayFor(8, "Removed “{s}”. The original file is unchanged.", .{pictures.titleOf(name.slice())});
         s.snack.undo = .{ .desktop = was, .lock = was_lock };
     }
     fn undo(s: *Settings) void {
         const was = s.snack.undo orelse return;
         s.snack = .{};
-        const file = s.pictures.restore() orelse return s.say("Couldn’t bring the image back.", .{});
+        const file = s.pictures.restore() orelse return s.say("Couldn’t restore the wallpaper. Add the image again.", .{});
         if (was.desktop or was.lock) {
             var b: [300]u8 = undefined;
             const name = std.fmt.bufPrint(&b, "{s}{s}", .{ pictures.own, file.slice() }) catch return;
@@ -527,9 +527,9 @@ pub const Settings = struct {
             .clip => s.recount(),
             .look => if (s.families.sans.len == 0) s.families.look(s.app.env),
             .type => s.families.look(s.app.env),
-            .net, .wired, .wireless => {
+            .net, .wired => {
                 s.app.internet.asks.look = true;
-                s.app.internet.asks.scan = s.page == .wireless;
+                s.app.internet.asks.scan = s.page == .net;
                 s.next_net = .look;
             },
             else => {},
@@ -545,7 +545,7 @@ pub const Settings = struct {
     }
     pub fn online(s: *const Settings) bool {
         return s.field.text().len == 0 and switch (s.page) {
-            .net, .wired, .wireless => true,
+            .net, .wired => true,
             else => false,
         };
     }
@@ -924,7 +924,7 @@ pub const Settings = struct {
             .keep => return s.listed(.keep, id.n, v.on),
             .mute => return s.listed(.mute, id.n, !v.on),
             .place => p.place = E.pick(@TypeOf(p.place), v.pick),
-            .forget => return s.open(.{ .what = .forget, .title = .of("Forget all window positions?"), .yes = "Forget all" }),
+            .forget => return s.open(.{ .what = .forget, .title = .of("Forget all saved window positions?"), .yes = "Forget all" }),
             .focus => p.focus = E.pick(@TypeOf(p.focus), v.pick),
             .snap => p.snap = v.on,
             .spaces_on => p.spaces.on = v.on,
@@ -933,12 +933,12 @@ pub const Settings = struct {
             .launcher => p.launcher = E.pick(@TypeOf(p.launcher), v.pick),
             .web, .files, .pics, .film, .write, .term => {
                 const use = std.meta.stringToEnum(files.Use, @tagName(id.what)).?;
-                if (!s.defaults.choose(s.app.env, use, v.pick)) s.say("Couldn’t save this choice.", .{});
+                if (!s.defaults.choose(s.app.env, use, v.pick)) s.say("Couldn’t save the default app. Try again.", .{});
                 return s.stir();
             },
             .starts => {
                 for (s.app.apps.all[0..s.app.apps.shown]) |*a| if (kit.hash(a.id) == id.n) {
-                    if (!s.starts.set(s.app.env, a, v.on)) s.say("Couldn’t save this choice.", .{});
+                    if (!s.starts.set(s.app.env, a, v.on)) s.say("Couldn’t change which apps open at login. Try again.", .{});
                     return s.stir();
                 };
                 return;
@@ -1044,12 +1044,12 @@ pub const Settings = struct {
             .clip_pictures => p.clip.pictures = v.on,
             .clip_stay => p.clip.stay = v.on,
             .clip_secrets => p.clip.secrets = !v.on,
-            .clip_clear => return s.open(.{ .what = .clear, .title = .of("Clear clipboard and history?"), .yes = "Clear all" }),
+            .clip_clear => return s.open(.{ .what = .clear, .title = .of("Clear clipboard and history?"), .words = .of("This can’t be undone."), .yes = "Clear all" }),
             .layout => p.keyboard.layout = s.layoutsNow()[v.pick].name,
             .delay => p.keyboard.delay = rounded(u16, v),
             .repeat => p.keyboard.rate = rounded(u8, v),
             .keys => return s.open(.{ .what = .keys, .title = titled("Shortcut for {s}", pages.shortcuts[id.n].title), .words = .of(press_them), .yes = "Save", .ready = false, .about = .of(pages.shortcuts[id.n].field) }),
-            .reset_keys => return s.open(.{ .what = .reset_keys, .title = .of("Restore default shortcuts?"), .yes = "Restore" }),
+            .reset_keys => return s.open(.{ .what = .reset_keys, .title = .of("Restore default shortcuts?"), .words = .of("This replaces your own shortcuts."), .yes = "Restore" }),
             .main => p.mouse.main = E.pick(@TypeOf(p.mouse.main), v.pick),
             .pointer => p.mouse.pointer = E.pick(@TypeOf(p.mouse.pointer), v.pick),
             .night => p.night.on = v.on,
@@ -1078,7 +1078,7 @@ pub const Settings = struct {
             .no_password => return s.ask(.itself, if (v.on) "on" else "off"),
             .me_name => {
                 // The system keeps more than the name in that line, with commas between.
-                if (std.mem.findAny(u8, v.words, ",:=") != null) return s.say("A name can’t have , : or = in it.", .{});
+                if (std.mem.findAny(u8, v.words, ",:=") != null) return s.say("Use a name without commas, colons or equals signs.", .{});
                 s.accounts.rename(v.words);
                 return s.stir();
             },
@@ -1262,7 +1262,7 @@ pub const Settings = struct {
         var p = s.choices().*;
         p.trial = d;
         s.change(p);
-        s.open(.{ .what = .display, .title = .of("Keep this display setting?"), .yes = "Keep", .no = "Go back", .until = s.app.time + 15 * second });
+        s.open(.{ .what = .display, .title = .of("Keep these settings?"), .yes = "Keep", .no = "Go back", .until = s.app.time + 15 * second });
         s.counted();
     }
     fn keepDisplay(s: *Settings, d: Prefs.Display) void {
@@ -1358,7 +1358,7 @@ pub const Settings = struct {
                 }
             },
             .forget => if (yes) {
-                if (!s.app.live or files.forgetPlaces(s.app.env)) s.places = 0 else s.say("Couldn’t forget the window positions.", .{});
+                if (!s.app.live or files.forgetPlaces(s.app.env)) s.places = 0 else s.say("Couldn’t forget the window positions. Try again.", .{});
             },
             .keys => if (yes) {
                 var p = s.choices().*;
@@ -1427,7 +1427,7 @@ pub const Settings = struct {
         const k = &s.choices().keys;
         inline for (pages.shortcuts) |q| if (!std.mem.eql(u8, q.field, d.about.slice()) and std.mem.eql(u8, @field(k, q.field), words)) {
             var b: [256]u8 = undefined;
-            d.words = .of(std.fmt.bufPrint(&b, "Used for “{s}”.", .{q.title}) catch "");
+            d.words = .of(std.fmt.bufPrint(&b, "Already used for “{s}”.", .{q.title}) catch "");
             return;
         };
         d.words = .of(words);
@@ -1465,8 +1465,8 @@ pub const Settings = struct {
     fn askWord(s: *Settings) void {
         const w: [2][]const u8 = switch (s.doing) {
             .zone => .{ "Change the time zone?", "Change time zone" },
-            .name => .{ "Change the device name?", "Change name" },
-            .itself => if (s.itself.?) .{ "Log in without a password?", "Turn on" } else .{ "Ask for the password when the computer starts?", "Ask for it" },
+            .name => .{ "Change the device name?", "Change device name" },
+            .itself => if (s.itself.?) .{ "Turn on automatic login?", "Turn on" } else .{ "Turn off automatic login?", "Turn off" },
             .nothing, .net => unreachable,
         };
         s.askSecret(.admin, .of(w[0]), w[1], "");
@@ -1503,7 +1503,7 @@ pub const Settings = struct {
                     s.doing = what;
                 } else if (!fault.wantsPassword(s.job.said.items)) {
                     // No password would help. The row says again how it is.
-                    s.say("Couldn’t change the {s}.", .{if (what == .zone) "time zone" else "device name"});
+                    s.say("Couldn’t change the {s}. Try again.", .{if (what == .zone) "time zone" else "device name"});
                     s.asWas();
                 } else {
                     s.doing = what;
@@ -1549,7 +1549,7 @@ pub const Settings = struct {
                 q.ready = q.ask.secret.len > 0;
             } else if (secret and s.dialog == null) {
                 s.askSecret(.wifi, titled("Connect to {s}?", name), "Connect", name);
-            } else s.say("Couldn’t connect to {s}.", .{name});
+            } else s.say("Couldn’t connect to {s}. Try again.", .{name});
             s.stir();
         }
         if (!s.app.live or s.job.runs() or s.doing != .nothing) return;

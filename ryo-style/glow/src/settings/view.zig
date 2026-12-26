@@ -580,9 +580,9 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
 /// A click on it chooses it. Its button puts it into the sound menu.
 fn device(v: *View, r: *const Row, d: *const @FieldType(pages.Kind, "device"), y: f32) f32 {
     const high = 36;
-    const words = if (d.pinned) "Pinned" else "Pin";
+    const words = if (d.pinned) "Unpin" else "Pin";
     // As wide with either word, so nothing moves when it changes.
-    const w = v.buttonWidth("Pinned", true);
+    const w = v.buttonWidth("Unpin", true);
     const mid = y + high / 2;
     const all: Rect = .{ .x = v.left - 10, .y = y + 1, .w = v.right - v.left + 10 - w - 8, .h = high - 2 };
     if (v.s.found) |*f| if (f.id.eql(r.id)) {
@@ -752,7 +752,7 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
     if (q.of == .corner) {
         // The place and trying it are one thing.
         _ = v.put(faces.head, r.label, v.left, top + 16, .left, null, v.p.ink);
-        if (v.button(.{ .what = .note }, v.right - v.buttonWidth("Send test", false), top + 16, 32, "Send test", null, true)) v.does(.{ .set = .{ .id = .{ .what = .note }, .v = .press } });
+        if (v.button(.{ .what = .note }, v.right - v.buttonWidth("Send test notification", false), top + 16, 32, "Send test notification", null, true)) v.does(.{ .set = .{ .id = .{ .what = .note }, .v = .press } });
         top += 37;
     }
     const n = q.names.len;
@@ -1089,7 +1089,7 @@ fn results(v: *View, top: f32) f32 {
         kit.element(v.ui, "nothing");
         var b: [1200]u8 = undefined;
         const typed = std.mem.trim(u8, s.field.text(), " ");
-        const words = std.fmt.bufPrint(&b, "No results for “{s}”. Try “wallpaper”, “sound” or “mouse”.", .{typed}) catch "";
+        const words = std.fmt.bufPrint(&b, "No results for “{s}”. Try another word.", .{typed}) catch "";
         return y + 20 + 21 * @as(f32, @floatFromInt(v.lines(faces.plain, words, v.left, y + 14, v.right - v.left, 21, v.p.sub)));
     }
     for (s.hits, 0..) |*h, i| {

@@ -277,17 +277,17 @@ pub const Bus = struct {
             .switched => {
                 if (good) return false;
                 b.on = !b.on;
-                b.trouble = "Bluetooth couldn’t be switched.";
+                b.trouble = "Couldn’t change Bluetooth. Try again.";
             },
             .power_set => {
                 if (good) return false;
                 _ = b.pending.expect(b.conn.?.call(power, power_path, props_i, "GetAll", "s", .{power}), .power_all);
-                b.trouble = "The power mode couldn’t be changed.";
+                b.trouble = "Couldn’t change the power mode. Try again.";
             },
             .find => {
                 if (good) return false;
                 b.finding = 0;
-                b.trouble = "Nearby devices couldn’t be looked for.";
+                b.trouble = "Couldn’t search for nearby devices. Try again.";
             },
             .device => |q| {
                 const d = b.find(q.path.slice()) orelse return false;
@@ -295,9 +295,9 @@ pub const Bus = struct {
                 const c = &b.conn.?;
                 if (!good) {
                     b.trouble = switch (q.what) {
-                        .connect => "It couldn’t be connected. Is it on, and near?",
-                        .disconnect => "It couldn’t be disconnected.",
-                        .pair => "It couldn’t be paired. Is it still waiting for that?",
+                        .connect => "Couldn’t connect. Check that the device is on and nearby.",
+                        .disconnect => "Couldn’t disconnect the device. Try again.",
+                        .pair => "Couldn’t pair. Put the device in pairing mode and try again.",
                         .trust => return false,
                     };
                 } else if (q.what == .pair) {

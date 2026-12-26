@@ -151,7 +151,7 @@ const Main = struct {
         var b: [std.os.linux.PATH_MAX]u8 = undefined;
         const n = sys.check(std.os.linux.readlink("/proc/self/exe", &b, b.len)) catch return;
         const path = sys.Path.from(b[0..n]) catch return;
-        const pid = apps_mod.runWith(m.env, &.{ path.z(), "walls", if (m.s.forLock()) "lock" else "desktop" }, "", token) orelse return m.s.say("The window couldn’t be opened.", .{});
+        const pid = apps_mod.runWith(m.env, &.{ path.z(), "walls", if (m.s.forLock()) "lock" else "desktop" }, "", token) orelse return m.s.say("Couldn’t open Wallpapers. Try again.", .{});
         m.s.app.started(pid, app_id);
     }
 
@@ -455,21 +455,21 @@ const Main = struct {
             m.hide();
             try m.show(if (m.window.states.maximized) m.room() else size);
         }
-        if (a.note and !m.talk.send(m.env, now)) s.say("Nothing here shows notifications.", .{});
+        if (a.note and !m.talk.send(m.env, now)) s.say("Couldn’t send the test notification. Try again.", .{});
         if (a.choose) m.talk.choose(m.env, .walls);
         if (a.face) m.talk.choose(m.env, .face);
         const revents = came(loop, m.slots.talk);
         while (m.talk.step(m.env, if (m.talk.conn != null) revents else 0, now)) |n| switch (n) {
-            .sent => |good| if (!good) s.say("Nothing here shows notifications.", .{}) else if (s.choices().notify.quiet or pages.has(s.choices().notify.muted, app_id)) s.say("Banner muted. Check Notifications on the panel.", .{}),
+            .sent => |good| if (!good) s.say("Couldn’t send the test notification. Try again.", .{}) else if (s.choices().notify.quiet or pages.has(s.choices().notify.muted, app_id)) s.say("Banners are off. Open Notifications on the panel.", .{}),
             .chosen => if (m.talk.picked.items.len > 0) {
                 const face = m.talk.what == .face;
                 const n_ = if (face) 1 else m.talk.picked.items.len;
                 if (face) s.pictures.addFace(m.talk.picked.items[0]) else s.pictures.add(m.talk.picked.items);
                 m.talk.picked.clearAndFree(m.gpa);
                 // Until they are there.
-                if (n_ == 1) s.sayFor(600, "Adding the image…", .{}) else s.sayFor(600, "Adding {d} images…", .{n_});
+                if (n_ == 1) s.sayFor(600, "Adding image…", .{}) else s.sayFor(600, "Adding {d} images…", .{n_});
             },
-            .unable => s.say("No window to choose an image could be opened.", .{}),
+            .unable => s.say("Couldn’t open the file chooser. Try again.", .{}),
         };
         try listen(loop, &m.slots.talk, if (m.talk.conn) |*c| c.fd else -1, if (m.talk.conn) |*c| c.pollEvents() else 0);
         try listen(loop, &m.slots.adding, s.pictures.fd(), POLL.IN);

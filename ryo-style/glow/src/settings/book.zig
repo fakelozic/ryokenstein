@@ -159,7 +159,7 @@ fn nothing(v: *View, x: f32, y: f32) void {
     kit.element(v.ui, "nothing");
     var b: [1200]u8 = undefined;
     const typed = std.mem.trim(u8, v.s.field.text(), " ");
-    const words = if (typed.len > 0) std.fmt.bufPrint(&b, "No wallpaper is called “{s}”.", .{typed}) catch "" else if (v.s.shelf == .own) "Images you add are shown here." else "Nothing yet.";
+    const words = if (typed.len > 0) std.fmt.bufPrint(&b, "No matches for “{s}” here. Try another name.", .{typed}) catch "" else if (v.s.shelf == .own) "Images you add appear here." else "No wallpapers here yet.";
     _ = v.lines(faces.search, words, x, y, v.w - 22 - x, 22, v.p.sub);
 }
 

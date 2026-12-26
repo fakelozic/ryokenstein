@@ -45,16 +45,17 @@ pub const Deed = union(enum) {
                 .lock => "password",
                 .effects => "animations",
                 .type => "fonts size",
-                .panel => "taskbar dock",
+                .panel => "taskbar",
+                .dock => "magnification",
                 .tray => "tray",
                 .wins => "tiling",
                 .apps => "default apps",
                 .startup => "autostart",
-                .net => "internet DNS",
-                .wired => "cable LAN",
-                .wireless => "wireless network",
+                .net => "internet Wi-Fi wifi wireless Ethernet",
+                .wired => "DNS cable LAN metered IP address",
                 .bt => "headphones",
                 .sound => "volume speakers microphone",
+                .mixer => "mixer application volume",
                 .screen => "screen monitor resolution scale brightness",
                 .power => "battery energy",
                 .bell => "messages do not disturb",
@@ -62,6 +63,7 @@ pub const Deed = union(enum) {
                 .keys => "layout",
                 .shortcuts => "hotkeys keybindings",
                 .mouse => "pointer scroll",
+                .touchpad => "trackpad tap",
                 .users => "account password picture person login",
                 .time => "date clock timezone",
                 .info => "version system device name",
@@ -83,6 +85,13 @@ pub const Deed = union(enum) {
     /// 0: not at all. On the same scale as an app (launcher.zig).
     pub fn score(d: Deed, q: *const zui.find.Question, slips: bool) u32 {
         if (!slips and !starts(q, d.name()) and !starts(q, d.also())) return 0;
+        const n = d.alone(q, slips);
+        // A page comes after the one it hangs under, where that fits too: "volume" is Sound first.
+        const above = if (d == .page) names.parent(d.page) orelse return n else return n;
+        const first = (Deed{ .page = above }).score(q, slips);
+        return if (first > 1) @min(n, first - 1) else n;
+    }
+    fn alone(d: Deed, q: *const zui.find.Question, slips: bool) u32 {
         return if (slips) q.score(&.{d.name()}, .{ .slips = true, .shorter = false }) else q.score(&.{ d.name(), d.also() }, .{ .slips = false, .shorter = false });
     }
 };
@@ -121,7 +130,7 @@ test "deeds are found by how their words begin" {
             return name;
         }
     }.first;
-    for ([_][2][]const u8{ .{ "rest", "Restart" }, .{ "reboot", "Restart" }, .{ "shut", "Shut down" }, .{ "turn off", "Shut down" }, .{ "log", "Log out" }, .{ "loc", "Lock" }, .{ "lock s", "Lock screen" }, .{ "sus", "Sleep" }, .{ "displ", "Displays" }, .{ "wifi", "Wi-Fi" }, .{ "dark", "Appearance" }, .{ "keyboard sh", "Keyboard shortcuts" }, .{ "volume", "Sound" } }) |c| {
+    for ([_][2][]const u8{ .{ "rest", "Restart" }, .{ "reboot", "Restart" }, .{ "shut", "Shut down" }, .{ "turn off", "Shut down" }, .{ "log", "Log out" }, .{ "loc", "Lock" }, .{ "lock s", "Lock screen" }, .{ "sus", "Sleep" }, .{ "displ", "Displays" }, .{ "wifi", "Network" }, .{ "dark", "Appearance" }, .{ "keyboard sh", "Keyboard shortcuts" }, .{ "volume", "Sound" } }) |c| {
         try t.expectEqualStrings(c[1], first(c[0], false) orelse "nothing");
     }
     // Letters inside of a word aren't enough; a slip of the finger is forgiven when nothing else fits.

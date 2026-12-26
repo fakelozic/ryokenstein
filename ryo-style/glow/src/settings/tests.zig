@@ -42,7 +42,7 @@ test "the pages: by hand, back and on again, and by the way they belong to each 
     try t.expectEqual(.look, s.page);
     try t.expect(!s.canTravel(-1) and !s.canTravel(1));
     try p.clickAt(120, 147);
-    try t.expectEqual(.lock, s.page);
+    try t.expectEqual(.panel, s.page);
     s.go(.look);
     s.go(.panel);
     try p.draw();
@@ -77,7 +77,7 @@ test "with the keys alone: through the list, a page, its choices and its sliders
     try t.expect(s.focused(.{ .what = .nav }) and s.ringed);
     try p.press(.down, .{});
     try p.press(.down, .{});
-    try t.expectEqual(.panel, s.page);
+    try t.expectEqual(.wins, s.page);
     try t.expect(s.focused(.{ .what = .nav }));
     try p.press(.end, .{});
     try t.expectEqual(.info, s.page);
@@ -164,7 +164,7 @@ test "the search finds what is meant" {
     // What belongs to a switch that is off leads to the switch.
     s.set(.{ .what = .clip_on }, .{ .on = false });
     try p.press(.f, .{ .ctrl = true });
-    try p.write("images");
+    try p.write("include images");
     try t.expect(s.hits.len >= 1 and s.hits[0].page == .clip);
     try p.press(.enter, .{});
     try p.draw();
@@ -175,7 +175,7 @@ test "the search finds what is meant" {
         .{ "125%", .screen, .scale },
         .{ "mouse speed", .mouse, .speed },
         .{ "blue light", .screen, .night },
-        .{ "dns", .net, .dns },
+        .{ "dns", .wired, .dns },
         .{ "walpaper", .look, .wall },
         .{ "browser", .apps, .web },
         .{ "after the screen turns off", .lock, .lock_dark },
@@ -414,7 +414,7 @@ test "the clipboard: every row counts, and all of it is cleared only after a yes
     try t.expect(!c.pictures and !c.stay and c.secrets);
     s.set(.{ .what = .clip_most }, .{ .pick = 2 });
     try t.expectEqual(500, c.most);
-    try t.expectEqualStrings("17 items", (try row(p, .clip_clear)).help);
+    try t.expectEqualStrings("17 items in history", (try row(p, .clip_clear)).help);
     const before = c.cleared;
     for ([_]zui.input.Key{ .escape, .enter }) |k| {
         try p.click(.{ .what = .clip_clear });
@@ -451,13 +451,13 @@ test "a shortcut of one's own" {
     try t.expect(s.dialog.?.what == .keys and !s.dialog.?.ready);
     try p.press(.j, .{});
     try t.expect(!s.dialog.?.ready);
-    try t.expectEqualStrings("Add Ctrl, Alt, Shift or Super.", s.dialog.?.words.slice());
+    try t.expectEqualStrings("Add Ctrl, Alt or Super.", s.dialog.?.words.slice());
     // A large letter alone would never be typed again.
     try p.press(.j, .{ .shift = true });
     try t.expect(!s.dialog.?.ready);
     try p.press(.d, .{ .super = true });
     try t.expect(!s.dialog.?.ready);
-    try t.expect(std.mem.find(u8, s.dialog.?.words.slice(), "Used for “") != null);
+    try t.expect(std.mem.find(u8, s.dialog.?.words.slice(), "Already used for “") != null);
     try p.press(.enter, .{});
     try t.expect(s.dialog != null);
     // Keys that mean something else everywhere else in here.
@@ -468,6 +468,9 @@ test "a shortcut of one's own" {
     try t.expect(!s.asks.close);
     try p.press(.page_up, .{ .super = true, .shift = true });
     try t.expectEqualStrings("Super + Shift + Page Up", s.dialog.?.words.slice());
+    // A sign as the window program reads it, not as xkb calls it.
+    try p.press(.comma, .{ .super = true });
+    try t.expectEqualStrings("Super + ,", s.dialog.?.words.slice());
     try p.press(.j, .{ .ctrl = true });
     try p.press(.enter, .{});
     try t.expect(s.dialog == null);
@@ -477,7 +480,7 @@ test "a shortcut of one's own" {
         if (std.mem.eql(u8, q.field, "close")) break .{ .what = .keys, .n = i };
     } else unreachable);
     try p.press(.f, .{ .super = true });
-    try t.expectEqualStrings("Used for “Maximize window”.", s.dialog.?.words.slice());
+    try t.expectEqualStrings("Already used for “Maximize window”.", s.dialog.?.words.slice());
     try p.press(.q, .{ .super = true });
     try p.press(.enter, .{});
     try t.expectEqualStrings("Super + Q", s.choices().keys.close);
@@ -508,7 +511,7 @@ test "without workspaces their shortcuts are grey, and there is only one" {
     try p.draw();
     const keys = try row(p, .space_keys);
     try t.expect(!keys.off);
-    try t.expectEqualStrings("Super + 1 – 6", keys.kind.fixed);
+    try t.expectEqualStrings("Super + 1–6", keys.kind.fixed);
     try t.expectEqual(6, s.choices().desks());
     s.go(.panel);
     try p.draw();
@@ -1014,7 +1017,7 @@ test "a narrow window: the list closes, and the search box opens over the page" 
     const top = s.scroll.area.y;
     // Its signs are pressed as its rows are.
     try p.clickAt(28, 147);
-    try t.expectEqual(.lock, s.page);
+    try t.expectEqual(.panel, s.page);
     try p.clickAt(28, 62);
     try t.expect(s.focused(.{ .what = .search }) and s.scroll.area.y > top);
     const box = for (s.stops.items) |q| {
@@ -1060,7 +1063,7 @@ test "the time zone: a password is asked for only if one would help" {
     try t.expectEqualStrings("", s.want.slice());
     // The row says again how it really is.
     try t.expect(!std.mem.eql(u8, "Europe/Lisbon", s.zone.slice()));
-    try t.expectEqualStrings("Couldn’t change the time zone.", s.snack.words.slice());
+    try t.expectEqualStrings("Couldn’t change the time zone. Try again.", s.snack.words.slice());
     s.doing = .zone;
     s.want = .of("Europe/Lisbon");
     try hear(p, "Failed to set time zone: Interactive authentication required.");
@@ -1100,7 +1103,7 @@ test "another password: its question, and that it goes with all that was typed" 
     try p.write("new one");
     try p.press(.enter, .{});
     try t.expect(q.step == .again and d.ask.secret.len == 0);
-    try t.expectEqualStrings("Type it once more", d.title.slice());
+    try t.expectEqualStrings("Confirm your new password", d.title.slice());
     try p.write("another");
     try p.press(.enter, .{});
     try t.expect(q.step == .new and d.ask.state == .wrong and s.dialog != null);
@@ -1129,7 +1132,7 @@ test "to be logged in without a password is asked for with one" {
     try s.job.said.appendSlice(s.app.gpa, "Interactive authentication required.");
     s.ended(false);
     try t.expect(s.dialog.?.what == .admin and s.doing == .itself);
-    try t.expectEqualStrings("Log in without a password?", s.dialog.?.title.slice());
+    try t.expectEqualStrings("Turn on automatic login?", s.dialog.?.title.slice());
     try p.draw();
     s.answer(false);
     try t.expect(s.doing == .nothing and s.want.len == 0);
@@ -1143,7 +1146,7 @@ test "the network: a password that is wrong, then right" {
     defer done(p);
     const s = &p.s;
     scenes.radio(s);
-    s.go(.wireless);
+    s.go(.net);
     try p.draw();
     const name = "Garden";
     const i = &s.app.internet;
@@ -1197,7 +1200,7 @@ test "a question that comes while another is open" {
     i.joined = .{ .name = .of("Garden"), .wrong = .{ .fault = .password } };
     try p.draw();
     try t.expect(s.dialog.?.what == .display);
-    try t.expectEqualStrings("Couldn’t connect to Garden.", s.snack.words.slice());
+    try t.expectEqualStrings("Couldn’t connect to Garden. Try again.", s.snack.words.slice());
     // One that has to be asked puts the display back first.
     s.open(.{ .what = .forget, .title = .of("x"), .words = .{}, .yes = "x" });
     try t.expect(s.dialog.?.what == .forget and s.choices().trial == null);

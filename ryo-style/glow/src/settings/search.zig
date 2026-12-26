@@ -1,5 +1,5 @@
 //! The search: every row of every page by its name, by the words it is also known by, by what can be chosen
-//! in it, and by its page. Only when nothing else is found, a small mistake in a word is
+//! in it, and by its group and page. Only when nothing else is found, a small mistake in a word is
 //! forgiven, and after that a word that fits nowhere, as long as at least half of them do.
 
 const std = @import("std");
@@ -37,8 +37,8 @@ pub fn find(s: *Settings, a: Allocator, typed: []const u8) ![]const Hit {
             const groups = try pages.of(s, a, page);
             for (groups) |g| for (g.rows, 0..) |r, i| {
                 if (r.kind == .head or r.kind == .note or r.label.len == 0) continue;
-                const rank = try score(a, page, &r, query, terms.items, how) orelse continue;
-                try hits.append(a, .{ .page = page, .row = r, .rank = rank, .owner = if (r.off or r.gone) ownerOf(groups, g.rows, i) else null });
+                const rank = try score(a, page, g.name, &r, query, terms.items, how) orelse continue;
+                try hits.append(a, .{ .page = page, .row = r, .rank = rank, .owner = if (r.off or r.gone) ownerOf(groups, g.rows, i) orelse try above(s, a, page) else null });
             };
         }
         if (hits.items.len > 0) break;
@@ -65,12 +65,19 @@ fn ownerOf(groups: []const pages.Group, rows: []const Row, at: usize) @FieldType
     return null;
 }
 
+/// A whole page may be asleep: then the switch over the row that leads to it wakes it.
+fn above(s: *Settings, a: Allocator, page: pages.Page) !@FieldType(Hit, "owner") {
+    const groups = try pages.of(s, a, pages.parent(page) orelse return null);
+    for (groups) |g| for (g.rows, 0..) |r, i| if (r.kind == .jump and r.kind.jump.page == page and r.off) return ownerOf(groups, g.rows, i);
+    return null;
+}
+
 const How = enum { exact, mistakes, most };
 
-fn score(a: Allocator, page: pages.Page, r: *const Row, query: []const u8, terms: []const []const u8, how: How) !?i32 {
+fn score(a: Allocator, page: pages.Page, group: []const u8, r: *const Row, query: []const u8, terms: []const []const u8, how: How) !?i32 {
     const label = try clean(a, r.alone());
     var more: std.ArrayList(u8) = .empty;
-    try more.print(a, "{s} {s} {s} ", .{ r.words, r.help, pages.title(page) });
+    try more.print(a, "{s} {s} {s} {s} ", .{ r.words, r.help, group, pages.title(page) });
     switch (r.kind) {
         .choice => |c| for (c.names) |n| try more.print(a, "{s} ", .{n}),
         // A list of hundreds says nothing about its row. Whoever types a town still finds the time zone.

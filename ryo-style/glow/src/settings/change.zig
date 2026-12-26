@@ -27,9 +27,9 @@ pub const Change = struct {
 
     pub fn words(q: *const Change) Words {
         return switch (q.step) {
-            .now => .{ .title = "Change your password", .words = "First the one you have now.", .yes = "Next", .hint = "Your password" },
-            .new => .{ .title = "Choose a new password", .words = "You log in and use sudo with it.", .yes = "Next", .hint = "New password" },
-            .again => .{ .title = "Type it once more", .words = "To be sure there is no typing mistake.", .yes = "Change password", .hint = "New password" },
+            .now => .{ .title = "Change your password", .words = "Enter your current password.", .yes = "Next", .hint = "Current password" },
+            .new => .{ .title = "Choose a new password", .words = "", .yes = "Next", .hint = "New password" },
+            .again => .{ .title = "Confirm your new password", .words = "", .yes = "Change password", .hint = "Repeat new password" },
         };
     }
 
@@ -56,12 +56,12 @@ pub const Change = struct {
                 if (!q.job.start(env, &.{at.z()}, typed.buf[0 .. typed.len + 1])) a.failed(.{ .fault = .unchecked }, time);
             },
             .new => {
-                if (same(typed, &q.now)) return q.back(a, time, "That’s the one you have", "Choose another.");
+                if (same(typed, &q.now)) return q.back(a, time, "Same as your current password", "Choose a different password.");
                 q.new = typed.*;
                 q.go(.again, a);
             },
             .again => {
-                if (!same(typed, &q.new)) return q.back(a, time, "They weren’t the same", "Type the new one again.");
+                if (!same(typed, &q.new)) return q.back(a, time, "The passwords don’t match", "Enter your new password again.");
                 a.state = .trying;
                 a.all = false;
                 var both: [2 * 256]u8 = undefined;
@@ -118,10 +118,10 @@ pub const Change = struct {
         if (!is(u8, word, "refused")) {
             q.back(a, time, broken, "");
         } else if (std.mem.find(u8, said, "longer") != null or std.mem.find(u8, said, "too short") != null or std.mem.find(u8, said, "shorter than") != null) {
-            q.back(a, time, "Too short", "Choose a longer one.");
+            q.back(a, time, "Password too short", "Choose a longer password.");
         } else if (std.mem.find(u8, said, "already used") != null or std.mem.find(u8, said, "unchanged") != null or std.mem.find(u8, said, "not been changed") != null) {
-            q.back(a, time, "You had that one before", "Choose another.");
-        } else q.back(a, time, "Too easy to guess", "Choose another.");
+            q.back(a, time, "Password used before", "Choose a different password.");
+        } else q.back(a, time, "Password not accepted", "Choose a different password.");
         return .something;
     }
 
@@ -167,11 +167,11 @@ test "another password: the old one is tried first, and only the same one twice 
     try t.expect(q.step == .new and a.state == .waits and a.secret.len == 0);
     _ = try S.say(&q, &a, env, "old");
     try t.expect(q.step == .new and a.state == .wrong);
-    try t.expectEqualStrings("That’s the one you have", q.wrong);
+    try t.expectEqualStrings("Same as your current password", q.wrong);
     for ([_]struct { [2][]const u8, []const u8 }{
-        .{ .{ "one", "two" }, "They weren’t the same" },
-        .{ .{ "abc", "abc" }, "Too short" },
-        .{ .{ "word", "word" }, "Too easy to guess" },
+        .{ .{ "one", "two" }, "The passwords don’t match" },
+        .{ .{ "abc", "abc" }, "Password too short" },
+        .{ .{ "word", "word" }, "Password not accepted" },
         .{ .{ "else", "else" }, "Couldn’t change the password" },
     }) |c| {
         _ = try S.say(&q, &a, env, c[0][0]);

@@ -78,10 +78,10 @@ pub const Combo = struct {
     sym: u32,
 
     const names = .{
-        .{ "Space", ' ' },     .{ "Tab", sym.tab },             .{ "Enter", 0xff0d },  .{ "Return", 0xff0d }, .{ "Escape", sym.escape },   .{ "Esc", sym.escape },
-        .{ "Left", sym.left }, .{ "Right", sym.right },         .{ "Up", sym.up },     .{ "Down", sym.down }, .{ "Page Up", sym.page_up }, .{ "Page Down", sym.page_down },
-        .{ "Home", 0xff50 },   .{ "End", 0xff57 },              .{ "Insert", 0xff63 }, .{ "Delete", 0xffff }, .{ "Print", 0xff61 },        .{ "Pause", 0xff13 },
-        .{ "Menu", 0xff67 },   .{ "Backspace", sym.backspace }, .{ "Plus", '+' },
+        .{ "Space", ' ' },     .{ "Tab", sym.tab },             .{ "Enter", 0xff0d },  .{ "Return", 0xff0d },       .{ "Escape", sym.escape },   .{ "Esc", sym.escape },
+        .{ "Left", sym.left }, .{ "Right", sym.right },         .{ "Up", sym.up },     .{ "Down", sym.down },       .{ "Page Up", sym.page_up }, .{ "Page Down", sym.page_down },
+        .{ "Home", 0xff50 },   .{ "End", 0xff57 },              .{ "Insert", 0xff63 }, .{ "Delete", 0xffff },       .{ "Print", 0xff61 },        .{ "Pause", 0xff13 },
+        .{ "Menu", 0xff67 },   .{ "Backspace", sym.backspace }, .{ "Plus", '+' },      .{ "Keypad Enter", 0xff8d },
     };
 
     /// Null: empty, or nothing that a keyboard has.
@@ -264,6 +264,9 @@ test "a person's own keys are read from words, and go before ours" {
     try t.expectEqual(@as(u32, 'f'), Combo.read("Super + F").?.sym);
     try t.expectEqual(@as(u32, 0xfc), Combo.read("Super + Ü").?.sym);
     try t.expectEqual(@as(u32, 0x1000907), Combo.read("Super + इ").?.sym);
+    // As Settings writes them.
+    for ("-=,./;'`\\[]") |c| try t.expectEqual(@as(u32, c), Combo.read(&[_]u8{ 'A', 'l', 't', ' ', '+', ' ', c }).?.sym);
+    for ([_][]const u8{ "Return", "Keypad Enter", "Backspace", "Page Up", "Menu", "Insert", "Plus" }) |name| try t.expect(Combo.read(name) != null);
     for ([_][]const u8{ "", "Super", "Super + ", "S + Super", "Super + F25", "Super + Nothing", " + ", "\xff" }) |bad| try t.expectEqual(null, Combo.read(bad));
     const meta: Mods = .{ .meta = true };
     const own: Own = .{ .search = Combo.read("Super + F"), .desktop = null, .clipboard = Combo.read("Ctrl + Alt + H") };

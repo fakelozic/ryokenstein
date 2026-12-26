@@ -345,7 +345,7 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
     .{ "password", struct {
         fn f(p: *Play) !void {
             radio(&p.s);
-            p.s.go(.wireless);
+            p.s.go(.net);
             p.s.app.joined("Garden", .{ .fault = .password });
             p.s.app.internet.joined = .{ .name = .of("Garden"), .wrong = .{ .fault = .password } };
             try p.draw();
@@ -355,7 +355,7 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
     .{ "password-wrong", struct {
         fn f(p: *Play) !void {
             radio(&p.s);
-            p.s.go(.wireless);
+            p.s.go(.net);
             p.s.app.joined("Garden", .{ .fault = .password });
             p.s.app.internet.joined = .{ .name = .of("Garden"), .wrong = .{ .fault = .password } };
             try p.draw();
@@ -449,7 +449,7 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
     .{ "wifi-on", struct {
         fn f(p: *Play) !void {
             radio(&p.s);
-            p.s.go(.wireless);
+            p.s.go(.net);
         }
     }.f },
     .{ "large", struct {
@@ -577,6 +577,40 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
         fn f(p: *Play) !void {
             try p.h.resize(view.min_size);
             p.s.go(.panel);
+        }
+    }.f },
+    .{ "narrow-mixer", struct {
+        fn f(p: *Play) !void {
+            try p.h.resize(view.min_size);
+            p.s.go(.mixer);
+        }
+    }.f },
+    // Nothing plays, the dock is off, and there is only a cable: what these pages say then.
+    .{ "mixer-none", struct {
+        fn f(p: *Play) !void {
+            for (p.s.app.sound.now.slice()) |*o| if (o.kind == .app) {
+                o.kind = .in;
+                o.chosen = false;
+            };
+            p.s.go(.mixer);
+        }
+    }.f },
+    .{ "wifi", struct {
+        fn f(p: *Play) !void {
+            radio(&p.s);
+            p.s.go(.net);
+        }
+    }.f },
+    .{ "wifi-details", struct {
+        fn f(p: *Play) !void {
+            radio(&p.s);
+            p.s.go(.wired);
+        }
+    }.f },
+    .{ "dock-off", struct {
+        fn f(p: *Play) !void {
+            p.s.set(.{ .what = .dock_on }, .{ .on = false });
+            p.s.go(.dock);
         }
     }.f },
     .{ "narrow-sound", struct {

@@ -187,7 +187,7 @@ pub const Accounts = struct {
             .name => |was| {
                 if (good) return false;
                 q.me().name = was;
-                q.trouble = "Your name couldn’t be changed.";
+                q.trouble = "Couldn’t change your name. Try again.";
             },
             .picture => {
                 // Ours shows it all the same: only other desktops don't.

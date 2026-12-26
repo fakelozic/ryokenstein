@@ -28,7 +28,7 @@ fn write(w: *std.Io.Writer, t: *const Text) !void {
     try w.print(
         \\<?xml version="1.0"?>
         \\<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-        \\<!-- Written by RyOS: what is chosen in Settings, under Text & icons (size: {t}). -->
+        \\<!-- Written by RyOS: what is chosen in Settings, under Text (size: {t}). -->
         \\<fontconfig>
         \\
     , .{t.size});

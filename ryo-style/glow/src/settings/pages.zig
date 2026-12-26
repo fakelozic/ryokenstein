@@ -26,25 +26,16 @@ const Allocator = std.mem.Allocator;
 pub const Page = page_names.Page;
 pub const title = page_names.title;
 pub const sign = page_names.sign;
-pub fn parent(p: Page) ?Page {
-    return switch (p) {
-        .effects, .type => .look,
-        .tray => .panel,
-        .startup => .apps,
-        .wired, .wireless => .net,
-        .shortcuts => .keys,
-        else => null,
-    };
-}
-/// The list at the left. A line lies before some.
+pub const parent = page_names.parent;
+/// The list at the left: the desktop, what the apps do, what is connected, the system. A line lies before each.
 pub const list = [_]struct { page: Page, line: bool = false }{
-    .{ .page = .look },                .{ .page = .lock },
-    .{ .page = .panel },               .{ .page = .wins },
-    .{ .page = .apps },                .{ .page = .net, .line = true },
+    .{ .page = .look },                .{ .page = .panel },
+    .{ .page = .wins },                .{ .page = .lock },
+    .{ .page = .apps, .line = true },  .{ .page = .bell },
+    .{ .page = .clip },                .{ .page = .net, .line = true },
     .{ .page = .bt },                  .{ .page = .sound },
-    .{ .page = .screen },              .{ .page = .power },
-    .{ .page = .bell, .line = true },  .{ .page = .clip },
-    .{ .page = .keys },                .{ .page = .mouse },
+    .{ .page = .screen },              .{ .page = .keys },
+    .{ .page = .mouse },               .{ .page = .power },
     .{ .page = .users, .line = true }, .{ .page = .time },
     .{ .page = .info },
 };
@@ -52,7 +43,13 @@ pub const list = [_]struct { page: Page, line: bool = false }{
 pub fn there(s: *const Settings, p: Page) bool {
     return switch (parent(p) orelse p) {
         .bt => s.bus.there(),
-        else => p != .tray or s.heard.tray.len > 0,
+        else => switch (p) {
+            .tray => s.heard.tray.len > 0,
+            .dock => s.choices().panel.side == .dock,
+            // Without Wi-Fi there is one connection, and all about it is on the page itself.
+            .wired => s.app.internet.radio != null,
+            else => true,
+        },
     };
 }
 
@@ -284,7 +281,7 @@ const speed_names = [_][]const u8{ "Off", "Slow", "Normal", "Fast" };
 pub const shortcuts = [_]struct { field: []const u8, title: []const u8, words: []const u8 = "", of: enum { desktop, window } = .desktop }{
     .{ .field = "search", .title = "Open search" },
     .{ .field = "clipboard", .title = "Clipboard history" },
-    .{ .field = "capture", .title = "Take a screenshot" },
+    .{ .field = "capture", .title = "Take a screenshot", .words = "capture grab screengrab" },
     .{ .field = "desktop", .title = "Show desktop" },
     .{ .field = "lock", .title = "Lock the screen" },
     .{ .field = "settings", .title = "Open Settings" },
@@ -414,14 +411,21 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             m.low = true;
             try m.choice("Windows and menus", .windows, &.{ "See-through", "Solid" }, at(c.windows), "transparency transparent translucent blur glass effects");
             try m.jump("Motion", .effects, speed_names[nearest(&speeds, c.motion)], "animations effects reduce");
-            try m.jump("Text & icons", .type, fontNow(s), "font size typeface letters");
+            try m.jump("Text", .type, fontNow(s), "font size typeface letters");
         },
         .lock => {
             const l = &c.lock;
+            try m.group("Lock automatically");
+            var now: ?usize = null;
+            for (locks, 0..) |q, k| if (std.meta.eql(q, l.dark)) {
+                now = k;
+            };
+            try m.row(.{ .label = "After the screen turns off", .id = .{ .what = .lock_dark }, .words = "timeout require password automatically", .kind = .{ .select = .{ .names = &.{ "Immediately", "After 1 minute", "After 5 minutes", "After 15 minutes", "Never" }, .now = now } } });
+            if (s.app.end.sleeps.can) try m.toggle("When the computer sleeps", .lock_sleep, l.sleep, "", "suspend require password");
             try m.group("Layout");
             try m.row(.{ .label = "Lock screen layout", .id = .{ .what = .lock_layout }, .kind = .{ .minis = .{ .names = &.{ "Side by side", "Large clock", "Small clock" }, .now = at(l.layout), .of = .lock } }, .words = "clock position middle large small" });
             try m.group("");
-            try m.toggle("Same wallpaper as the desktop", .lock_same, l.wall.len == 0, "", "background picture image");
+            try m.toggle("Use the desktop wallpaper", .lock_same, l.wall.len == 0, "", "background picture image");
             if (l.wall.len > 0) {
                 try m.group("");
                 m.gap = 12;
@@ -429,112 +433,106 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             }
             try m.group("Show");
             try m.toggle("Seconds", .lock_seconds, l.seconds, "", "clock time");
-            try m.toggle("Messages", .lock_messages, l.messages, "", "notifications");
-            try m.toggle("Message previews", .lock_previews, l.previews, "When off, only the app and how many.", "notifications text words privacy");
+            try m.toggle("Notifications", .lock_messages, l.messages, "", "messages");
+            try m.toggle("Notification previews", .lock_previews, l.previews, "When off, only the app and the number of notifications appear.", "message text words privacy");
             m.sub(l.messages, null);
             try m.toggle("Music", .lock_music, l.music, "While something plays.", "player song");
-            try m.group("Lock by itself");
-            var now: ?usize = null;
-            for (locks, 0..) |q, k| if (std.meta.eql(q, l.dark)) {
-                now = k;
-            };
-            try m.row(.{ .label = "After the screen turns off", .id = .{ .what = .lock_dark }, .words = "timeout require password automatically", .kind = .{ .select = .{ .names = &.{ "Immediately", "After 1 minute", "After 5 minutes", "After 15 minutes", "Never" }, .now = now } } });
-            if (s.app.end.sleeps.can) try m.toggle("When the computer sleeps", .lock_sleep, l.sleep, "", "suspend require password");
             try m.group("");
-            try m.button("Lock screen", .lock_now, "Try it", "");
+            try m.button("Lock the screen", .lock_now, "Lock now", "");
         },
         .effects => {
             try m.choice("Animation speed", .motion, &speed_names, nearest(&speeds, c.motion), "turn off animations reduce movement");
-            try m.choice("Open windows", .open, &.{ "Smooth", "Quick", "Instant" }, at(c.open), "");
-            try m.button("Preview animation", .demo, "Try it", "");
+            try m.choice("Opening windows", .open, &.{ "Smooth", "Quick", "Instant" }, at(c.open), "window animation");
+            m.sub(c.motion > 0, null);
+            try m.button("Window animation", .demo, "Preview", "");
+            m.sub(c.motion > 0, null);
         },
         .type => {
             try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .sample });
             try m.group("");
             m.gap = 25;
             const f = &s.families;
+            try m.choice("Text size", .text_size, &size_names, at(c.text.size), "larger smaller bigger scale letters read");
             if (f.sans.len > 0) try m.row(.{ .label = "System font", .id = .{ .what = .font }, .words = "typeface family interface letters", .kind = .{ .select = .{ .names = f.sans, .now = Families.now(f.sans, c.text.font, &fonts.inter) } } });
             if (f.mono.len > 0) try m.row(.{ .label = "Monospace font", .id = .{ .what = .mono }, .help = "For the terminal, code and numbers.", .words = "typeface family fixed width code", .kind = .{ .select = .{ .names = f.mono, .now = Families.now(f.mono, c.text.mono, &fonts.mono) } } });
-            try m.choice("Text size", .text_size, &size_names, at(c.text.size), "larger smaller bigger scale letters read");
-            // The dock has a slider of its own for that.
-            if (c.panel.side != .dock) try m.choice("Panel icons", .icons, &size_names, nearest(&icon_sizes, c.panel.icons), "size large small apps");
         },
         .panel => {
             try m.group("Position");
-            try m.row(.{ .label = "Panel position", .id = .{ .what = .side }, .kind = .{ .minis = .{ .names = &.{ "Bar and dock", "Bottom" }, .now = at(c.panel.side), .of = .side } }, .words = "taskbar bottom dock macos" });
+            try m.row(.{ .label = "Panel position", .id = .{ .what = .side }, .kind = .{ .minis = .{ .names = &.{ "Top bar", "Bottom panel" }, .now = at(c.panel.side), .of = .side } }, .words = "taskbar bottom dock macos" });
             const dock = c.panel.side == .dock;
-            if (dock) try m.group("Bar") else try m.group("");
-            try fill(m, .fill, if (dock) c.panel.bar else c.panel.low, if (dock) "Bar background" else "Panel background");
+            if (dock) try m.group("Top bar") else try m.group("");
+            try fill(m, .fill, if (dock) c.panel.bar else c.panel.low, if (dock) "Top bar background" else "Panel background");
             if (dock) {
                 const k = &c.panel.dock;
                 try m.group("Dock");
-                try m.toggle("Use the dock", .dock_on, k.on, if (k.on) "" else "Your apps are in the app menu.", "turn off hide remove no dock");
-                try m.choice("Visibility", .dock_show, &.{ "Always", "Adaptive", "Hidden" }, at(k.show), "dock hide show auto-hide intelligent taskbar");
-                m.last().help = switch (k.show) {
-                    .always => "Windows end above it.",
-                    .adaptive => "It slides away when a window needs its place. Move the mouse to the lower edge to bring it back.",
-                    .hidden => "Move the mouse to the lower edge to bring it up.",
-                };
-                m.sub(k.on, "Dock visibility");
-                try fill(m, .dock_fill, k.fill, "Dock background");
+                try m.toggle("Use the dock", .dock_on, k.on, if (k.on) "" else "Open the app menu at the top left.", "turn off hide remove no dock");
+                try m.jump("Dock settings", .dock, "", "");
                 m.sub(k.on, null);
-                try m.range("Size", .dock_size, dock_sizes[0], dock_sizes[1], 2, @floatFromInt(k.size), " px", "dock icons bigger smaller");
-                m.sub(k.on, "Dock size");
-                try m.range("Magnification", .dock_grow, 0, 100, 5, @floatFromInt(k.grow), "%", "dock icons zoom grow hover");
-                m.last().kind.range.zero = "Off";
-                m.last().help = "Icons grow under the mouse.";
-                m.sub(k.on, null);
-            }
+            } else try m.choice("Icon size", .icons, &size_names, nearest(&icon_sizes, c.panel.icons), "panel apps large small bigger smaller");
             try m.group("Workspaces");
-            try m.toggle("Use workspaces", .spaces_on, c.spaces.on, "", "virtual desktops turn off");
+            try m.toggle("Use workspaces", .spaces_on, c.spaces.on, "", "virtual desktops pager turn off");
             try m.row(.{ .label = "How many", .id = .{ .what = .spaces }, .kind = .{ .count = .{ .now = c.spaces.count } }, .words = "number virtual desktops" });
             m.sub(c.spaces.on, "Number of workspaces");
-            try m.choice("Show them as", .spaces_as, &.{ "Dots", "Numbers" }, at(c.spaces.show), "virtual desktops panel");
+            try m.choice("Show as", .spaces_as, &.{ "Dots", "Numbers" }, at(c.spaces.show), "virtual desktops panel");
             m.sub(c.spaces.on, "Show workspaces as");
-            try m.group("Panel widgets");
+            try m.group("Clock");
+            try m.toggle("Show date", .date, c.panel.date, "", "calendar time");
+            try m.toggle("Show seconds", .seconds, c.panel.seconds, "", "time");
+            try m.choice("Font", .clock, &.{ "Monospace", "System" }, at(c.panel.clock), "time typeface jetbrains");
+            m.last().full = "Clock font";
+            try m.group("Memory");
             try m.choice("Show memory", .memory, &.{ "When it runs low", "Always", "Never" }, at(c.panel.memory_when), "ram usage widget taskbar warning full");
             // Always there, so nothing below it moves.
-            m.last().help = "Low: more than 80% is in use.";
+            m.last().help = "Memory runs low when more than 80% is in use.";
             try m.choice("Show as", .memory_as, &.{ "Meter", "Graph", "Number" }, at(c.panel.memory), "ram memory widget");
             m.sub(c.panel.memory_when != .never, "Show memory as");
-            try m.row(.{ .label = "Time", .id = .{ .what = .value }, .kind = .head });
-            try m.toggle("Show date", .date, c.panel.date, "", "calendar clock time");
-            m.sub(true, null);
-            try m.toggle("Show seconds", .seconds, c.panel.seconds, "", "clock time");
-            m.sub(true, null);
-            try m.choice("Format", .twelve, &.{ "12-hour", "24-hour" }, @intFromBool(!c.panel.twelve), "clock am pm");
-            m.sub(true, "Time format");
-            try m.choice("Font", .clock, &.{ "Monospace", "System" }, at(c.panel.clock), "clock time typeface jetbrains");
-            m.sub(true, "Clock font");
             if (s.heard.tray.len > 0) {
-                try m.group("Background apps");
+                try m.group("");
                 var kept: usize = 0;
                 for (s.heard.tray) |id| kept += @intFromBool(has(c.tray.keep, id));
-                try m.jump("Visible icons", .tray, try a.print("{d} of {d}", .{ kept, s.heard.tray.len }), "tray hidden taskbar");
+                try m.jump("Background apps", .tray, try a.print("{d} of {d} pinned", .{ kept, s.heard.tray.len }), "tray systray icons hidden taskbar");
             }
         },
+        .dock => {
+            const k = &c.panel.dock;
+            if (!k.on) {
+                try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "The dock is off." } });
+                try m.group("");
+            }
+            try m.choice("Visibility", .dock_show, &.{ "Always", "Adaptive", "Hidden" }, at(k.show), "dock hide show auto-hide intellihide intelligent taskbar");
+            m.last().help = switch (k.show) {
+                .always => "Windows end above it.",
+                .adaptive => "Hides when a window covers it. Move the pointer to the bottom edge to show it.",
+                .hidden => "Move the pointer to the bottom edge to show it.",
+            };
+            m.last().full = "Dock visibility";
+            try fill(m, .dock_fill, k.fill, "Dock background");
+            try m.range("Icon size", .dock_size, dock_sizes[0], dock_sizes[1], 2, @floatFromInt(k.size), " px", "dock icons bigger smaller");
+            m.last().full = "Dock icon size";
+            try m.range("Magnification", .dock_grow, 0, 100, 5, @floatFromInt(k.grow), "%", "dock icons zoom grow hover");
+            m.last().kind.range.zero = "Off";
+            m.last().help = "Icons grow as you move the pointer over them.";
+            for (m.rows.items) |*r| r.off = !k.on;
+        },
         .tray => {
-            try m.group("Keep on the panel");
+            try m.group("Pin to the panel");
             for (s.heard.tray) |id| try app(s, m, .keep, id, has(c.tray.keep, id));
         },
         .wins => {
             try m.group("Open new windows");
             try m.row(.{ .label = "Window placement", .id = .{ .what = .place }, .kind = .{ .minis = .{ .names = &.{ "Last position", "Centred" }, .now = at(c.place), .of = .place } }, .words = "position placement center remember" });
             try m.group("");
-            try m.button("Remembered positions", .forget, "Forget all", try a.print("{d} saved", .{s.places}));
+            try m.button("Saved window positions", .forget, "Forget all…", try a.print("{d} saved", .{s.places}));
             m.last().kind.button.ready = s.places > 0;
             m.last().words = "size location";
             try m.choice("Focus windows", .focus, &.{ "On click", "On hover" }, at(c.focus), "focus follows mouse pointer");
-            try m.toggle("Snap to edges", .snap, c.snap, "Drag a window to either side of the screen to fill half of it.", "tile tiling");
+            try m.toggle("Snap to edges", .snap, c.snap, "Drag a window to the left or right edge to fill half the screen.", "tile tiling");
         },
         .apps => {
             s.starts.look(s.app.env, &s.app.apps);
             s.defaults.look(s.app.env, &s.app.apps);
-            try m.choice("Launcher layout", .launcher, &.{ "Grid", "List" }, at(c.launcher), "menu start");
-            const n = s.starts.on.count();
-            try m.jump("Open at login", .startup, try a.print("{d} app{s}", .{ n, if (n == 1) "" else "s" }), "autostart startup");
             try m.group("Default apps");
-            const uses = [_]struct { files.Use, []const u8, []const u8 }{ .{ .web, "Web browser", "internet links" }, .{ .files, "Folders", "file manager" }, .{ .pics, "Photos", "images pictures" }, .{ .film, "Videos", "films movies" }, .{ .write, "Text files", "editor" }, .{ .term, "Terminal", "console" } };
+            const uses = [_]struct { files.Use, []const u8, []const u8 }{ .{ .web, "Web browser", "internet links" }, .{ .files, "Folders", "file manager" }, .{ .pics, "Images", "photos pictures" }, .{ .film, "Videos", "films movies" }, .{ .write, "Text files", "editor" }, .{ .term, "Terminal", "console" } };
             for (uses) |u| {
                 const can = s.defaults.can.get(u[0]);
                 if (can.len == 0) continue;
@@ -542,59 +540,52 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 for (names, can) |*o, x| o.* = x.name;
                 try m.row(.{ .label = u[1], .words = u[2], .id = .{ .what = std.meta.stringToEnum(What, @tagName(u[0])).? }, .kind = .{ .select = .{ .names = names, .now = s.defaults.now.get(u[0]) } } });
             }
+            try m.group("");
+            const n = s.starts.on.count();
+            try m.jump("Open at login", .startup, try a.print("{d} app{s}", .{ n, if (n == 1) "" else "s" }), "autostart startup");
+            try m.choice("App menu layout", .launcher, &.{ "Grid", "List" }, at(c.launcher), "launcher start");
         },
         .startup => {
             s.starts.look(s.app.env, &s.app.apps);
-            try m.group("Start these apps when you log in");
             for (s.app.apps.all[0..s.app.apps.shown]) |*x| try app(s, m, .starts, x.id, s.starts.on.contains(x.id));
         },
         .net => {
             const link = &i.net.link;
-            if (link.way == .wired or link.way == .other) {
-                try m.row(.{ .label = if (link.way == .wired) "Ethernet" else "Connection", .id = .{ .what = .jump, .n = at(Page.wired) }, .sign = .net, .help = try speed(a, link.speed), .words = "wired internet ip gateway", .kind = .{ .jump = .{ .page = .wired, .value = "Connected", .good = true } } });
-            } else if (link.way == .wifi) {
-                try m.row(.{ .label = "Connection details", .id = .{ .what = .jump, .n = at(Page.wired) }, .sign = .net, .words = "internet ip gateway", .kind = .{ .jump = .{ .page = .wired, .value = "Connected", .good = true } } });
-            } else try m.row(.{ .label = "Internet", .id = .{ .what = .value }, .kind = .{ .value = "Not connected" }, .words = "ethernet wired" });
-            if (i.radio) |on| {
-                try m.toggle("Wi-Fi", .radio, on, "", "wireless wifi networks internet");
-                try m.jump("Choose a network", .wireless, for (i.spots[0..i.count]) |*q| {
-                    if (q.on) break q.name.slice();
-                } else "Not connected", "wifi wireless");
-                m.sub(on, null);
-            }
-            if (i.dns) |d| {
-                try m.group("Connection settings");
-                try m.row(.{ .label = "DNS provider", .id = .{ .what = .dns }, .words = "nameserver address", .kind = .{ .select = .{ .names = if (d == .own) &dns_names else dns_names[0..4], .now = at(d) } } });
-            }
-        },
-        .wired => {
-            const n = &i.net;
-            try m.group("Connection details");
-            try m.fact("IPv4 address", n.link.here.slice(), "ip");
-            try m.fact("Router", n.link.router.slice(), "gateway");
-            try m.fact("Link speed", try speed(a, n.link.speed), "");
-            try m.fact("Received", try bytes(a, n.total[0]), "traffic");
-            try m.fact("Sent", try bytes(a, n.total[1]), "traffic");
-            if (n.link.way == .none) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "There is no connection." } });
-            if (s.net.metered) |on| {
-                try m.group("");
-                try m.toggle("Metered connection", .metered, on, "Asks apps to download less on this network.", "");
-            }
-        },
-        .wireless => if (i.radio) |on| {
-            try m.toggle("Wi-Fi", .radio, on, "", "");
-            if (s.net.known) |k| try m.toggle("Join known networks", .known, k, "", "");
-            try m.group("Available networks");
-            if (on) for (i.spots[0..i.count]) |*q| {
-                const joins = std.mem.eql(u8, i.joining.slice(), q.name.slice());
-                try m.row(.{ .label = q.name.slice(), .id = .{ .what = .network, .n = kit.hash(q.name.slice()) }, .help = if (joins) "Connecting…" else if (q.on) "Connected" else if (q.open) "Open network" else "Secured", .kind = .{ .network = .{ .bars = q.bars, .words = if (q.on) "Disconnect" else "Connect" } } });
+            const name = switch (link.way) {
+                .wired => "Ethernet",
+                .wifi, .other => "Connection",
+                .none => "Internet",
             };
-            if (on and i.count == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Looking for networks…" } });
+            const now = if (link.way == .none) "Not connected" else "Connected";
+            const help = if (link.way == .wired) try speed(a, link.speed) else "";
+            const words = "wired ethernet internet ip gateway";
+            if (i.radio == null) {
+                try m.row(.{ .label = name, .id = .{ .what = .value }, .help = help, .words = words, .kind = .{ .value = now } });
+                if (link.way != .none) try connection(s, m, false);
+            } else if (link.way == .none) {
+                try m.row(.{ .label = name, .id = .{ .what = .value }, .words = words, .kind = .{ .value = now } });
+            } else try m.row(.{ .label = name, .id = .{ .what = .jump, .n = at(Page.wired) }, .sign = .net, .help = help, .words = words, .kind = .{ .jump = .{ .page = .wired, .value = now, .good = true } } });
+            if (i.radio) |on| {
+                try m.group("");
+                try m.toggle("Wi-Fi", .radio, on, "", "wireless wifi networks internet ssid");
+                if (s.net.known) |k| {
+                    try m.toggle("Connect automatically", .known, k, "For all saved Wi-Fi networks.", "known join autoconnect wifi");
+                    m.sub(on, null);
+                }
+                // They come and go: nothing lies below them.
+                try m.group("Available networks");
+                if (on) for (i.spots[0..i.count]) |*q| {
+                    const joins = std.mem.eql(u8, i.joining.slice(), q.name.slice());
+                    try m.row(.{ .label = q.name.slice(), .id = .{ .what = .network, .n = kit.hash(q.name.slice()) }, .help = if (joins) "Connecting…" else if (q.on) "Connected" else if (q.open) "Open network" else "Secured", .kind = .{ .network = .{ .bars = q.bars, .words = if (q.on) "Disconnect" else "Connect" } } });
+                };
+                if (on and i.count == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "No networks found yet." } });
+            }
         },
+        .wired => try connection(s, m, true),
         .bt => if (s.bus.there()) {
             const b = &s.bus;
-            try m.toggle("Bluetooth", .bluetooth, b.on, "Allow nearby devices to connect to this computer.", "pair wireless headphones");
-            try m.group("My devices");
+            try m.toggle("Bluetooth", .bluetooth, b.on, "", "pair wireless headphones");
+            try m.group("Your devices");
             for (b.devices[0..b.count]) |*d| if (d.paired or d.connected) try device(m, b.on, d);
             try m.group(if (b.finding != 0) "Nearby devices" else "");
             if (b.finding != 0) for (b.devices[0..b.count]) |*d| if (!d.paired and !d.connected and b.shown(d)) try device(m, b.on, d);
@@ -605,29 +596,10 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         },
         .sound => {
             const n = &s.app.sound.now;
-            // Every volume in one place, the one of everything first.
-            if (n.chosen(.out)) |o| try volume(m, "Volume", .out, o, if (c.loud) 150 else 100, "speaker output mute");
-            const l = &c.sounds.loud;
-            try own(m, "Interaction", .own_sound, c.sounds.interaction, l.interaction, "system sounds feedback tap click startup boot chime mute");
-            m.last().help = "When the volume changes or the computer starts.";
-            try own(m, "Notifications", .message_sound, c.sounds.messages, l.messages, "system sounds message alert ping mute");
-            try own(m, "Alarms and timers", .alarm_sound, true, l.alarm, "system sounds clock ring wake");
-            const last = &m.last().kind.volume;
-            last.sign = .fixed;
-            last.least = @TypeOf(l.*).least_alarm;
-            if (n.many(.app) > 0) {
-                try m.group("Volume by app");
-                for (n.slice()) |*o| if (o.kind == .app) {
-                    const x = s.app.apps.owner(o.id.slice()) orelse s.app.apps.owner(o.name.slice());
-                    const name = if (x) |q| q.name else o.name.slice();
-                    try volume(m, name, .volume, o, 100, "");
-                    m.last().id.n = o.key;
-                    m.last().app = .{ .icon = if (x) |q| q.icon else o.id.slice(), .name = name };
-                };
-            }
+            if (n.chosen(.out)) |o| try volume(m, "Volume", .out, o, if (c.loud) 150 else 100, "speaker output mute audio");
             try sounds(m, n, c.sounds.pins, .out, "Output", "Output device", "speaker playback");
-            if (n.many(.out) == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Nothing to hear sound with was found." } });
-            try m.toggle("Allow volume above 100%", .loud, c.loud, "Higher levels can distort the sound.", "");
+            if (n.many(.out) == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "No output device found." } });
+            try m.toggle("Allow volume above 100%", .loud, c.loud, "Higher levels can distort the sound.", "amplification boost louder");
             if (n.many(.in) > 0) {
                 try sounds(m, n, c.sounds.pins, .in, "Input", "Input device", "record microphone");
                 if (n.chosen(.in)) |o| {
@@ -635,6 +607,29 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     m.last().kind.volume.hears = if (o.muted) 0 else s.app.sound.level;
                 }
             }
+            const l = &c.sounds.loud;
+            try m.group("System sounds");
+            try own(m, "Startup and volume changes", .own_sound, c.sounds.interaction, l.interaction, "system sounds interaction feedback tap click startup boot chime mute");
+            try own(m, "Notifications", .message_sound, c.sounds.messages, l.messages, "system sounds message alert ping mute");
+            try own(m, "Alarms and timers", .alarm_sound, true, l.alarm, "system sounds clock ring wake");
+            const last = &m.last().kind.volume;
+            last.sign = .fixed;
+            last.least = @TypeOf(l.*).least_alarm;
+            var playing: usize = 0;
+            for (n.slice()) |*o| playing += @intFromBool(o.kind == .app);
+            try m.group("");
+            try m.jump("Volume by app", .mixer, if (playing == 0) "Nothing playing" else try a.print("{d} app{s}", .{ playing, if (playing == 1) "" else "s" }), "mixer application louder quieter");
+        },
+        .mixer => {
+            // More of them come while something plays.
+            for (s.app.sound.now.slice()) |*o| if (o.kind == .app) {
+                const x = s.app.apps.owner(o.id.slice()) orelse s.app.apps.owner(o.name.slice());
+                const name = if (x) |q| q.name else o.name.slice();
+                try volume(m, name, .volume, o, 100, "");
+                m.last().id.n = o.key;
+                m.last().app = .{ .icon = if (x) |q| q.icon else o.id.slice(), .name = name };
+            };
+            if (m.rows.items.len == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Apps appear here while they play sound." } });
         },
         .screen => {
             try m.row(.{ .label = "Displays", .id = .{ .what = .monitor }, .kind = .monitors, .words = "monitor external screen" });
@@ -642,6 +637,8 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 const d = s.displayNow().?;
                 const mode = o.mode(&d);
                 try m.group("");
+                try brightness(m, s.lamps.find(o.name.slice()));
+                try m.choice("Scale", .scale, &prefs.Prefs.Display.scale_names, d.scaleAt(), "display size dpi scaling hidpi fractional");
                 const sizes = o.sizes(a);
                 const names = try a.alloc([]const u8, sizes.len);
                 var now: ?usize = null;
@@ -658,11 +655,9 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     if (r == mode.rate) now = k;
                 }
                 try m.row(.{ .label = "Refresh rate", .id = .{ .what = .rate }, .words = "Hz frequency frames per second", .kind = .{ .select = .{ .names = words, .now = now } } });
-                try m.choice("Scale", .scale, &prefs.Prefs.Display.scale_names, d.scaleAt(), "display size dpi");
-                try brightness(m, s.lamps.find(o.name.slice()));
             }
             try m.group("");
-            try m.toggle("Night light", .night, c.night.on and s.can_warm, "Give the display a warmer tint.", "blue light yellow orange evening eyes temperature redshift");
+            try m.toggle("Night light", .night, c.night.on and s.can_warm, "Give the display a warmer tint.", "blue light yellow orange evening eyes temperature redshift shift");
             if (!s.can_warm) {
                 const row = m.last();
                 row.off = true;
@@ -678,9 +673,9 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 try m.row(.{ .label = "Power mode", .id = .{ .what = .power }, .words = "battery cpu energy profile", .kind = .{ .select = .{ .names = try a.dupe([]const u8, names[0..if (s.bus.fast) 3 else 2]), .now = at(mode) } } });
             }
             try m.group("When you are away");
-            try minutes(m, "Turn off the screen", .dark, &darks, c.rest.dark, "The screen stays on while a video plays.", "display black idle dim timeout");
+            try minutes(m, "Turn off the screen", .dark, &darks, c.rest.dark, "Video apps can keep the screen on.", "display black idle dim timeout");
             const sleep = s.app.end.sleeps.can;
-            if (sleep) try minutes(m, "Sleep", .sleep, &sleeps, c.rest.sleep, "The computer stays awake while music or a video plays.", "suspend standby idle");
+            if (sleep) try minutes(m, "Sleep", .sleep, &sleeps, c.rest.sleep, "Apps can keep the computer awake while they play music or videos.", "suspend standby idle");
             try m.group("");
             // One that is to put to sleep what can't does nothing.
             if (sleep) {
@@ -689,23 +684,24 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         },
         .bell => {
             const n = &c.notify;
-            try m.toggle("Do not disturb", .quiet, n.quiet, "Save notifications in the list without showing banners.", "quiet silence dnd mute");
+            try m.toggle("Do not disturb", .quiet, n.quiet, "No banners and no sounds. Notifications wait in the list.", "quiet silence dnd mute");
             try m.toggle("Group by app", .group, n.group, "", "stack");
-            try m.toggle("Show message previews", .words, n.words, "When off, only the sender is shown.", "text words privacy");
-            try m.choice("Banner duration", .stay, &.{ "4 s", "6 s", "10 s" }, switch (n.stay) {
+            try m.toggle("Notification previews", .words, n.words, "When off, banners show the title but not the text.", "message text words privacy");
+            const top = if (n.place) |w| w == .top_right else c.panel.side != .bottom;
+            try m.group("Banners");
+            try m.choice("Duration", .stay, &.{ "4 s", "6 s", "10 s" }, switch (n.stay) {
                 4 => 0,
                 6 => 1,
                 else => 2,
             }, "popup timeout");
-            const top = if (n.place) |w| w == .top_right else c.panel.side != .bottom;
-            try m.group("");
+            m.last().full = "Banner duration";
             try m.row(.{ .label = "Position", .id = .{ .what = .corner }, .kind = .{ .minis = .{ .names = &.{ "Bottom right", "Top right" }, .now = @intFromBool(top), .of = .corner } }, .words = "banner corner place where top bottom preview test notification" });
-            try m.group("Allow banners from");
+            try m.group("Allow notifications from");
             for (s.heard.notify) |id| try app(s, m, .mute, id, !has(n.muted, id));
         },
         .clip => {
             const q = &c.clip;
-            try m.toggle("Clipboard history", .clip_on, q.on, "Keep a list of items you copy.", "");
+            try m.toggle("Clipboard history", .clip_on, q.on, "Keep a list of items you copy.", "paste manager");
             try m.choice("Number of items", .clip_most, &.{ "50", "100", "500" }, switch (q.most) {
                 50 => 0,
                 100 => 1,
@@ -714,12 +710,12 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             m.sub(q.on, null);
             try m.toggle("Include images", .clip_pictures, q.pictures, "", "screenshots pictures");
             m.sub(q.on, null);
-            try m.toggle("Keep after a restart", .clip_stay, q.stay, "", "");
+            try m.toggle("Keep history after a restart", .clip_stay, q.stay, "", "");
             m.sub(q.on, null);
-            try m.toggle("Exclude passwords", .clip_secrets, !q.secrets, "Skip items marked as sensitive by the source app.", "secrets");
+            try m.toggle("Exclude passwords", .clip_secrets, !q.secrets, "Only those the app marks as sensitive.", "secrets");
             m.sub(q.on, null);
             try m.group("");
-            try m.button("Clear clipboard and history", .clip_clear, "Clear…", try a.print("{d} item{s}", .{ s.copies, if (s.copies == 1) "" else "s" }));
+            try m.button("Clear clipboard and history", .clip_clear, "Clear…", try a.print("{d} item{s} in history", .{ s.copies, if (s.copies == 1) "" else "s" }));
             m.last().kind.button.ready = s.copies > 0;
             m.last().words = "delete copied";
         },
@@ -732,51 +728,53 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 o.* = l.title;
                 if (std.mem.eql(u8, l.name, k.layout)) now = n;
             }
-            try m.row(.{ .label = "Layout", .id = .{ .what = .layout }, .words = "language input", .kind = .{ .select = .{ .names = names, .now = now } } });
+            try m.row(.{ .label = "Keyboard layout", .id = .{ .what = .layout }, .words = "language input", .kind = .{ .select = .{ .names = names, .now = now } } });
             try m.jump("Keyboard shortcuts", .shortcuts, "", "hotkeys bindings");
             try m.group("Key repeat");
             try m.range("Delay before repeat", .delay, 150, 600, 10, @floatFromInt(k.delay), " ms", "typing hold");
             try m.range("Repeats per second", .repeat, 10, 60, 1, @floatFromInt(k.rate), "", "typing speed");
-            try m.row(.{ .label = "Try it", .id = .{ .what = .trying }, .kind = .{ .field = .{ .words = "", .hint = "Hold a key here" } }, .words = "test" });
+            try m.row(.{ .label = "Test key repeat", .id = .{ .what = .trying }, .kind = .{ .field = .{ .words = "", .hint = "Hold a key here" } }, .words = "test" });
         },
         .shortcuts => {
+            try m.group("Desktop");
             inline for (shortcuts, 0..) |q, n| {
                 const now = @field(c.keys, q.field);
                 if (q.of == .window and shortcuts[n - 1].of != .window) try m.group("Windows");
-                try m.row(.{ .label = q.title, .id = .{ .what = .keys, .n = n }, .kind = .{ .keys = now }, .words = try a.print("binding keys hotkey {s} {s}", .{ q.words, now }) });
+                try m.row(.{ .label = q.title, .id = .{ .what = .keys, .n = n }, .kind = .{ .keys = now }, .words = try a.print("binding keybinding keys hotkey {s} {s}", .{ q.words, now }) });
             }
             try m.group("Workspaces");
             const many = c.desks();
-            const numbers = if (many > 9) "1 – 0" else try a.print("1 – {d}", .{if (many > 1) many else c.spaces.count});
+            const numbers = if (many > 9) "1–9, 0" else try a.print("1–{d}", .{if (many > 1) many else c.spaces.count});
             for ([_][2][]const u8{
                 .{ "Go to a workspace", try a.print("Super + {s}", .{numbers}) },
-                .{ "Next or previous workspace", "Super + Ctrl + ← →" },
-                .{ "Move window to a workspace", try a.print("Super + Shift + {s}", .{numbers}) },
-                .{ "Move window to next or previous", "Super + Ctrl + Shift + ← →" },
+                .{ "Next or previous workspace", "Super + Ctrl + ← or →" },
+                .{ "Send window to a workspace", try a.print("Super + Shift + {s}", .{numbers}) },
+                .{ "Switch workspace and take the window along", "Super + Ctrl + Shift + ← or →" },
             }, 0..) |q, n| {
                 try m.row(.{ .label = q[0], .id = .{ .what = .space_keys, .n = n }, .kind = .{ .fixed = q[1] }, .words = "binding keys hotkey virtual desktop switch", .off = many < 2 });
             }
             try m.group("");
-            try m.button("Restore default shortcuts", .reset_keys, "Reset…", "");
+            try m.button("Restore default shortcuts", .reset_keys, "Restore…", "");
             m.last().kind.button.ready = !prefs.same(prefs.Prefs.Keys, c.keys, .{});
         },
         .mouse => {
             const q = &c.mouse;
-            try m.group("Mouse");
             try m.choice("Primary button", .main, &.{ "Left", "Right" }, at(q.main), "left handed switch");
+            try m.range("Double-click interval", .double, 200, 800, 50, @floatFromInt(q.double), " ms", "");
             try m.choice("Pointer colour", .pointer, &.{ "White", "Black" }, at(q.pointer), "cursor arrow theme color");
             try m.range("Pointer speed", .speed, 0, 100, 1, @floatFromInt(q.speed), "%", "sensitivity cursor dpi");
             try m.toggle("Mouse acceleration", .accelerate, !q.constant, "", "constant pointer speed precise gaming");
-            try m.range("Double-click interval", .double, 200, 800, 50, @floatFromInt(q.double), " ms", "");
             try m.range("Scroll speed", .wheel, 0, 100, 1, @floatFromInt(q.scroll), "%", "");
             try m.toggle("Natural scrolling", .natural, q.natural, "", "reverse wheel direction");
-            try m.group("Touchpad");
+            try m.group("");
+            try m.jump("Touchpad", .touchpad, "", "trackpad laptop");
+        },
+        .touchpad => {
             try m.toggle("Tap to click", .tap, c.touchpad.tap, "", "trackpad");
             try m.toggle("Disable while typing", .typing, c.touchpad.typing, "", "trackpad accidental palm");
         },
         .time => {
-            try m.group("Clock");
-            try m.choice("Time format", .twelve, &.{ "12-hour", "24-hour" }, @intFromBool(!c.panel.twelve), "am pm");
+            try m.choice("Time format", .twelve, &.{ "12-hour", "24-hour" }, @intFromBool(!c.panel.twelve), "clock am pm");
             const all = s.zonesNow();
             const names = try a.alloc([]const u8, all.len);
             var now: ?usize = null;
@@ -797,10 +795,10 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             if (q.can()) {
                 try m.row(.{ .label = "Name", .id = .{ .what = .me_name }, .kind = .{ .field = .{ .words = me.name.slice(), .hint = "Your name" } }, .words = "full real user" });
             } else try m.fact("Name", me.name.slice(), "full real user");
-            try m.fact("Name to log in with", me.login.slice(), "user account login");
+            try m.fact("Username", me.login.slice(), "user account login");
             try m.button("Password", .password, "Change…", "");
             m.last().words = "change passwd log in sudo security";
-            if (s.itself) |on| try m.toggle("Log in without a password", .no_password, on, "Only when the computer starts. The lock screen still asks.", "automatic login autologin");
+            if (s.itself) |on| try m.toggle("Log in automatically", .no_password, on, "No password when the computer starts. The lock screen still asks.", "automatic login autologin without password passwordless");
             try m.group("Other users");
             for (q.others()) |*p| try m.row(.{ .label = p.name.slice(), .id = .{ .what = .other, .n = p.uid }, .kind = .{ .value = p.login.slice() }, .face = shared.lookOf(a, shared.place, p.uid).me, .words = "account people family" });
         },
@@ -845,9 +843,23 @@ fn app(s: *const Settings, m: *Maker, what: What, id: []const u8, on: bool) !voi
     const name = if (x) |q| q.name else id;
     try m.row(.{ .label = name, .id = .{ .what = what, .n = kit.hash(id) }, .kind = .{ .toggle = on }, .app = .{ .icon = if (x) |q| q.icon else id, .name = name } });
 }
+/// What there is to know and to choose about the connection in use.
+fn connection(s: *Settings, m: *Maker, link: bool) !void {
+    const i = &s.app.internet;
+    const n = &i.net;
+    if (n.link.way == .none) return m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Not connected" } });
+    if (i.dns) |d| try m.row(.{ .label = "DNS provider", .id = .{ .what = .dns }, .words = "nameserver address", .kind = .{ .select = .{ .names = if (d == .own) &dns_names else dns_names[0..4], .now = at(d) } } });
+    if (s.net.metered) |on| try m.toggle("Metered connection", .metered, on, "Apps may use less data on this network.", "data limit");
+    try m.group("Details");
+    try m.fact("IPv4 address", n.link.here.slice(), "ip");
+    try m.fact("Router", n.link.router.slice(), "gateway");
+    if (link) try m.fact("Link speed", try speed(m.a, n.link.speed), "");
+    try m.fact("Received", try bytes(m.a, n.total[0]), "traffic data usage bandwidth");
+    try m.fact("Sent", try bytes(m.a, n.total[1]), "traffic data usage bandwidth");
+}
 fn device(m: *Maker, on: bool, d: *const @import("bus.zig").Device) !void {
     const name = if (d.name.len > 0) d.name.slice() else "Unnamed device";
-    const help = if (d.busy) (if (d.connected) "Disconnecting…" else "Connecting…") else if (d.connected) "Connected" else if (d.paired) "Paired" else "New";
+    const help = if (d.busy) (if (d.connected) "Disconnecting…" else if (d.paired) "Connecting…" else "Pairing…") else if (d.connected) "Connected" else if (d.paired) "Paired" else "New";
     try m.row(.{ .label = name, .id = .{ .what = .device, .n = kit.hash(d.path.slice()) }, .help = help, .off = !on, .kind = .{ .button = .{ .words = if (d.connected) "Disconnect" else if (d.paired) "Connect" else "Pair", .ready = !d.busy } } });
 }
 fn sounds(m: *Maker, n: *const sound.State, pins: []const []const u8, kind: sound.Kind, group: []const u8, label: []const u8, words: []const u8) !void {
@@ -859,7 +871,8 @@ fn sounds(m: *Maker, n: *const sound.State, pins: []const []const u8, kind: soun
         .words = words,
         .kind = .{ .device = .{ .chosen = o.chosen, .pinned = @import("../app.zig").holds(pins, o.id.slice()) } },
     });
-    if (n.many(kind) > 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Pinned devices are in the sound menu, to switch with one click." } });
+    // Said once, for both.
+    if (kind == .out and n.many(kind) > 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Pinned devices appear in the sound menu." } });
 }
 /// One of the desktop's own sounds.
 fn own(m: *Maker, label: []const u8, what: What, on: bool, now: u8, words: []const u8) !void {
@@ -878,9 +891,9 @@ fn brightness(m: *Maker, o: ?*const lamps.One) !void {
         .reason = how != .can,
         .help = switch (how) {
             .can, .looking => "",
-            .none => "Use the buttons on the display. It can’t be changed from here.",
-            .silent => "The display doesn't answer. Use its own buttons, or turn on DDC/CI in its menu.",
-            .forbidden => "RyOS has no permission to change it. Use the buttons on the display.",
+            .none => "Use the buttons on the display to change brightness.",
+            .silent => "The display isn’t responding. Try turning on DDC/CI in its menu.",
+            .forbidden => "RyOS has no permission to change brightness. Use the buttons on the display.",
         },
         .kind = .{ .range = .{ .low = 0, .high = 100, .now = @floatFromInt(now), .zero = if (how == .can) null else "" } },
     });
