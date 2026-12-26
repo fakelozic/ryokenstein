@@ -18,7 +18,8 @@ pub const Bar = struct {
     /// A workspace's ground, and from one to the next.
     space: f32,
     spaces: f32,
-    /// The same for dots; the one of the workspace one is on is as long as from one to the next.
+    /// The same for dots, as even as the bar is high, or each would lie between two pixels. The one of the workspace
+    /// one is on is as long as from one to the next.
     point: f32,
     points: f32,
     text: f32,
@@ -50,8 +51,8 @@ pub const Bar = struct {
         return b.sign / 20;
     }
 };
-pub const bar_top: Bar = .{ .high = 30, .button = 24, .step = 30, .sign = 18, .dot = .{ 7.5, -8 }, .space = 22, .spaces = 25, .point = 7, .points = 20, .text = 13, .clock = 13, .tray = 17, .cell = 36, .ring = 34, .circle = 18, .end = 10, .strip = 9 };
-pub const bar_low: Bar = .{ .high = 36, .button = 30, .step = 32, .sign = 19, .dot = .{ 8, -8.5 }, .space = 24, .spaces = 27, .point = 7, .points = 20, .text = 14, .clock = 15, .tray = 20, .cell = 38, .ring = 36, .circle = 20, .end = 13, .strip = 10 };
+pub const bar_top: Bar = .{ .high = 30, .button = 24, .step = 30, .sign = 18, .dot = .{ 7.5, -8 }, .space = 22, .spaces = 25, .point = 8, .points = 20, .text = 13, .clock = 13, .tray = 17, .cell = 36, .ring = 34, .circle = 18, .end = 10, .strip = 9 };
+pub const bar_low: Bar = .{ .high = 36, .button = 30, .step = 32, .sign = 19, .dot = .{ 8, -8.5 }, .space = 24, .spaces = 27, .point = 8, .points = 20, .text = 14, .clock = 15, .tray = 20, .cell = 38, .ring = 36, .circle = 20, .end = 13, .strip = 10 };
 pub const dock = struct {
     /// Between its edge and the cells, and how round it is.
     pub const pad = 5;

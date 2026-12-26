@@ -6,6 +6,7 @@ const std = @import("std");
 const zui = @import("zui");
 const wire = @import("desk");
 const clock = @import("clock.zig");
+const Minute = @import("lock/minute.zig").Minute;
 const net = @import("net.zig");
 const state = @import("settings/state.zig");
 const pages = @import("settings/pages.zig");
@@ -94,6 +95,9 @@ const Main = struct {
     shape: input.Shape = .default,
     built: [3]u32 = .{ 0, 0, 0 },
     seen: u64 = 0,
+    /// Tells when the next minute or second begins, and which of them was asked for: 0 none, -1 it was told and has to be asked again.
+    minute: Minute = .{},
+    every: i64 = 0,
     /// Files of apps come one after the other while something is being installed.
     apps_at: ?u64 = null,
     slots: struct {
@@ -109,6 +113,7 @@ const Main = struct {
         one: ?usize = null,
         clipboard: ?usize = null,
         paste: ?usize = null,
+        minute: ?usize = null,
     } = .{},
 
     // ── what the desktop says ────────────────────────────────────────────────────────────────
@@ -326,6 +331,7 @@ const Main = struct {
             m.chrome.finish(&m.window, frame.pixels, frame.width, frame.height, frame.scale, redraw);
             try m.window.present(&frame);
         };
+        m.listenTime();
         // What was done in a view counts at once, not with the next event: it is seen already when the view
         // was made in several rounds, but `step` hasn't had its turn.
         if (s.app.version != before) loop.wakeAt(now);
@@ -421,14 +427,32 @@ const Main = struct {
 
         if (came(loop, m.slots.adding) != 0) if (s.pictures.news()) |got| s.added(&got);
 
-        // By day and by night it looks different then.
-        if (s.choices().mode == .auto) {
-            const wall: u64 = @intCast(@max(0, sys.wallNs()));
-            const was = app.now.hour;
-            app.now = clock.local(@intCast(wall / second));
-            if (app.now.hour != was) s.dress();
-            loop.wakeAt(now + (60 * @as(u64, 60 - app.now.minute)) * second);
+        m.told(came(loop, m.slots.minute) != 0);
+    }
+
+    /// The time, for the small lock screens, and because all looks different by day and by night. `again`: a new
+    /// minute began, or whatever is waited for.
+    fn told(m: *Main, again: bool) void {
+        const s = m.s;
+        const app = &s.app;
+        if (again) {
+            m.every = -1;
+            // This PC may be somewhere else now.
+            clock.settle();
         }
+        const was = app.now;
+        app.now = clock.local(@intCast(@divFloor(sys.wallNs(), second)));
+        if (app.now.hour != was.hour and s.choices().mode == .auto) s.dress();
+        if (s.clocked and (app.now.minute != was.minute or app.now.hour != was.hour or s.choices().lock.seconds and app.now.second != was.second)) s.stir();
+    }
+    /// Asks to be told again, only as often as somebody can see it: with nothing to say about the time, never.
+    fn listenTime(m: *Main) void {
+        const s = m.s;
+        // Hours don't begin at the same time everywhere, but always at a quarter.
+        const every: i64 = if (s.clocked and !m.window.states.suspended) (if (s.choices().lock.seconds) 1 else 60) else if (s.choices().mode == .auto) 15 * 60 else 0;
+        if (every == m.every) return;
+        m.every = every;
+        m.minute.arm(@intCast(@divFloor(sys.wallNs(), second)), every);
     }
 
     /// What the pages want of the window, and of the session's bus.
@@ -698,6 +722,9 @@ pub fn main(init: std.process.Init.Minimal) !void {
         m.links = fd;
         m.slots.net = try loop.add(fd, POLL.IN);
     } else |_| {}
+    m.minute = .init();
+    defer m.minute.deinit();
+    if (m.minute.fd >= 0) m.slots.minute = try loop.add(m.minute.fd, POLL.IN);
     if (one.fd >= 0) m.slots.one = try loop.add(one.fd, POLL.IN);
     if (s.app.store.fd >= 0) m.slots.store = try loop.add(s.app.store.fd, POLL.IN);
     if (s.app.apps.fd >= 0) m.slots.apps = try loop.add(s.app.apps.fd, POLL.IN);

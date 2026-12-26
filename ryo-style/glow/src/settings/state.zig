@@ -20,7 +20,7 @@ const walls = @import("walls");
 const pictures = @import("pictures.zig");
 const faces = @import("../face.zig");
 const screens = @import("screens.zig");
-const Lamps = @import("lamps.zig").Lamps;
+const Lamps = @import("../lamps.zig").Lamps;
 const bus = @import("bus.zig");
 const Accounts = @import("accounts.zig").Accounts;
 const Change = @import("change.zig").Change;
@@ -148,6 +148,8 @@ pub const Settings = struct {
     visit: u32 = 0,
     scroll: kit.Scroll = .{},
     nav: kit.Scroll = .{},
+    /// What the list at the left brought into sight last: this page, in a list so high.
+    nav_seen: struct { page: ?Page = null, high: f32 = 0 } = .{},
     /// The list at the left closes when the window gets narrow.
     rail: struct { ready: bool = false, wide: Track = .{}, words: Track = .{}, search: Track = .{} } = .{},
 
@@ -266,6 +268,8 @@ pub const Settings = struct {
     square: bool = false,
     /// The mouse is on words that can be typed.
     over_words: bool = false,
+    /// A small lock screen is in sight, and says what time it is.
+    clocked: bool = false,
     size: [2]f32 = .{ 1080, 820 },
     active: bool = true,
     /// Words for the clipboard, or wanted from it.
@@ -807,11 +811,18 @@ pub const Settings = struct {
         }
         if (id.what == .brightness) return s.set(id, .{ .number = value });
         if (s.held) |h| if (!h.id.eql(id)) s.settle();
-        // The night light is chosen by looking at it.
-        const by: u64 = if (id.what != .warmth) std.math.maxInt(u64) else if (s.held) |h| h.at else s.app.time + 100 * ms;
+        // Some are chosen by looking at what they do: they count while they are moved, now and then.
+        const by: u64 = if (watched(id.what)) |often| (if (s.held) |h| h.at else s.app.time + often) else std.math.maxInt(u64);
         s.held = .{ .id = id, .value = value, .at = if (let) s.app.time else by };
         if (let) s.settle();
         s.stir();
+    }
+    fn watched(what: What) ?u64 {
+        return switch (what) {
+            .warmth => 100 * ms,
+            .dock_size => 60 * ms,
+            else => null,
+        };
     }
     /// The same with a key: more of them may follow.
     pub fn nudged(s: *Settings, id: Id, value: f32) void {

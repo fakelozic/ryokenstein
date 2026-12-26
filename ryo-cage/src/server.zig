@@ -483,11 +483,11 @@ pub const Server = struct {
         v.arrangeLayers();
         v.lock.resized(v);
         const area = v.work();
+        const free = v.yard();
         for (v.windows.items) |w| {
             if (w.before) |b| {
-                const moved = w.settle(b, area);
-                w.before = .of(moved[0], moved[1], b.width(), b.height());
-            } else if (w.goal.mode == .normal) w.x, w.y = w.settle(w.place(), area);
+                w.before = w.settle(b, area, free);
+            } else if (w.goal.mode == .normal) w.resettle(area, free);
             w.tell();
         }
         v.setPointer(v.time, at);

@@ -304,8 +304,9 @@ pub const App = struct {
     chimes: @import("chimes.zig").Chimes = .{},
     /// The screen is locked, and somebody else shows what waits (waiting.zig): nobody looks at an app.
     away: bool = false,
-    /// How loud it is now, shown for a moment.
-    quick: struct { until: u64 = 0, mic: bool = false } = .{},
+    /// What a key or the wheel changed, shown for a moment.
+    quick: struct { until: u64 = 0, what: enum { sound, mic, light } = .sound } = .{},
+    lights: @import("lights.zig").Lights = .{},
     /// In a list that moves: the part that is seen (kit.zig).
     seen: ?Rect = null,
     /// Months from now in the calendar.
@@ -621,23 +622,31 @@ pub const App = struct {
 
     /// From the wheel or a key: it shows for a moment how loud it is now.
     pub fn louder(s: *App, by: i32) void {
-        if (s.sound.louder(by, if (s.choices().loud) 150 else 100)) s.showQuick(false);
+        if (s.sound.louder(by, if (s.choices().loud) 150 else 100)) s.showQuick(.sound);
     }
     pub fn mute(s: *App) void {
         const o = s.sound.now.chosen(.out) orelse return;
         s.sound.mute(.out, o.key);
-        s.showQuick(false);
+        s.showQuick(.sound);
     }
     pub fn muteMic(s: *App, shown: bool) void {
         const o = s.sound.now.chosen(.in) orelse return;
         s.sound.mute(.in, o.key);
-        if (shown) s.showQuick(true);
+        if (shown) s.showQuick(.mic);
         s.stir();
     }
-    fn showQuick(s: *App, mic: bool) void {
+    /// From a key. It is shown once it is known (`lit`).
+    pub fn brighter(s: *App, up: bool) void {
+        s.lights.press(up, s.time);
+        s.lit();
+    }
+    pub fn lit(s: *App) void {
+        if (s.lights.act(s.time)) s.showQuick(.light);
+    }
+    fn showQuick(s: *App, what: @FieldType(@FieldType(App, "quick"), "what")) void {
         s.stir();
-        if (s.open == .sound) return;
-        s.quick = .{ .until = s.time + 900 * std.time.ns_per_ms, .mic = mic };
+        if (what != .light and s.open == .sound) return;
+        s.quick = .{ .until = s.time + 900 * std.time.ns_per_ms, .what = what };
     }
 
     // ── what is open ─────────────────────────────────────────────────────────────────────────

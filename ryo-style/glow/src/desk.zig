@@ -54,6 +54,8 @@ pub const Press = enum(u32) {
     mute = line.Press.mute,
     mute_mic = line.Press.mute_mic,
     settings = line.Press.settings,
+    brighter = line.Press.brighter,
+    darker = line.Press.darker,
     _,
 };
 

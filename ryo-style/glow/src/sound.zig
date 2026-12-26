@@ -344,12 +344,23 @@ fn gauge(ui: *Ui, app: *App, r: Rect, y: f32, o: *const One) bool {
 }
 
 /// What shows for a moment when the wheel or a key changed it.
-pub const quick_size = [2]f32{ 164, 36 };
+pub fn quickSize(app: *const App, fonts: *const zui.text.Fonts) [2]f32 {
+    return .{ if (app.quick.what == .light and app.lights.now == null) 42 + @ceil(kit.measure(fonts, style(.text, 14), no_light)) + 14 else 164, 36 };
+}
+const no_light = "This display’s brightness can’t be changed here";
 
 pub fn quick(ui: *Ui, app: *App, r: Rect) void {
     const p = &app.pal;
     const mid = r.y + r.h / 2;
-    if (app.quick.mic) {
+    if (app.quick.what == .light) {
+        kit.sign(ui, app, .sun, r.x + 22, mid, p.ink);
+        const now = app.lights.now orelse {
+            _ = put(ui, style(.text, 14), no_light, r.x + 42, mid, .left, r.w - 50, p.ink);
+            return;
+        };
+        return quickBar(ui, app, r, now, 100, false);
+    }
+    if (app.quick.what == .mic) {
         const o = app.sound.now.chosen(.in);
         const off = o == null or o.?.muted;
         kit.sign(ui, app, if (off) .mic_off else .mic, r.x + 22, mid, p.ink);
@@ -358,12 +369,17 @@ pub fn quick(ui: *Ui, app: *App, r: Rect) void {
     }
     const o = app.sound.now.chosen(.out) orelse return;
     app.sound.draw(ui, app, r.x + 22, mid, kit.usual, p.ink, p.ink);
-    const top: f32 = if (app.choices().loud) 150 else 100;
+    quickBar(ui, app, r, o.volume, if (app.choices().loud) 150 else 100, o.muted);
+}
+/// A line as long as `now` is of `top`, and the number.
+fn quickBar(ui: *Ui, app: *App, r: Rect, now: u16, top: f32, off: bool) void {
+    const p = &app.pal;
+    const mid = r.y + r.h / 2;
     const bar: Rect = .{ .x = r.x + 42, .y = mid - 2, .w = r.w - 42 - 12 - 27 - 10, .h = 4 };
-    const end = kit.onPixel(ui, bar.x + bar.w * @min(1, @as(f32, @floatFromInt(o.volume)) / top));
+    const end = kit.onPixel(ui, bar.x + bar.w * @min(1, @as(f32, @floatFromInt(now)) / top));
     // A small gap shows where 100 % is, when it goes further.
     const full = kit.onPixel(ui, bar.x + bar.w * 100 / top);
-    for ([_]struct { f32, f32, zui.draw.Color }{ .{ bar.x, full, if (o.muted) p.dim else p.cool }, .{ full, bar.right(), if (o.muted) p.dim else p.warn } }) |q| {
+    for ([_]struct { f32, f32, zui.draw.Color }{ .{ bar.x, full, if (off) p.dim else p.cool }, .{ full, bar.right(), if (off) p.dim else p.warn } }) |q| {
         const from = if (q[0] > bar.x) q[0] + 1 else q[0];
         const to = if (q[1] < bar.right()) q[1] - 1 else q[1];
         for ([_]struct { f32, f32, zui.draw.Color }{ .{ from, @min(end, to), q[2] }, .{ @max(end, from), to, p.track } }) |piece| if (piece[1] > piece[0]) {
@@ -373,7 +389,7 @@ pub fn quick(ui: *Ui, app: *App, r: Rect) void {
         };
     }
     var b: [8]u8 = undefined;
-    _ = put(ui, style(.medium, 14), std.fmt.bufPrint(&b, "{d}", .{o.volume}) catch "", r.right() - 12, mid, .right, null, p.ink);
+    _ = put(ui, style(.medium, 14), std.fmt.bufPrint(&b, "{d}", .{now}) catch "", r.right() - 12, mid, .right, null, p.ink);
 }
 
 const t = std.testing;

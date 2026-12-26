@@ -55,6 +55,12 @@ pub const Shape = struct {
         return .{ .icon = icon, .cell = cell, .high = icon + q.above + q.below, .x = @round((app.screen[0] - w) / 2), .w = w, .fit = room };
     }
 
+    /// How wide the round ground of the ring is: as large as fits, and with a whole pixel's middle where the ring has it.
+    fn around(s: *const Shape) f32 {
+        const w = @min(s.cell - 4, s.icon + 2 * look.dock.above - 6);
+        return w - @mod(w - s.icon, 2);
+    }
+
     /// From here up nothing of it is, once it is there.
     pub fn top(s: *const Shape) f32 {
         return s.high + look.gap;
@@ -261,6 +267,16 @@ pub const Dock = struct {
     }
 };
 
+test "the ground of the ring has the ring's own middle, at every size, and stays inside the dock" {
+    const q = look.dock;
+    for (16..97) |size| {
+        const icon: f32 = @floatFromInt(size);
+        const s: Shape = .{ .icon = icon, .cell = icon + 12, .high = icon + q.above + q.below, .x = 0, .w = 0, .fit = 0 };
+        const beside = (s.around() - icon) / 2;
+        try std.testing.expect(beside == @floor(beside) and beside >= 3 and beside < q.above and s.around() <= s.cell);
+    }
+}
+
 pub fn view(ui: *Ui, app: *App) void {
     const d = &app.dock;
     const b = &app.bar;
@@ -376,9 +392,9 @@ fn ring(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
     const open = app.open == .launcher;
     if (open or h.over) {
         const c = if (open) p.on else p.over;
-        // Round as the ring itself.
-        const wide = @min(s.cell - 4, s.high - 12);
-        kit.box(ui, .{ .x = x + (s.cell - wide) / 2, .y = ground.y + (s.high - wide) / 2, .w = wide, .h = wide }, .{ .radius = wide / 2, .exponent = zui.draw.circle_exponent, .fill = c.withAlpha(c.a * calm) });
+        // Round as the ring itself, and with the same middle: the dock has a little more room below its icons.
+        const wide = s.around();
+        kit.box(ui, .{ .x = x + (s.cell - wide) / 2, .y = ground.y + q.above + (s.icon - wide) / 2, .w = wide, .h = wide }, .{ .radius = wide / 2, .exponent = zui.draw.circle_exponent, .fill = c.withAlpha(c.a * calm) });
     }
     const mid = x + s.cell / 2;
     const size = s.icon * d.scale(mid, k);

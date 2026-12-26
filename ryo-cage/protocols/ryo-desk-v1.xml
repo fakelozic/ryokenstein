@@ -99,6 +99,8 @@
       <entry name="mute" value="6"/>
       <entry name="mute_mic" value="7"/>
       <entry name="settings" value="8" summary="Windows key and I"/>
+      <entry name="brighter" value="9"/>
+      <entry name="darker" value="10"/>
     </enum>
     <request name="destroy" type="destructor"/>
     <request name="set_count">

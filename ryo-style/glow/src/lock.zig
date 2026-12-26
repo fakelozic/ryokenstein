@@ -370,6 +370,7 @@ test {
     _ = people;
     _ = @import("lock/sky.zig");
     _ = @import("lock/minute.zig");
+    _ = @import("lock/time.zig");
     _ = @import("lock/shared.zig");
     _ = @import("lock/behind.zig");
     _ = @import("lock/tests.zig");

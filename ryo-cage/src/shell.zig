@@ -28,6 +28,20 @@ pub const Press = enum(u32) {
     mute = D.Press.mute,
     mute_mic = D.Press.mute_mic,
     settings = D.Press.settings,
+    brighter = D.Press.brighter,
+    darker = D.Press.darker,
+
+    /// It counts for as long as it is held, so its end is told too.
+    fn held(p: Press) bool {
+        return switch (p) {
+            .louder, .quieter, .brighter, .darker => true,
+            else => false,
+        };
+    }
+    /// It is the computer's own, whatever is on the screen: also while that is locked, or a picture of it is taken.
+    pub fn always(p: Press) bool {
+        return p.held() or p == .mute or p == .mute_mic;
+    }
 };
 
 /// What the panel knows of a window.
@@ -193,7 +207,7 @@ pub const Shell = struct {
     }
 
     pub fn key(s: *Shell, which: Press, down: bool) void {
-        if (!down and which != .louder and which != .quieter) return;
+        if (!down and !which.held()) return;
         s.client.conn.send(D, s.id, .{ .key = .{ .press = @backingInt(which), .down = @intFromBool(down) } });
     }
 

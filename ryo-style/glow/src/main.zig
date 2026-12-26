@@ -7,6 +7,7 @@ const look = @import("look.zig");
 const clock = @import("clock.zig");
 const wire = @import("desk");
 const desk = @import("desk.zig");
+const lamp = @import("lamp");
 const hands = @import("hands.zig");
 const view_mod = @import("view.zig");
 const app_mod = @import("app.zig");
@@ -75,8 +76,10 @@ const Main = struct {
     pictures: bool = false,
     /// Where the kernel says that the connection changed, or -1.
     links: sys.fd_t = -1,
-    /// A key for the volume that is held: which way, and when it counts again.
-    held: ?struct { by: i32, at: u64 } = null,
+    /// A key for sound or light that is held: which one, and when it counts again.
+    held: ?struct { key: desk.Press, at: u64 } = null,
+    /// How bright the displays are. Only while somebody uses the keys for that.
+    lamps: ?lamp.Client = null,
     late_fonts: text.desktop.Late,
     fonts: *text.Fonts,
     loaded: fonts_mod.Loaded,
@@ -109,13 +112,12 @@ const Main = struct {
                 .capture => |c| app.shots.told(app, c),
                 .captured => |c| app.shots.take(app, c),
                 .key => |k| if (!k.down) {
-                    if (m.held != null) app.sound.tap.end();
+                    if (m.held) |h| if (h.key == .louder or h.key == .quieter) app.sound.tap.end();
                     m.held = null;
                 } else switch (k.press) {
-                    .louder, .quieter => {
-                        const by: i32 = if (k.press == .louder) 5 else -5;
-                        app.louder(by);
-                        m.held = .{ .by = by, .at = sys.monoNs() + 250 * std.time.ns_per_ms };
+                    .louder, .quieter, .brighter, .darker => {
+                        m.notch(k.press);
+                        m.held = .{ .key = k.press, .at = sys.monoNs() + 250 * std.time.ns_per_ms };
                     },
                     .mute => app.mute(),
                     .mute_mic => app.muteMic(true),
@@ -244,6 +246,42 @@ const Main = struct {
         return loop.ready(slot orelse return false) != 0;
     }
 
+    /// One step of a key that can be held.
+    fn notch(m: *Main, k: desk.Press) void {
+        switch (k) {
+            .louder, .quieter => m.app.louder(if (k == .louder) 5 else -5),
+            .brighter, .darker => m.app.brighter(k == .brighter),
+            else => {},
+        }
+    }
+
+    /// Asks how bright the displays are from the first press on, and stops when the keys have rested for a while.
+    fn lights(m: *Main, loop: *surface.Loop, now: u64) !void {
+        const l = &m.app.lights;
+        if (!l.wanted(now)) {
+            if (m.lamps) |*c| {
+                l.* = .{};
+                c.deinit();
+                m.lamps = null;
+            }
+            return;
+        }
+        if (m.lamps == null) {
+            // Without it no display can be changed, which is said at once.
+            m.lamps = lamp.Client.init(m.gpa, m.app.env, lamp.name) catch {
+                l.patience = 0;
+                m.app.lit();
+                return loop.wakeAt(l.deadline());
+            };
+            l.lamps.line = &m.lamps.?;
+            try m.hear(m.lamps.?.fd);
+        }
+        _ = l.lamps.take(now);
+        m.app.lit();
+        loop.wakeAt(m.lamps.?.deadline());
+        loop.wakeAt(l.deadline());
+    }
+
     pub fn update(m: *Main, loop: *surface.Loop) !void {
         const app = m.app;
         const now = sys.monoNs();
@@ -259,11 +297,12 @@ const Main = struct {
         }
         if (m.held) |*h| {
             if (now >= h.at) {
-                app.louder(h.by);
+                m.notch(h.key);
                 h.at = now + 60 * std.time.ns_per_ms;
             }
             loop.wakeAt(h.at);
         }
+        try m.lights(loop, now);
         if (app.quick.until > now) loop.wakeAt(app.quick.until);
         if (app.dock.step(app)) |at| loop.wakeAt(at);
         if (@import("hold.zig").step(app)) |at| loop.wakeAt(at);
@@ -508,6 +547,7 @@ const Main = struct {
             m.gpa.destroy(s);
         };
         m.dropPaste();
+        if (m.lamps) |*c| c.deinit();
         m.clipboard.deinit();
         if (m.links >= 0) sys.close(m.links);
         if (m.helpers >= 0) sys.close(m.helpers);
@@ -667,6 +707,7 @@ test {
     _ = @import("face.zig");
     _ = @import("prefs.zig");
     _ = @import("desk.zig");
+    _ = @import("lights.zig");
     _ = @import("clock.zig");
     _ = @import("memory.zig");
     _ = @import("pins.zig");

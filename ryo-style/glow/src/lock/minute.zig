@@ -18,12 +18,12 @@ pub const Minute = struct {
         if (m.fd >= 0) sys.close(m.fd);
     }
 
-    /// `now` in seconds since 1970, and every so many of them.
+    /// `now` in seconds since 1970, and every so many of them; 0: not any more.
     pub fn arm(m: *Minute, now: i64, every: i64) void {
         if (m.fd < 0) return;
         var said: [8]u8 = undefined;
         _ = sys.read(m.fd, &said) catch 0;
-        const at: linux.itimerspec = .{ .it_interval = .{ .sec = 0, .nsec = 0 }, .it_value = .{ .sec = @intCast(next(now, every)), .nsec = 0 } };
+        const at: linux.itimerspec = .{ .it_interval = .{ .sec = 0, .nsec = 0 }, .it_value = .{ .sec = if (every == 0) 0 else @intCast(next(now, every)), .nsec = 0 } };
         _ = linux.timerfd_settime(m.fd, .{ .ABSTIME = true, .CANCEL_ON_SET = true }, &at, null);
     }
 };
@@ -47,5 +47,10 @@ test "it tells when the next one begins, and only then" {
     m.arm(wall - 3600, 60);
     try t.expectEqual(1, linux.poll(&fds, 1, 1000));
     m.arm(wall + 3600, 60);
+    try t.expectEqual(0, linux.poll(&fds, 1, 0));
+    // Not any more, though the last one was not heard yet.
+    m.arm(wall - 3600, 60);
+    try t.expectEqual(1, linux.poll(&fds, 1, 1000));
+    m.arm(wall, 0);
     try t.expectEqual(0, linux.poll(&fds, 1, 0));
 }

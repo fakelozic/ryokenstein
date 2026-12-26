@@ -16,6 +16,7 @@ const clock = @import("../clock.zig");
 const sky = @import("../lock/sky.zig");
 const people = @import("../face.zig");
 const lock = @import("../lock/places.zig");
+const Time = @import("../lock/time.zig").Time;
 const screens = @import("screens.zig");
 const book = @import("book.zig");
 const Settings = state.Settings;
@@ -31,9 +32,10 @@ const Rect = draw.Rect;
 const Color = draw.Color;
 const second = std.time.ns_per_s;
 
-/// The window as it opens, and how small it can be made. It never gets wider than it opens.
+/// The window as it opens, and how small it can be made: as low as a screen 540 high has room for, between the panel
+/// and the dock. It never gets wider than it opens.
 pub const start_size = [2]u32{ 1080, 820 };
-pub const min_size = [2]u32{ 600, 480 };
+pub const min_size = [2]u32{ 600, 420 };
 /// Narrower than this only the signs of the list are left.
 const narrow = 760;
 /// How wide the list is then.
@@ -48,6 +50,7 @@ pub fn build(ui: *Ui, s: *Settings) void {
     s.stops.clearRetainingCapacity();
     s.pictures.turn();
     s.over_words = false;
+    s.clocked = false;
     const w: f32 = @floatFromInt(ui.info.size[0]);
     const h: f32 = @floatFromInt(ui.info.size[1]);
     s.size = .{ w, h };
@@ -151,11 +154,13 @@ fn ground(v: *View) void {
     const t = v.t;
     const all: Rect = .{ .x = 0, .y = 0, .w = v.w, .h = v.h };
     if (v.app.glass()) {
-        v.ui.list.gradient(shade(all, t.thin, t.thick, 102 / v.w, @min(1, 382 / v.w))) catch |e| v.ui.fail(e);
-        return;
+        // Beside each other, not one over the other: what is behind is seen through each just once.
+        kit.box(v.ui, .{ .x = 0, .y = 0, .w = v.rail, .h = v.h }, .{ .fill = t.thin });
+        kit.box(v.ui, .{ .x = v.rail, .y = 0, .w = v.w - v.rail, .h = v.h }, .{ .fill = t.thick });
+    } else {
+        kit.box(v.ui, all, .{ .fill = t.page });
+        kit.box(v.ui, .{ .x = 0, .y = 0, .w = v.rail, .h = v.h }, .{ .fill = t.sidebar });
     }
-    kit.box(v.ui, all, .{ .fill = t.page });
-    kit.box(v.ui, .{ .x = 0, .y = 0, .w = v.rail, .h = v.h }, .{ .fill = t.sidebar });
     // Where the one ends and the other begins, softly.
     const r: Rect = if (v.p.light) .{ .x = v.rail - 16, .y = 0, .w = 16, .h = v.h } else .{ .x = v.rail, .y = 0, .w = 18, .h = v.h };
     const none = t.shade.withAlpha(0);
@@ -251,20 +256,30 @@ fn list(v: *View) void {
         v.ui.refresh();
     }
 
+    const now = pages.parent(s.page) orelse s.page;
     var high: f32 = 4;
+    // Where the page that is open stands in it.
+    var here: f32 = 4;
     var first = true;
     for (pages.list) |q| {
         const shown = pages.there(s, q.page);
         if (q.line and !first) high += 13;
         if (shown) {
+            if (q.page == now) here = high;
             high += nav_step;
             first = false;
         }
     }
     const area: Rect = .{ .x = 0, .y = head + 52, .w = v.rail, .h = v.h - head - 52 - 6 };
+    if (s.nav_seen.page != now or s.nav_seen.high != area.h) {
+        const n = &s.nav;
+        n.to = std.math.clamp(n.to, here + nav_step + 4 - area.h, here - 4);
+        // As the window opens it is there already.
+        if (s.nav_seen.page == null) n.at.jump(std.math.clamp(n.to, 0, @max(0, high + 4 - area.h))) catch {};
+        s.nav_seen = .{ .page = now, .high = area.h };
+    }
     const off = s.nav.begin(v.ui, v.app, area, high + 4);
     defer s.nav.end(v.ui, v.app);
-    const now = pages.parent(s.page) orelse s.page;
     var y = area.y + 4 - off;
     var act = if (s.stop(.{ .what = .nav }, .{ .x = 9, .y = area.y, .w = v.rail - 18, .h = 36 })) |a| a else null;
     if (act == .press) act = null;
@@ -788,6 +803,7 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
             .lock => locked(v, c, std.enums.values(@FieldType(prefs.Prefs.Lock, "layout"))[i]),
             else => desktop(v, c, q.of == .place and i == 0, side),
         }
+        kit.elementN(v.ui, "mini edge", i);
         if (k.over) v.box(c, pal.card, Color.white.withAlpha(0.05), null);
         v.box(c, pal.card, .transparent, Color.white.withAlpha(0.125));
         if (i == q.now) v.outline(c, pal.card, 2, v.p.hot);
@@ -831,9 +847,15 @@ fn banner(v: *View, c: Rect, high: bool, side: prefs.Side) void {
     const b: Rect = .{ .x = c.right() - w - 9, .y = if (high) c.y + 9 + @as(f32, if (side != .bottom) 13 else 0) else c.bottom() - 9 - 27 - @as(f32, if (side != .bottom) 0 else 13), .w = w, .h = 27 };
     v.ui.list.box(b, .{ .radius = look.inner, .exponent = look.exponent, .fill = v.p.pop, .border = .{ .width = 1, .color = Color.white.withAlpha(0.17) } }, .{ .dy = 3, .blur = 8, .color = Color.black.withAlpha(0.267) }) catch |e| v.ui.fail(e);
     kit.box(v.ui, .{ .x = b.x + 8, .y = b.y + 8, .w = 11, .h = 11 }, .{ .radius = 3, .fill = v.p.cool });
-    for ([_]f32{ 0.5, 0.36 }, 0..) |part, i| kit.box(v.ui, .{ .x = b.x + 27, .y = b.y + 8.5 + 6.5 * @as(f32, @floatFromInt(i)), .w = b.w * part, .h = 3 }, .{ .radius = 1.5, .fill = if (i == 0) v.p.txt else v.p.track });
+    // The title and the text, or only the title, beside the middle of the sign.
+    const lines: []const f32 = if (v.s.choices().notify.words) &.{ 0.5, 0.36 } else &.{0.5};
+    const first = b.y + if (lines.len > 1) @as(f32, 8.5) else 12;
+    // Two others, not the same ones moved.
+    kit.elementN(v.ui, "mini words", lines.len * 2 + @intFromBool(high));
+    for (lines, 0..) |part, i| kit.box(v.ui, .{ .x = b.x + 27, .y = first + 6.5 * @as(f32, @floatFromInt(i)), .w = b.w * part, .h = 3 }, .{ .radius = 1.5, .fill = if (i == 0) v.p.txt else v.p.track });
 }
-/// The lock screen, as small as that: its clock is where it will be.
+/// The lock screen, as small as that: its clock is where it will be. What comes and goes has a name of its own, or
+/// what is drawn after it would be taken for something that moved, and be soft for a moment.
 fn locked(v: *View, c: Rect, layout: @FieldType(prefs.Prefs.Lock, "layout")) void {
     const s = v.s;
     const name = if (s.choices().lock.wall.len > 0) s.choices().lock.wall else s.choices().wallName();
@@ -844,16 +866,21 @@ fn locked(v: *View, c: Rect, layout: @FieldType(prefs.Prefs.Lock, "layout")) voi
     // The real one is drawn from the screen's size, and so is this.
     const k = c.w / 1920;
     const at: lock.Places = .of(layout, 1920, c.h / k);
-    var b: [16]u8 = undefined;
     const t = &s.app.now;
-    const twelve = s.choices().panel.twelve;
-    const words = std.fmt.bufPrint(&b, "{d:0>2}:{d:0>2}", .{ if (twelve) (t.hour + 11) % 12 + 1 else t.hour, t.minute }) catch return;
+    if (if (s.app.seen) |all| c.y < all.bottom() and c.bottom() > all.y else true) s.clocked = true;
+    const time: Time = .of(t, s.choices().panel.twelve, s.choices().lock.seconds);
     const size = at.big * k;
     const face: zui.text.Style = .{ .face = kit.Face.text.id(), .size = size, .spacing = -0.055 * size };
-    const seen = zui.text.ink(v.ui.fonts, face, words) orelse return;
-    const x = c.x + at.x * k - if (at.middle) (seen.left + seen.right) / 2 else seen.left;
-    const top = c.y + (at.time + 0.4 * at.big) * k - (seen.top + seen.bottom) / 2 - v.ui.fonts.get(face.face).ascent(size);
-    _ = zui.text.render.addText(&v.ui.list, v.ui.fonts, face, x, top, ink, words, null) catch |e| v.ui.fail(e);
+    var beside = face;
+    beside.tabular = true;
+    const lay = time.lay(v.ui.fonts, face, beside, c.x + at.x * k, at.middle) orelse return;
+    const real = kit.sized(face);
+    const top = c.y + (at.time + 0.4 * at.big) * k - (lay.ink.top + lay.ink.bottom) / 2 - v.ui.fonts.get(face.face).ascent(real.size);
+    _ = zui.text.render.addText(&v.ui.list, v.ui.fonts, real, lay.x, top, ink, time.words(), null) catch |e| v.ui.fail(e);
+    const which = @backingInt(layout);
+    kit.elementN(v.ui, "mini seconds", which);
+    if (time.seconds().len > 0) _ = zui.text.render.addText(&v.ui.list, v.ui.fonts, kit.sized(beside), lay.seconds, top, ink.withAlpha(Time.quiet), time.seconds(), null) catch |e| v.ui.fail(e);
+    kit.elementN(v.ui, "mini date", which);
     var d: [48]u8 = undefined;
     const day = std.fmt.bufPrint(&d, "{s} {d} {s}", .{ clock.long_weekdays[t.weekday], t.day, clock.months[t.month - 1] }) catch return;
     _ = kit.put(v.ui, .{ .face = kit.Face.text.id(), .size = at.date_size * k, .tabular = true }, day, c.x + at.x * k, c.y + at.date * k, if (at.middle) .middle else .left, null, ink);
@@ -865,8 +892,10 @@ fn locked(v: *View, c: Rect, layout: @FieldType(prefs.Prefs.Lock, "layout")) voi
     kit.box(v.ui, .{ .x = left, .y = mid - man / 2, .w = man, .h = man }, .{ .radius = man / 2, .fill = v.p.hot });
     kit.box(v.ui, .{ .x = left + man + 2, .y = kit.onPixel(v.ui, mid), .w = name_w, .h = 1 }, .{ .fill = ink.withAlpha(0.6) });
     const show = &s.choices().lock;
+    kit.elementN(v.ui, "mini waits", which);
     if (show.messages) hints(v, c, &at, k, show.previews, ink);
     // What plays: its picture, and a line.
+    kit.elementN(v.ui, "mini song", which);
     if (show.music) {
         const y = c.bottom() - lock.song_up * k;
         const end = c.x + at.song * k;

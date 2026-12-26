@@ -15,6 +15,7 @@ const waits = @import("waits.zig");
 const song = @import("song.zig");
 const people = @import("people.zig");
 const Places = @import("places.zig").Places;
+const Time = @import("time.zig").Time;
 const Lock = @import("state.zig").Lock;
 const Ui = zui.Ui;
 const Rect = zui.draw.Rect;
@@ -53,28 +54,20 @@ pub fn build(ui: *Ui, l: *Lock) void {
 /// Gives back where it ends.
 fn drawTime(ui: *Ui, l: *Lock, at: *const Places) f32 {
     const c = l.app.choices();
-    const now = &l.app.now;
-    var b: [16]u8 = undefined;
-    const hour = if (c.panel.twelve) (now.hour + 11) % 12 + 1 else now.hour;
-    const words = (if (c.panel.twelve) std.fmt.bufPrint(&b, "{d}:{d:0>2}", .{ hour, now.minute }) else std.fmt.bufPrint(&b, "{d:0>2}:{d:0>2}", .{ hour, now.minute })) catch return 0;
+    const time: Time = .of(&l.app.now, c.panel.twelve, c.lock.seconds);
     const big = @round(at.big);
     const face: zui.text.Style = .{ .face = fonts.time, .size = big, .spacing = -0.055 * big };
     const quiet: zui.text.Style = .{ .face = fonts.seconds, .size = big, .spacing = -0.055 * big, .tabular = true };
-    var s: [8]u8 = undefined;
-    const more = if (c.lock.seconds) std.fmt.bufPrint(&s, ":{d:0>2}", .{now.second}) catch "" else "";
-    const main = kit.wide(ui, face, words);
-    // What is seen of it counts, not the room it takes: digits this large have much air beside them.
-    const ink = zui.text.ink(ui.fonts, kit.sized(face), words) orelse return 0;
-    // The same for every second, or all of it would shake.
-    const right = if (more.len > 0) main + (zui.text.ink(ui.fonts, kit.sized(quiet), ":00") orelse return 0).right else ink.right;
-    const x = if (at.middle) at.x - (ink.left + right) / 2 else at.x - ink.left;
+    const lay = time.lay(ui.fonts, face, quiet, at.x, at.middle) orelse return 0;
     const mid = at.time + 0.4 * big;
+    const ink = l.app.pal.ink;
     kit.element(ui, "time");
-    const w = put(ui, face, words, x, mid, .left, null, l.app.pal.ink);
-    if (more.len == 0) return x + right;
-    kit.element(ui, "seconds");
-    _ = put(ui, quiet, more, x + w, mid, .left, null, l.app.pal.ink.withAlpha(0.42));
-    return x + right;
+    _ = put(ui, face, time.words(), lay.x, mid, .left, null, ink);
+    if (time.seconds().len > 0) {
+        kit.element(ui, "seconds");
+        _ = put(ui, quiet, time.seconds(), lay.seconds, mid, .left, null, ink.withAlpha(Time.quiet));
+    }
+    return lay.end;
 }
 
 fn drawDate(ui: *Ui, l: *Lock, at: *const Places) f32 {

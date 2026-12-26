@@ -114,10 +114,10 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
         },
         .quick => {
             if (app.time >= app.quick.until) return null;
-            const s = sound.quick_size;
+            const s = sound.quickSize(app, fonts);
             const at = app.bar.sound;
             const y = if (app.low()) app.screen[1] - app.high() - look.gap - s[1] else app.high() + look.gap;
-            return .{ .what = 0, .place = .around(.{ .x = @round(@min(app.screen[0] - s[0] - look.gap, at - s[0] / 2)), .y = y, .w = s[0], .h = s[1] }, Place.usual) };
+            return .{ .what = @backingInt(app.quick.what), .place = .around(.{ .x = @round(@min(app.screen[0] - s[0] - look.gap, at - s[0] / 2)), .y = y, .w = s[0], .h = s[1] }, Place.usual) };
         },
         .capture => {
             if (app.shots.now.way == .none) return null;

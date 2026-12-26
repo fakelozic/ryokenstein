@@ -394,6 +394,85 @@ test "another resolution, scale or beat counts at once, and no window is lost" {
     }
 }
 
+/// The app itself takes another size.
+fn sized(k: *Person, d: *Desk, w: i32, h: i32) !void {
+    k.paper.deinit();
+    k.paper = try .init(&k.app, w, h, @import("tests.zig").xrgb, 0xff0000);
+    try k.win.show(&k.app, d, &k.paper);
+}
+
+test "a window larger than the new screen gets as large as that, and is as before when there is room again" {
+    const small: @import("screen.zig").Shape = .{ .width = 1000, .height = 600, .scale = 240, .mhz = 60_000 };
+    const large: @import("screen.zig").Shape = .{ .width = 1000, .height = 600, .scale = 120, .mhz = 60_000 };
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    var a: Person = undefined;
+    try a.init(&d, 100, 50, 700, 500, 0xff0000);
+    defer a.deinit();
+    const w = windowOf(&a);
+    // Twice as large: the screen has 500 x 300 left.
+    try d.reshape(small);
+    try wt.follow(&a, &d);
+    try testing.expectEqual([2]i32{ 500, 300 }, a.app.last_size);
+    try expectPlace(&a, 0, 0, 500, 300);
+    try testing.expect(w.pulled == null);
+    try d.reshape(large);
+    try wt.follow(&a, &d);
+    try expectPlace(&a, 100, 50, 700, 500);
+    try testing.expect(w.pushed == null and w.pulled == null);
+
+    // Too large in one way only: the other stays.
+    try sized(&a, &d, 700, 200);
+    try expectPlace(&a, 100, 50, 700, 200);
+    try d.reshape(small);
+    try wt.follow(&a, &d);
+    try expectPlace(&a, 0, 50, 500, 200);
+
+    // Somebody made it smaller there: that is its size from now on.
+    try sized(&a, &d, 400, 200);
+    try d.reshape(large);
+    try wt.follow(&a, &d);
+    try expectPlace(&a, 0, 50, 400, 200);
+
+    // One that filled the screen meanwhile comes back whole on the small one, and as it was on the large one.
+    try sized(&a, &d, 700, 500);
+    d.server.toggleMaximized(w);
+    try wt.follow(&a, &d);
+    try d.reshape(small);
+    try wt.follow(&a, &d);
+    d.server.toggleMaximized(w);
+    try wt.follow(&a, &d);
+    try expectPlace(&a, 0, 0, 500, 300);
+    try d.reshape(large);
+    try wt.follow(&a, &d);
+    try expectPlace(&a, 0, 50, 700, 500);
+
+    // An app that can't be that small keeps what it needs, with its corner in sight.
+    w.next_limits.min = .{ 600, 100 };
+    try sized(&a, &d, 700, 500);
+    try d.reshape(small);
+    try wt.follow(&a, &d);
+    try testing.expectEqual(600, w.size[0]);
+    try testing.expect(w.x == 0 and w.y == 0 and w.size[1] == 300);
+    try testing.expect(!a.app.broken);
+}
+
+test "an app that opens larger than the screen gets as large as that, unless it can't" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 240);
+    defer d.deinit();
+    var a: Person = undefined;
+    try a.init(&d, 0, 0, 800, 200, 0xff0000);
+    defer a.deinit();
+    try wt.follow(&a, &d);
+    try testing.expectEqual([2]i32{ 500, 200 }, a.app.last_size);
+    try testing.expect(windowOf(&a).x == 0 and windowOf(&a).pulled == null);
+    // On a larger screen it is as it wanted to be.
+    try d.reshape(.{ .width = 1000, .height = 600, .scale = 120, .mhz = 60_000 });
+    try wt.follow(&a, &d);
+    try testing.expectEqual(800, windowOf(&a).size[0]);
+    try testing.expect(!a.app.broken);
+}
+
 test "a maximized window gets no larger than its app allows, and stays where it was" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();

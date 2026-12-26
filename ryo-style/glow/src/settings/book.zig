@@ -16,7 +16,7 @@ const Rect = zui.draw.Rect;
 const Color = zui.draw.Color;
 
 pub const largest = [2]u32{ 1320, 900 };
-pub const min_size = [2]u32{ 720, 480 };
+pub const min_size = [2]u32{ 720, 420 };
 /// Above the pictures: the window's name and the search.
 pub const head = 64;
 const rail = 216;
@@ -28,7 +28,7 @@ const Grid = struct {
     w: f32,
     h: f32,
 
-    const least = 236;
+    const least = 186;
     const gap = 16;
 
     fn of(room: f32) Grid {

@@ -10,6 +10,7 @@ const files = @import("files.zig");
 const scenes = @import("scenes.zig");
 const pictures = @import("pictures.zig");
 const kit = @import("../kit.zig");
+const view = @import("view.zig");
 const Play = scenes.Play;
 const Page = pages.Page;
 const Id = state.Id;
@@ -207,6 +208,27 @@ test "the search finds what is meant" {
     try p.press(.escape, .{});
     try t.expectEqual(0, s.field.text().len);
     try t.expectEqual(.bell, s.page);
+}
+
+test "the dock grows while its slider is moved, and what it does with the mouse waits until that is let go" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.dock);
+    const size: Id = .{ .what = .dock_size };
+    s.slid(size, 40, false);
+    s.tick(s.app.time + 59 * std.time.ns_per_ms);
+    try t.expect(s.choices().panel.dock.size != 40);
+    s.slid(size, 44, false);
+    s.tick(s.app.time + 1 * std.time.ns_per_ms);
+    try t.expectEqual(44, s.choices().panel.dock.size);
+    const grow: Id = .{ .what = .dock_grow };
+    const was = s.choices().panel.dock.grow;
+    s.slid(grow, 90, false);
+    s.tick(s.app.time + 5 * std.time.ns_per_s);
+    try t.expectEqual(was, s.choices().panel.dock.grow);
+    s.slid(grow, 90, true);
+    try t.expectEqual(90, s.choices().panel.dock.grow);
 }
 
 test "the night light, and a computer that can't have one" {
@@ -997,6 +1019,32 @@ test "every page with the largest words, in the smallest window" {
     }
 }
 
+test "the page that is open is in sight in the list, in a window of any height" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    const sees = struct {
+        fn sees(q: *Play) !bool {
+            var b: [40]u8 = undefined;
+            const r = (try q.h.handle(try std.fmt.bufPrint(&b, "page{x}", .{@backingInt(q.s.page)}))).rect;
+            return r.y >= q.s.nav.area.y and r.bottom() <= q.s.nav.area.bottom();
+        }
+    }.sees;
+    s.go(pages.list[pages.list.len - 1].page);
+    try p.draw();
+    try t.expect(s.nav.most == 0 and try sees(p));
+    try p.h.resize(@import("view.zig").min_size);
+    try p.draw();
+    try t.expect(s.nav.most > 100 and try sees(p));
+    // By hand it goes where it likes, and stays there.
+    s.nav.wheel(&s.app, -1000);
+    try p.draw();
+    try t.expect(s.nav.to == 0 and !try sees(p));
+    s.go(.look);
+    try p.draw();
+    try t.expect(try sees(p));
+}
+
 test "a narrow window: the list closes, and the search box opens over the page" {
     const p = try play();
     defer done(p);
@@ -1328,6 +1376,89 @@ test "a new wallpaper is on the small screen of Displays in the very next pictur
         try p.draw();
         try t.expectEqualSlices(u32, first, p.h.pixels);
     }
+}
+
+/// What is seen of the small pictures of `what` now, one copy for each.
+fn small(p: *Play, what: What, n: usize, out: [][]u32) !void {
+    const r = try p.where(.{ .what = what });
+    const across: usize = view.start_size[0];
+    const each = (r.w - 14 * @as(f32, @floatFromInt(n - 1))) / @as(f32, @floatFromInt(n));
+    for (out[0..n], 0..) |*o, i| {
+        // Without the outline of the chosen one.
+        const left: usize = @intFromFloat(@ceil(r.x + (each + 14) * @as(f32, @floatFromInt(i)) + 4));
+        const wide: usize = @intFromFloat(each - 9);
+        const top: usize = @intFromFloat(@ceil(r.y + 4));
+        const high: usize = @intFromFloat(r.h - 9);
+        o.* = try t.allocator.alloc(u32, wide * high);
+        for (0..high) |y| @memcpy(o.*[y * wide ..][0..wide], p.h.pixels[(top + y) * across + left ..][0..wide]);
+    }
+}
+
+test "what is chosen beside small pictures is seen in every one of them at once" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    for ([_]struct { Page, What, usize, What }{
+        .{ .lock, .lock_layout, 3, .lock_seconds },
+        .{ .lock, .lock_layout, 3, .lock_messages },
+        .{ .lock, .lock_layout, 3, .lock_previews },
+        .{ .lock, .lock_layout, 3, .lock_music },
+        .{ .bell, .corner, 2, .words },
+    }) |q| {
+        const page, const what, const n, const one = q;
+        s.go(page);
+        try p.draw();
+        var before: [3][]u32 = undefined;
+        try small(p, what, n, &before);
+        defer for (before[0..n]) |b| t.allocator.free(b);
+        for ([_]bool{ false, true }) |back| {
+            const on = switch ((try row(p, one)).kind) {
+                .toggle => |v| v,
+                else => return error.NoToggle,
+            };
+            s.set(.{ .what = one }, .{ .on = !on });
+            try p.frame();
+            var after: [3][]u32 = undefined;
+            try small(p, what, n, &after);
+            defer for (after[0..n]) |b| t.allocator.free(b);
+            for (before[0..n], after[0..n]) |b, a| if (std.mem.eql(u32, b, a) != back) {
+                std.debug.print("{t}, {s}\n", .{ one, if (back) "back again" else "changed" });
+                return error.NotSeen;
+            };
+        }
+    }
+}
+
+test "the small lock screens say what time it is, and only they ask for it" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    try t.expect(!s.clocked);
+    s.go(.lock);
+    s.set(.{ .what = .lock_seconds }, .{ .on = true });
+    try p.draw();
+    try t.expect(s.clocked);
+    var before: [3][]u32 = undefined;
+    try small(p, .lock_layout, 3, &before);
+    defer for (before) |b| t.allocator.free(b);
+    s.app.now.second += 1;
+    s.stir();
+    try p.draw();
+    var after: [3][]u32 = undefined;
+    try small(p, .lock_layout, 3, &after);
+    defer for (after) |b| t.allocator.free(b);
+    for (before, after) |b, a| try t.expect(!std.mem.eql(u32, b, a));
+    // Out of sight they need no time.
+    _ = try p.where(.{ .what = .lock_now });
+    p.s.scroll.wheel(&s.app, 5000);
+    try p.draw();
+    const r = for (s.stops.items) |q| {
+        if (q.id.what == .lock_layout) break q.r;
+    } else return error.NotThere;
+    try t.expectEqual(r.bottom() > s.scroll.area.y, s.clocked);
+    s.go(.look);
+    try p.draw();
+    try t.expect(!s.clocked);
 }
 
 test "the place of messages: choosing one sends a message there, and so does the button beside its name" {

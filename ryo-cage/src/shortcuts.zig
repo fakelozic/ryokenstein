@@ -171,6 +171,8 @@ fn builtIn(m: Mods, s: u32, count: u8) ?Action {
         0x1008ff11 => return .{ .panel = .quieter },
         0x1008ff12 => return .{ .panel = .mute },
         0x1008ffb2 => return .{ .panel = .mute_mic },
+        0x1008ff02 => return .{ .panel = .brighter },
+        0x1008ff03 => return .{ .panel = .darker },
         // KDE's, and with Alt GNOME's.
         sym.print, sym.sys_req => {
             if (is(m, .{}) or is(m, meta_shift)) return .{ .capture = .{ .way = .area } };
@@ -235,6 +237,7 @@ test "KDE's keys do what they do in KDE, and nothing else is taken from apps" {
     try t.expectEqual(@as(u8, 9), find(meta, '0', 10).?.go);
     try t.expectEqual(Press.search, find(meta, ' ', 6).?.panel);
     try t.expectEqual(Press.louder, find(.{ .shift = true }, 0x1008ff13, 6).?.panel);
+    try t.expectEqual(Press.darker, find(.{}, 0x1008ff03, 6).?.panel);
     try t.expectEqual(@as(u8, 2), find(.{ .meta = true, .shift = true }, '3', 6).?.send);
     try t.expectEqual(Way.right, find(.{ .meta = true, .ctrl = true }, sym.right, 6).?.step);
     try t.expectEqual(Action.close, find(.{ .alt = true }, sym.f1 + 3, 6).?);

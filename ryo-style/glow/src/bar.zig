@@ -440,9 +440,9 @@ fn left(ui: *Ui, app: *App, says: Says) void {
 
 // ── right ────────────────────────────────────────────────────────────────────────────────────
 
-/// The hours and minutes are what one looks for.
+/// The hours and minutes are what one looks for: they are larger than the rest, and the rest is quieter.
 fn timeFace(app: *App, part: usize) zui.text.Style {
-    const size = app.barSize().clock;
+    const size = app.barSize().clock + @as(f32, if (part == 1) 1 else 0);
     return switch (app.choices().panel.clock) {
         .mono => style(if (part == 1) .mono_bold else .mono, size),
         .text => style(if (part == 1) .bold else .text, size),
@@ -489,7 +489,7 @@ fn timeAt(ui: *Ui, app: *App, from: f32) void {
     app.bar.clock = from + (t.w + 18) / 2;
     _ = opener(ui, app, "clock", d.ground(from, t.w + 18), .calendar);
     var x = from + 9;
-    for (t.parts, 0..) |part, i| x += put(ui, timeFace(app, i), part, x, d.mid(), .left, null, if (i == 1) p.ink else p.sub);
+    for (t.parts, 0..) |part, i| x += put(ui, timeFace(app, i), part, x, d.mid(), .left, null, if (i == 1) p.ink else if (app.fill(.bar) == .clear) p.ink.withAlpha(0.7) else p.sub);
 }
 
 /// Something waits here: at the sign whose place begins at `x`.

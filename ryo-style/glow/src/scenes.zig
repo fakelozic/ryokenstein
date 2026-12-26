@@ -151,6 +151,8 @@ pub const scenes = [_]Scene{
     .{ .name = "sound-small", .screen = .{ 1280, 420 }, .run = soundSmall },
     .{ .name = "sound-off", .run = soundOff },
     .{ .name = "quick", .run = quick },
+    .{ .name = "quick-light", .run = quickLight },
+    .{ .name = "quick-light-none", .choices = .{ .mode = .light, .color = .pond }, .run = quickNoLight },
     .{ .name = "net", .run = netSeen },
     .{ .name = "net-light", .choices = .{ .mode = .light, .color = .mint }, .run = netSeen },
     .{ .name = "net-off", .run = netOff },
@@ -792,6 +794,18 @@ fn soundOff(p: *Play) !void {
 fn quick(p: *Play) !void {
     const c = try p.where(.bar, "sound");
     try p.wheel(c[0], c[1], -3);
+    try p.wait(200);
+}
+fn quickLight(p: *Play) !void {
+    p.app.lights.lamps.count = 1;
+    p.app.lights.lamps.all[0] = .{ .screen = .of("DP-1"), .how = .can, .to = 50 };
+    p.app.brighter(true);
+    try p.wait(200);
+}
+fn quickNoLight(p: *Play) !void {
+    p.app.lights.lamps.count = 1;
+    p.app.lights.lamps.all[0] = .{ .screen = .of("DP-1"), .how = .none };
+    p.app.brighter(false);
     try p.wait(200);
 }
 fn netSeen(p: *Play) !void {
@@ -2513,6 +2527,38 @@ test "memory runs low while nobody wants messages: the sign says it" {
     count(p, &.{.{ "firefox", 9 }});
     try p.wait(600);
     try t.expectEqual(0, q.app.notes.all.items.len);
+}
+
+test "the keys for brightness: what they changed shows for a moment, also where nothing can be changed" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    // Not known yet: nothing is claimed.
+    q.app.brighter(true);
+    try p.wait(100);
+    try t.expect(p.sheets.get(.quick) == null);
+    q.app.lights.lamps.count = 1;
+    q.app.lights.lamps.all[0] = .{ .screen = .of("DP-1"), .how = .can, .to = 50 };
+    q.app.lit();
+    try p.wait(100);
+    try t.expect(p.sheets.get(.quick) != null and q.app.lights.now == 55);
+    // The volume's turn, and back: each has the place for itself.
+    q.app.louder(5);
+    try p.wait(100);
+    try t.expectEqual(.sound, q.app.quick.what);
+    // It also shows beside the sound menu, which says nothing of light.
+    try p.click(try p.where(.bar, "sound"));
+    q.app.brighter(false);
+    try p.wait(100);
+    try t.expect(q.app.open == .sound and p.sheets.get(.quick) != null and q.app.lights.now == 50);
+    try p.wait(1000);
+    try t.expect(p.sheets.get(.quick) == null);
+    q.app.lights.lamps.all[0].how = .none;
+    q.app.brighter(true);
+    try p.wait(100);
+    const none = p.sheets.get(.quick).?.place;
+    try t.expect(q.app.lights.now == null and @as(f32, @floatFromInt(none.at[0])) + @as(f32, @floatFromInt(none.size[0])) <= 1920 + look.margin);
 }
 
 test "sound: the slider, devices, apps, the wheel" {

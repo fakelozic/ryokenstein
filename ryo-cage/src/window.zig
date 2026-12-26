@@ -78,8 +78,9 @@ pub const Window = struct {
     limits: arrange.Limits = .{},
 
     want: Want = .{},
-    /// Pulled to this place, title bar and all, until the app has drawn it.
-    pulled: ?struct { place: Rect, sides: Edges } = null,
+    /// Pulled to this place, title bar and all, until the app has drawn it. `room`: not by a hand, but because the
+    /// screen is another now (`settle`).
+    pulled: ?struct { place: Rect, sides: Edges, room: bool = false } = null,
     /// The app wants its title bar from us.
     wants_frame: bool = false,
     /// It is the one in use.
@@ -119,9 +120,9 @@ pub const Window = struct {
     size: [2]i32 = .{ 0, 0 },
     /// Where it was, and how large, before it filled the screen or a part of it.
     before: ?Rect = null,
-    /// A smaller screen pushed it from here to there. When there is room again, it goes back, unless
-    /// somebody moved it since.
-    pushed: ?struct { from: [2]i32, to: [2]i32 } = null,
+    /// A smaller screen pushed it from here to there, and made it smaller if it had to. When there is room again, it is
+    /// as before, unless somebody moved or resized it since.
+    pushed: ?struct { from: Rect, to: Rect } = null,
 
     /// It and its page wait for each other.
     pair: ?Pair = null,
@@ -722,13 +723,28 @@ pub const Window = struct {
         return if (w.goal.mode == .normal) .of(w.x, w.y, w.size[0], w.size[1] +| w.bar()) else w.before;
     }
 
-    /// Its corner after the screen changed: all of `at` stays in sight, as far as there is room.
-    pub fn settle(w: *Window, at: Rect, area: Rect) [2]i32 {
-        const now = [2]i32{ at.x0, at.y0 };
-        const home = if (w.pushed) |q| if (std.meta.eql(q.to, now)) q.from else now else now;
-        const to = [2]i32{ @max(area.x0, @min(home[0], area.x1 -| at.width())), @max(area.y0, @min(home[1], area.y1 -| at.height())) };
+    /// Its place after the screen changed: all of `at` stays in sight. A window that was larger than the screen would
+    /// have its buttons and the end of its lists where nobody gets to: it is made as large as `yard`, the screen without
+    /// panel and dock, if its app allows.
+    pub fn settle(w: *Window, at: Rect, screen: Rect, yard: Rect) Rect {
+        const home = if (w.pushed) |q| if (std.meta.eql(q.to, at)) q.from else at else at;
+        var area = screen;
+        var wh = [2]i32{ home.width(), home.height() };
+        if (w.resizable() and (wh[0] > screen.width() or wh[1] > screen.height())) {
+            area = yard;
+            wh = w.outerLimits().clamp(.{ @min(wh[0], yard.width()), @min(wh[1], yard.height()) });
+        }
+        const to: Rect = .of(@max(area.x0, @min(home.x0, area.x1 -| wh[0])), @max(area.y0, @min(home.y0, area.y1 -| wh[1])), wh[0], wh[1]);
         w.pushed = if (std.meta.eql(home, to)) null else .{ .from = home, .to = to };
         return to;
+    }
+    /// The same for one that lies on the desktop now: its app is asked for the new size.
+    pub fn resettle(w: *Window, screen: Rect, yard: Rect) void {
+        const at = w.place();
+        const to = w.settle(at, screen, yard);
+        w.x = to.x0;
+        w.y = to.y0;
+        if (w.placed and (to.width() != at.width() or to.height() != at.height())) w.pulled = .{ .place = to, .sides = .{ .right = true, .bottom = true }, .room = true };
     }
 
     /// The app drew what it agreed to: the window goes where that belongs.
@@ -769,6 +785,9 @@ pub const Window = struct {
         if (!w.placed) {
             w.x, w.y = server.placeFor(w, outer);
             w.placed = true;
+            // Told how much room there is, some apps come larger than the screen all the same.
+            w.resettle(server.work(), server.yard());
+            if (w.pulled != null) w.tell();
         }
         if (server.focus.carries(w)) return server.focus.carry(server, if (was.mode != .normal) .{ old[0], outer[0] } else null);
         if (new or w.pulled != null) if (!goal.pulled.none()) {
@@ -776,7 +795,13 @@ pub const Window = struct {
             w.x = r.x0;
             w.y = r.y0;
             // The app had its last word on this size.
-            if (w.sent.items.len == 0 and !w.news and w.leads == null and !server.focus.pulls(w)) w.pulled = null;
+            if (w.sent.items.len == 0 and !w.news and w.leads == null and !server.focus.pulls(w)) {
+                // A terminal takes whole lines only, and is a little smaller than it could be.
+                if (w.pulled) |q| if (q.room) if (w.pushed) |*b| {
+                    b.to = w.place();
+                };
+                w.pulled = null;
+            }
         };
     }
 };

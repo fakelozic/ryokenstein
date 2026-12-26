@@ -766,13 +766,10 @@ pub const Focus = struct {
         const s = f.keyboard.plain(code);
         if (keyboard_mod.isModifier(s)) return false;
         if (v.lock.on) {
-            // Of our own keys only those for the volume.
+            // Of our own keys only those for sound and light.
             const it = f.own.find(f.heldMods(), s, v.desks) orelse return false;
-            if (it != .panel) return false;
-            switch (it.panel) {
-                .louder, .quieter, .mute, .mute_mic => if (v.shell) |*shell| shell.key(it.panel, true),
-                else => return false,
-            }
+            if (it != .panel or !it.panel.always()) return false;
+            if (v.shell) |*shell| shell.key(it.panel, true);
             return true;
         }
         if (s == shortcuts.escape) {
@@ -795,11 +792,8 @@ pub const Focus = struct {
         }
         const action = f.own.find(f.heldMods(), s, v.desks);
         if (v.capture.on) {
-            // The keys for the volume go on.
-            if (action) |it| if (it == .panel) switch (it.panel) {
-                .louder, .quieter, .mute, .mute_mic => if (v.shell) |*shell| shell.key(it.panel, true),
-                else => {},
-            };
+            // The keys for sound and light go on.
+            if (action) |it| if (it == .panel and it.panel.always()) if (v.shell) |*shell| shell.key(it.panel, true);
             if (action == null) v.capture.key(v, s, code, f.heldMods());
             return true;
         }
