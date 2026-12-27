@@ -28,6 +28,7 @@ scripts/ready.sh
 [`ryo-cage/README.md`](ryo-cage/README.md) shows how to run it unseen, in memory, or on a text screen.
 [RyOS](https://github.com/fakelozic/ryos/tree/main/os) installs it on Arch Linux in a virtual machine.
 
+[LIST.md](LIST.md) is everything RyOS still needs: faults, wishes and open questions.
 [MAINTAINING.md](MAINTAINING.md) is for whoever changes something: where it is decided, how it is tried, and what went wrong once.
 
 The code is GPL-3.0. [Thanks](THANKS.md) says from whom we learned, what, and where it is.

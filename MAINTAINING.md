@@ -13,6 +13,7 @@ how a change is made without breaking its neighbours, and what has already gone 
 | `ryo-style/glow/src` | the shell: panel, dock, launcher, messages, questions, Settings, lock screen, desktop | [README](ryo-style/glow/README.md), with a table of every file |
 | `ryo-style/DESIGN.md` | the rules every window follows: corners, sizes, colours, icons | |
 | `HACKS.md` | each place where the standard way wasn't enough, and when it can go. **What isn't on it must not be in the code.** | |
+| `LIST.md` | what is still to do, in one place: faults, wishes, open questions. The terminal keeps its own small steps in `TODO.md` of `ryos/apps/ghost-kitty` | |
 | [ryos/os](https://github.com/fakelozic/ryos/tree/main/os) | the packages, the installation, the way back after a bad update, the test machine | `README.md` there |
 
 All of it is drawn with [zui](https://github.com/fakelozic/zui). Every program is on the same commit of zui, and they move together.
