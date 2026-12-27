@@ -37,7 +37,18 @@ const card_wide = 380;
 const card_in = 12 + 28 + 11;
 
 // The list, in whole and even sizes: what stands in the middle of something then stands on whole points as well.
-const list_wide = 300;
+/// The list at least. It begins where one so wide would, under the middle of its bell.
+const list_least = 300;
+const list_most = 420;
+/// From there it reaches as near to the side of the screen as it is to the bar.
+fn listWide(app: *const App) f32 {
+    const right = app.screen[0] - app.sides()[1] - look.gap;
+    return std.math.clamp(right - listLeft(app), list_least, list_most);
+}
+/// Where it begins, if there is room.
+pub fn listLeft(app: *const App) f32 {
+    return @round(app.bar.bell - list_least / 2);
+}
 const top_kind: look.Head = .bell;
 const head = top_kind.high;
 const foot = 36;
@@ -451,7 +462,7 @@ fn firstOf(app: *const App, k: usize) bool {
 const Row = struct { title: *const Lay, body: *const Lay, room: f32, h: f32 };
 fn row(app: *App, n: *Note, grouped: bool) Row {
     const fonts = app.fonts.?;
-    const room = list_wide - 8 - 2 * row_in - row_right - (if (grouped) @as(f32, 0) else icon + icon_apart) - if (pictureOf(app, n) != null) @as(f32, notify.picture_size + 11) else 0;
+    const room = listWide(app) - 8 - 2 * row_in - row_right - (if (grouped) @as(f32, 0) else icon + icon_apart) - if (pictureOf(app, n) != null) @as(f32, notify.picture_size + 11) else 0;
     const title = n.lays[2].of(fonts, &n.title, little.size, room, 2);
     const body = n.lays[3].of(fonts, &n.body, little.size, room, 10);
     var h = @max(2 * little.line, n2f(title.count + body.count) * little.line);
@@ -495,7 +506,7 @@ fn highest(app: *const App) f32 {
     return @min(480, app.screen[1] - 64);
 }
 pub fn sizeOf(app: *App) [2]f32 {
-    return .{ list_wide, @min(highest(app), head + listHigh(app, true) + foot) };
+    return .{ listWide(app), @min(highest(app), head + listHigh(app, true) + foot) };
 }
 /// How large it is now, on its way to being larger or smaller.
 pub fn listRect(ui: *Ui, app: *App, r: Rect) Rect {
@@ -587,7 +598,7 @@ fn groups(ui: *Ui, app: *App, area: Rect, top: f32) bool {
         const fold = foldOf(app, n.app, false);
         const rest = @round(g.rest * fold);
         const many = g.count > 1;
-        const c: Rect = .{ .x = area.x + 4, .y = y, .w = list_wide - 8, .h = group_head + g.first + rest + 2 };
+        const c: Rect = .{ .x = area.x + 4, .y = y, .w = listWide(app) - 8, .h = group_head + g.first + rest + 2 };
         y = c.bottom() + 6 + if (many) @round(8 * (1 - fold)) else 0;
         if (y < area.y or c.y > area.bottom()) continue;
         const key = kit.hash(n.app);
@@ -654,7 +665,7 @@ fn days(ui: *Ui, app: *App, area: Rect, top: f32) bool {
         const h = row(app, n, false).h;
         defer y += h;
         if (y + h < area.y or y > area.bottom()) continue;
-        if (message(ui, app, n, .{ .x = area.x + 4, .y = y, .w = list_wide - 8, .h = h }, false, 1)) return true;
+        if (message(ui, app, n, .{ .x = area.x + 4, .y = y, .w = listWide(app) - 8, .h = h }, false, 1)) return true;
     }
     return false;
 }

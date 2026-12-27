@@ -60,6 +60,9 @@ pub const Press = enum(u32) {
     settings = line.Press.settings,
     brighter = line.Press.brighter,
     darker = line.Press.darker,
+    files = line.Press.files,
+    browser = line.Press.browser,
+    terminal = line.Press.terminal,
     _,
 };
 

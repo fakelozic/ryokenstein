@@ -617,6 +617,46 @@ test "the windows to choose from appear after a moment, and can be clicked" {
     }
 }
 
+test "the small pictures to choose from are sharp, and none is larger than its window" {
+    const card = try Shop.card();
+    var d = try lively(1600, 900, 120, card);
+    defer d.deinit();
+    d.server.scene.style.motion.on = false;
+    var large: Person = undefined;
+    try large.init(&d, 50, 60, 600, 500, 0x000000);
+    defer large.deinit();
+    // Stripes of 5, black and white: on the small picture two pixels each.
+    for (0..60) |i| large.paper.fill(.of(@intCast(10 * i), 0, 5, 500), 0xffffff);
+    try large.win.show(&large.app, &d, &large.paper);
+    var tiny: Person = undefined;
+    try tiny.init(&d, 700, 60, 120, 80, 0x00ff00);
+    defer tiny.deinit();
+    try expectRest(&d);
+    wt.hold(&d, key.alt);
+    press(&d, &.{key.tab});
+    _ = wait(&d, 1000);
+    const s = &d.server.scene;
+    for (d.server.focus.walking.?.windows[0..2], 0..) |w, i| {
+        const box = s.cards.picture(i).moved(s.cards.panel.x0, s.cards.panel.y0);
+        const y: usize = @intCast(@divFloor(box.y0 + box.y1, 2));
+        var own: usize = 0;
+        var between: usize = 0;
+        var x: usize = @intCast(box.x0 + 2);
+        while (x < box.x1 - 2) : (x += 1) {
+            const c = d.at(x, y);
+            if (c == 0xff00ff00) own += 1;
+            const part = c & 0xff;
+            if (part > 0x18 and part < 0xe8) between += 1;
+        }
+        if (w == windowOf(&tiny)) {
+            try testing.expect(own >= 118 and own <= 120);
+            continue;
+        }
+        try testing.expect(between < 24);
+    }
+    wt.let(&d, key.alt);
+}
+
 test "a window that ends while it could be chosen" {
     const card = try Shop.card();
     var d = try lively(1000, 600, 120, card);

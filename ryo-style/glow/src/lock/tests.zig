@@ -239,10 +239,10 @@ test "restart and shut down ask first, and never open it" {
     p.l.moved(100, p.h.now);
     try p.wait(400);
     try p.click("power");
-    try t.expect(p.l.menu);
+    try t.expect(p.l.menu == .power);
     try p.wait(400);
     try p.press(.escape, .{});
-    try t.expect(!p.l.menu and p.l.awake);
+    try t.expect(p.l.menu == .none and p.l.awake);
     // The first of three is sleep. Where the computer can't, it is Restart.
     p.l.app.end.sleeps.can = false;
     try p.click("power");
@@ -555,6 +555,10 @@ test "logging in: who, with what, and only a yes ends it" {
     try p.wait(400);
     // With only a text screen.
     try p.click("desktop");
+    try p.wait(400);
+    const last = p.drawn("session", 1).?;
+    try p.clickAt(last.x + 40, last.y + last.h / 2);
+    try t.expect(l.menu == .none and q.desktop == 1);
     try p.write("yes");
     try p.press(.enter, .{});
     // While it is tried nobody else can be chosen.
@@ -568,6 +572,116 @@ test "logging in: who, with what, and only a yes ends it" {
     q.who = 0;
     q.remember();
     try t.expect(q.who == 2 and q.desktop == 0);
+}
+
+test "the desktops are a list: by hand and by key, and typing goes on behind it" {
+    const Layout = @FieldType(@import("../prefs.zig").Prefs.Lock, "layout");
+    for ([_][2]u32{ .{ 1920, 1080 }, .{ 1280, 720 }, .{ 1024, 600 } }) |size| for (std.enums.values(Layout)) |layout| {
+        var p: Play = undefined;
+        try p.init(t.allocator, size, .one, .{ .lock = .{ .layout = layout } });
+        defer p.deinit();
+        const l = &p.l;
+        const q = &p.people;
+        p.login(2);
+        for ([_][]const u8{ "GNOME", "i3", "A desktop with a name that goes on for much longer than any list is wide" }) |name| {
+            var b: [200]u8 = undefined;
+            q.offer(name[0..2], try std.fmt.bufPrint(&b, "[Desktop Entry]\nName={s}\nExec=x\n", .{name}), null);
+        }
+        try p.press(.enter, .{});
+        try p.wait(400);
+        try p.click("desktop");
+        try p.wait(400);
+        try t.expect(l.menu == .desktops and q.count == 5);
+        // All of them are on the screen, each on a line of its own.
+        var under: f32 = 0;
+        for (0..q.count) |i| {
+            const r = p.drawn("session", i) orelse return error.NotDrawn;
+            try t.expect(r.x >= 0 and r.y > under and r.right() <= @as(f32, @floatFromInt(size[0])) and r.bottom() <= @as(f32, @floatFromInt(size[1])));
+            under = r.y;
+        }
+        // Escape leaves only the list, and so does a press beside it.
+        try p.press(.escape, .{});
+        try t.expect(l.menu == .none and l.open and q.desktop == 0);
+        try p.click("desktop");
+        try p.clickAt(4, 4);
+        try t.expect(l.menu == .none and l.open);
+        // Up from the first is the last.
+        try p.click("desktop");
+        try p.press(.up, .{});
+        try p.press(.up, .{});
+        try t.expect(l.pick == 3 and q.desktop == 0);
+        try p.press(.enter, .{});
+        try t.expect(l.menu == .none and q.desktop == 3 and !l.job.runs());
+        // Letters are the password, whatever is open.
+        try p.click("desktop");
+        try p.write("abc");
+        try t.expect(l.menu == .none and l.ask.secret.count() == 3);
+        // The other menu takes its place.
+        try p.click("desktop");
+        try p.click("power");
+        try t.expect(l.menu == .power);
+    };
+}
+
+test "a password has a caret behind it, and the mouse over it is one too" {
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    const Look = struct {
+        /// The first place of a line across the field, from the left, that has the caret's colour in all its height.
+        fn caret(q: *Play) !?usize {
+            const r = q.drawn("field", null) orelse return error.NotDrawn;
+            const want = q.l.app.pal.hot;
+            const mid: usize = @intFromFloat(r.y + r.h / 2);
+            for (@intFromFloat(r.x + 8)..@intFromFloat(r.right() - 90)) |x| {
+                for (mid - 8..mid + 8) |y| {
+                    const c = q.h.pixels[y * 1280 + x];
+                    const off = for ([3]f32{ want.r, want.g, want.b }, [_]u5{ 16, 8, 0 }) |a, s| {
+                        if (@abs(a * 255 - @as(f32, @floatFromInt(c >> s & 255))) > 6) break true;
+                    } else false;
+                    if (off) break;
+                } else return x;
+            }
+            return null;
+        }
+    };
+    try p.press(.enter, .{});
+    try p.wait(900);
+    const empty = (try Look.caret(&p)) orelse return error.NoCaret;
+    const at = p.drawn("field", null).?;
+    p.h.move(at.x + 60, at.y + at.h / 2);
+    try p.wait(100);
+    try t.expect(p.l.over_words);
+    p.h.move(5, 5);
+    try p.wait(100);
+    try t.expect(!p.l.over_words);
+    try p.write("abc");
+    try p.wait(600);
+    const three = (try Look.caret(&p)) orelse return error.NoCaret;
+    try t.expect(three > empty + 30);
+    // All of it is picked: the next letter goes in its place, not behind it.
+    try p.press(.a, .{ .ctrl = true });
+    try p.wait(100);
+    try t.expectEqual(null, try Look.caret(&p));
+}
+
+test "before somebody is in, their name has the face they chose" {
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    p.login(1);
+    p.l.wake(p.h.now);
+    var seen: [2]u32 = undefined;
+    for (&seen, [_]u8{ 1, 3 }) |*s, hue| {
+        var c = p.l.app.choices().*;
+        c.me.hue = hue;
+        p.l.app.store.set(c);
+        p.l.app.stir();
+        try p.wait(1200);
+        const r = p.drawn("man", null) orelse return error.NotDrawn;
+        s.* = p.h.pixels[@as(usize, @intFromFloat(r.bottom() - 4)) * 1280 + @as(usize, @intFromFloat(r.x + 13))];
+    }
+    try t.expect(seen[0] != seen[1]);
 }
 
 test "the login screen looks as it does for whoever is chosen" {

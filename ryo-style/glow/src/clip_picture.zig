@@ -9,8 +9,10 @@ const file = @import("clip_file.zig");
 const load = zui.os.load;
 const Allocator = std.mem.Allocator;
 
-/// In units, and what is kept is twice that.
-pub const wide = 322;
+/// In units, and what is kept is twice that. A row of the list, up to where its time stands.
+pub const wide = 255;
+/// Until 27 December 2026 the list was wider. What was kept then is drawn a little cut at its sides.
+const wide_before = 322;
 pub const high = 84;
 
 /// No screen is larger, not even three beside each other.
@@ -69,7 +71,7 @@ pub fn small(gpa: Allocator, rgba: []const u8, px: [2]u32) ![]u8 {
 pub fn drawn(gpa: Allocator, preview: []const u8, w: u32, h: u32) ?[]u32 {
     var p = png.decode(gpa, preview) catch return null;
     defer p.deinit(gpa);
-    if (p.width != 2 * wide or p.height != 2 * high) return null;
+    if (p.width != 2 * wide and p.width != 2 * wide_before or p.height != 2 * high) return null;
     const out = gpa.alloc(u32, @as(usize, w) * h) catch return null;
     fit(p.rgba, p.width, p.height, out, w, h, std.math.inf(f32));
     return out;
@@ -153,6 +155,22 @@ pub fn fit(rgba: []const u8, w: u32, h: u32, out: []u32, ow: u32, oh: u32, most:
 }
 
 const t = std.testing;
+
+test "a preview from when the list was wider is still shown, and one of another size isn't" {
+    const gpa = t.allocator;
+    for ([_]u32{ 2 * wide, 2 * wide_before, 2 * wide - 2 }, [_]bool{ true, true, false }) |w, good| {
+        const dots = try gpa.alloc(u8, @as(usize, w) * 2 * high * 4);
+        defer gpa.free(dots);
+        @memset(dots, 255);
+        const kept = try zui.draw.png.encode(gpa, w, 2 * high, dots);
+        defer gpa.free(kept);
+        const got = drawn(gpa, kept, wide, high);
+        defer if (got) |g| gpa.free(g);
+        try t.expectEqual(good, got != null);
+        // It fills its place, up to the corners.
+        if (got) |g| for ([_]usize{ 0, wide - 1, wide * high - 1 }) |at| try t.expectEqual(@as(u32, 0xffffffff), g[at]);
+    }
+}
 
 /// A picture for tests: red on the left, blue on the right, green in the uppermost and lowest tenth.
 pub fn made(gpa: Allocator, w: u32, h: u32) ![]u8 {

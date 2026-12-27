@@ -42,6 +42,8 @@ const Screen = struct {
     version: u64 = 0,
     /// The light is looked at again then, unless something makes it move.
     light_at: u64 = 0,
+    /// The mouse is over words that can be typed.
+    over_words: bool = false,
 
     fn init(s: *Screen, gpa: std.mem.Allocator, needs: Needs, fonts: *const text.Fonts, root: u32) !void {
         s.* = .{ .ui = .init(gpa, .{ .fonts = fonts, .theme = &zui.ui.Theme.dark }), .behind = undefined };
@@ -79,6 +81,7 @@ const Screen = struct {
                 s.version = l.app.version;
                 s.ui.beginFrame(.{ .size = size, .scale = scale, .now = now });
                 view.build(&s.ui, l);
+                s.over_words = l.over_words;
                 const out = try s.ui.endFrame();
                 f.damageChange(&out.change, .{});
                 if (!s.ui.needs) break;
@@ -235,7 +238,11 @@ const Main = struct {
         if (m.slots.pictures == null and app.pictures.fd() >= 0) m.slots.pictures = try loop.add(app.pictures.fd(), POLL.IN);
         loop.wakeAt(l.next());
         app.reap();
-        const want: input.cursor.Shape = if (l.awake) .default else .hidden;
+        var want: input.cursor.Shape = if (l.awake) .default else .hidden;
+        // Only one of them has the mouse.
+        for (m.screens) |s| if (s) |x| if (l.awake and x.over_words) {
+            want = .text;
+        };
         if (m.cursor != want) {
             m.cursor = want;
             _ = try m.seat.setCursor(want);

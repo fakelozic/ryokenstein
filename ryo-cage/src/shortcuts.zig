@@ -43,6 +43,7 @@ const sym = struct {
     const tab = 0xff09;
     const back_tab = 0xfe20;
     const escape = 0xff1b;
+    const enter = 0xff0d;
     const backspace = 0xff08;
     const left = 0xff51;
     const up = 0xff52;
@@ -78,7 +79,7 @@ pub const Combo = struct {
     sym: u32,
 
     const names = .{
-        .{ "Space", ' ' },     .{ "Tab", sym.tab },             .{ "Enter", 0xff0d },  .{ "Return", 0xff0d },       .{ "Escape", sym.escape },   .{ "Esc", sym.escape },
+        .{ "Space", ' ' },     .{ "Tab", sym.tab },             .{ "Enter", sym.enter }, .{ "Return", sym.enter },       .{ "Escape", sym.escape },   .{ "Esc", sym.escape },
         .{ "Left", sym.left }, .{ "Right", sym.right },         .{ "Up", sym.up },     .{ "Down", sym.down },       .{ "Page Up", sym.page_up }, .{ "Page Down", sym.page_down },
         .{ "Home", 0xff50 },   .{ "End", 0xff57 },              .{ "Insert", 0xff63 }, .{ "Delete", 0xffff },       .{ "Print", 0xff61 },        .{ "Pause", 0xff13 },
         .{ "Menu", 0xff67 },   .{ "Backspace", sym.backspace }, .{ "Plus", '+' },      .{ "Keypad Enter", 0xff8d },
@@ -129,14 +130,19 @@ pub const Own = struct {
     clipboard: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'v' },
     lock: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'l' },
     capture: ?Combo = .{ .mods = .{ .meta = true, .shift = true }, .sym = 's' },
-    close: ?Combo = .{ .mods = .{ .meta = true, .shift = true }, .sym = 'q' },
+    close: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'q' },
     fullscreen: ?Combo = .{ .mods = .{ .meta = true, .shift = true }, .sym = 'f' },
     maximize: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'f' },
     minimize: ?Combo = .{ .mods = .{ .meta = true }, .sym = sym.page_down },
+    /// The apps that open folders, pages of the web, and commands: those chosen in Settings.
+    files: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'e' },
+    browser: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'b' },
+    terminal: ?Combo = .{ .mods = .{ .meta = true }, .sym = sym.enter },
 
-    /// They go before all others.
+    /// They go before all others. The newest are last here: where somebody had given these keys to something else
+    /// before there were such, it stays that way.
     pub fn find(o: *const Own, m: Mods, s: u32, count: u8) ?Action {
-        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } }, .{ "close", Action.close }, .{ "fullscreen", Action.fullscreen }, .{ "maximize", Action.maximize }, .{ "minimize", Action.minimize } }) |x| {
+        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } }, .{ "close", Action.close }, .{ "fullscreen", Action.fullscreen }, .{ "maximize", Action.maximize }, .{ "minimize", Action.minimize }, .{ "files", Action{ .panel = .files } }, .{ "browser", Action{ .panel = .browser } }, .{ "terminal", Action{ .panel = .terminal } } }) |x| {
             if (@field(o, x[0])) |c| if (c.sym == s and c.mods == m) return x[1];
         }
         return builtIn(m, s, count);
@@ -280,13 +286,20 @@ test "a person's own keys are read from words, and go before ours" {
     try t.expectEqual(null, own.find(meta, 'd', 6));
     try t.expectEqual(null, own.find(meta, ' ', 6));
     try t.expectEqual(Press.settings, own.find(meta, 'i', 6).?.panel);
+    // The apps used most. Somebody who has one of these keys for something else keeps it.
+    for ([_]struct { u32, Press }{ .{ 'e', .files }, .{ 'b', .browser }, .{ sym.enter, .terminal } }) |x| {
+        try t.expectEqual(x[1], own.find(meta, x[0], 6).?.panel);
+        try t.expectEqual(null, own.find(.{}, x[0], 6));
+    }
+    try t.expectEqual(Press.clipboard, (Own{ .clipboard = Combo.read("Super + E") }).find(meta, 'e', 6).?.panel);
     // What a window does can be on other keys, and the old ones are the apps' then. Alt+F4 always closes one.
     const big: Mods = .{ .meta = true, .shift = true };
     const mine: Own = .{ .close = Combo.read("Super + W"), .fullscreen = Combo.read("F11"), .maximize = null, .minimize = Combo.read("Super + M") };
-    try t.expectEqual(Action.close, own.find(big, 'q', 6).?);
+    try t.expectEqual(Action.close, own.find(meta, 'q', 6).?);
+    try t.expectEqual(null, own.find(big, 'q', 6));
     try t.expectEqual(Action.close, mine.find(meta, 'w', 6).?);
     try t.expectEqual(Action.close, mine.find(.{ .alt = true }, sym.f1 + 3, 6).?);
     try t.expectEqual(Action.fullscreen, mine.find(.{}, sym.f1 + 10, 6).?);
     try t.expectEqual(Action.minimize, mine.find(meta, 'm', 6).?);
-    for ([_]struct { Mods, u32 }{ .{ big, 'q' }, .{ big, 'f' }, .{ meta, 'f' }, .{ meta, sym.page_down } }) |x| try t.expectEqual(null, mine.find(x[0], x[1], 6));
+    for ([_]struct { Mods, u32 }{ .{ meta, 'q' }, .{ big, 'f' }, .{ meta, 'f' }, .{ meta, sym.page_down } }) |x| try t.expectEqual(null, mine.find(x[0], x[1], 6));
 }

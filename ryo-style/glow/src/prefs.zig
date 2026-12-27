@@ -198,10 +198,13 @@ pub const Prefs = struct {
         clipboard: []const u8 = "Super + V",
         capture: []const u8 = "Super + Shift + S",
         lock: []const u8 = "Super + L",
-        close: []const u8 = "Super + Shift + Q",
+        close: []const u8 = "Super + Q",
         fullscreen: []const u8 = "Super + Shift + F",
         maximize: []const u8 = "Super + F",
         minimize: []const u8 = "Super + Page Down",
+        files: []const u8 = "Super + E",
+        browser: []const u8 = "Super + B",
+        terminal: []const u8 = "Super + Enter",
     };
 
     /// The locked screen (lock.zig), and when the window program locks by itself.

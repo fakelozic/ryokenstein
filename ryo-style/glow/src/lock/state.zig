@@ -50,8 +50,12 @@ pub const Lock = struct {
     awake: bool = false,
     /// The password can be typed.
     open: bool = false,
-    /// What turns it off is shown.
-    menu: bool = false,
+    /// The one menu that is open: what turns the computer off, or the desktops to choose from.
+    menu: enum { none, power, desktops } = .none,
+    /// The one the keys are on in the list of desktops.
+    pick: usize = 0,
+    /// The mouse is over the password. The view says so with each picture.
+    over_words: bool = false,
     ask: Ask = .{},
     caps: bool = false,
     job: Job = .{},
@@ -86,6 +90,7 @@ pub const Lock = struct {
         bad: Track = .{},
         signs: Track = .{},
         menu: Track = .{},
+        desktops: Track = .{},
         waits: Track = .{},
         song: Track = .{},
         /// The letters that were typed last light up, each on its own.
@@ -206,7 +211,7 @@ pub const Lock = struct {
     pub fn rest(l: *Lock) void {
         l.awake = false;
         l.open = false;
-        l.menu = false;
+        l.menu = .none;
         l.way = 0;
         if (l.ask.state != .trying) {
             l.ask.secret.wipe();
@@ -235,7 +240,7 @@ pub const Lock = struct {
         q.who = null;
         q.listed = true;
         l.open = false;
-        l.menu = false;
+        l.menu = .none;
         l.fresh();
         l.app.stir();
     }
@@ -271,6 +276,25 @@ pub const Lock = struct {
         l.ask = .{};
         l.wrong_at = null;
     }
+    /// The desktops, to choose from.
+    pub fn sessions(l: *Lock) void {
+        const q = l.people orelse return;
+        if (l.ask.state == .trying or l.until != null) return;
+        l.menu = .desktops;
+        l.pick = q.desktop;
+        l.app.stir();
+    }
+    /// With this one.
+    pub fn with(l: *Lock, desktop: usize) void {
+        const q = l.people orelse return;
+        if (desktop < q.count) q.desktop = desktop;
+        l.closes();
+    }
+    pub fn closes(l: *Lock) void {
+        if (l.menu == .none) return;
+        l.menu = .none;
+        l.app.stir();
+    }
     pub fn chooses(l: *const Lock) bool {
         return if (l.people) |q| q.who == null else false;
     }
@@ -299,11 +323,23 @@ pub const Lock = struct {
         if (l.app.ask != null or l.app.end.way != null) return l.answered(k, held);
         if (k.key == .escape) {
             if (held) return;
-            if (!l.menu) return l.rest();
-            l.menu = false;
-            return l.app.stir();
+            if (l.menu == .none) return l.rest();
+            return l.closes();
         }
-        l.menu = false;
+        if (l.menu == .desktops) {
+            const n = l.people.?.count;
+            switch (k.key) {
+                .up => l.pick = (l.pick + n - 1) % n,
+                .down, .tab => l.pick = (l.pick + 1) % n,
+                .enter, .kp_enter => return if (!held) l.with(l.pick),
+                else => {},
+            }
+            switch (k.key) {
+                .up, .down, .tab => return l.app.stir(),
+                else => {},
+            }
+        }
+        l.menu = .none;
         if (l.chooses()) {
             const q = l.people.?;
             switch (k.key) {
@@ -366,7 +402,7 @@ pub const Lock = struct {
 
     /// Restart, shut down or sleep.
     pub fn power(l: *Lock, way: app_mod.Way) void {
-        l.menu = false;
+        l.menu = .none;
         l.app.power(way);
         l.app.stir();
         if (way == .sleep) l.rest();
@@ -379,6 +415,7 @@ pub const Lock = struct {
         if (l.until != null or l.job.runs() or !l.ask.can()) return;
         const a = &l.ask;
         a.state = .trying;
+        l.menu = .none;
         a.all = false;
         a.shown = false;
         l.since = now;

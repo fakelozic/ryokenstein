@@ -300,7 +300,7 @@ pub fn spot(ui: *Ui, app: *App, name: []const u8, n: u64, x: f32, mid: f32) @typ
 /// Leads to a page of the Settings, if there are Settings.
 pub fn gear(ui: *Ui, app: *App, x: f32, mid: f32, page: [:0]const u8) bool {
     if (app.settings_at == null) return false;
-    if (!small(ui, app, "settings", .gear, x, mid, null)) return false;
+    if (!small(ui, app, "settings", .sliders, x, mid, null)) return false;
     app.settings(page);
     return true;
 }
@@ -548,8 +548,7 @@ pub const Scroll = struct {
         if (s.most == 0) return;
         app.seen = null;
         unclip(ui);
-        const a = s.area;
-        scrollBar(ui, app, .{ .x = a.x, .y = a.y, .w = a.w - 2, .h = a.h - 4 }, @floatCast(s.at.target), s.whole);
+        scrollBar(ui, app, s.area, @floatCast(s.at.target), s.whole);
     }
     pub fn wheel(s: *Scroll, app: *App, by: f32) void {
         s.to = std.math.clamp(s.to + by, 0, s.most);
@@ -557,12 +556,40 @@ pub const Scroll = struct {
     }
 };
 
-/// The bar at the right that shows how far a list is moved, 4 wide.
+/// The bar at the right that shows how far a list is moved. The same in all of RyOS (System Monitor, Files): 5 wide,
+/// round at its ends, and off the edges by 4.
+pub const Bar = struct {
+    pub const thick: f32 = 5;
+    pub const off: f32 = 4;
+    pub const least: f32 = 28;
+
+    /// Where it is in a list at `r`. Null: all of the list is seen.
+    pub fn of(r: Rect, at: f32, whole: f32) ?Rect {
+        if (whole <= r.h) return null;
+        const track = r.h - 2 * off;
+        const h = @min(track, @max(least, track * r.h / whole));
+        return .{ .x = r.right() - off - thick, .y = r.y + off + (track - h) * std.math.clamp(at / (whole - r.h), 0, 1), .w = thick, .h = h };
+    }
+};
+pub fn bar(ui: *Ui, r: Rect, ink: Color) void {
+    box(ui, r, .{ .radius = Bar.thick / 2, .exponent = zui.draw.circle_exponent, .fill = ink });
+}
 pub fn scrollBar(ui: *Ui, app: *App, r: Rect, at: f32, whole: f32) void {
     element(ui, "scroll bar");
-    if (whole <= r.h) return;
-    const h = @max(24, r.h * r.h / whole);
-    box(ui, .{ .x = r.right() - 4, .y = r.y + (r.h - h) * std.math.clamp(at / (whole - r.h), 0, 1), .w = 4, .h = h }, .{ .radius = 2, .fill = app.pal.track });
+    if (Bar.of(r, at, whole)) |b| bar(ui, b, app.pal.track);
+}
+
+test "the bar of a list keeps off the edges, and is never too small to see" {
+    const t = std.testing;
+    const r: Rect = .{ .x = 10, .y = 100, .w = 200, .h = 300 };
+    try t.expectEqual(null, Bar.of(r, 0, 300));
+    for ([_]f32{ 301, 600, 90_000 }) |whole| {
+        const first = Bar.of(r, 0, whole).?;
+        const last = Bar.of(r, whole - r.h, whole).?;
+        try t.expectEqual(@as(f32, 104), first.y);
+        try t.expectApproxEqAbs(@as(f32, 396), last.y + last.h, 0.01);
+        try t.expect(first.h >= Bar.least and first.h == last.h and first.right() == 206);
+    }
 }
 
 test "words of another size are laid out anew, and the same size changes nothing" {

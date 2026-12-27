@@ -124,6 +124,7 @@ const Program = struct {
     across: i32 = 0,
     down: i32 = 0,
     limits: i32 = 0,
+    copy: i32 = 0,
     box: i32 = 0,
     shape: i32 = 0,
     whole: i32 = 0,
@@ -399,6 +400,9 @@ pub const Card = struct {
     ;
     // Each pixel finds its place in the picture by itself, so it doesn't matter which part of the
     // screen is drawn. `limits`: nothing outside the chosen part of a picture may bleed in.
+    // `copy`: for a picture drawn much smaller, which of its smaller copies is looked at, 16 times for each pixel, and
+    // the mean of that is taken. The card's own way mixes two copies, one of them too small, and all is blurred.
+    // Below 0: it isn't smaller.
     const head =
         \\#version 300 es
         \\precision highp float;
@@ -407,8 +411,17 @@ pub const Card = struct {
         \\uniform vec3 across;
         \\uniform vec3 down;
         \\uniform vec4 limits;
+        \\uniform float copy;
         \\out vec4 color;
         \\vec4 pixel(vec2 p) {
+        \\  if (copy >= 0.0) {
+        \\    vec4 sum = vec4(0.0);
+        \\    for (int i = 0; i < 16; i++) {
+        \\      vec3 q = vec3(p + vec2(float(i & 3), float(i >> 2)) * 0.25 - 0.375, 1.0);
+        \\      sum += textureLod(picture, clamp(vec2(dot(across, q), dot(down, q)), limits.xy, limits.zw), copy);
+        \\    }
+        \\    return sum / 16.0;
+        \\  }
         \\  vec2 at = vec2(dot(across, vec3(p, 1.0)), dot(down, vec3(p, 1.0)));
         \\  return texture(picture, clamp(at, limits.xy, limits.zw));
         \\}
@@ -433,13 +446,17 @@ pub const Card = struct {
         \\  vec2 edge = mix(box.zw, box.xy, vec2(first));
         \\  if (any(greaterThanEqual(abs(p - edge), vec2(fill * 24.0)))) return s;
         \\  if (any(lessThan(edge, whole.xy)) || any(greaterThan(edge, whole.zw))) return s;
-        \\  vec2 way = mix(vec2(-fill), vec2(fill), vec2(first));
+        \\  vec2 one = mix(vec2(-1.0), vec2(1.0), vec2(first));
+        \\  vec2 way = fill * one;
+        \\  vec2 far = fill * vec2(24.0, 2.0) + 0.5;
+        \\  float full = min(pixel(edge + one * far).a, pixel(edge + one * far.yx).a);
+        \\  if (s.a >= full || pixel(edge + 0.5 * one).a > 0.75 * full) return s;
         \\  vec4 best = s;
-        \\  for (float k = 1.0; k <= 10.0; k += 1.0) {
+        \\  for (float k = 1.0; k <= 10.0 && best.a < full - 0.0078; k += 1.0) {
         \\    vec4 c = pixel(p + k * way);
         \\    if (c.a > best.a + 0.002) best = c;
         \\  }
-        \\  return mix(s, best, clamp((best.a - s.a) * 32.0, 0.0, 1.0));
+        \\  return mix(s, best, clamp((full - s.a) * 32.0, 0.0, 1.0));
         \\}
         \\float inside(vec2 p, float in_by) {
         \\  vec2 h = max((box.zw - box.xy) * 0.5 - in_by, 0.0);
@@ -465,7 +482,7 @@ pub const Card = struct {
 
     fn build(card: *Card, fragment: [*:0]const u8) Error!Program {
         var p: Program = .{ .id = try card.link(fragment) };
-        inline for (.{ "to_clip", "from", "across", "down", "limits", "box", "shape", "whole", "fill" }) |name_of| {
+        inline for (.{ "to_clip", "from", "across", "down", "limits", "copy", "box", "shape", "whole", "fill" }) |name_of| {
             @field(p, name_of) = card.f.glGetUniformLocation(p.id, name_of);
         }
         return p;
@@ -1055,6 +1072,7 @@ pub const Card = struct {
         f.glUniform3f(program.across, @floatCast(map.xx / w), @floatCast(map.xy / w), @floatCast(map.x0 / w));
         f.glUniform3f(program.down, @floatCast(map.yx / h), @floatCast(map.yy / h), @floatCast(map.y0 / h));
         if (e.exact) f.glUniform4f(program.limits, 0, 0, 1, 1) else f.glUniform4f(program.limits, @floatCast((map.low[0] + 0.5) / w), @floatCast((map.low[1] + 0.5) / h), @floatCast((map.high[0] + 0.5) / w), @floatCast((map.high[1] + 0.5) / h));
+        f.glUniform1f(program.copy, if (filter == .small) copyFor(@max(@abs(map.xx) + @abs(map.xy), @abs(map.yx) + @abs(map.yy))) else -1);
         if (plain) return true;
         const r = e.look.rect;
         // Without a shape: one that ends outside of all it may change.
@@ -1064,6 +1082,12 @@ pub const Card = struct {
         f.glUniform4f(program.whole, @floatFromInt(r.x0), @floatFromInt(r.y0), @floatFromInt(r.x1), @floatFromInt(r.y1));
         f.glUniform1f(program.fill, if (e.look.solid) 0 else @floatFromInt(c.fill));
         return true;
+    }
+
+    /// The smaller copy to look at when so many pixels of a picture come on one of the screen: the last one that still
+    /// has two for each, both ways.
+    fn copyFor(many: f64) f32 {
+        return if (many <= 1.001) -1 else @floatCast(@max(0, @floor(@log2(many)) - 1));
     }
 
     // ── whole windows as one picture ─────────────────────────────────────────────────────────

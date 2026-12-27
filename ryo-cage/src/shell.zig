@@ -30,6 +30,9 @@ pub const Press = enum(u32) {
     settings = D.Press.settings,
     brighter = D.Press.brighter,
     darker = D.Press.darker,
+    files = D.Press.files,
+    browser = D.Press.browser,
+    terminal = D.Press.terminal,
 
     /// It counts for as long as it is held, so its end is told too.
     fn held(p: Press) bool {

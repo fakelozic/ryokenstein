@@ -117,10 +117,13 @@ pub const Choices = struct {
         clipboard: []const u8 = "Super + V",
         lock: []const u8 = "Super + L",
         capture: []const u8 = "Super + Shift + S",
-        close: []const u8 = "Super + Shift + Q",
+        close: []const u8 = "Super + Q",
         fullscreen: []const u8 = "Super + Shift + F",
         maximize: []const u8 = "Super + F",
         minimize: []const u8 = "Super + Page Down",
+        files: []const u8 = "Super + E",
+        browser: []const u8 = "Super + B",
+        terminal: []const u8 = "Super + Enter",
     };
 
     /// In minutes that nobody was there. 0: never.

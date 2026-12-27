@@ -30,6 +30,7 @@ const End = @import("end.zig").End;
 const Shares = @import("share.zig").Shares;
 const Choose = @import("share_view.zig").Choose;
 const starts = @import("starts.zig");
+const defaults = @import("settings/files.zig");
 const fault_mod = @import("fault.zig");
 const question = @import("question.zig");
 const kit = @import("kit.zig");
@@ -566,6 +567,21 @@ pub const App = struct {
         s.started(pid, id);
         s.waitedFor(app.name, .app);
     }
+    /// The app chosen for this in Settings, or the first that can do it. It is looked up each time: Settings is a
+    /// program of its own, and so are the others that may change it.
+    pub fn startFor(s: *App, what: defaults.Use) void {
+        s.close();
+        var d: defaults.Defaults = .init(s.gpa);
+        defer d.deinit();
+        d.look(s.env, &s.apps);
+        const can = d.can.get(what);
+        if (can.len == 0) return s.tell(.info, switch (what) {
+            .web => "No browser installed",
+            .term => "No terminal installed",
+            else => "No app for folders installed",
+        }, "Install one, then try again.");
+        s.start(can[d.now.get(what) orelse 0].id);
+    }
     pub fn started(s: *App, pid: zui.os.spawn.pid_t, id: []const u8) void {
         @import("scopes.zig").goesFirst(pid);
         s.new.append(s.gpa, .{ .pid = pid, .id = .of(id) }) catch {};
@@ -771,8 +787,9 @@ pub const App = struct {
             };
         }
         const left, const right = s.sides();
+        const from = if (s.open == .bell) @import("notify_view.zig").listLeft(s) else @round(middle - size[0] / 2);
         return .{
-            .x = @max(left + look.gap, @min(s.screen[0] - right - size[0] - look.gap, @round(middle - size[0] / 2))),
+            .x = @max(left + look.gap, @min(s.screen[0] - right - size[0] - look.gap, from)),
             .y = if (if (s.open == .launcher) s.appsLow() else s.low()) s.screen[1] - s.foot() - look.gap - size[1] else s.high() + look.gap,
             .w = size[0],
             .h = size[1],

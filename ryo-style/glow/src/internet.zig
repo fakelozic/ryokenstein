@@ -445,7 +445,7 @@ fn radioOf(said: []const u8) ?bool {
 
 // ── what opens ───────────────────────────────────────────────────────────────────────────────
 
-const wide = 345;
+pub const wide = 345;
 const top_kind: look.Head = .net;
 const head = top_kind.high;
 const shine = 58;

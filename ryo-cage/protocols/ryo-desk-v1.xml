@@ -102,6 +102,9 @@
       <entry name="settings" value="8" summary="Windows key and I"/>
       <entry name="brighter" value="9"/>
       <entry name="darker" value="10"/>
+      <entry name="files" value="11" since="9" summary="Windows key and E: the app that opens folders"/>
+      <entry name="browser" value="12" since="9" summary="Windows key and B"/>
+      <entry name="terminal" value="13" since="9" summary="Windows key and Enter"/>
     </enum>
     <request name="destroy" type="destructor"/>
     <request name="set_count">

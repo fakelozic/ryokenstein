@@ -78,6 +78,15 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
   24 high. Nothing is made to fit with half points or by drawing it at 95 %: take the next whole size.
 - A window that is read up close, such as the messages behind the bell: words of 12 on lines of 16, pictures of 16.
 - A menu or a short list: rows 24 high with 2 between, words of 13, pictures of 16, and as wide as its longest words.
+- A scroll bar is 5 wide with round ends, 4 away from the edges, and only there while there is more to see (`kit.Bar`).
+- The small windows of the panel (clipboard, internet) are equally wide: 345.
+- An app opens as large as it needs to be useful, not as large as all it has: System Monitor is 900 × 700.
+
+## Fields
+
+- A field that has the keys shows a caret, also for a password. Over its words the mouse is a caret too.
+- A press anywhere else ends it and keeps what was typed, like Enter. Escape gives it up.
+- One of several is chosen from a list that shows all of them, never by pressing until the right one comes.
 
 ## Title bars
 

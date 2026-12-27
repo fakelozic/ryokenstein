@@ -133,6 +133,9 @@ const Main = struct {
                         app.close();
                         app.run(&.{"scout"});
                     },
+                    .files => app.startFor(.files),
+                    .browser => app.startFor(.web),
+                    .terminal => app.startFor(.term),
                     else => {},
                 },
             }

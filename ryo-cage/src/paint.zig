@@ -43,12 +43,18 @@ pub const Clip = struct {
     /// Apps round their corners too, each in its own way, and where one is rounder than this shape there would be a
     /// gap. So what a picture leaves empty in this shape's corners gets the picture's own colour from right beside
     /// it. This is how far apart the looks for it are, in pixels; 0: nothing is filled.
+    /// Only a corner that the app did cut: where the picture has less in the corner itself than at the sides beside
+    /// it. A window that is see-through all over has nothing missing, and what stands in it (a letter, a tab, the
+    /// sign that closes it) is no colour for its corners, however solid it is.
     fill: i32 = 0,
 
     /// How many looks there are, towards the middle of the window: enough for a corner of about 24 units.
     pub const looks = 10;
     /// How far from its corner a picture may be empty, in such steps.
     pub const reach = 24;
+    /// How deep under its sides the picture is looked at to know how solid it is, in such steps: not at the side
+    /// itself, where a stretched picture mixes with the app's shadow.
+    pub const deep = 2;
 
     pub fn of(r: Rect, radius: f32, exponent: f32) Clip {
         return .{ .x0 = @floatFromInt(r.x0), .y0 = @floatFromInt(r.y0), .x1 = @floatFromInt(r.x1), .y1 = @floatFromInt(r.y1), .radius = radius, .exponent = exponent };
@@ -555,7 +561,7 @@ pub const Painter = struct {
                 if (pic.solid) {
                     s |= 0xff000000;
                 } else if (clip) |*c| if (c.inwards(e.look.rect, @floatCast(px), @floatCast(py))) |way| {
-                    s = filled(&map, pic, s, px, py, way);
+                    s = filled(c, &map, pic, s, px, py, way);
                 };
                 var much = if (clip) |*c| c.cover(@floatCast(px), @floatCast(py)) else 1;
                 much *= e.look.opacity;
@@ -566,23 +572,37 @@ pub const Painter = struct {
     }
 };
 
-/// `s`, or what lies beside it towards the middle of the window if there is more of that: the nearest of it that
-/// is as solid as any. The app's own shadow, or half a pixel of its round edge, isn't what belongs there.
-/// The card's program says the same (card.zig).
-fn filled(map: *const Map, pic: *const Picture, s: u32, x: f64, y: f64, way: [2]i32) u32 {
-    var most = s >> 24;
+/// `s`, or what lies beside it towards the middle of the window if the app cut its corner there: the nearest of it
+/// that is as solid as the window is beside its corner. The app's own shadow, or half a pixel of its round edge,
+/// isn't what belongs there. The card's program says the same (card.zig).
+fn filled(c: *const Clip, map: *const Map, pic: *const Picture, s: u32, x: f64, y: f64, way: [2]i32) u32 {
+    const from = struct {
+        clip: *const Clip,
+        map: *const Map,
+        pic: *const Picture,
+        way: [2]i32,
+
+        /// The picture so many pixels from the corner.
+        fn at(f: @This(), dx: f64, dy: f64) u32 {
+            const w: f64 = if (f.way[0] > 0) f.clip.x0 + dx else f.clip.x1 - dx;
+            const h: f64 = if (f.way[1] > 0) f.clip.y0 + dy else f.clip.y1 - dy;
+            return sample(f.pic.pixels, f.pic.width, f.map.toPicture(w, h), f.map.low, f.map.high) >> 24;
+        }
+    }{ .clip = c, .map = map, .pic = pic, .way = way };
+    // The middle of a pixel, so that nothing mixes where nothing is stretched.
+    const far = @as(f64, @floatFromInt(c.fill * Clip.reach)) + 0.5;
+    const deep = @as(f64, @floatFromInt(c.fill * Clip.deep)) + 0.5;
+    const full = @min(from.at(far, deep), from.at(deep, far));
+    if (s >> 24 >= full or from.at(0.5, 0.5) * 4 > full * 3) return s;
     var best = s;
     for (1..Clip.looks + 1) |k| {
-        if (most == 255) break;
+        if ((best >> 24) + 2 >= full) break;
         const n: f64 = @floatFromInt(k);
-        const c = sample(pic.pixels, pic.width, map.toPicture(x + n * @as(f64, @floatFromInt(way[0])), y + n * @as(f64, @floatFromInt(way[1]))), map.low, map.high);
-        if (c >> 24 > most) {
-            most = c >> 24;
-            best = c;
-        }
+        const look = sample(pic.pixels, pic.width, map.toPicture(x + n * @as(f64, @floatFromInt(way[0])), y + n * @as(f64, @floatFromInt(way[1]))), map.low, map.high);
+        if (look >> 24 > best >> 24) best = look;
     }
     // Gently, so that a glass that isn't the same everywhere stays as it is.
-    return mix(s, best, @min((most - (s >> 24)) * 32, 256));
+    return mix(s, best, @min((full - (s >> 24)) * 32, 256));
 }
 
 /// The parts of the screen it surely covers. Only the picture itself says so: it has no room for see-through

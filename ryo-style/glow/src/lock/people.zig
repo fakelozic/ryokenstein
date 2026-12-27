@@ -224,9 +224,6 @@ pub const People = struct {
         q.desktops[q.count] = d;
         q.count += 1;
     }
-    pub fn another(q: *People) void {
-        q.desktop = (q.desktop + 1) % q.count;
-    }
 };
 
 /// The first and the last number a person can have, as the system hands them out.
@@ -308,9 +305,7 @@ test "the desktops that are installed, and always a text screen" {
     q.remember();
     try t.expect(q.who == 0 and q.desktop == 1);
     q.who = 1;
-    q.another();
-    q.another();
-    try t.expectEqual(0, q.desktop);
+    q.desktop = 0;
     q.keep();
     q.who = 0;
     q.desktop = 1;

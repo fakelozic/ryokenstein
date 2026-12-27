@@ -78,8 +78,8 @@ pub fn build(ui: *Ui, s: *Settings) void {
         .h = h,
         .rail = rail,
         .left = more + rail + @round(std.math.clamp(w * 0.05 - 12, 18, 38)),
-        // The bar of a long page has 5 of its own.
-        .right = w - more - 5 - @round(std.math.clamp(w * 0.05 - 16, 16, 34)),
+        // The bar of a long page has room of its own, also in a narrow window.
+        .right = w - more - 5 - @round(std.math.clamp(w * 0.05 - 16, 21, 34)),
         .words = words,
         .search = search,
     };
@@ -99,6 +99,11 @@ pub fn build(ui: *Ui, s: *Settings) void {
     edge(&v);
     // What a key was meant for isn't there any more.
     s.act = null;
+    // Whatever else was pressed has the keys now, or nothing has: a name that was typed is as with Enter.
+    if (s.editing) |id| if (!s.focused(id)) {
+        s.leaveField();
+        ui.refresh();
+    };
     if (v.todo) |t| {
         finish(s, t);
         ui.refresh();
@@ -182,6 +187,7 @@ pub fn taken(v: *View, bar: zui.ui.drag.Handle) void {
     const s = v.s;
     while (v.ui.dragged(bar)) |d| switch (d.phase) {
         .grab => {
+            if (s.editing != null) s.focus = null;
             const now = v.ui.eventTime();
             const again = s.title_at != 0 and now - s.title_at < 400 * std.time.ns_per_ms;
             if (again) s.asks.maximize = true;
@@ -200,6 +206,7 @@ pub fn taken(v: *View, bar: zui.ui.drag.Handle) void {
 
 fn header(v: *View) void {
     const s = v.s;
+    if (kit.press(v.ui, "list ground", .{ .x = 0, .y = head, .w = v.rail, .h = v.h - head }).down and s.editing != null) s.focus = null;
     taken(v, v.ui.handle("title bar", .{ .x = 0, .y = 0, .w = v.w, .h = head }));
     kit.element(v.ui, "title bar");
     const mid = head / 2;
@@ -334,7 +341,8 @@ fn page(v: *View) void {
     const down = @round(search_room * v.search);
     const area: Rect = .{ .x = v.rail, .y = head + down, .w = v.w - v.rail, .h = v.h - head - down };
     // Whoever presses beside everything is done with searching.
-    if (kit.press(v.ui, "page ground", area).down and !searching and s.focused(.{ .what = .search })) {
+    // And whoever types a name in there is done with that.
+    if (kit.press(v.ui, "page ground", area).down and (s.editing != null or !searching and s.focused(.{ .what = .search }))) {
         s.focus = null;
         v.ui.refresh();
     }
@@ -382,21 +390,17 @@ pub fn reveal(v: *View, area: Rect) void {
 pub fn pageBar(v: *View, area: Rect, at: f32) void {
     const s = v.s;
     kit.element(v.ui, "page bar");
-    if (s.scroll.most == 0) return;
-    const whole = area.h + s.scroll.most;
-    const high = @max(28, area.h * area.h / whole);
-    const free = area.h - high;
-    const r: Rect = .{ .x = area.right() - 5, .y = area.y + free * std.math.clamp(at / s.scroll.most, 0, 1), .w = 5, .h = high };
+    const r = kit.Bar.of(area, at, area.h + s.scroll.most) orelse return;
     const h = v.ui.handle("page bar", .{ .x = r.x - 9, .y = area.y, .w = 14, .h = area.h });
     while (v.ui.dragged(h)) |d| {
-        if (d.phase == .grab) s.bar_from = if (d.y >= r.y and d.y < r.bottom()) d.y - r.y else high / 2;
+        if (d.phase == .grab) s.bar_from = if (d.y >= r.y and d.y < r.bottom()) d.y - r.y else r.h / 2;
         if (d.phase == .grab or d.phase == .move) {
-            s.scroll.to = std.math.clamp((d.y - s.bar_from - area.y) / free, 0, 1) * s.scroll.most;
+            s.scroll.to = std.math.clamp((d.y - s.bar_from - area.y - kit.Bar.off) / @max(1, area.h - 2 * kit.Bar.off - r.h), 0, 1) * s.scroll.most;
             s.scroll.at.jump(s.scroll.to) catch {};
             v.ui.refresh();
         }
     }
-    kit.box(v.ui, r, .{ .radius = 2.5, .fill = if (h.held or h.hovered) v.p.dim else v.p.track });
+    kit.bar(v.ui, r, if (h.held or h.hovered) v.p.dim else v.p.track);
 }
 
 /// The page's name, and before it where it belongs. Gives back where the page begins.
@@ -799,7 +803,8 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
     }
     const n = q.names.len;
     const w = (v.right - v.left - 14 * @as(f32, @floatFromInt(n - 1))) / @as(f32, @floatFromInt(n));
-    const h = w / @as(f32, if (q.of == .mode) 2.3 else if (n > 2) 1.78 else 2.55);
+    // On whole pixels, as all that comes below it.
+    const h = @round(w / @as(f32, if (q.of == .mode) 2.3 else if (n > 2) 1.78 else 2.55));
     const y = top + @as(f32, if (q.of == .mode) 3 else 7);
     if (s.found) |*f| if (f.id.eql(r.id)) {
         v.found = .{ .x = v.left, .y = y, .w = v.right - v.left, .h = h };

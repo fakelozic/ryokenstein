@@ -1492,6 +1492,16 @@ const Tried = struct {
     }
 };
 
+test "a key for an app that isn't there says what is missing" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    q.app.startFor(.web);
+    try q.did("tell No browser installed");
+    q.app.startFor(.term);
+    try q.did("tell No terminal installed");
+}
+
 test "the panel: apps, workspaces, the desktop" {
     var q: Tried = undefined;
     try q.init(.{ .panel = .{ .side = .bottom, .memory_when = .always } });

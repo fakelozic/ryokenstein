@@ -305,6 +305,66 @@ test "an app that rounds its corners more than we do leaves no gap in them, and 
     };
 }
 
+test "what stands near the corner of a see-through window stays where it is" {
+    const card = try Shop.card();
+    for ([_]u32{ 120, 150, 240 }) |scale| for ([_]bool{ false, true }) |cut| {
+        var d: Desk = try .initWith(testing.allocator, 300, 260, scale, card);
+        defer d.deinit();
+        d.server.scene.style.corner = .{ .radius = 12, .exponent = 3.3 };
+        var a: App = try .init(&d);
+        defer a.deinit();
+        const w: Win = try .init(&a, &d);
+        const n: i32 = @intCast(scale / 120);
+        const glass = 0xd9202830;
+        // As a terminal has it: a tab that starts beside one corner, and a sign near the other. Once with square
+        // corners, and once with corners of its own.
+        var paper: Paper = try .init(&a, 100 * n, 80 * n, t.argb, glass);
+        defer paper.deinit();
+        if (cut) {
+            const k: f32 = @floatFromInt(n);
+            const shape: @import("paint.zig").Clip = .{ .x0 = 0, .y0 = 0, .x1 = 100 * k, .y1 = 80 * k, .radius = 5 * k };
+            const wide: usize = @intCast(100 * n);
+            for (paper.pixels(), 0..) |*pixel, i| if (shape.cover(@as(f32, @floatFromInt(i % wide)) + 0.5, @as(f32, @floatFromInt(i / wide)) + 0.5) < 1) {
+                pixel.* = 0;
+            };
+        }
+        paper.fill(.of(7 * n, 6 * n, 40 * n, 20 * n), 0xffc0c0c0);
+        paper.fill(.of(80 * n, 12 * n, 8 * n, 8 * n), 0xffffffff);
+        if (n > 1) try p.wl_surface.set_buffer_scale(&a.conn, w.surface, n);
+        try w.show(&a, &d, &paper);
+        try d.checkCard(3);
+        try d.checkRedraw();
+        // Between them and the corner there is only the window's own colour.
+        const r = d.server.windows.items[0].place();
+        const to = @import("paint.zig").toPixels;
+        const place: Rect = .{ .x0 = to(r.x0, scale), .y0 = to(r.y0, scale), .x1 = to(r.x1, scale), .y1 = to(r.y1, scale) };
+        const ours: @import("paint.zig").Clip = .of(place, 12 * @as(f32, @floatFromInt(scale)) / 120, 3.3);
+        const plain = d.at(@intCast(@divFloor(place.x0 + place.x1, 2)), @intCast(place.y1 - 20));
+        const mark = struct {
+            fn units(v: i32, s: u32) i32 {
+                return @divFloor(v * 120, @as(i32, @intCast(s)));
+            }
+        }.units;
+        var y = place.y0 + 1;
+        while (y < place.y0 + to(24, scale)) : (y += 1) {
+            var x = place.x0 + 1;
+            while (x < place.x1 - 1) : (x += 1) {
+                const ux = mark(x - place.x0, scale);
+                const uy = mark(y - place.y0, scale);
+                if (ux >= 6 and ux <= 47 and uy >= 5) continue;
+                if (ux >= 79 and ux <= 88 and uy >= 11 and uy <= 20) continue;
+                if (ours.cover(@as(f32, @floatFromInt(x)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5) < 1) continue;
+                const got = d.at(@intCast(x), @intCast(y));
+                for ([_]u5{ 0, 8, 16 }) |shift| {
+                    if (@abs(@as(i32, @intCast(got >> shift & 0xff)) - @as(i32, @intCast(plain >> shift & 0xff))) <= 3) continue;
+                    std.debug.print("scale {d}, cut {}: {d}, {d} is {x}, not {x}\n", .{ scale, cut, x - place.x0, y - place.y0, got, plain });
+                    return error.TestUnexpectedResult;
+                }
+            }
+        }
+    };
+}
+
 test "nothing beside the chosen part of a picture bleeds in" {
     const card = try Shop.card();
     var d: Desk = try .initWith(testing.allocator, 100, 80, 120, card);

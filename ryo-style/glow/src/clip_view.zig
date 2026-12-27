@@ -15,14 +15,19 @@ const Rect = zui.draw.Rect;
 const put = kit.put;
 const style = kit.style;
 
-const wide = 412;
+/// As the connections beside it.
+const wide = @import("internet.zig").wide;
 const field_high = 8 + 34 + 6;
-/// Beside the rows: nothing on the left, the scroll bar on the right.
+/// Beside the rows.
 const side = 4;
 const row_wide = wide - 2 * side;
 const in = 12;
 const gap = 12;
 const time_wide = 46;
+comptime {
+    // A preview ends where the words do.
+    std.debug.assert(picture.wide == row_wide - 2 * in - gap - time_wide);
+}
 /// A colour, in front of its words.
 const swatch = 16;
 const size = 13;
@@ -72,8 +77,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     }
     var whole: f32 = side;
     for (c.found.items) |i| whole += highOf(app, i) + between;
-    // The scroll bar stands at the very edge, beside the rows.
-    var y = area.y - c.scroll.begin(ui, app, .{ .x = area.x, .y = area.y, .w = area.w + 2, .h = area.h }, whole);
+    var y = area.y - c.scroll.begin(ui, app, area, whole);
     for (c.found.items, 0..) |i, k| {
         const h = highOf(app, i);
         defer y += h + between;

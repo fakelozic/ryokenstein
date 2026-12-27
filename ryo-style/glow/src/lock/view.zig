@@ -38,10 +38,8 @@ pub fn build(ui: *Ui, l: *Lock) void {
     app.screen = .{ r.w, r.h };
     // The field and all else lie on this: a press beside them only closes what is open.
     const beside = kit.press(ui, "beside", r);
-    if (beside.hit and l.menu) {
-        l.menu = false;
-        app.stir();
-    }
+    if (beside.hit) l.closes();
+    l.over_words = false;
     const at: Places = .of(app.choices().lock.layout, r.w, r.h);
     const end = @max(drawTime(ui, l, &at), drawDate(ui, l, &at), at.x + field_size[0]);
     waits.draw(ui, l, &at, end, if (at.middle) at.man - 30 else if (l.song.now != null) r.h - song.foot - song.high - 14 else r.h - foot - 14);
@@ -94,7 +92,11 @@ fn drawMan(ui: *Ui, l: *Lock, at: *const Places) void {
     const seen = app.slideIn(ui, &l.moves.man, if (l.open or h.over) 1 else if (l.awake) 0.8 else Lock.rest_seen, 2.3);
     if (h.over) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.over });
     const ink = p.ink.withAlpha(seen);
-    if (!faces.picture(ui, app, &app.choices().me, x + 8 + 13, at.man, 26, seen)) {
+    // Before somebody is in, it is the face they chose in the Settings, as in the list of all of them. Whoever is in already
+    // knows whose screen it is: there a letter does, as quiet as the rest.
+    if (l.people != null) {
+        faces.draw(ui, app, &app.choices().me, name, x + 8 + 13, at.man, 26, seen);
+    } else if (!faces.picture(ui, app, &app.choices().me, x + 8 + 13, at.man, 26, seen)) {
         kit.circle(ui, x + 8 + 13, at.man, 13, p.ink.withAlpha(0.17 * seen));
         var b: [4]u8 = undefined;
         // Ten pixels high, so as much lies over it as under it.
@@ -159,39 +161,86 @@ fn lineEnd(wide: []const f32, from: usize, room: f32, gap: f32) struct { to: usi
     return .{ .to = to, .wide = long };
 }
 
-/// Under the password: somebody else, and with which desktop.
-fn drawAlso(ui: *Ui, l: *Lock, at: *const Places, r: Rect, seen: f32) void {
-    const q = l.people orelse return;
+/// Under the password: somebody else, and with which desktop. Gives back where the last one is.
+fn drawAlso(ui: *Ui, l: *Lock, at: *const Places, r: Rect, seen: f32) ?Rect {
+    const q = l.people orelse return null;
     const p = &l.app.pal;
     const face = style(.text, 15);
     var b: [300]u8 = undefined;
     const Way = enum { who, desktop };
     const all = [_]struct { Way, []const u8 }{
         .{ .who, "Switch user" },
-        .{ .desktop, std.fmt.bufPrint(&b, "Session: {s}", .{question.short(q.desktops[q.desktop].title.slice())}) catch return },
+        .{ .desktop, std.fmt.bufPrint(&b, "Session: {s}", .{question.short(q.desktops[q.desktop].title.slice())}) catch return null },
     };
     const some = all[@intFromBool(q.len < 2)..];
-    var long: f32 = -4;
+    // The one with a list has an arrow behind its words.
+    const arrow = 14;
+    var long: f32 = -4 + arrow;
     for (some) |one| long += kit.wide(ui, face, one[1]) + 20 + 4;
     var x = @round(if (at.middle) at.x - long / 2 else r.x - 10);
     const mid = r.bottom() + 54;
+    var last: Rect = undefined;
     for (some) |one| {
-        const w = kit.wide(ui, face, one[1]) + 20;
+        const words = kit.wide(ui, face, one[1]);
+        const w = words + 20 + if (one[0] == .desktop) @as(f32, arrow) else 0;
         const plate: Rect = .{ .x = x, .y = mid - 16, .w = w, .h = 32 };
         const name = @tagName(one[0]);
         const h = kit.press(ui, name, plate);
         kit.element(ui, name);
-        if (h.over) kit.plate(ui, plate, p.over);
-        _ = put(ui, face, one[1], x + 10, mid, .left, null, (if (h.over) p.ink else p.txt).withAlpha(seen));
+        const on = one[0] == .desktop and l.menu == .desktops;
+        if (h.over or on) kit.plate(ui, plate, if (on) p.on else p.over);
+        const ink = (if (h.over or on) p.ink else p.txt).withAlpha(seen);
+        _ = put(ui, face, one[1], x + 10, mid, .left, null, ink);
+        if (one[0] == .desktop) kit.signAt(ui, &l.app, .down, x + 10 + words + 11, mid + 1, 16, ink, p.cool);
         x += w + 4;
-        if (h.hit and l.open and l.ask.state != .trying and l.until == null) switch (one[0]) {
+        last = plate;
+        if (h.hit and l.open) switch (one[0]) {
             .who => l.list(),
-            .desktop => {
-                q.another();
-                l.app.stir();
-            },
+            .desktop => if (on) l.closes() else l.sessions(),
         };
     }
+    return last;
+}
+/// The desktops, each on a line, under the words that open them or over them where there is no room below.
+fn drawDesktops(ui: *Ui, l: *Lock, from: Rect) void {
+    const app = &l.app;
+    const p = &app.pal;
+    const q = l.people.?;
+    const open = app.slideIn(ui, &l.moves.desktops, if (l.menu == .desktops) 1 else 0, 0.8);
+    if (open <= 0.004) return;
+    const kind: look.Menu = .ways;
+    const face = style(.text, kind.words);
+    const before = 14;
+    // As wide as what opens it, or as its longest line.
+    var wide: f32 = from.w;
+    for (q.desktops[0..q.count]) |*d| wide = @max(wide, @min(300, 8 + before + @ceil(kit.wide(ui, face, question.short(d.title.slice()))) + 14));
+    const high = menuHigh(kind, q.count);
+    const below = from.bottom() + 4 + high + 8 <= app.screen[1];
+    const y = if (below) from.bottom() + 4 - 6 * (1 - open) else from.y - 4 - high + 6 * (1 - open);
+    const m: Rect = .{ .x = from.x, .y = y, .w = wide, .h = high };
+    drawMenu(ui, app, "desktops", m, open);
+    for (q.desktops[0..q.count], 0..) |*d, i| {
+        const r: Rect = .{ .x = m.x + 4, .y = m.y + 4 + (kind.row + 2) * @as(f32, @floatFromInt(i)), .w = m.w - 8, .h = kind.row };
+        const h = kit.pressN(ui, "session", i, r);
+        kit.elementN(ui, "session", i);
+        // The one it is has its line already.
+        if (h.over or (i == l.pick and i != q.desktop)) kit.plate(ui, r, p.over.withAlpha(p.over.a * open));
+        const mid = r.y + r.h / 2;
+        if (i == q.desktop) kit.box(ui, .{ .x = r.x + 4, .y = mid - 7, .w = 2, .h = 14 }, .{ .radius = 1, .fill = p.hot.withAlpha(open) });
+        _ = put(ui, face, question.short(d.title.slice()), r.x + before, mid, .left, r.w - before - 8, p.ink.withAlpha(open));
+        if (h.hit and l.menu == .desktops) return l.with(i);
+    }
+}
+fn menuHigh(kind: look.Menu, rows: usize) f32 {
+    return 8 + (kind.row + 2) * @as(f32, @floatFromInt(rows)) - 2;
+}
+/// The ground of a menu, as solid as `open` says. What lies under it can't be pressed.
+fn drawMenu(ui: *Ui, app: *app_mod.App, name: []const u8, m: Rect, open: f32) void {
+    const p = &app.pal;
+    _ = kit.press(ui, name, m);
+    kit.element(ui, name);
+    ui.list.box(m, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop.withAlpha(open) }, .{ .dy = look.near.down, .blur = look.near.blur, .color = p.shade.withAlpha(p.shade.a * open) }) catch |e| ui.fail(e);
+    kit.box(ui, m, .{ .radius = look.round, .exponent = look.exponent, .border = .{ .width = kit.thin(ui), .color = p.edge.withAlpha(p.edge.a * open) } });
 }
 /// A name to log in with is often small letters and a digit, and digits are as high as capitals: beside small letters they
 /// look too large. So they are a little smaller there, and a little stronger to look the same.
@@ -253,6 +302,11 @@ fn drawAsk(ui: *Ui, l: *Lock, at: *const Places) void {
         .w = field_size[0],
         .h = field_size[1],
     };
+    if (l.open) {
+        const field = kit.press(ui, "field", r);
+        l.over_words = field.over;
+        if (field.hit) l.closes();
+    }
     kit.element(ui, "field");
     // The whole field says that it was wrong, until the next letter.
     const wrong = a.state == .wrong;
@@ -270,7 +324,8 @@ fn drawAsk(ui: *Ui, l: *Lock, at: *const Places) void {
             .password => "Wrong password",
             .locked => "Account locked",
             else => "Couldn’t check the password",
-        }, in.x, mid, .left, in.w, p.hot_ink.withAlpha(seen)) else put(ui, style(.text, 16), "Password", in.x, mid, .left, in.w, p.sub.withAlpha(seen));
+        }, in.x + 4, mid, .left, in.w - 4, p.hot_ink.withAlpha(seen)) else put(ui, style(.text, 16), "Password", in.x + 4, mid, .left, in.w - 4, p.sub.withAlpha(seen));
+        drawCaret(ui, l, in.x, mid, seen);
     } else drawLetters(ui, l, n, in, mid, seen * @as(f32, if (a.state == .trying) 0.55 else 1));
     if (can and l.open) {
         if (icon(ui, app, "go", .after, r.right() - 6 - 34, mid, seen)) l.enter(app.time);
@@ -280,7 +335,7 @@ fn drawAsk(ui: *Ui, l: *Lock, at: *const Places) void {
         }
     }
     drawSay(ui, l, at, r, seen);
-    drawAlso(ui, l, at, r, seen);
+    if (drawAlso(ui, l, at, r, seen)) |button_at| drawDesktops(ui, l, button_at);
 }
 
 /// A sign on a plate of 34 that lights up under the mouse. True: it was pressed.
@@ -307,8 +362,9 @@ fn drawLetters(ui: *Ui, l: *Lock, n: usize, in: Rect, mid: f32, seen: f32) void 
     if (a.all) kit.box(ui, .{ .x = @max(in.x, x) - 4, .y = mid - 12, .w = @min(long, in.w - 6) + 8, .h = 24 }, .{ .radius = look.inner, .exponent = look.exponent, .fill = p.cool.withAlpha(0.35 * seen) });
     if (a.shown) {
         _ = put(ui, face, text, x, mid, .left, null, p.ink.withAlpha(seen));
-        return;
+        return drawCaret(ui, l, x + long + 1, mid, seen);
     }
+    drawCaret(ui, l, x + long + 4, mid, seen);
     const ring = &l.moves.letters;
     for (0..n) |i| {
         const c = x + dot / 2 + dot_step * @as(f32, @floatFromInt(i));
@@ -325,6 +381,15 @@ fn drawLetters(ui: *Ui, l: *Lock, n: usize, in: Rect, mid: f32, seen: f32) void 
         const glow: Rect = .{ .x = c - radius, .y = mid - radius, .w = 2 * radius, .h = 2 * radius };
         ui.list.box(glow, .{ .radius = radius, .exponent = zui.draw.circle_exponent, .fill = p.ink.mix(p.warn, warm).withAlpha(seen) }, .{ .dy = 0, .blur = 12, .color = p.warn.withAlpha(0.7 * warm * seen) }) catch |e| ui.fail(e);
     }
+}
+
+/// Where the next letter goes. Not while nothing can be typed, and not while all of it is picked.
+fn drawCaret(ui: *Ui, l: *Lock, x: f32, mid: f32, seen: f32) void {
+    const a = &l.ask;
+    const app = &l.app;
+    if (a.state == .trying or l.until != null or a.all or app.ask != null or app.end.way != null) return;
+    const p = &app.pal;
+    kit.box(ui, .{ .x = kit.onPixel(ui, x), .y = mid - 10, .w = 2 * kit.thin(ui), .h = 20 }, .{ .fill = (if (a.state == .wrong) p.hot_ink else p.hot).withAlpha(seen) });
 }
 
 /// The line under the field, if there is something to say.
@@ -356,9 +421,9 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     if (seen <= 0.004) return;
     const mid = all.bottom() - foot / 2;
     var x = all.right() - 16 - 32;
-    if (sign(ui, l, "power", .power, x, mid, seen, l.menu)) {
-        l.menu = !l.menu;
-        if (l.menu) app.end.sleeps.ask(app.env, app.live);
+    if (sign(ui, l, "power", .power, x, mid, seen, l.menu == .power)) {
+        l.menu = if (l.menu == .power) .none else .power;
+        if (l.menu == .power) app.end.sleeps.ask(app.env, app.live);
         app.stir();
     }
     x -= 34;
@@ -377,17 +442,13 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
         kit.element(ui, "layout");
         _ = put(ui, face, words, x - 10, mid, .right, null, p.txt.withAlpha(seen));
     }
-    const open = app.slideIn(ui, &l.moves.menu, if (l.menu) 1 else 0, 0.8);
+    const open = app.slideIn(ui, &l.moves.menu, if (l.menu == .power) 1 else 0, 0.8);
     if (open <= 0.004) return;
     const kind: look.Menu = .ways;
     const ways = all_ways[@intFromBool(!app.end.sleeps.can)..];
-    const high = 8 + (kind.row + 2) * @as(f32, @floatFromInt(ways.len)) - 2;
+    const high = menuHigh(kind, ways.len);
     const m: Rect = .{ .x = all.right() - 16 - power.wide, .y = all.bottom() - foot - 8 - high + 6 * (1 - open), .w = power.wide, .h = high };
-    _ = kit.press(ui, "ways", m);
-    kit.element(ui, "ways");
-    ui.list.box(m, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop.withAlpha(open) }, .{ .dy = look.near.down, .blur = look.near.blur, .color = p.shade.withAlpha(p.shade.a * open) }) catch |e| ui.fail(e);
-    const t = kit.thin(ui);
-    kit.box(ui, m, .{ .radius = look.round, .exponent = look.exponent, .border = .{ .width = t, .color = p.edge.withAlpha(p.edge.a * open) } });
+    drawMenu(ui, app, "ways", m, open);
     var y = m.y + 4;
     for (ways, 0..) |w, i| {
         const q: Rect = .{ .x = m.x + 4, .y = y, .w = m.w - 8, .h = kind.row };
@@ -397,7 +458,7 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
         if (h.over) kit.plate(ui, q, p.over.withAlpha(p.over.a * open));
         kit.signAt(ui, app, w.sign, q.x + power.in + power.sign / 2, q.y + q.h / 2, power.sign, p.ink.withAlpha(open), p.cool);
         _ = put(ui, style(.text, kind.words), w.words, q.x + power.words_at, q.y + q.h / 2, .left, null, p.ink.withAlpha(open));
-        if (h.hit and l.menu) return l.power(w.way);
+        if (h.hit and l.menu == .power) return l.power(w.way);
     }
 }
 

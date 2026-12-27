@@ -277,6 +277,9 @@ pub const scenes = [_]Scene{
     .{ .name = "login", .run = logins },
     .{ .name = "login-open", .run = loginOpen },
     .{ .name = "login-open-large", .choices = .{ .mode = .light, .lock = .{ .layout = .large } }, .run = loginOpen },
+    .{ .name = "login-sessions", .run = loginSessions },
+    .{ .name = "login-sessions-light", .choices = .{ .mode = .light }, .run = loginSessions },
+    .{ .name = "login-sessions-large", .choices = .{ .lock = .{ .layout = .large } }, .run = loginSessions },
     .{ .name = "login-list", .run = loginList },
     .{ .name = "login-list-light", .choices = .{ .mode = .light }, .run = loginList },
     .{ .name = "login-list-large", .choices = .{ .lock = .{ .layout = .large } }, .run = loginList },
@@ -314,6 +317,19 @@ fn loginOpen(p: *Play) anyerror!void {
     p.login(3);
     try p.press(.enter, .{});
     try p.wait(600);
+}
+fn loginSessions(p: *Play) anyerror!void {
+    p.login(3);
+    var c = p.l.app.choices().*;
+    c.me.hue = 1;
+    p.l.app.store.set(c);
+    try p.write("secret");
+    try p.wait(600);
+    try p.click("desktop");
+    try p.wait(400);
+    const at = p.drawn("session", 1).?;
+    p.h.move(at.x + 60, at.y + at.h / 2);
+    try p.wait(300);
 }
 fn loginList(p: *Play) anyerror!void {
     p.login(3);

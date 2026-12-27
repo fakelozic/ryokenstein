@@ -307,7 +307,7 @@ pub const Cards = struct {
         const wide = @max(200, @divFloor(area.width() * 9, 10)) - 2 * pad;
         const tall = @max(120, @divFloor(area.height() * 9, 10)) - 2 * pad;
         var c: Cards = .{ .count = @min(sizes.len, most) };
-        for ([_]i32{ 150, 120, 96, 72, 52, 36, 24, 12 }) |high| if (c.lay(sizes[0..c.count], high, wide) <= tall) break;
+        for ([_]i32{ 200, 150, 120, 96, 72, 52, 36, 24, 12 }) |high| if (c.lay(sizes[0..c.count], high, wide) <= tall) break;
         const size = [2]i32{ c.panel.width(), c.panel.height() };
         c.panel = .of(area.x0 + @divFloor(area.width() - size[0], 2), area.y0 + @divFloor(area.height() - size[1], 2), size[0], size[1]);
         return c;

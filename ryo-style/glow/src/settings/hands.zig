@@ -368,7 +368,7 @@ fn called(k: *const KeyEvent, b: *[16]u8) ?[]const u8 {
         .escape => "Escape",
         .tab => "Tab",
         .space => "Space",
-        .enter => "Return",
+        .enter => "Enter",
         .kp_enter => "Keypad Enter",
         .backspace => "Backspace",
         .delete => "Delete",

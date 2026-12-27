@@ -521,13 +521,48 @@ test "a shortcut of one's own" {
     } else unreachable);
     try p.press(.f, .{ .super = true });
     try t.expectEqualStrings("Already used for “Maximize window”.", s.dialog.?.words.slice());
-    try p.press(.q, .{ .super = true });
+    try p.press(.enter, .{ .super = true });
+    try t.expectEqualStrings("Already used for “Open the terminal”.", s.dialog.?.words.slice());
+    try p.press(.w, .{ .super = true });
     try p.press(.enter, .{});
-    try t.expectEqualStrings("Super + Q", s.choices().keys.close);
+    try t.expectEqualStrings("Super + W", s.choices().keys.close);
     try p.click(.{ .what = .reset_keys });
     try p.click(.{ .what = .yes });
     try t.expectEqualStrings("Super + I", s.choices().keys.settings);
-    try t.expectEqualStrings("Super + Shift + Q", s.choices().keys.close);
+    try t.expectEqualStrings("Super + Q", s.choices().keys.close);
+}
+
+test "a press beside a name that is typed is as good as Enter" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    for ([_]enum { page, list, title, other }{ .page, .list, .title, .other }, [_][]const u8{ "Ann B", "Ann C", "Ann D", "Ann E" }) |where, name| {
+        s.go(.users);
+        try p.draw();
+        try p.click(.{ .what = .me_name });
+        try t.expect(s.editing != null);
+        // In the field itself it goes on.
+        try p.click(.{ .what = .me_name });
+        try t.expect(s.editing != null);
+        // Nothing was changed, so nothing is.
+        const was = s.accounts.me().name;
+        const area = s.scroll.area;
+        try p.clickAt(area.x + 4, area.bottom() - 6);
+        try t.expect(s.editing == null and s.focus == null);
+        try t.expectEqualStrings(was.slice(), s.accounts.me().name.slice());
+        try p.click(.{ .what = .me_name });
+        try p.press(.a, .{ .ctrl = true });
+        try p.write(name);
+        switch (where) {
+            .page => try p.clickAt(area.x + 4, area.bottom() - 6),
+            .list => try p.clickAt(area.x / 2, area.bottom() - 6),
+            .title => try p.clickAt(area.x + area.w / 2, 12),
+            .other => try p.click(.{ .what = .me_login }),
+        }
+        // Another field is the one that is typed in then.
+        if (where == .other) try t.expectEqual(.me_login, s.editing.?.what) else try t.expect(s.editing == null);
+        try t.expectEqualStrings(name, s.accounts.me().name.slice());
+    }
 }
 
 test "mouse acceleration is off until it is turned on, and says no more than its name" {
@@ -1616,4 +1651,42 @@ test "each sound of the desktop has its slider and its speaker, and is heard onc
     s.slid(.{ .what = .alarm_sound }, 0, true);
     try t.expectEqual(10, s.app.choices().sounds.loud.alarm);
     try t.expect(c.count == 2 and c.last.long > 0 and c.last.loud == 10);
+}
+
+test "the plate under a choice slides straight along, on every page and at every size of the window" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    for ([_]u32{ 0, 1, 2, 3, 5 }) |more| {
+        try p.h.resize(.{ @import("view.zig").start_size[0] + more, @import("view.zig").start_size[1] });
+        for ([_]struct { pages.Page, What }{ .{ .panel, .fill }, .{ .panel, .clock }, .{ .panel, .spaces_as }, .{ .look, .windows } }) |x| {
+            s.go(x[0]);
+            try p.draw();
+            const r = p.where(.{ .what = x[1] }) catch continue;
+            const x0: usize = @intFromFloat(r.x + 14);
+            const x1: usize = @intFromFloat(r.right() - 14);
+            const y0: usize = @intFromFloat(r.y + 1.9);
+            // The first and the last pixel row of the plate.
+            var first: ?[2]usize = null;
+            for ([_]f32{ r.right() - 20, r.x + 20 }) |to| {
+                p.h.move(to, r.y + r.h / 2);
+                try p.draw();
+                p.h.press(to, r.y + r.h / 2);
+                try p.frame();
+                p.h.release(to, r.y + r.h / 2);
+                for (0..40) |_| {
+                    try p.frame();
+                    p.h.advance(8 * std.time.ns_per_ms);
+                    const flat = p.h.pixel(x0, y0);
+                    var top: usize = 99;
+                    var low: usize = 0;
+                    for (y0..y0 + 31) |y| for (x0..x1) |q| if (p.h.pixel(q, y) != flat) {
+                        top = @min(top, y - y0);
+                        low = @max(low, y - y0);
+                    };
+                    if (first) |f| try t.expectEqual(f, [2]usize{ top, low }) else first = .{ top, low };
+                }
+            }
+        }
+    }
 }

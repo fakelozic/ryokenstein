@@ -40,20 +40,21 @@ the settings of a running one: another size and scale, a try that ends by itself
 | Meta+Page Up, Meta+Page Down | fill the screen and back; put away |
 | Meta+Shift+F | the whole screen, without a title bar |
 | Alt+Tab, Alt+` | the next window; the next one of the same app |
-| Alt+F4 | close |
+| Alt+F4, Meta+Q | close |
 | Meta+L | lock, if there is a lock screen (`--lock`) |
 | Meta+1 to 9 and 0, Ctrl+F1 to F4 | go to a workspace; with Meta+Shift the window goes there |
 | Meta+Ctrl + left or right | the workspace beside this one; with Shift the window comes along |
 | Meta+D | show the desktop, and back |
 | Meta alone, Meta+Space | the launcher; the search, if there is a panel |
 | Meta+I | Settings, if there is a panel |
+| Meta+Enter, Meta+E, Meta+B | the terminal, Files, the browser; which programs those are, Settings says |
 | Meta+Shift+S, or Print | freezes the screen to take a picture of an area, a window or all of it ([more](#pictures-of-the-screen)) |
 | Shift+Print; Meta+Print or Alt+Print | the whole screen at once; the window in use at once |
 | the volume keys | louder, quieter, silent, microphone off; the panel does it |
 | Meta + dragging | move a window from anywhere in it; with the right button, change its size |
 | Meta+Ctrl+Escape | click an app that hangs to end it |
 
-The keys for the search, the desktop, Settings, the clipboard history and pictures of the screen can be others: a person chooses them in Settings. An app that asks for all keys
+The keys for the search, the desktop, Settings, the three programs, closing a window, the clipboard history and pictures of the screen can be others: a person chooses them in Settings. An app that asks for all keys
 gets ours too while it is in use, except Ctrl+Alt+Backspace and those of the text screens.
 
 ## The look

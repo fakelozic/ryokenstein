@@ -1298,7 +1298,8 @@ pub const Scene = struct {
             try w.collectOwn(&own);
             const from = floats(w.place());
             const box = floats(s.cards.picture(i).moved(s.cards.panel.x0, s.cards.panel.y0));
-            const fit = @min(box[2] / from[2], box[3] / from[3]);
+            // Never larger than it is: that is only blurred.
+            const fit = @min(1, box[2] / from[2], box[3] / from[3]);
             if (!(fit > 0)) continue;
             const size = [2]f32{ from[2] * fit * per, from[3] * fit * per };
             const x = @round(box[0] * per + (box[2] * per - size[0]) / 2);
@@ -1334,7 +1335,7 @@ pub const Scene = struct {
         for (windows, 0..) |w, i| for (s.faces.items) |*f| if (f.window == w) {
             const box = floats(s.cards.picture(i).moved(s.cards.panel.x0, s.cards.panel.y0));
             const size = floats(f.shot.frame);
-            const fit = @min(box[2] * per / size[2], box[3] * per / size[3]);
+            const fit = @min(1, box[2] * per / size[2], box[3] * per / size[3]);
             const wide = size[2] * fit;
             const high = size[3] * fit;
             const x = @round(box[0] * per + (box[2] * per - wide) / 2);
