@@ -72,7 +72,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="8">
+  <interface name="ryo_desk_v1" version="9">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -205,6 +205,23 @@
       <description summary="end the app of a window, without asking it">What isn't saved in it is lost.</description>
       <arg name="window" type="uint"/>
     </request>
+    <enum name="side" since="9">
+      <entry name="bottom" value="0"/>
+      <entry name="left" value="1"/>
+      <entry name="right" value="2"/>
+    </enum>
+    <request name="dock_at" since="9">
+      <description summary="where the dock stands, at any side">
+        As "dock", which means the lower edge. All numbers are counted along that side and away from it. At the left and the
+        right the mouse calls it only beside its place: the rest of a side belongs to the windows there.
+      </description>
+      <arg name="side" type="uint" enum="side"/>
+      <arg name="from" type="int" summary="where it begins, from the top or the left"/>
+      <arg name="length" type="uint"/>
+      <arg name="depth" type="uint" summary="with the gap: a window here covers it"/>
+      <arg name="reach" type="uint" summary="the mouse is near it until it is farther away than this"/>
+      <arg name="keep" type="uint" summary="new windows stay so far away from the side, if there is room"/>
+    </request>
     <event name="desks">
       <arg name="count" type="uint"/>
       <arg name="current" type="uint"/>
@@ -264,6 +281,8 @@
       <entry name="bottom_left" value="8"/>
       <entry name="bottom" value="16"/>
       <entry name="bottom_right" value="32"/>
+      <entry name="left" value="64" since="9" summary="the middle half of the side"/>
+      <entry name="right" value="128" since="9"/>
     </enum>
     <event name="wall" since="7">
       <description summary="where the desktop's picture is bright">

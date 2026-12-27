@@ -482,3 +482,49 @@ test "new windows stay off the dock, those that fill the screen don't" {
     try a.app.sync(&d);
     try testing.expectEqual(@as(i32, 600), v.placeOf(w).y1);
 }
+
+test "a dock at a side: a window covers it there, the mouse calls it there, and new windows keep off it" {
+    for ([_]u32{ D.Side.left, D.Side.right }) |side| {
+        var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+        defer d.deinit();
+        const v = &d.server;
+        const left = side == D.Side.left;
+        var q: Panel = undefined;
+        try q.initAs(&d, 9);
+        defer q.deinit();
+        go(&d, 500, 300);
+        q.len = 0;
+        const s = &q.app.conn;
+        try D.dock_at(s, q.id, side, 150, 300, 72, 100, 80);
+        try q.expect(&d, "dock- .", .{});
+        try testing.expectEqual(@as(i32, if (left) 80 else 0), v.yard().x0);
+        try testing.expectEqual(@as(i32, if (left) 1000 else 920), v.yard().x1);
+        try testing.expectEqual(@as(i32, 600), v.yard().y1);
+        // The corner belongs to what is there, a button of the panel mostly.
+        const last: f64 = if (left) 1 else 999;
+        go(&d, last, 40);
+        try q.expect(&d, "", .{});
+        go(&d, last, 100);
+        try q.expect(&d, "dock-near .", .{});
+        go(&d, if (left) 99 else 901, 300);
+        try q.expect(&d, "", .{});
+        go(&d, 500, 300);
+        try q.expect(&d, "dock- .", .{});
+        var a: Person = undefined;
+        try a.init(&d, 390, 400, 200, 100, 0xff0000);
+        defer a.deinit();
+        const w = windowOf(&a);
+        try q.expect(&d, "{d}@0:1:: .", .{w.number});
+        w.x = if (left) 71 else 929 - w.place().width();
+        w.y = 200;
+        v.changed();
+        d.turn();
+        try q.expect(&d, "dock+ .", .{});
+        w.x = if (left) 72 else 928 - w.place().width();
+        d.turn();
+        try q.expect(&d, "dock- .", .{});
+        try D.dock_at(s, q.id, 3, 0, 1, 1, 1, 1);
+        try q.app.sync(&d);
+        try testing.expect(std.mem.find(u8, t.reason_buf[0..t.reason_len], "side 3") != null);
+    }
+}

@@ -42,7 +42,7 @@ pub const Style = struct {
         size: f32 = 18,
         down: f32 = 6,
         /// 0 to 1.
-        strength: f32 = 0.4,
+        strength: f32 = 0.24,
         /// The fine line around windows, in the cool colour around the one in use.
         line: bool = true,
     };

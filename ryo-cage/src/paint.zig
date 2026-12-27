@@ -40,6 +40,15 @@ pub const Clip = struct {
     exponent: f32 = 2,
     /// Only the edge, so thick. 0: all of it.
     ring: f32 = 0,
+    /// Apps round their corners too, each in its own way, and where one is rounder than this shape there would be a
+    /// gap. So what a picture leaves empty in this shape's corners gets the picture's own colour from right beside
+    /// it. This is how far apart the looks for it are, in pixels; 0: nothing is filled.
+    fill: i32 = 0,
+
+    /// How many looks there are, towards the middle of the window: enough for a corner of about 24 units.
+    pub const looks = 10;
+    /// How far from its corner a picture may be empty, in such steps.
+    pub const reach = 24;
 
     pub fn of(r: Rect, radius: f32, exponent: f32) Clip {
         return .{ .x0 = @floatFromInt(r.x0), .y0 = @floatFromInt(r.y0), .x1 = @floatFromInt(r.x1), .y1 = @floatFromInt(r.y1), .radius = radius, .exponent = exponent };
@@ -57,6 +66,39 @@ pub const Clip = struct {
         const outer = std.math.clamp(0.5 - c.shape(0).distance(x, y), 0, 1);
         if (c.ring == 0) return outer;
         return outer * (1 - std.math.clamp(0.5 - c.shape(c.ring).distance(x, y), 0, 1));
+    }
+
+    /// The shape that fills what an app leaves empty in its corners.
+    pub fn filled(c: Clip, scale: u32) Clip {
+        var new = c;
+        new.fill = @intCast(@max(1, (scale + 60) / 120));
+        return new;
+    }
+
+    /// Which way the middle of the window is, if (x, y) lies in a corner that is to be filled, and if that corner
+    /// belongs to the picture at `rect`: a small part of an app has its own shape.
+    pub fn inwards(c: *const Clip, rect: Rect, x: f32, y: f32) ?[2]i32 {
+        if (c.fill == 0) return null;
+        const far: f32 = @floatFromInt(c.fill * reach);
+        const left = x < (c.x0 + c.x1) / 2;
+        const upper = y < (c.y0 + c.y1) / 2;
+        if ((if (left) x - c.x0 else c.x1 - x) >= far or (if (upper) y - c.y0 else c.y1 - y) >= far) return null;
+        const w: f32, const h: f32 = .{ if (left) c.x0 else c.x1, if (upper) c.y0 else c.y1 };
+        if (w < @as(f32, @floatFromInt(rect.x0)) or w > @as(f32, @floatFromInt(rect.x1)) or h < @as(f32, @floatFromInt(rect.y0)) or h > @as(f32, @floatFromInt(rect.y1))) return null;
+        return .{ if (left) c.fill else -c.fill, if (upper) c.fill else -c.fill };
+    }
+
+    /// What of the screen may look different once `r` does: a corner that is filled takes its colour from beside it.
+    fn touched(c: *const Clip, r: Rect) Rect {
+        if (c.fill == 0 or r.empty()) return r;
+        const far = c.fill * reach;
+        const all: Rect = .{ .x0 = @intFromFloat(c.x0), .y0 = @intFromFloat(c.y0), .x1 = @intFromFloat(c.x1), .y1 = @intFromFloat(c.y1) };
+        const more = far + c.fill * looks;
+        var out = r;
+        for ([_]i32{ all.x0, all.x1 - far }, [_]i32{ all.x0, all.x1 - more }) |x, wide_x| for ([_]i32{ all.y0, all.y1 - far }, [_]i32{ all.y0, all.y1 - more }) |y, wide_y| {
+            if (!r.intersect(.of(wide_x, wide_y, more, more)).empty()) out = out.around(all.intersect(.of(x, y, far, far)));
+        };
+        return out;
     }
 
     /// How far its corners reach in, in whole pixels.
@@ -510,7 +552,11 @@ pub const Painter = struct {
                 const px = @as(f64, @floatFromInt(r.x0 + @as(i32, @intCast(i)))) + 0.5;
                 const py = @as(f64, @floatFromInt(y)) + 0.5;
                 var s = if (fine > 1) map.average(pic.pixels, pic.width, px, py, fine) else sample(pic.pixels, pic.width, map.toPicture(px, py), map.low, map.high);
-                if (pic.solid) s |= 0xff000000;
+                if (pic.solid) {
+                    s |= 0xff000000;
+                } else if (clip) |*c| if (c.inwards(e.look.rect, @floatCast(px), @floatCast(py))) |way| {
+                    s = filled(&map, pic, s, px, py, way);
+                };
                 var much = if (clip) |*c| c.cover(@floatCast(px), @floatCast(py)) else 1;
                 much *= e.look.opacity;
                 if (much < 1) s = dim(s, much);
@@ -519,6 +565,25 @@ pub const Painter = struct {
         }
     }
 };
+
+/// `s`, or what lies beside it towards the middle of the window if there is more of that: the nearest of it that
+/// is as solid as any. The app's own shadow, or half a pixel of its round edge, isn't what belongs there.
+/// The card's program says the same (card.zig).
+fn filled(map: *const Map, pic: *const Picture, s: u32, x: f64, y: f64, way: [2]i32) u32 {
+    var most = s >> 24;
+    var best = s;
+    for (1..Clip.looks + 1) |k| {
+        if (most == 255) break;
+        const n: f64 = @floatFromInt(k);
+        const c = sample(pic.pixels, pic.width, map.toPicture(x + n * @as(f64, @floatFromInt(way[0])), y + n * @as(f64, @floatFromInt(way[1]))), map.low, map.high);
+        if (c >> 24 > most) {
+            most = c >> 24;
+            best = c;
+        }
+    }
+    // Gently, so that a glass that isn't the same everywhere stays as it is.
+    return mix(s, best, @min((most - (s >> 24)) * 32, 256));
+}
 
 /// The parts of the screen it surely covers. Only the picture itself says so: it has no room for see-through
 /// pixels, or it does. What an app claims beside that (`set_opaque_region`) is only meant to save work, and it
@@ -553,6 +618,11 @@ fn solidParts(e: *const Element, buf: *[2]Rect) []const Rect {
 
 /// The part of the screen that a part of the picture (in its pixels) can change.
 fn onScreen(e: *const Element, r: Rect) Rect {
+    const seen = shownAt(e, r);
+    return if (e.look.solid) seen else if (e.look.clip) |*c| c.touched(seen).intersect(e.look.rect) else seen;
+}
+
+fn shownAt(e: *const Element, r: Rect) Rect {
     if (e.exact) return r.moved(e.at[0], e.at[1]).intersect(e.look.rect);
     const map: Map = .init(e);
     // One pixel more on each side: stretching mixes neighbours.

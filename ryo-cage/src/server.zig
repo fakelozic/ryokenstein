@@ -557,11 +557,7 @@ pub const Server = struct {
 
     /// The same for windows that choose their own place: they stay off the dock too.
     pub fn yard(v: *const Server) Rect {
-        var r = v.free;
-        if (v.shell) |*s| if (s.dock.width > 0) {
-            r.y1 = @max(r.y0, @min(r.y1, v.screen.logical().y1 - s.dock.keep));
-        };
-        return r;
+        return if (v.shell) |*s| s.dock.yard(v.free, v.screen.logical()) else v.free;
     }
 
     pub fn screenPixels(v: *const Server) [2]i32 {

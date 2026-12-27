@@ -918,7 +918,7 @@ pub const Scene = struct {
             const free = w.goal.mode == .normal;
             if (free) try s.addShade(v, w, r, list);
             // At the edge of the screen an app may still draw a line or a shadow around itself.
-            if (free or !s.meets(v, w).all()) list.clip = .of(r, if (free and s.with_round) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0, s.style.corner.exponent);
+            if (free or !s.meets(v, w).all()) list.clip = paint.Clip.of(r, if (free and s.with_round) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0, s.style.corner.exponent).filled(list.scale);
             try s.addGlass(v, w, list);
             try w.collectOwn(list);
             return if (!free) s.addEdges(v, w, r, list);
@@ -927,7 +927,7 @@ pub const Scene = struct {
         if (r.width() < 1 or r.width() > 1 << 14 or r.height() < 1) return w.collectOwn(list);
         const round = w.goal.mode == .normal;
         const radius = if (round) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0;
-        const clip: ?paint.Clip = if (round and s.with_round) .of(r, radius, s.style.corner.exponent) else null;
+        const clip: ?paint.Clip = if (round and s.with_round) paint.Clip.of(r, radius, s.style.corner.exponent).filled(list.scale) else null;
         if (round) try s.addShade(v, w, r, list);
 
         const u = w.place();

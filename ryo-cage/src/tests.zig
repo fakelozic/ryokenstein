@@ -165,13 +165,24 @@ pub const Desk = struct {
         for (card, processor, 0..) |a, b, i| for ([_]u5{ 0, 8, 16 }) |shift| {
             const x = a >> shift & 0xff;
             const y = b >> shift & 0xff;
-            worst = @max(worst, @max(x, y) - @min(x, y));
+            if (!d.guessed(@intCast(i % d.server.screen.width), @intCast(i / d.server.screen.width))) worst = @max(worst, @max(x, y) - @min(x, y));
             if (@max(x, y) - @min(x, y) <= most) continue;
+            if (d.guessed(@intCast(i % d.server.screen.width), @intCast(i / d.server.screen.width))) continue;
             std.debug.print("pixel {d}, {d}: {x} by the card, {x} by the processor\n", .{ i % d.server.screen.width, i / d.server.screen.width, a, b });
             for (d.server.screen.painter.list.items.items) |e| if (e.look.rect.has(@intCast(i % d.server.screen.width), @intCast(i / d.server.screen.width)))
                 std.debug.print("  {d} {any} exact {} solid {} clip {any} op {d} src {any} pic {any}\n", .{ e.key, e.look.rect, e.exact, e.look.solid, e.look.clip, e.look.opacity, e.look.source, e.look.picture });
             return error.TestUnexpectedResult;
         };
+    }
+
+    /// Whether a stretched picture's corner is filled there from beside it. Which pixel is the most solid one depends
+    /// on the last digit then, and these pictures are pure noise. "an app that rounds its corners more" looks at it.
+    fn guessed(d: *const Desk, x: i32, y: i32) bool {
+        for (d.server.screen.painter.list.items.items) |*e| if (!e.exact and !e.look.solid and e.look.rect.has(x, y)) {
+            const c = &(e.look.clip orelse continue);
+            if (c.inwards(e.look.rect, @as(f32, @floatFromInt(x)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5) != null) return true;
+        };
+        return false;
     }
 
     pub var worst: u32 = 0;

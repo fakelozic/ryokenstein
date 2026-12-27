@@ -126,6 +126,8 @@ const Program = struct {
     limits: i32 = 0,
     box: i32 = 0,
     shape: i32 = 0,
+    whole: i32 = 0,
+    fill: i32 = 0,
 };
 
 /// Something the card draws in: a picture the screen can show, or one only we read.
@@ -422,6 +424,23 @@ pub const Card = struct {
     const fine_fragment = head ++
         \\uniform vec4 box;
         \\uniform vec4 shape;
+        \\uniform vec4 whole;
+        \\uniform float fill;
+        \\vec4 filled(vec2 p) {
+        \\  vec4 s = pixel(p);
+        \\  if (fill == 0.0 || s.a == 1.0) return s;
+        \\  bvec2 first = lessThan(p, (box.xy + box.zw) * 0.5);
+        \\  vec2 edge = mix(box.zw, box.xy, vec2(first));
+        \\  if (any(greaterThanEqual(abs(p - edge), vec2(fill * 24.0)))) return s;
+        \\  if (any(lessThan(edge, whole.xy)) || any(greaterThan(edge, whole.zw))) return s;
+        \\  vec2 way = mix(vec2(-fill), vec2(fill), vec2(first));
+        \\  vec4 best = s;
+        \\  for (float k = 1.0; k <= 10.0; k += 1.0) {
+        \\    vec4 c = pixel(p + k * way);
+        \\    if (c.a > best.a + 0.002) best = c;
+        \\  }
+        \\  return mix(s, best, clamp((best.a - s.a) * 32.0, 0.0, 1.0));
+        \\}
         \\float inside(vec2 p, float in_by) {
         \\  vec2 h = max((box.zw - box.xy) * 0.5 - in_by, 0.0);
         \\  float r = min(max(shape.x - in_by, 0.0), min(h.x, h.y));
@@ -440,13 +459,13 @@ pub const Card = struct {
         \\  vec2 p = gl_FragCoord.xy + from;
         \\  float much = shape.w * inside(p, 0.0);
         \\  if (shape.z > 0.0) much *= 1.0 - inside(p, shape.z);
-        \\  color = pixel(p) * much;
+        \\  color = filled(p) * much;
         \\}
     ;
 
     fn build(card: *Card, fragment: [*:0]const u8) Error!Program {
         var p: Program = .{ .id = try card.link(fragment) };
-        inline for (.{ "to_clip", "from", "across", "down", "limits", "box", "shape" }) |name_of| {
+        inline for (.{ "to_clip", "from", "across", "down", "limits", "box", "shape", "whole", "fill" }) |name_of| {
             @field(p, name_of) = card.f.glGetUniformLocation(p.id, name_of);
         }
         return p;
@@ -1042,6 +1061,8 @@ pub const Card = struct {
         const c: paint.Clip = e.look.clip orelse .of(.{ .x0 = r.x0 -| 9, .y0 = r.y0 -| 9, .x1 = r.x1 +| 9, .y1 = r.y1 +| 9 }, 0, 2);
         f.glUniform4f(program.box, c.x0, c.y0, c.x1, c.y1);
         f.glUniform4f(program.shape, c.radius, c.exponent, c.ring, e.look.opacity);
+        f.glUniform4f(program.whole, @floatFromInt(r.x0), @floatFromInt(r.y0), @floatFromInt(r.x1), @floatFromInt(r.y1));
+        f.glUniform1f(program.fill, if (e.look.solid) 0 else @floatFromInt(c.fill));
         return true;
     }
 

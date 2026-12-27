@@ -387,7 +387,7 @@ pub fn start(gpa: std.mem.Allocator, env: sys.Environ, app: *const App) ?spawn.p
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const argv = command(arena.allocator(), env, app) orelse return null;
-    return run(env, argv, app.in);
+    return spawned(env, argv, app.in, "", if (app.flatpak) &(always ++ for_qt) else &always);
 }
 
 /// Starts what opens after they log in: what the person picked (`~/.config/autostart`), and what programs of the
@@ -436,8 +436,16 @@ fn atLogin(a: std.mem.Allocator, env: sys.Environ) ![]App {
 pub fn run(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8) ?spawn.pid_t {
     return runWith(env, argv, in, "");
 }
+/// What was meant for us, not for what we start.
+const always = [_][]const u8{ "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID" };
+/// The session tells Qt to look for KDE's files, which are ours (glow's qt.zig). A Flatpak has a Qt of its own and can't
+/// see them: it asks the portal by itself, if nobody tells it otherwise.
+const for_qt = [_][]const u8{ "QT_QPA_PLATFORMTHEME", "KDE_SESSION_VERSION" };
 /// `token`: lets its window come to the front.
 pub fn runWith(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8, token: []const u8) ?spawn.pid_t {
+    return spawned(env, argv, in, token, &always);
+}
+fn spawned(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8, token: []const u8, without: []const []const u8) ?spawn.pid_t {
     if (argv.len == 0 or argv.len > 63) return null;
     const first = std.mem.span(argv[0]);
     const path: sys.Path = if (std.mem.findScalar(u8, first, '/') != null) sys.Path.from(first) catch return null else spawn.onPath(env, first) orelse return null;
@@ -447,7 +455,7 @@ pub fn runWith(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8, to
     const dir = sys.Path.from(if (in.len > 0 and in[0] == '/') in else env.folder("HOME") orelse "/") catch return null;
     _ = linux.chdir(dir.z());
     defer _ = linux.fchdir(here);
-    return spawn.spawn(path.z(), argv, .{ .environ = env, .own_session = true, .remove = &.{ "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID" }, .set = if (token.len > 0) &.{.{ .name = "XDG_ACTIVATION_TOKEN", .value = token }} else &.{} }) catch null;
+    return spawn.spawn(path.z(), argv, .{ .environ = env, .own_session = true, .remove = without, .set = if (token.len > 0) &.{.{ .name = "XDG_ACTIVATION_TOKEN", .value = token }} else &.{} }) catch null;
 }
 
 const testing = std.testing;

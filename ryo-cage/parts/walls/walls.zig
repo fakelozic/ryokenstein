@@ -8,6 +8,7 @@ pub const Name = enum {
     afterglow,
     horizon,
     fold,
+    rim,
     glow,
     dawn,
     side,
@@ -22,6 +23,7 @@ pub const Name = enum {
             .afterglow => "Afterglow",
             .horizon => "Horizon",
             .fold => "Fold",
+            .rim => "Rim",
             .glow => "Glow",
             .dawn => "Dawn",
             .side => "Side light",
@@ -63,17 +65,18 @@ pub fn solidTitle(words: []const u8) []const u8 {
     return words;
 }
 
-/// The light in the painted ones: quiet blues, or the two colours a person chose.
+/// The light in the painted ones: quiet blues, the two colours a person chose, or those of a set.
 const Tone = enum {
     pond,
     orange,
     pink,
+    set,
 
     fn of(accent: Accent) Tone {
         return switch (accent) {
             .blue_orange => .orange,
             .blue_pink => .pink,
-            else => .pond,
+            else => if (accent.set() != null) .set else .pond,
         };
     }
 };
@@ -84,11 +87,17 @@ pub fn still(day: bool, accent: Accent) u24 {
         .pond => if (day) 0x3c7ab3 else 0x203c59,
         .orange => if (day) 0x4f6bd0 else 0x2d3567,
         .pink => if (day) 0x8a55b0 else 0x3d3654,
+        .set => accent.set().?.still[@intFromBool(day)],
     };
 }
-/// The wallpaper that is there until somebody chooses another one. Two colours are to be seen, so they bring their light.
+/// The wallpaper that is there until somebody chooses another one. Two colours are to be seen, so they bring their light,
+/// and a set the one it comes from.
 pub fn first(accent: Accent) Name {
-    return if (Tone.of(accent) == .pond) .still else .afterglow;
+    return switch (Tone.of(accent)) {
+        .pond => .still,
+        .orange, .pink => .afterglow,
+        .set => .rim,
+    };
 }
 
 pub const Look = struct {
@@ -144,6 +153,11 @@ const lights = struct {
         .{ .round = .{ .{ 79, 58 }, .{ 39, 115 }, &.{ .{ 10, own(0x7aa7cd) }, .{ 45, .blue }, .{ 98, .clear } } } },
         .{ .straight = .{ 160, &.{ .{ 0, own(0x19314a) }, .{ 100, own(0x2e567c) } } } },
     };
+    const afterglow_set = [_]Layer{
+        .{ .round = .{ .{ 44, 32 }, .{ 17, 105 }, &.{ .{ 0, .warm }, .{ 94, .clear } } } },
+        .{ .round = .{ .{ 79, 58 }, .{ 39, 115 }, &.{ .{ 10, .blue }, .{ 98, .clear } } } },
+        .{ .straight = .{ 160, &.{ .{ 0, .paper }, .{ 100, .deep } } } },
+    };
     const glow = [_]Layer{
         .{ .round = .{ .{ 47, 39 }, .{ 24, 104 }, &.{ .{ 0, .warm }, .{ 45, .warm_half }, .{ 72, .clear } } } },
         .{ .round = .{ .{ 78, 74 }, .{ 34, 112 }, &.{ .{ 0, .blue }, .{ 52, .deep }, .{ 88, .clear } } } },
@@ -174,13 +188,15 @@ fn layersOf(name: Name, look: *const Look) []const Layer {
         .afterglow => if (look.light) switch (Tone.of(look.accent)) {
             .orange, .pink => &lights.afterglow_day,
             .pond => &lights.afterglow_day_pond,
+            .set => &lights.afterglow_set,
         } else switch (Tone.of(look.accent)) {
             .orange => &lights.afterglow,
             .pink => &lights.afterglow_pink,
             .pond => &lights.afterglow_pond,
+            .set => &lights.afterglow_set,
         },
         inline .glow, .dawn, .side, .two, .deep => |k| &@field(lights, @tagName(k)),
-        .plain, .still, .horizon, .fold => unreachable,
+        .plain, .still, .horizon, .fold, .rim => unreachable,
     };
 }
 
@@ -205,11 +221,26 @@ fn colorsOf(look: *const Look) Colors {
         .orange => .{ .warm = 0xff541e, .blue = 0x4a5cff, .deep = 0xaab6ff, .paper = 0xe9ecf5 },
         .pink => .{ .warm = 0xf6207c, .blue = 0x4a5cff, .deep = 0xaab6ff, .paper = 0xe9ecf5 },
         .pond => .{ .warm = 0xfff0c9, .blue = 0xb4d8f3, .deep = 0x79b0dc, .paper = 0x3c7ab3 },
+        .set => ofSet(look),
     } else switch (Tone.of(look.accent)) {
         .orange => .{ .warm = 0xff7440, .blue = 0x5868ff, .deep = 0x33378c, .paper = 0x1e2143 },
         .pink => .{ .warm = 0xf573ad, .blue = 0x5868ff, .deep = 0x383674, .paper = 0x262338 },
         .pond => .{ .warm = 0xc9d6de, .blue = 0x6d9fca, .deep = 0x33618a, .paper = 0x203c59 },
+        .set => ofSet(look),
     };
+}
+fn ofSet(look: *const Look) Colors {
+    const c = look.accent.set().?;
+    return if (look.light)
+        .{ .warm = c.light[1], .blue = c.light[0], .deep = mixed(c.light[0], 0xffffff, 0.55), .paper = mixed(c.light[0], 0xf4f5f7, 0.9) }
+    else
+        .{ .warm = c.light[1], .blue = c.light[0], .deep = mixed(c.still[0], c.light[0], 0.25), .paper = mixed(c.still[0], 0x101216, 0.45) };
+}
+/// `to` is 1: all of the second.
+fn mixed(a: u24, b: u24, to: f32) u24 {
+    var out: u24 = 0;
+    for (parts(a), parts(b)) |x, y| out = out << 8 | @as(u24, @intFromFloat(@round(x + (y - x) * to)));
+    return out;
 }
 fn parts(c: u24) [3]f32 {
     return .{ @floatFromInt(c >> 16), @floatFromInt(c >> 8 & 0xff), @floatFromInt(c & 0xff) };
@@ -222,6 +253,7 @@ pub fn paint(pixels: []u32, width: u32, height: u32, name: Name, look: *const Lo
         .plain, .still => @memset(pixels[0 .. @as(usize, width) * height], 0xff000000 | @as(u32, if (name == .still) still(look.light, look.accent) else look.plain)),
         .horizon => horizon(pixels, width, height, look),
         .fold => fold(pixels, width, height),
+        .rim => rim(pixels, width, height, look),
         else => light(pixels, width, height, layersOf(name, look), look),
     }
 }
@@ -391,6 +423,67 @@ fn fold(pixels: []u32, width: u32, height: u32) void {
     }
 }
 
+// ── light behind a rim ───────────────────────────────────────────────────────────────────────
+
+/// Something large and dark stands before the light: along its rim it is palest, and away from it, it goes through the
+/// colours into the deep. By day the light is a band on pale paper: deep at the rim, and it fades upwards.
+fn rim(pixels: []u32, width: u32, height: u32, look: *const Look) void {
+    const w: f32 = @floatFromInt(width);
+    const h: f32 = @floatFromInt(height);
+    const day = look.light;
+    const its = colorsOf(look);
+    const five: [5]u24 = if (look.accent.set()) |c| c.five else .{ mixed(its.warm, 0xffffff, 0.5), its.warm, its.blue, its.deep, its.paper };
+    const paper: u24 = mixed(five[0], 0xf5f6f8, 0.8);
+    const stops: [7]Stop = if (day) .{
+        .{ 0, own(five[4]) },
+        .{ 9, own(five[3]) },
+        .{ 24, own(five[2]) },
+        .{ 42, own(five[1]) },
+        .{ 60, own(mixed(five[1], paper, 0.62)) },
+        .{ 84, own(paper) },
+        .{ 100, own(paper) },
+    } else .{
+        .{ 0, own(mixed(five[0], 0xffffff, 0.35)) },
+        .{ 5, own(five[0]) },
+        .{ 16, own(five[1]) },
+        .{ 36, own(five[2]) },
+        .{ 66, own(five[3]) },
+        .{ 100, own(mixed(five[3], five[4], 0.6)) },
+        .{ 100, own(mixed(five[3], five[4], 0.6)) },
+    };
+    var ramp: Ramp = undefined;
+    rampOf(&stops, look, &ramp);
+    // What stands before it: nearly black in the set's deepest colour, or paper with a trace of the light on it.
+    const body = parts(if (day) mixed(five[0], 0xf7f8fa, 0.72) else mixed(five[4], 0x08090c, 0.6));
+    const lit = parts(if (day) mixed(five[1], paper, 0.75) else mixed(five[3], five[4], 0.35));
+    // Its rim is part of a circle far wider than the screen, whose middle lies below at the right.
+    const long = @max(w, h * 1.6);
+    const middle = [2]f32{ w * 0.5 + long * 0.34, h * 0.60 + long * 0.98 };
+    const radius = long * 1.02;
+    const steps: V = @floatFromInt(std.simd.iota(i32, n));
+    for (0..height) |py| {
+        const dy = @as(f32, @floatFromInt(py)) + 0.5 - middle[1];
+        const row = pixels[py * width ..][0..width];
+        var px: usize = 0;
+        while (px < width) : (px += n) {
+            const dx = s(@as(f32, @floatFromInt(px)) + 0.5 - middle[0]) + steps;
+            // How far outside the rim, in pixels. The light is wider at the left, as if it stood there.
+            const far = @sqrt(dx * dx + s(dy * dy)) - s(radius);
+            const wide = s(h * @as(f32, if (day) 0.50 else 0.74)) * (s(1) + s(0.35) * clamp(s(0.5) - (dx + s(middle[0])) / s(w)));
+            const place: [n]u32 = @as(U, @intCast(@as(I, @intFromFloat(clamp(far / wide) * s(fineness) + s(0.5)))));
+            // A sharp rim, but no steps in it.
+            const cover: [n]f32 = clamp(s(0.5) - far / s(@max(1, h * 0.0022)));
+            const near: [n]f32 = exp(@min(s(0), far) / s(h * @as(f32, if (day) 0.10 else 0.045)));
+            const grain: [n]f32 = noise(@intCast(px), @intCast(py));
+            for (0..@min(n, width - px)) |k| {
+                var sum = ramp[place[k]][0..3].*;
+                for (&sum, body, lit) |*o, b, l| o.* += (b + (l - b) * near[k] * 0.8 - o.*) * cover[k];
+                row[px + k] = pack(sum, grain[k]);
+            }
+        }
+    }
+}
+
 // ── Watchtower's light ───────────────────────────────────────────────────────────────────────
 
 /// A wide soft arc from blue to a warm ember, that breaks into fine grain. The first wallpaper of
@@ -403,18 +496,22 @@ fn horizon(pixels: []u32, width: u32, height: u32, look: *const Look) void {
     const paper = parts(if (day) switch (Tone.of(look.accent)) {
         .orange, .pink => 0xf1f3f8,
         .pond => 0xf1f4f7,
+        .set => its.paper,
     } else its.paper);
     const cool = parts(switch (Tone.of(look.accent)) {
         .orange, .pink => if (day) 0x2639d7 else its.blue,
         .pond => if (day) 0x3c7ab3 else its.blue,
+        .set => its.blue,
     });
     const deep = parts(switch (Tone.of(look.accent)) {
         .orange, .pink => if (day) 0x0d0f3e else its.deep,
         .pond => if (day) 0x1c3754 else its.deep,
+        .set => if (day) look.accent.set().?.still[0] else its.deep,
     });
     const hot = parts(switch (Tone.of(look.accent)) {
         .orange, .pink => its.warm,
         .pond => if (day) 0xffd97a else its.warm,
+        .set => its.warm,
     });
     const strong: f32 = if (day) 0.96 else 1;
     const steps: V = @floatFromInt(std.simd.iota(i32, n));
@@ -499,13 +596,15 @@ fn noise(x: u32, y: u32) V {
 const t = std.testing;
 
 /// The parts of the desktop's edges where a panel may stand right on the picture, and whether they are bright.
-pub const Bright = packed struct(u6) {
+pub const Bright = packed struct(u8) {
     top_left: bool = false,
     top: bool = false,
     top_right: bool = false,
     bottom_left: bool = false,
     bottom: bool = false,
     bottom_right: bool = false,
+    left: bool = false,
+    right: bool = false,
 
     /// From here on dark words are easier to read than white ones, as people see it: by the sums alone it would be
     /// earlier, but on colours of middling light white looks better.
@@ -514,14 +613,19 @@ pub const Bright = packed struct(u6) {
     pub fn of(pixels: []const u32, width: u32, height: u32) Bright {
         // A panel at the top is about so high, and a dock at the bottom.
         const high = [2]u32{ @max(1, height / 32), @max(1, height / 16) };
-        var bits: u6 = 0;
+        var bits: u8 = 0;
         for (0..6) |i| {
             const low = i >= 3;
             const rows = high[@intFromBool(low)];
             const y = if (low) height - rows else 0;
             const x = ([3]u32{ 0, width / 4, @min(width - 1, width - width / 4) })[i % 3];
             const to = ([3]u32{ @max(1, width / 4), @max(width / 4 + 1, width - width / 4), width })[i % 3];
-            if (amount(pixels, width, .{ x, y, @min(to, width), y + rows }) > from) bits |= @as(u6, 1) << @intCast(i);
+            if (amount(pixels, width, .{ x, y, @min(to, width), y + rows }) > from) bits |= @as(u8, 1) << @intCast(i);
+        }
+        // And one at a side, along its middle half.
+        const wide = @max(1, width / 28);
+        for ([2]u32{ 0, width - wide }, 6..) |x, i| {
+            if (amount(pixels, width, .{ x, height / 4, x + wide, @max(height / 4 + 1, height - height / 4) }) > from) bits |= @as(u8, 1) << @intCast(i);
         }
         return @bitCast(bits);
     }
@@ -559,7 +663,9 @@ test "the bright parts of a picture's edges are known" {
     };
     try t.expectEqual(Bright{ .top_right = true, .bottom_left = true, .bottom = true, .bottom_right = true }, Bright.of(&pixels, 320, 180));
     var one: [1]u32 = .{0xffffffff};
-    try t.expectEqual(@as(u6, 63), @as(u6, @bitCast(Bright.of(&one, 1, 1))));
+    for (45..135) |y| @memset(pixels[y * 320 ..][300..320], 0xffe8ecf0);
+    try t.expect(Bright.of(&pixels, 320, 180).right and !Bright.of(&pixels, 320, 180).left);
+    try t.expectEqual(@as(u8, 255), @as(u8, @bitCast(Bright.of(&one, 1, 1))));
 }
 
 test "every one is solid at any width, and each design has its own" {

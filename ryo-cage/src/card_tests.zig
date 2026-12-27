@@ -240,6 +240,71 @@ test "every window has four round corners, also one that rounds only some itself
     }
 }
 
+test "an app that rounds its corners more than we do leaves no gap in them, and its shadow doesn't show there" {
+    const card = try Shop.card();
+    for ([_]u32{ 120, 150, 240 }) |scale| for ([_]u32{ 0xffc02040, 0x80601020 }) |color| {
+        var d: Desk = try .initWith(testing.allocator, 300, 260, scale, card);
+        defer d.deinit();
+        d.server.scene.style.corner = .{ .radius = 12, .exponent = 3.3 };
+        var a: App = try .init(&d);
+        defer a.deinit();
+        const w: Win = try .init(&a, &d);
+        try p.xdg_surface.set_window_geometry(&a.conn, w.xdg, 20, 20, 100, 80);
+        // As GTK does it: a shadow around the window, and corners of 16 with an edge that is half there.
+        const n: i32 = @intCast(scale / 120);
+        const k: f32 = @floatFromInt(n);
+        var paper: Paper = try .init(&a, 140 * n, 120 * n, t.argb, 0x30000000);
+        defer paper.deinit();
+        const shape: @import("paint.zig").Clip = .{ .x0 = 20 * k, .y0 = 20 * k, .x1 = 120 * k, .y1 = 100 * k, .radius = 16 * k };
+        const wide: usize = @intCast(140 * n);
+        for (paper.pixels(), 0..) |*pixel, i| {
+            const much = shape.cover(@as(f32, @floatFromInt(i % wide)) + 0.5, @as(f32, @floatFromInt(i / wide)) + 0.5);
+            if (much == 0) continue;
+            var out: u32 = 0;
+            for ([_]u5{ 0, 8, 16, 24 }) |shift| {
+                const c: f32 = @floatFromInt(color >> shift & 0xff);
+                const under: f32 = @floatFromInt(@as(u32, 0x30000000) >> shift & 0xff);
+                out |= @as(u32, @intFromFloat(@round(c * much + under * (1 - much)))) << shift;
+            }
+            pixel.* = out;
+        }
+        if (n > 1) try p.wl_surface.set_buffer_scale(&a.conn, w.surface, n);
+        try w.show(&a, &d, &paper);
+        try d.checkCard(3);
+        try d.checkRedraw();
+        // Every pixel our own shape holds whole has the app's colour, up into the corners.
+        const r = d.server.windows.items[0].place();
+        const to = @import("paint.zig").toPixels;
+        const place: Rect = .{ .x0 = to(r.x0, scale), .y0 = to(r.y0, scale), .x1 = to(r.x1, scale), .y1 = to(r.y1, scale) };
+        const ours: @import("paint.zig").Clip = .of(place, 12 * @as(f32, @floatFromInt(scale)) / 120, 3.3);
+        const middle = d.at(@intCast(@divFloor(place.x0 + place.x1, 2)), @intCast(@divFloor(place.y0 + place.y1, 2)));
+        var y = place.y0;
+        while (y < place.y1) : (y += 1) {
+            var x = place.x0;
+            while (x < place.x1) : (x += 1) {
+                // Stretched, the app's outermost pixels mix with its shadow, along the whole side.
+                if (scale == 150 and (x == place.x0 or x == place.x1 - 1 or y == place.y0 or y == place.y1 - 1)) continue;
+                if (ours.cover(@as(f32, @floatFromInt(x)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5) < 1) continue;
+                const got = d.at(@intCast(x), @intCast(y));
+                for ([_]u5{ 0, 8, 16 }) |shift| {
+                    const one: i32 = @intCast(got >> shift & 0xff);
+                    const other: i32 = @intCast(middle >> shift & 0xff);
+                    if (@abs(one - other) <= 3) continue;
+                    std.debug.print("scale {d}: {d}, {d} from the corner is {x}, not {x}\n", .{ scale, x - place.x0, y - place.y0, got, middle });
+                    return error.TestUnexpectedResult;
+                }
+            }
+        }
+        // What is beside the corner changes, and with it the corner.
+        paper.fill(.of(25 * n, 25 * n, 4 * n, 4 * n), 0xff00ff00);
+        try p.wl_surface.attach(&a.conn, w.surface, paper.buffer, 0, 0);
+        try p.wl_surface.damage_buffer(&a.conn, w.surface, 25 * n, 25 * n, 4 * n, 4 * n);
+        try p.wl_surface.commit(&a.conn, w.surface);
+        try a.sync(&d);
+        try d.checkRedraw();
+    };
+}
+
 test "nothing beside the chosen part of a picture bleeds in" {
     const card = try Shop.card();
     var d: Desk = try .initWith(testing.allocator, 100, 80, 120, card);

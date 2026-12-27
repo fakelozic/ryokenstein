@@ -50,30 +50,59 @@ pub const Told = struct { desk: u8, state: u32, app: u64, title: u64 };
 /// Longer names are cut: a message has only so much room, and a panel even less.
 const longest = .{ .app = 256, .title = 512 };
 
-/// The panel's dock at the lower edge of the screen, as it told us. In units.
+/// The panel's dock at an edge of the screen, as it told us. In units, along that edge and away from it.
 pub const Dock = struct {
-    x: i32 = 0,
-    width: i32 = 0,
-    height: i32 = 0,
+    side: Side = .bottom,
+    from: i32 = 0,
+    length: i32 = 0,
+    depth: i32 = 0,
     reach: i32 = 0,
     keep: i32 = 0,
     near: bool = false,
     told: ?Is = null,
 
+    pub const Side = enum(u32) { bottom = D.Side.bottom, left = D.Side.left, right = D.Side.right };
     const Is = struct { covered: bool, near: bool };
-    /// The mouse calls it with the lowest units of the screen.
+    /// The mouse calls it with the last units of the screen, at the sides only there and a little beside it.
     const edge = 4;
+    const beside = 60;
+
+    fn place(k: *const Dock, screen: Rect) Rect {
+        const a = k.from;
+        const b = k.from +| k.length;
+        return switch (k.side) {
+            .bottom => .{ .x0 = a, .y0 = screen.y1 -| k.depth, .x1 = b, .y1 = screen.y1 },
+            .left => .{ .x0 = screen.x0, .y0 = a, .x1 = screen.x0 +| k.depth, .y1 = b },
+            .right => .{ .x0 = screen.x1 -| k.depth, .y0 = a, .x1 = screen.x1, .y1 = b },
+        };
+    }
+    /// What is left for new windows, which stay off it.
+    pub fn yard(k: *const Dock, free: Rect, screen: Rect) Rect {
+        var r = free;
+        if (k.length > 0) switch (k.side) {
+            .bottom => r.y1 = @max(r.y0, @min(r.y1, screen.y1 - k.keep)),
+            .left => r.x0 = @min(r.x1, @max(r.x0, screen.x0 + k.keep)),
+            .right => r.x1 = @max(r.x0, @min(r.x1, screen.x1 - k.keep)),
+        };
+        return r;
+    }
 
     fn is(k: *Dock, v: *const Server) Is {
         const screen = v.screen.logical();
-        const place: Rect = .{ .x0 = k.x, .y0 = screen.y1 -| k.height, .x1 = k.x +| k.width, .y1 = screen.y1 };
+        const own = k.place(screen);
         // A film lies above the dock: nobody calls it there.
         if (v.lock.on or v.topAt() < v.windows.items.len) k.near = false else if (v.focus.button_count == 0) {
-            const y = v.pointerUnits()[1];
-            k.near = y >= @as(f64, @floatFromInt(screen.y1 -| if (k.near) @max(edge, k.reach) else edge));
+            const at = v.pointerUnits();
+            const far = switch (k.side) {
+                .bottom => @as(f64, @floatFromInt(screen.y1)) - at[1],
+                .left => at[0] - @as(f64, @floatFromInt(screen.x0)),
+                .right => @as(f64, @floatFromInt(screen.x1)) - at[0],
+            };
+            const there = k.side == .bottom or at[1] >= @as(f64, @floatFromInt(own.y0 -| beside)) and at[1] < @as(f64, @floatFromInt(own.y1 +| beside));
+            k.near = there and far <= @as(f64, @floatFromInt(if (k.near) @max(edge, k.reach) else edge));
         }
         const covered = for (v.windows.items) |w| {
-            if (v.visible(w) and !w.place().intersect(place).empty()) break true;
+            if (v.visible(w) and !w.place().intersect(own).empty()) break true;
         } else false;
         return .{ .covered = covered, .near = k.near };
     }
@@ -90,7 +119,7 @@ pub const Shell = struct {
     filling: bool = false,
     dock: Dock = .{},
     /// Where the wallpaper is bright.
-    bright: ?u6 = null,
+    bright: ?u8 = null,
 
     /// The panel is there, and knows nothing.
     pub fn begin(c: *Client, id: u32) void {
@@ -132,16 +161,10 @@ pub const Shell = struct {
                 if (v.rest.kept.screen) v.rest.quiet = 0;
                 if (v.rest.kept.screen or v.rest.kept.computer) v.rest.calm = 0;
             },
-            op(D, "dock") => if (v.shell) |*s| {
-                const most = 1 << 20;
-                s.dock = .{
-                    .x = std.math.clamp(r.int(0), -most, most),
-                    .width = @intCast(@min(r.uint(1), most)),
-                    .height = @intCast(@min(r.uint(2), most)),
-                    .reach = @intCast(@min(r.uint(3), most)),
-                    .keep = @intCast(@min(r.uint(4), most)),
-                    .near = s.dock.near,
-                };
+            op(D, "dock") => if (v.shell) |*s| s.docks(r, .bottom, 0),
+            op(D, "dock_at") => if (v.shell) |*s| {
+                const side = std.enums.fromInt(Dock.Side, r.uint(0)) orelse return c.conn.fail(r.id, D.Error.bad_value, "side {d}", .{r.uint(0)});
+                s.docks(r, side, 1);
             },
             op(D, "film") => try v.films.invite(v, r.takeFd(0), if (r.uint(1) == 0) .screen else .{ .window = r.uint(1) }),
             op(D, "filling") => if (v.shell) |*s| {
@@ -149,6 +172,20 @@ pub const Shell = struct {
             },
             else => {},
         }
+    }
+
+    /// Its numbers begin at `first` in what was asked.
+    fn docks(s: *Shell, r: *Request, side: Dock.Side, first: usize) void {
+        const most = 1 << 20;
+        s.dock = .{
+            .side = side,
+            .from = std.math.clamp(r.int(first), -most, most),
+            .length = @intCast(@min(r.uint(first + 1), most)),
+            .depth = @intCast(@min(r.uint(first + 2), most)),
+            .reach = @intCast(@min(r.uint(first + 3), most)),
+            .keep = @intCast(@min(r.uint(first + 4), most)),
+            .near = s.dock.near and s.dock.side == side,
+        };
     }
 
     fn find(v: *Server, number: u32) ?*Window {
@@ -183,13 +220,14 @@ pub const Shell = struct {
         }
         const wall = &v.scene.wall;
         if (wall.is != null and s.version() >= 7) {
-            const bright: u6 = @bitCast(wall.bright);
+            // The two sides are only known since 9.
+            const bright: u8 = @as(u8, @bitCast(wall.bright)) & @as(u8, if (s.version() < 9) 63 else 255);
             if (s.bright != bright) {
                 s.bright = bright;
                 s.say(.{ .wall = .{ .bright = bright } });
             }
         }
-        if (s.dock.width > 0) {
+        if (s.dock.length > 0) {
             const is = s.dock.is(v);
             if (!std.meta.eql(s.dock.told, is)) {
                 s.dock.told = is;

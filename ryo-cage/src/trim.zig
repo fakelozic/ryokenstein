@@ -218,7 +218,7 @@ pub const Pen = struct {
         const much = s.shadow.strength * (if (active) @as(f32, 1) else 0.6) * (if (night) @as(f32, 1.25) else 0.7);
         c.shadow(box, radius, e, .{ .dy = s.shadow.down, .blur = s.shadow.size, .color = Color.black.withAlpha(@min(1, much)) });
         // Close by a second one, tighter, so the edge reads.
-        c.shadow(box, radius, e, .{ .dy = 1, .blur = 4, .color = Color.black.withAlpha(@min(1, much * 0.5)) });
+        c.shadow(box, radius, e, .{ .dy = 1, .blur = 4, .color = Color.black.withAlpha(@min(1, much * 0.4)) });
         if (s.shadow.line) c.box(.{ .x = box.x - px, .y = box.y - px, .w = box.w + 2 * px, .h = box.h + 2 * px }, .{
             .radius = if (radius > 0) radius + px else 0,
             .exponent = e,
