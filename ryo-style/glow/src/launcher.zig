@@ -638,7 +638,7 @@ fn deed(ui: *Ui, app: *App, d: deeds.Deed, k: usize, how: Lay, g: Rect, seen: Re
             const mid = r.y + r.h / 2;
             if (mine) kit.chosen(ui, app, r);
             kit.signWith(ui, app, d.sign(), r.x + 12 + 12, mid, ink, blue);
-            const kind = put(ui, style(.text, 13.5), d.kind(), r.right() - 12, mid, .right, null, p.sub.withAlpha(fade));
+            const kind = put(ui, style(.text, 13), d.kind(), r.right() - 12, mid, .right, null, p.sub.withAlpha(fade));
             _ = put(ui, style(.text, 14), d.name(), r.x + 49, mid, .left, r.w - 58 - kind - 8, ink);
         },
     }
@@ -700,7 +700,7 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
         people.draw(ui, app, is, name, m.x + 14 + 18, at, 36, 1);
         const x = m.x + 14 + 36 + 12;
         _ = put(ui, style(.bold, 15), name, x, if (l.who.sudo) at - 9 else at, .left, m.right() - 14 - x, p.ink);
-        if (l.who.sudo) _ = put(ui, style(.text, 13.5), "Can use sudo", x, at + 11, .left, null, p.sub);
+        if (l.who.sudo) _ = put(ui, style(.text, 13), "Can use sudo", x, at + 11, .left, null, p.sub);
     }
     power.list(ui, app, .{ .x = m.x, .y = m.y + head, .w = m.w, .h = m.h - head }, rows, l.way);
     if (all.hit) {
@@ -713,7 +713,7 @@ fn footer(ui: *Ui, app: *App, whole: Rect) void {
 fn pinned(ui: *Ui, app: *App, x: f32, end: f32, mid: f32) void {
     const p = &app.pal;
     const l = &app.launcher;
-    const words = style(.text, 13.5);
+    const words = style(.text, 13);
     var from = x;
     for (l.pins.all[0..l.pins.count], 0..) |*q, i| {
         const w = @min(150, @ceil(kit.wide(ui, words, q.name.slice())));

@@ -33,7 +33,7 @@ pub fn secondary(app: *App, kind: Kind, x: f32, y: f32) void {
             }
             menuOf(app, x, false);
         },
-        .dock => menuOf(app, x, true),
+        .dock => menuOf(app, app.dock.turn(app).back(x, y)[0], true),
         .pop => {
             app.menu = null;
             app.stir();
@@ -59,7 +59,7 @@ fn menuOf(app: *App, x: f32, dock: bool) void {
 /// The mouse is at a place of a surface now, or on none of ours.
 pub fn point(app: *App, kind: ?Kind, x: f32, y: f32) void {
     app.notes.point(app, if (kind) |k| deckOf(k) else null);
-    app.dock.point(if (kind == .dock) .{ x, y + app.screen[1] - app.dock.high(app) } else null);
+    app.dock.point(app, if (kind == .dock) .{ x, y } else null);
 }
 
 /// The button in the middle: apps in the background have a use for it.
@@ -99,6 +99,7 @@ pub fn wheel(app: *App, kind: Kind, x: f32, steps: i32, far: f32) void {
             .bell => app.notes.scroll.wheel(app, by),
             .more => app.tray.scroll.wheel(app, by),
             .sharing => app.shares.scroll.wheel(app, by),
+            .calendar => app.calendar.wheel(app, by / notch),
             .clipboard => app.clip.scroll.wheel(app, by),
             else => {},
         },

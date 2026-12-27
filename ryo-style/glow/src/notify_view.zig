@@ -24,17 +24,35 @@ const put = kit.put;
 const style = kit.style;
 const eql = std.mem.eql;
 
-/// From one line of words to the next.
-const line: f32 = 19.6;
-const size: f32 = 14;
+/// How large words are, and from one line of them to the next.
+const Print = struct { size: f32, line: f32 };
+/// A message at the edge of the screen is read from afar, in passing. The list is read up close: everything in it is
+/// smaller.
+const large: Print = .{ .size = 14, .line = 20 };
+const little: Print = .{ .size = 12, .line = 16 };
+/// The names of apps, "Clear all" and what else is said about messages: on a card, and in the list.
+const aside: f32 = 13;
 const card_wide = 380;
 /// Where the words of a card begin.
 const card_in = 12 + 28 + 11;
-const list_wide = 412;
+
+// The list, in whole and even sizes: what stands in the middle of something then stands on whole points as well.
+const list_wide = 300;
 const top_kind: look.Head = .bell;
 const head = top_kind.high;
-const foot = 44;
-const row_right = 70;
+const foot = 36;
+/// The time of a message, at the right of it.
+const row_right = 60;
+/// Around the words of a row.
+const row_in = 10;
+const row_over = 4;
+/// The icon of an app: of a group, and of a message alone, with what is between it and the words.
+const icon = 16;
+const icon_apart = 8;
+/// The name of an app over its messages.
+const group_head = 28;
+/// What can be pressed in a row.
+const small_button = 20;
 
 fn n2f(n: anytype) f32 {
     return @floatFromInt(n);
@@ -46,8 +64,9 @@ fn faded(c: Color, alpha: f32) Color {
 // ── words ────────────────────────────────────────────────────────────────────────────────────
 
 /// Draws the lines of a text from `y` on. Gives back a link that was clicked.
-fn write(ui: *Ui, app: *App, w: *const Words, l: *const Lay, x: f32, y: f32, wide: f32, color: Color, alpha: f32, key: u64) ?[]const u8 {
+fn write(ui: *Ui, app: *App, w: *const Words, l: *const Lay, print: Print, x: f32, y: f32, wide: f32, color: Color, alpha: f32, key: u64) ?[]const u8 {
     var hit: ?[]const u8 = null;
+    const line = print.line;
     for (l.lines[0..l.count], 0..) |q, k| {
         const mid = y + n2f(k) * line + line / 2;
         const last = l.more and k + 1 == l.count;
@@ -55,7 +74,7 @@ fn write(ui: *Ui, app: *App, w: *const Words, l: *const Lay, x: f32, y: f32, wid
         var cut = false;
         var parts: words_mod.Parts = .{ .w = w, .at = q[0], .to = q[1] };
         while (parts.next()) |p| {
-            const face = words_mod.styleOf(p.look, size);
+            const face = words_mod.styleOf(p.look, print.size);
             const full = kit.wide(ui, face, p.text);
             const room = x + wide - at;
             if (last and room < 12) {
@@ -73,11 +92,11 @@ fn write(ui: *Ui, app: *App, w: *const Words, l: *const Lay, x: f32, y: f32, wid
                 if (h.hit) hit = link;
             }
             const used = put(ui, face, p.text, at, mid, .left, if (last) room else null, faded(ink, alpha));
-            if (p.look.under or ink.r != color.r) kit.level(ui, at, mid + 8, used, faded(ink, alpha * 0.7));
+            if (p.look.under or ink.r != color.r) kit.level(ui, at, mid + line / 2 - 2, used, faded(ink, alpha * 0.7));
             at += used;
             if (cut) break;
         }
-        if (last and !cut and x + wide - at > 12) _ = put(ui, style(.text, size), "…", at, mid, .left, null, faded(color, alpha));
+        if (last and !cut and x + wide - at > 12) _ = put(ui, style(.text, print.size), "…", at, mid, .left, null, faded(color, alpha));
     }
     return hit;
 }
@@ -157,11 +176,11 @@ fn card(app: *App, n: *Note, front: bool) Card {
     const fonts = app.fonts.?;
     const all: f32 = card_wide - card_in - 12;
     const room = all - if (pictureOf(app, n) != null) @as(f32, notify.picture_size + 11) else 0;
-    const title = n.lays[0].of(fonts, &n.title, size, room, 2);
+    const title = n.lays[0].of(fonts, &n.title, large.size, room, 2);
     const hidden = !app.choices().notify.words;
-    const body: ?*const Lay = if (hidden) null else n.lays[1].of(fonts, &n.body, size, room, 5);
+    const body: ?*const Lay = if (hidden) null else n.lays[1].of(fonts, &n.body, large.size, room, 5);
     const lines = @as(f32, @floatFromInt(title.count)) + if (body) |b| n2f(b.count) else 1;
-    var h: f32 = 18 + lines * line;
+    var h: f32 = 18 + lines * large.line;
     if (pictureOf(app, n) != null) h = @max(h, 18 + 2 + notify.picture_size);
     if (front) h += @as(f32, if (n.actions.len > 0) 38 else 0) + if (n.reply != null) @as(f32, 38) else 0;
     return .{ .title = title, .body = body, .room = room, .h = @ceil(9 + @max(h, 30) + 10) };
@@ -239,7 +258,7 @@ pub fn wanted(app: *App, i: u8) ?view_mod.Wanted {
     }
     const q = sizes(app, d, roomOf(app, i)) orelse return null;
     const h = q.open();
-    var right = app.screen[0] - look.gap;
+    var right = app.screen[0] - app.sides()[1] - look.gap;
     const y = @round(d.y.value(app.time));
     const bottom = app.messagesLow();
     const edge: f32 = look.gap + @as(f32, if (bottom == app.low()) app.high() else 0);
@@ -255,7 +274,7 @@ pub fn wanted(app: *App, i: u8) ?view_mod.Wanted {
         .y = if (bottom) app.screen[1] - edge - y - h else edge + y,
         .w = card_wide,
         .h = h,
-    }, view_mod.Place.usual);
+    });
     place.edge = if (bottom) .bottom else .top;
     return .{ .what = d.number, .place = place };
 }
@@ -341,22 +360,22 @@ fn one(ui: *Ui, app: *App, i: u8, n: *Note, r: Rect, front: bool, alpha: f32) bo
     const x = r.x + card_in;
     var b: [16]u8 = undefined;
     var when: [20]u8 = undefined;
-    const small = style(.text, 13);
+    const small = style(.text, aside);
     const at = std.fmt.bufPrint(&when, ", {s}", .{timeOf(app, n.at, &b)}) catch "";
     const at_wide = kit.wide(ui, small, at);
     const name = put(ui, small, n.name, x, r.y + 18, .left, card_wide - card_in - 12 - 26 - at_wide, faded(p.sub, alpha));
     _ = put(ui, small, at, x + name, r.y + 18, .left, null, faded(p.sub, alpha));
     var y = r.y + 9 + 18;
     drawPicture(ui, app, n, r.right() - 12, y + 2);
-    _ = write(ui, app, &n.title, c.title, x, y, c.room, p.ink, alpha, 0);
-    y += n2f(c.title.count) * line;
+    _ = write(ui, app, &n.title, c.title, large, x, y, c.room, p.ink, alpha, 0);
+    y += n2f(c.title.count) * large.line;
     var link: ?[]const u8 = null;
     if (c.body) |l| {
-        link = write(ui, app, &n.body, l, x, y, c.room, p.txt, alpha, n.id);
-        y += n2f(l.count) * line;
+        link = write(ui, app, &n.body, l, large, x, y, c.room, p.txt, alpha, n.id);
+        y += n2f(l.count) * large.line;
     } else {
-        _ = put(ui, style(.text, size), "New message", x, y + line / 2, .left, null, faded(p.txt, alpha));
-        y += line;
+        _ = put(ui, style(.text, large.size), "New message", x, y + large.line / 2, .left, null, faded(p.txt, alpha));
+        y += large.line;
     }
     if (link) |to| {
         if (still) follow(app, to);
@@ -367,7 +386,7 @@ fn one(ui: *Ui, app: *App, i: u8, n: *Note, r: Rect, front: bool, alpha: f32) bo
         y = r.bottom() - 10 - 30;
         const wide = card_wide - card_in - 12;
         if (n.reply) |a| {
-            const face = style(.medium, 13.5);
+            const face = style(.medium, aside);
             const w = kit.wide(ui, face, a.send) + 22;
             const f: Rect = .{ .x = x, .y = y, .w = wide - w - 4, .h = 30 };
             if (field.view(ui, app, f, a.hint, &s.decks[i].field, .{ .lens = false, .on = s.typing == i }) and still) s.type_(app, i);
@@ -382,7 +401,7 @@ fn one(ui: *Ui, app: *App, i: u8, n: *Note, r: Rect, front: bool, alpha: f32) bo
             const each = (wide - 4 * n2f(many - 1)) / n2f(many);
             var bx = x;
             for (n.actions[0..many], 0..) |a, k| {
-                const w = @min(each, kit.wide(ui, style(.medium, 13.5), a.label) + 22);
+                const w = @min(each, kit.wide(ui, style(.medium, aside), a.label) + 22);
                 if (button(ui, app, "action", k + 1, a.label, .{ .x = bx, .y = y, .w = w, .h = 30 }) and still) {
                     s.press(app, n, k);
                     return true;
@@ -390,11 +409,11 @@ fn one(ui: *Ui, app: *App, i: u8, n: *Note, r: Rect, front: bool, alpha: f32) bo
                 bx += w + 4;
             }
         }
-        const cross: Rect = .{ .x = r.right() - 12 - 15, .y = r.y + 8, .w = 20, .h = 20 };
-        const h = kit.press(ui, "bye", cross);
+        const away: Rect = .{ .x = r.right() - 12 - 15, .y = r.y + 8, .w = 20, .h = 20 };
+        const h = kit.press(ui, "bye", away);
         kit.element(ui, "bye");
-        if (h.over or h.down) kit.plate(ui, cross, p.on);
-        kit.sign(ui, app, .close, cross.x + 10, cross.y + 10, if (h.over) p.ink else p.sub);
+        if (h.over or h.down) kit.plate(ui, away, p.on);
+        kit.sign(ui, app, .close, away.x + 10, away.y + 10, if (h.over) p.ink else p.sub);
         if (h.hit and still) {
             s.leave(app, i, .dismissed);
             s.settle();
@@ -411,7 +430,7 @@ fn button(ui: *Ui, app: *App, name: []const u8, k: u64, words: []const u8, r: Re
     const h = if (k == 0) kit.press(ui, name, r) else kit.pressN(ui, name, k, r);
     kit.elementN(ui, name, k);
     kit.plate(ui, r, if (h.over or h.down) p.track else p.on);
-    _ = put(ui, style(.medium, 13.5), words, r.x + r.w / 2, r.y + 15, .middle, r.w - 14, p.ink);
+    _ = put(ui, style(.medium, aside), words, r.x + r.w / 2, r.y + 15, .middle, r.w - 14, p.ink);
     return h.hit;
 }
 
@@ -432,12 +451,12 @@ fn firstOf(app: *const App, k: usize) bool {
 const Row = struct { title: *const Lay, body: *const Lay, room: f32, h: f32 };
 fn row(app: *App, n: *Note, grouped: bool) Row {
     const fonts = app.fonts.?;
-    const room = list_wide - 8 - 24 - 11 - row_right - (if (grouped) @as(f32, 0) else 37) - if (pictureOf(app, n) != null) @as(f32, notify.picture_size + 11) else 0;
-    const title = n.lays[2].of(fonts, &n.title, size, room, 2);
-    const body = n.lays[3].of(fonts, &n.body, size, room, 10);
-    var h = @max(39, n2f(title.count + body.count) * line);
+    const room = list_wide - 8 - 2 * row_in - row_right - (if (grouped) @as(f32, 0) else icon + icon_apart) - if (pictureOf(app, n) != null) @as(f32, notify.picture_size + 11) else 0;
+    const title = n.lays[2].of(fonts, &n.title, little.size, room, 2);
+    const body = n.lays[3].of(fonts, &n.body, little.size, room, 10);
+    var h = @max(2 * little.line, n2f(title.count + body.count) * little.line);
     if (pictureOf(app, n) != null) h = @max(h, notify.picture_size + 4);
-    return .{ .title = title, .body = body, .room = room, .h = @ceil(5 + h + 7) };
+    return .{ .title = title, .body = body, .room = room, .h = @ceil(2 * row_over + h) };
 }
 
 /// All rows of an app: the newest, and the others together.
@@ -454,13 +473,13 @@ fn groupHigh(app: *App, k: usize) struct { first: f32, rest: f32, count: usize }
 
 fn listHigh(app: *App, most: bool) f32 {
     const all = app.notes.all.items;
-    if (all.len == 0) return 88;
+    if (all.len == 0) return 64;
     var h: f32 = 4;
     if (app.choices().notify.group) {
         for (all, 0..) |n, k| if (firstOf(app, k)) {
             const g = groupHigh(app, k);
             const fold = foldOf(app, n.app, most);
-            h += 36 + g.first + @round(g.rest * fold) + 3 + 6 + if (g.count > 1) @round(10 * (1 - fold)) else 0;
+            h += group_head + g.first + @round(g.rest * fold) + 2 + 6 + if (g.count > 1) @round(8 * (1 - fold)) else 0;
         };
         return h;
     }
@@ -470,10 +489,10 @@ fn listHigh(app: *App, most: bool) f32 {
     }
     return h;
 }
-const label_high = 34;
+const label_high = 28;
 
 fn highest(app: *const App) f32 {
-    return @min(680, app.screen[1] - 64);
+    return @min(480, app.screen[1] - 64);
 }
 pub fn sizeOf(app: *App) [2]f32 {
     return .{ list_wide, @min(highest(app), head + listHigh(app, true) + foot) };
@@ -504,7 +523,7 @@ pub fn list(ui: *Ui, app: *App, r: Rect) void {
     const area: Rect = .{ .x = r.x, .y = r.y + head, .w = r.w, .h = r.h - head - foot };
     if (s.all.items.len == 0) {
         kit.element(ui, "none");
-        _ = put(ui, style(.text, size), "Nothing new.", r.x + r.w / 2, area.y + 44, .middle, null, p.sub);
+        _ = put(ui, style(.text, little.size), "Nothing new.", r.x + r.w / 2, area.y + 32, .middle, null, p.sub);
     } else {
         const top = area.y - s.scroll.begin(ui, app, area, listHigh(app, false));
         const changed = if (app.choices().notify.group) groups(ui, app, area, top) else days(ui, app, area, top);
@@ -515,31 +534,44 @@ pub fn list(ui: *Ui, app: *App, r: Rect) void {
     kit.element(ui, "foot");
     const y = r.bottom() - foot;
     kit.level(ui, r.x, y, r.w, p.hair);
-    const half = (r.w - 32 - 24) / 2;
-    const face = style(.text, 13.5);
+    const gap = 16;
+    const half = (r.w - 24 - gap) / 2;
+    const face = style(.text, little.size);
+    const small: kit.Switch = .small;
     const c = &app.choices().notify;
-    _ = put(ui, face, "Group by app", r.x + 16, y + foot / 2, .left, null, p.txt);
-    if (kit.toggle(ui, app, "grouped", r.x + 16 + half - 36, y + foot / 2, &s.grouped, c.group)) {
+    _ = put(ui, face, "Group by app", r.x + 12, y + foot / 2, .left, null, p.txt);
+    if (kit.toggleOf(ui, app, "grouped", r.x + 12 + half - small.wide, y + foot / 2, small, &s.grouped, c.group)) {
         var next = app.choices().*;
         next.notify.group = !next.notify.group;
         app.store.set(next);
         app.stir();
     }
-    const second = r.x + 16 + half + 24;
+    const second = r.x + 12 + half + gap;
     _ = put(ui, face, "Do not disturb", second, y + foot / 2, .left, null, p.txt);
-    if (kit.toggle(ui, app, "quiet", second + half - 36, y + foot / 2, &s.quiet, s.hushed(app))) s.setQuiet(app, !s.hushed(app));
+    if (kit.toggleOf(ui, app, "quiet", second + half - small.wide, y + foot / 2, small, &s.quiet, s.hushed(app))) s.setQuiet(app, !s.hushed(app));
 }
 
 /// A button that is only words, up to `right`.
 fn quiet(ui: *Ui, app: *App, name: []const u8, k: u64, words: []const u8, right: f32, mid: f32, alpha: f32) bool {
     const p = &app.pal;
-    const face = style(.text, 13.5);
-    const w = kit.wide(ui, face, words) + 16;
-    const r: Rect = .{ .x = right - w, .y = mid - 14, .w = w, .h = 28 };
+    const face = style(.text, little.size);
+    const w = kit.wide(ui, face, words) + 12;
+    const r: Rect = .{ .x = right - w, .y = mid - small_button / 2, .w = w, .h = small_button };
     const h = if (k == 0) kit.press(ui, name, r) else kit.pressN(ui, name, k, kit.seen(app, r));
     kit.elementN(ui, name, k);
     if (h.over or h.down) kit.plate(ui, r, p.over);
-    _ = put(ui, face, words, right - 8, mid, .right, null, faded(if (h.over) p.ink else p.sub, alpha));
+    _ = put(ui, face, words, right - 6, mid, .right, null, faded(if (h.over) p.ink else p.sub, alpha));
+    return h.hit;
+}
+
+/// A small button that takes messages away.
+fn cross(ui: *Ui, app: *App, name: []const u8, k: u64, x: f32, mid: f32) bool {
+    const p = &app.pal;
+    const r: Rect = .{ .x = x, .y = mid - small_button / 2, .w = small_button, .h = small_button };
+    const h = kit.pressN(ui, name, k, kit.seen(app, r));
+    kit.elementN(ui, name, k);
+    if (h.over or h.down) kit.plate(ui, r, p.on);
+    kit.signAt(ui, app, .close, x + small_button / 2, mid, icon, if (h.over) p.ink else p.sub, p.cool);
     return h.hit;
 }
 
@@ -555,8 +587,8 @@ fn groups(ui: *Ui, app: *App, area: Rect, top: f32) bool {
         const fold = foldOf(app, n.app, false);
         const rest = @round(g.rest * fold);
         const many = g.count > 1;
-        const c: Rect = .{ .x = area.x + 4, .y = y, .w = list_wide - 8, .h = 36 + g.first + rest + 3 };
-        y = c.bottom() + 6 + if (many) @round(10 * (1 - fold)) else 0;
+        const c: Rect = .{ .x = area.x + 4, .y = y, .w = list_wide - 8, .h = group_head + g.first + rest + 2 };
+        y = c.bottom() + 6 + if (many) @round(8 * (1 - fold)) else 0;
         if (y < area.y or c.y > area.bottom()) continue;
         const key = kit.hash(n.app);
         kit.elementN(ui, "group", key);
@@ -565,31 +597,31 @@ fn groups(ui: *Ui, app: *App, area: Rect, top: f32) bool {
         if (p.light) kit.box(ui, .{ .x = c.x - t, .y = c.y - t, .w = c.w + 2 * t, .h = c.h + 2 * t }, .{ .radius = look.inner + t, .exponent = look.exponent, .fill = p.pop, .border = .{ .width = t, .color = p.ink.withAlpha(0.11) } }) else kit.plate(ui, c, p.flat);
         // Those that lie under it.
         if (many and fold < 1) for ([_]f32{ 1, 0.65 }, 0..) |strong, i| {
-            const by = 5 * n2f(i);
-            kit.clip(ui, .{ .x = c.x, .y = c.bottom() + by, .w = c.w, .h = 5 });
-            const q: Rect = .{ .x = c.x + 8 + by * 1.6, .y = c.bottom() + by - 15, .w = c.w - 16 - by * 3.2, .h = 20 };
+            const by = 4 * n2f(i);
+            kit.clip(ui, .{ .x = c.x, .y = c.bottom() + by, .w = c.w, .h = 4 });
+            const q: Rect = .{ .x = c.x + 6 + 2 * by, .y = c.bottom() + by - 16, .w = c.w - 12 - 4 * by, .h = 20 };
             if (p.light) kit.box(ui, q, .{ .radius = look.inner, .exponent = look.exponent, .fill = faded(p.sheets[i], 1 - fold), .border = .{ .width = t, .color = faded(p.sheet_edge, 1 - fold) } }) else kit.plate(ui, q, faded(p.flat, strong * (1 - fold)));
             kit.unclip(ui);
         };
-        const mid = c.y + 18;
-        appIcon(ui, app, n, c.x + 12 + 10, mid, 20, 1);
+        const mid = c.y + group_head / 2;
+        appIcon(ui, app, n, c.x + row_in + icon / 2, mid, icon, 1);
         var b: [8]u8 = undefined;
         const count = std.fmt.bufPrint(&b, "{d}", .{g.count}) catch "";
-        const x = c.x + 12 + 20 + 9;
-        const named = put(ui, style(.bold, size), n.name, x, mid, .left, c.w - 190, p.ink);
-        _ = put(ui, style(.text, 13.5), count, x + named + 9, mid, .left, null, p.sub);
-        if (kit.smallN(ui, app, "remove all", key, .close, c.right() - 4 - 28, mid, null)) {
+        const x = c.x + row_in + icon + icon_apart;
+        const named = put(ui, style(.bold, little.size), n.name, x, mid, .left, c.w - 150, p.ink);
+        _ = put(ui, style(.text, little.size), count, x + named + 6, mid, .left, null, p.sub);
+        if (cross(ui, app, "remove all", key, c.right() - 4 - small_button, mid)) {
             s.removeApp(app, n.app);
             return true;
         }
         const open = if (s.group(n.app)) |q| q.open else false;
-        if (many and quiet(ui, app, "fold", key, if (open) "Show less" else "Show all", c.right() - 4 - 28 - 9, mid, 1)) {
+        if (many and quiet(ui, app, "fold", key, if (open) "Show less" else "Show all", c.right() - 4 - small_button - 4, mid, 1)) {
             s.group(n.app).?.open = !open;
             app.stir();
         }
-        if (message(ui, app, n, .{ .x = c.x, .y = c.y + 36, .w = c.w, .h = g.first }, true, 1)) return true;
+        if (message(ui, app, n, .{ .x = c.x, .y = c.y + group_head, .w = c.w, .h = g.first }, true, 1)) return true;
         if (rest == 0) continue;
-        const part: Rect = .{ .x = c.x, .y = c.y + 36 + g.first, .w = c.w, .h = rest };
+        const part: Rect = .{ .x = c.x, .y = c.y + group_head + g.first, .w = c.w, .h = rest };
         kit.clip(ui, part);
         const was = app.seen;
         app.seen = if (was) |a| .{ .x = a.x, .y = @max(a.y, part.y), .w = a.w, .h = @max(0, @min(a.bottom(), part.bottom()) - @max(a.y, part.y)) } else part;
@@ -616,7 +648,7 @@ fn days(ui: *Ui, app: *App, area: Rect, top: f32) bool {
         if (k == 0 or daysAgo(app, n.at) != daysAgo(app, all[k - 1].at)) {
             var b: [32]u8 = undefined;
             kit.elementN(ui, "day", n.id);
-            _ = put(ui, style(.medium, 13), dayName(app, n.at, &b), area.x + 16, y + 10 + 9.5, .left, null, app.pal.sub);
+            _ = put(ui, style(.medium, little.size), dayName(app, n.at, &b), area.x + 4 + row_in, y + label_high / 2, .left, null, app.pal.sub);
             y += label_high;
         }
         const h = row(app, n, false).h;
@@ -632,27 +664,27 @@ fn message(ui: *Ui, app: *App, n: *Note, r: Rect, grouped: bool, alpha: f32) boo
     const p = &app.pal;
     const q = row(app, n, grouped);
     const whole = kit.pressN(ui, "message", n.id, kit.seen(app, r));
-    const cross: Rect = .{ .x = r.right() - 5 - 28, .y = r.bottom() - 4 - 28, .w = 28, .h = 28 };
-    const bye = kit.pressN(ui, "remove", n.id, kit.seen(app, cross));
+    const away: Rect = .{ .x = r.right() - 4 - small_button, .y = r.bottom() - 2 - small_button, .w = small_button, .h = small_button };
+    const bye = kit.pressN(ui, "remove", n.id, kit.seen(app, away));
     const over = whole.over or bye.over or bye.down;
     kit.elementN(ui, "message", n.id);
     if (over) kit.plate(ui, r, if (whole.down) p.on else p.over);
-    var x = r.x + 12;
-    const y = r.y + 5;
+    var x = r.x + row_in;
+    const y = r.y + row_over;
     if (!grouped) {
-        appIcon(ui, app, n, x + 13, y + 4 + 13, 26, alpha);
-        x += 37;
+        appIcon(ui, app, n, x + icon / 2, y + little.line / 2, icon, alpha);
+        x += icon + icon_apart;
     }
-    _ = write(ui, app, &n.title, q.title, x, y, q.room, p.ink, alpha, 0);
-    const link = write(ui, app, &n.body, q.body, x, y + n2f(q.title.count) * line, q.room, p.txt, alpha, n.id);
-    drawPicture(ui, app, n, r.right() - 12 - row_right - 11, y + 2);
+    _ = write(ui, app, &n.title, q.title, little, x, y, q.room, p.ink, alpha, 0);
+    const link = write(ui, app, &n.body, q.body, little, x, y + n2f(q.title.count) * little.line, q.room, p.txt, alpha, n.id);
+    drawPicture(ui, app, n, r.right() - row_in - row_right, y + 2);
     var b: [32]u8 = undefined;
     var c: [16]u8 = undefined;
-    _ = put(ui, style(.medium, 13.5), timeOf(app, n.at, &c), r.right() - 12, y + 9.5, .right, null, faded(p.ink, alpha));
+    _ = put(ui, style(.medium, little.size), timeOf(app, n.at, &c), r.right() - row_in, y + little.line / 2, .right, null, faded(p.ink, alpha));
     if (over) {
-        if (bye.over or bye.down) kit.plate(ui, cross, p.on);
-        kit.sign(ui, app, .close, cross.x + 14, cross.y + 14, if (bye.over) p.ink else p.sub);
-    } else _ = put(ui, style(.text, 13), ago(app, n.at, &b), r.right() - 12, y + 28.5, .right, null, faded(p.sub, alpha));
+        if (bye.over or bye.down) kit.plate(ui, away, p.on);
+        kit.signAt(ui, app, .close, away.x + small_button / 2, away.y + small_button / 2, icon, if (bye.over) p.ink else p.sub, p.cool);
+    } else _ = put(ui, style(.text, little.size), ago(app, n.at, &b), r.right() - row_in, y + little.line + little.line / 2, .right, null, faded(p.sub, alpha));
     if (link) |to| {
         follow(app, to);
         return true;

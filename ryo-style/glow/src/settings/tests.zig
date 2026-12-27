@@ -102,12 +102,21 @@ test "with the keys alone: through the list, a page, its choices and its sliders
     try t.expectEqual(.blue, s.choices().accent);
     try p.press(.right, .{});
     try p.press(.right, .{});
-    try t.expectEqual(.orange, s.choices().accent);
+    try t.expectEqual(.green, s.choices().accent);
     // And the two colours together.
     try p.press(.tab, .{});
     try t.expect(s.focused(.{ .what = .accents }));
     try p.press(.right, .{});
     try t.expectEqual(.pond, s.choices().accent);
+    // And the sets.
+    try p.press(.tab, .{});
+    try t.expect(s.focused(.{ .what = .sets }));
+    try p.press(.right, .{});
+    try t.expectEqual(.black_satin, s.choices().accent);
+    try p.press(.end, .{});
+    try t.expectEqual(.gold_edge, s.choices().accent);
+    try p.press(.right, .{});
+    try t.expectEqual(.gold_edge, s.choices().accent);
     // Wallpapers: the arrows go about, space chooses.
     try p.press(.tab, .{});
     try t.expect(s.focus.?.what == .all);
@@ -611,6 +620,27 @@ test "who somebody is: their sky, with the mouse and the keys, and their name" {
     try p.write("Zoë");
     try p.press(.enter, .{});
     try t.expectEqualStrings("Zoë", s.accounts.me().name.slice());
+    // What they log in with: only names that every program takes, and nobody else's.
+    for ([_][]const u8{ "Annie", "ann lee", "sam" }) |no| {
+        try p.click(.{ .what = .me_login });
+        try p.press(.a, .{ .ctrl = true });
+        try p.write(no);
+        try p.press(.enter, .{});
+        try t.expectEqualStrings("ann", s.loginSoon());
+    }
+    try p.click(.{ .what = .me_login });
+    try p.press(.a, .{ .ctrl = true });
+    try p.write("annie");
+    try p.press(.enter, .{});
+    // It waits for the next start.
+    try t.expectEqualStrings("annie", s.loginSoon());
+    try t.expectEqualStrings("ann", s.accounts.me().login.slice());
+    // The one there is now takes it back.
+    try p.click(.{ .what = .me_login });
+    try p.press(.a, .{ .ctrl = true });
+    try p.write("ann");
+    try p.press(.enter, .{});
+    try t.expectEqual(0, s.next_login.len);
     // Without the service nothing can be typed that nobody would keep.
     s.accounts.all[0].path = .{};
     s.stir();
@@ -1341,7 +1371,7 @@ test "without motion nothing slides, and nothing moves at rest" {
 test "all of it is kept for next time, and another Settings sees it" {
     const p = try play();
     defer done(p);
-    p.s.set(.{ .what = .accent }, .{ .pick = 3 });
+    p.s.set(.{ .what = .accent }, .{ .pick = 6 });
     p.s.set(.{ .what = .side }, .{ .pick = 1 });
     p.s.set(.{ .what = .keep, .n = kit.hash("slack") }, .{ .on = true });
     p.s.set(.{ .what = .mute, .n = kit.hash("slack") }, .{ .on = false });

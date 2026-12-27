@@ -22,7 +22,7 @@ const seen = 7;
 /// "Don’t ask again", and what is above it.
 const keep_high = 24;
 const keep_gap = 14;
-const words_face = style(.text, 13.5);
+const words_face = style(.text, 13);
 
 /// The screen and the windows, and which of them it is to be.
 pub const Choose = struct {
@@ -104,7 +104,7 @@ pub const Choose = struct {
             kit.element(ui, "keep words");
             const mid = r.bottom() - keep_high / 2;
             const h = kit.press(ui, "keep words", .{ .x = r.x, .y = r.bottom() - keep_high, .w = r.w - 44, .h = keep_high });
-            _ = put(ui, style(.text, 14.5), "Don’t ask again", r.x, mid, .left, r.w - 44, p.txt);
+            _ = put(ui, style(.text, 14), "Don’t ask again", r.x, mid, .left, r.w - 44, p.txt);
             if (kit.toggle(ui, app, "keep", r.right() - 36, mid, &c.keeps, on) or h.hit) {
                 c.keep = !on;
                 app.stir();
@@ -188,10 +188,10 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         const b: Rect = .{ .x = r.right() - side - 6 - w, .y = mid - button / 2, .w = w, .h = button };
         const x = r.x + side + 8 + 32 + 12;
         const room = b.x - x - 12;
-        _ = put(ui, style(.medium, 14), name, x, mid - 9.5, .left, room, p.ink);
+        _ = put(ui, style(.medium, 14), name, x, mid - 9, .left, room, p.ink);
         // The title as it is now, or as it was.
         const what = if (q.window == 0) "Whole screen" else share.titleOf(app, q.window) orelse q.title.slice();
-        _ = put(ui, style(.text, 13), if (what.len > 0) what else "One window", x, mid + 9.5, .left, room, p.sub);
+        _ = put(ui, style(.text, 13), if (what.len > 0) what else "One window", x, mid + 9, .left, room, p.sub);
         const h = kit.pressN(ui, "stop", q.number, kit.seen(app, b));
         kit.elementN(ui, "stop", q.number);
         kit.plate(ui, b, if (h.over or h.down) p.track else p.on);

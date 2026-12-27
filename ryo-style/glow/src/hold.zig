@@ -1,4 +1,5 @@
-//! Taking an app in the hand: into the favourites, onto the panel, or to another place there. What shows
+//! Taking an app in the hand: into the favourites, onto the panel, or to another place there; or one that runs in the
+//! background, from behind the arrow onto the panel and back. What shows
 //! while it is held is what stays when it is let go; the place it would take is a dent in the surface.
 
 const std = @import("std");
@@ -9,6 +10,7 @@ const app_mod = @import("app.zig");
 const folders = @import("folders.zig");
 const fold = @import("fold.zig");
 const launcher = @import("launcher.zig");
+const tray = @import("tray.zig");
 const App = app_mod.App;
 const Rect = zui.draw.Rect;
 
@@ -83,6 +85,23 @@ fn under(app: *const App, at: [2]f32) app_mod.Held.Next {
         return .{ .over = .within, .leaves = !l.fold.area.contains(at[0], at[1]) };
     }
     const bar: Rect = .{ .x = 0, .y = if (app.low()) app.screen[1] - app.high() else 0, .w = app.screen[0], .h = app.high() };
+    if (h.background()) {
+        const x = at[0];
+        const b = &app.bar;
+        if (!bar.contains(x, at[1]) or b.kept == 0) return .{ .over = .nothing };
+        const step_ = app.barSize().step;
+        if (x >= b.more - step_ / 2) {
+            if (app.tray.arrow(app) and x < b.more + step_ / 2) return .{ .over = .behind };
+            // "Onto the panel" is also beside the clock: from behind the arrow it comes to lie as the last one. One that
+            // is there already stays where it is, and the arrow with it, so that it can still be put behind that.
+            if (h.from != .behind) return .{ .over = .nothing };
+        }
+        // Without the one in the hand they begin a place further right.
+        const there = tray.Tray.shown(app, id);
+        const first = b.kept - if (there) 0 else step_;
+        const place: usize = @intFromFloat(@max(0, @floor((x - first) / step_)));
+        return .{ .over = .corner, .k = tray.placeIn(app, id, place) };
+    }
     if (if (app.docked()) app.docks() and app.dock.under(app, at) else bar.contains(at[0], at[1])) {
         // Only apps are kept there.
         if (folder) return .{ .over = .nothing };
@@ -93,7 +112,8 @@ fn under(app: *const App, at: [2]f32) app_mod.Held.Next {
         } else false;
         const first = b.first - if (have) 0 else b.cell / 2;
         const most = without(c.pins, id);
-        const place = @floor((at[0] - first) / b.cell);
+        const along = if (app.docked()) @import("dock.zig").fromEdge(app, at)[0] else at[0];
+        const place = @floor((along - first) / b.cell);
         return .{ .over = .panel, .k = @min(most, @as(usize, @intFromFloat(@max(0, place)))) };
     }
     if (app.open != .launcher) return .{ .over = .nothing };
@@ -132,6 +152,10 @@ pub fn view(ui: *zui.Ui, app: *App) void {
     const h = &(app.held orelse return);
     kit.element(ui, "held");
     if (folders.is(h.id.slice())) return fold.small(ui, app, h.id.slice(), .{ .x = (room - 50) / 2, .y = (room - 50) / 2, .w = 50, .h = 50 }, 0, 1);
+    if (h.background()) {
+        const i = app.tray.named(h.id.slice()) orelse return;
+        return tray.draw(ui, app, i, room / 2, room / 2, if (h.over == .corner) app.barSize().tray else 24);
+    }
     const known = app.apps.find(h.id.slice()) orelse return;
     const px: f32 = if (h.over != .panel) 50 else if (app.docked()) app.dock.shape.icon else 36;
     kit.icon(ui, app, known.icon, known.name, room / 2, room / 2, px, 1);

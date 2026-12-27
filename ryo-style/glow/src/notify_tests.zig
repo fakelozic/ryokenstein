@@ -110,7 +110,7 @@ pub const Stage = struct {
             @memcpy(s.answer[0..s.answer_len], m.data[0..s.answer_len]);
             return;
         }
-        if (m.kind == .signal and m.destination.len == 0 and !eql(u8, m.path, portal.path)) return;
+        if (m.kind == .signal and m.destination.len == 0 and !eql(u8, m.path, portal.path) and !eql(u8, m.path, "/KIconLoader")) return;
         try s.told.print(g, "{s} {s}", .{ m.destination, m.member });
         if (m.kind == .call and std.mem.startsWith(u8, m.path, "/pretend")) try s.told.print(g, " {s}", .{m.path});
         var r = m.body();
@@ -763,7 +763,7 @@ test "apps hear whether it is dark or light" {
     s.app.store.now = c;
     s.app.dress();
     try s.turn();
-    try s.expect(" SettingChanged org.freedesktop.appearance accent-color\n SettingChanged org.ryokenstein.appearance colors\n");
+    try s.expect(" iconChanged 0\n SettingChanged org.freedesktop.appearance accent-color\n SettingChanged org.ryokenstein.appearance colors\n SettingChanged org.kde.kdeglobals.General ColorScheme\n");
     // Our own apps hear all six, as they read them.
     m = try s.call(":1.50", portal.path, its, "Read", "ss", .{ @as([]const u8, "org.ryokenstein.appearance"), @as([]const u8, "colors") });
     r = m.body();
@@ -777,7 +777,7 @@ test "apps hear whether it is dark or light" {
     s.app.dress();
     s.told.clearRetainingCapacity();
     try s.turn();
-    try t.expect(std.mem.startsWith(u8, s.told.items, " SettingChanged org.freedesktop.appearance color-scheme\n"));
+    try t.expect(std.mem.startsWith(u8, s.told.items, " iconChanged 0\n SettingChanged org.freedesktop.appearance color-scheme\n"));
     // Fonts, by the names GNOME gave them.
     const gnome = "org.gnome.desktop.interface";
     m = try s.call(":1.50", portal.path, its, "Read", "ss", .{ @as([]const u8, gnome), @as([]const u8, "font-name") });
@@ -793,7 +793,7 @@ test "apps hear whether it is dark or light" {
     defer @import("kit.zig").setLarger(1);
     s.told.clearRetainingCapacity();
     try s.turn();
-    try s.expect(" SettingChanged org.gnome.desktop.interface monospace-font-name\n SettingChanged org.gnome.desktop.interface text-scaling-factor\n");
+    try s.expect(" iconChanged 0\n SettingChanged org.gnome.desktop.interface monospace-font-name\n SettingChanged org.gnome.desktop.interface text-scaling-factor\n SettingChanged org.kde.kdeglobals.General ColorScheme\n");
     m = try s.call(":1.50", portal.path, its, "Read", "ss", .{ @as([]const u8, gnome), @as([]const u8, "text-scaling-factor") });
     r = m.body();
     try t.expectEqualStrings("d", try r.variant());

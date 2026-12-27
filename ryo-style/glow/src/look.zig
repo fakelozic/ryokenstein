@@ -96,7 +96,7 @@ pub const Menu = struct {
     /// Behind the arrow: those apps, by name.
     pub const behind: Menu = .{ .row = 24, .words = 13 };
     /// What turns the computer off, and what is about the person: in the app menu and on the lock screen.
-    pub const ways: Menu = .{ .row = 36, .words = 15 };
+    pub const ways: Menu = .{ .row = 24, .words = 13 };
 };
 /// The kinds of heads of what opens: how high, how large the name is, and how far in it begins.
 pub const Head = struct {
@@ -105,10 +105,10 @@ pub const Head = struct {
     in: f32 = 16,
 
     pub const sound: Head = .{ .high = 38, .words = 14, .in = 14 };
-    pub const bell: Head = .{ .high = 44 };
+    pub const bell: Head = .{ .high = 36, .words = 14, .in = 14 };
     pub const month: Head = .{ .high = 44 };
     /// Two lines.
-    pub const net: Head = .{ .high = 56, .words = 13.5, .in = 14 };
+    pub const net: Head = .{ .high = 56, .words = 13, .in = 14 };
 };
 /// The icon of an app that goes on in the background, on the panel: the largest it gets.
 pub const waiting = 22;
@@ -193,7 +193,8 @@ pub const Pal = struct {
     /// darker tone; in the dark the edge does it.
     sheets: [2]Color = undefined,
     sheet_edge: Color = undefined,
-    /// Over what glass shows.
+    /// Over what glass shows: as little as words can be read on. With more of it nobody sees the difference between the
+    /// see-through and the solid one.
     glass: Color,
     film: Film,
     /// So much of `bar` lies over the glass of the panel and the dock. The light ones need more, or they
@@ -234,8 +235,8 @@ pub const Pal = struct {
             .mark_ground = .hexAlpha(0x1a1e20, 0.12),
             .shade = over(0x0d1216, 0x3d),
             .edge = .hexAlpha(0x1a1e20, 0.2),
-            .glass = .hexAlpha(0xf9fafb, 0.92),
-            .film = .{ .blur = 110, .saturation = 1.1, .brightness = 1.04, .least = 0.7 },
+            .glass = .hexAlpha(0xf9fafb, 0.72),
+            .film = .{ .blur = 70, .saturation = 1.5, .brightness = 1.04, .least = 0.7 },
             .bar_tint = 0.86,
             .light_blue = .hex(0x79b0dc),
             .light_deep = .hex(0xb4d8f3),
@@ -268,9 +269,9 @@ pub const Pal = struct {
             .mark_ground = over(0xffffff, 0x20),
             .shade = over(0, 0x77),
             .edge = over(0xffffff, 0x21),
-            .glass = .hexAlpha(0x1c2022, 0.92),
-            .film = .{ .blur = 110, .saturation = 1.1, .brightness = 0.7, .most = 0.25 },
-            .bar_tint = 0.7,
+            .glass = .hexAlpha(0x1c2022, 0.6),
+            .film = .{ .blur = 70, .saturation = 1.5, .brightness = 0.7, .most = 0.25 },
+            .bar_tint = 0.62,
             .light_blue = .hex(0x6d9fca),
             .light_deep = .hex(0x33618a),
             .light_warm = .hex(0xc9d6de),
@@ -292,6 +293,10 @@ pub const Pal = struct {
             p.light_blue = .hex(if (light) 0x2639d7 else 0x384bff);
             p.light_deep = .hex(if (light) 0x0d0f3e else 0x120d46);
             p.light_warm = .hex(w);
+        } else if (accent.set()) |s| {
+            p.light_blue = .hex(s.light[0]);
+            p.light_deep = Color.hex(s.still[0]).mix(.black, if (light) 0 else 0.35);
+            p.light_warm = .hex(s.light[1]);
         }
         p.seat = p.ink.withAlpha(0.5);
         p.sheets = if (light) .{ p.pop.mix(p.ink, 0.09), p.pop.mix(p.ink, 0.15) } else .{ p.pop, p.pop };
@@ -320,10 +325,15 @@ pub const Pal = struct {
         const seen: [2]u24 = switch (accent) {
             .pond => .{ 0x7a4e00, 0xffcb47 },
             .blue => .{ 0x174a92, 0xc4dbff },
+            .teal => .{ 0x0d565c, 0xa8e6e3 },
             .green => .{ 0x155c33, 0xa6e3bb },
+            .yellow => .{ 0x624800, 0xf7dc8a },
+            .red => .{ 0x96142a, 0xffc9c4 },
+            .purple => .{ 0x5c2b9c, 0xe8d9ff },
             .orange, .blue_orange => .{ 0x9c3408, 0xffd0b8 },
             .pink, .blue_pink => .{ 0xa50f50, 0xffc4e1 },
             .grey => .{ 0x3a4046, 0xe6e8ea },
+            else => .{ accent.set().?.seen[1], accent.set().?.seen[0] },
         };
         p.sun = .hex(seen[@intFromBool(!bright)]);
         p.sun_ink = if (bright) .white else .hex(0x241206);
@@ -331,7 +341,7 @@ pub const Pal = struct {
         p.hot_ink = p.sun_ink;
         p.warn = p.sun;
         p.mark = if (bright) p.sun else p.sun.mix(.white, 0.42);
-        p.mark_ground = if (bright) Color.white.withAlpha(0.58) else over(0x04152e, 0x3d);
+        p.mark_ground = if (bright) Color.white.withAlpha(0.58) else Color.white.withAlpha(0.2);
         p.seat = p.ink.withAlpha(if (bright) 0.72 else 0.82);
         p.note = note;
         p.note_ink = note_ink;
@@ -445,7 +455,7 @@ test "all words can be read" {
         // Glass over the hardest there can be behind it, also under the mouse.
         const bar = p.bar.withAlpha(p.bar_tint);
         const f = barFilm(light);
-        for ([_]f32{ p.film.hardest(p.ink, &.{p.glass}), p.film.hardest(p.txt, &.{ p.glass, p.over }), p.film.hardest(p.sub, &.{p.glass}), p.film.hardest(p.sub, &.{ p.glass, p.over }), f.hardest(p.txt, &.{bar}), f.hardest(p.sub, &.{bar}) }, [_]f32{ 7, 6, 5, 4.5, 6, 4.5 }, [_][]const u8{ "ink", "txt, mouse", "sub", "sub, mouse", "bar txt", "bar sub" }) |is, least, name| {
+        for ([_]f32{ p.film.hardest(p.ink, &.{p.glass}), p.film.hardest(p.txt, &.{ p.glass, p.over }), p.film.hardest(p.sub, &.{p.glass}), p.film.hardest(p.sub, &.{ p.glass, p.over }), f.hardest(p.txt, &.{bar}), f.hardest(p.sub, &.{bar}), p.film.hardest(p.dim, &.{p.glass}), p.film.hardest(p.hot, &.{p.glass}), p.film.hardest(p.warn, &.{p.glass}) }, [_]f32{ 7, 6, 5, 4.5, 6, 4.5, 3.8, 3.8, 3.8 }, [_][]const u8{ "ink", "txt, mouse", "sub", "sub, mouse", "bar txt", "bar sub", "dim", "hot", "warn" }) |is, least, name| {
             if (is >= least) continue;
             std.debug.print("{t}, light {}: {s} on glass: {d:.2} of {d:.1}\n", .{ s, light, name, is, least });
             good = false;

@@ -56,8 +56,13 @@ pub fn key(app: *App, all: []const Row, picked: *?usize, k: enum { up, down, ent
 }
 
 const row_high = look.Menu.ways.row + 2;
-const line_room = 9 + 2;
-pub const wide = 190;
+/// A line between two rows, and what is around it.
+const line_room = 8;
+pub const wide = 132;
+/// In a row: up to its sign, how large that is, and up to the words.
+pub const in = 8;
+pub const sign = 16;
+pub const words_at = in + sign + 8;
 
 /// With 4 above and below.
 pub fn highOf(all: []const Row) f32 {
@@ -82,7 +87,7 @@ pub fn list(ui: *Ui, app: *App, r: Rect, all: []const Row, picked: ?usize) void 
     var y = r.y + 4;
     for (all, 0..) |*w, i| {
         if (w.line) {
-            kit.level(ui, r.x + 12, y + 4, r.w - 24, p.hair);
+            kit.level(ui, r.x + 4 + in, y + line_room / 2 - 1, r.w - 2 * (4 + in), p.hair);
             y += line_room;
         }
         const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = look.Menu.ways.row };
@@ -93,8 +98,8 @@ pub fn list(ui: *Ui, app: *App, r: Rect, all: []const Row, picked: ?usize) void 
             kit.plate(ui, q, p.on);
             kit.chosen(ui, app, q);
         } else if (k.over) kit.plate(ui, q, p.over);
-        kit.sign(ui, app, w.sign, q.x + 12 + 10, q.y + q.h / 2, p.ink);
-        _ = kit.put(ui, kit.style(.text, look.Menu.ways.words), w.words, q.x + 12 + 20 + 11, q.y + q.h / 2, .left, null, p.ink);
+        kit.signAt(ui, app, w.sign, q.x + in + sign / 2, q.y + q.h / 2, sign, p.ink, p.cool);
+        _ = kit.put(ui, kit.style(.text, look.Menu.ways.words), w.words, q.x + words_at, q.y + q.h / 2, .left, null, p.ink);
         if (k.hit) return w.act(app);
     }
 }

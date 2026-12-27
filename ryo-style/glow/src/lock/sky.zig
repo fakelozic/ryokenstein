@@ -24,7 +24,7 @@ pub const Kind = enum {
         return switch (walls.Name.of(name) orelse return .photo) {
             .afterglow => .glow,
             .glow, .dawn, .side, .two, .deep => .painted,
-            .horizon, .fold, .plain, .still => .photo,
+            .horizon, .fold, .rim, .plain, .still => .photo,
         };
     }
     pub fn pictures(k: Kind) usize {

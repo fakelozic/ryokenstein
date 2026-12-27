@@ -489,7 +489,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const room = right - 84 - 10 - x;
     const w = put(ui, style(.bold, top_kind.words), title, x, r.y + 21, .left, room, p.ink);
     if (l.speed > 0) _ = put(ui, style(.text, top_kind.words), speedWords(&b, l.speed), x + w, r.y + 21, .left, null, p.sub);
-    _ = put(ui, style(.text, 12.5), if (l.way == .none) (if (s.radio != null) "Choose a Wi-Fi network, or plug in a cable" else "Is the cable plugged in?") else if (s.trial.phase == .failed) "The test didn't work" else forWords(&b, app.time, l.since), x, r.y + 40, .left, if (l.way == .none) null else room, p.sub);
+    _ = put(ui, style(.text, 12), if (l.way == .none) (if (s.radio != null) "Choose a Wi-Fi network, or plug in a cable" else "Is the cable plugged in?") else if (s.trial.phase == .failed) "The test didn't work" else forWords(&b, app.time, l.since), x, r.y + 40, .left, if (l.way == .none) null else room, p.sub);
     if (l.way != .none) {
         const words = switch (s.trial.phase) {
             .none => "Test speed",
@@ -553,7 +553,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         if (s.dns) |d| {
             kit.element(ui, "dns");
             kit.level(ui, r.x, y, r.w, p.hair);
-            _ = put(ui, style(.text, 13.5), "DNS", r.x + in, y + line / 2, .left, null, p.txt);
+            _ = put(ui, style(.text, 13), "DNS", r.x + in, y + line / 2, .left, null, p.txt);
             const names = [_][]const u8{ "Automatic", "Cloudflare", "Google", "Quad9", "Own" };
             const new = kit.segmented(ui, app, "servers", r.right() - in, y + line / 2, names[0..if (d == .own) 5 else 4], .small, @backingInt(d), &s.slide);
             if (new) |i| {
@@ -567,7 +567,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const on = s.radio orelse return;
     kit.element(ui, "radio");
     kit.level(ui, r.x, y, r.w, p.hair);
-    _ = put(ui, style(.text, 13.5), "Wi-Fi", r.x + in, y + line / 2, .left, null, p.txt);
+    _ = put(ui, style(.text, 13), "Wi-Fi", r.x + in, y + line / 2, .left, null, p.txt);
     if (kit.toggleOf(ui, app, "wifi", r.right() - in - kit.Switch.small.wide, y + line / 2, .small, &s.switched, on)) {
         s.setRadio(!on);
         return app.stir();
@@ -576,7 +576,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     if (!on) return;
     if (s.count == 0) {
         kit.element(ui, "looking");
-        _ = put(ui, style(.text, 13.5), "Looking for networks", r.x + in, y + 15, .left, null, p.sub);
+        _ = put(ui, style(.text, 13), "Looking for networks", r.x + in, y + 15, .left, null, p.sub);
     }
     for (s.spots[0..s.count]) |*o| {
         const q: Rect = .{ .x = r.x + 5, .y = y, .w = r.w - 10, .h = 30 };
@@ -591,7 +591,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         const says = if (joining) (if (h.over) "Stop" else "Connecting") else if (wrong) |why| fault.short(why) else if (o.on) "Connected" else if (o.open) "No password" else "";
         const took = put(ui, style(.text, 13), says, q.right() - 12 - 18 - 11, mid, .right, null, p.sub);
         if (o.on) kit.chosen(ui, app, q);
-        _ = put(ui, style(.text, 13.5), o.name.slice(), q.x + 12, mid, .left, q.w - 24 - 18 - 11 - took - 11, if (o.on or h.over) p.ink else p.txt);
+        _ = put(ui, style(.text, 13), o.name.slice(), q.x + 12, mid, .left, q.w - 24 - 18 - 11 - took - 11, if (o.on or h.over) p.ink else p.txt);
         if (h.hit and !o.on) {
             const name = o.name;
             const ask = o.asks;

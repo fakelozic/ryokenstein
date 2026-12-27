@@ -74,6 +74,9 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 
 - Small and calm. What opens shows what one came for and nothing around it: no title over a short list, no button to its
   settings.
+- **Whole numbers, and even ones where something stands in the middle of something else.** Words are 12, 13, 14, 15, 18, 20 or
+  24 high. Nothing is made to fit with half points or by drawing it at 95 %: take the next whole size.
+- A window that is read up close, such as the messages behind the bell: words of 12 on lines of 16, pictures of 16.
 - A menu or a short list: rows 24 high with 2 between, words of 13, pictures of 16, and as wide as its longest words.
 
 ## Title bars

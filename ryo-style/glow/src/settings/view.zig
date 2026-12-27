@@ -301,7 +301,7 @@ fn list(v: *View) void {
         v.sign(pages.sign(q.page), 29, r.y + 18, ink);
         if (v.words > 0) {
             kit.clip(v.ui, r);
-            _ = v.put(faces.nav, pages.title(q.page), 51, r.y + 17.9, .left, pal.rail - 70, ink.fade(v.words));
+            _ = v.put(faces.nav, pages.title(q.page), 51, r.y + 18, .left, pal.rail - 70, ink.fade(v.words));
             kit.unclip(v.ui);
         }
         if (picked) v.ring(.{ .what = .nav }, r, pal.button);
@@ -411,11 +411,11 @@ fn title(v: *View, mid: f32) f32 {
     if (pages.parent(s.page)) |p| {
         const id: Id = .{ .what = .crumb };
         const w = v.wide(faces.crumb, pages.title(p));
-        const k = v.press(id, .{ .x = x, .y = mid - 12.5, .w = w + 4, .h = 25 });
+        const k = v.press(id, .{ .x = x, .y = mid - 12, .w = w + 4, .h = 24 });
         if (k.hit) v.does(.{ .go = p });
-        _ = v.put(faces.crumb, pages.title(p), x, mid + 0.4, .left, null, if (k.over) v.p.ink else v.p.dim);
-        v.ring(id, .{ .x = x - 3, .y = mid - 12.5, .w = w + 6, .h = 25 }, look.inner);
-        v.sign(.after, x + w + 16.2, mid + 0.5, v.p.dim);
+        _ = v.put(faces.crumb, pages.title(p), x, mid, .left, null, if (k.over) v.p.ink else v.p.dim);
+        v.ring(id, .{ .x = x - 3, .y = mid - 12, .w = w + 6, .h = 24 }, look.inner);
+        v.sign(.after, x + w + 16, mid, v.p.dim);
         x += w + 29;
     }
     kit.element(v.ui, "title");
@@ -476,7 +476,7 @@ fn controlWidth(v: *View, r: *const Row) f32 {
         .network => |n| v.buttonWidth(n.words, false) + 34,
         .select => parts.select_wide,
         .fixed => |q| v.capsWidth(q) + 4,
-        .choice => |c| blk: {
+        .choice => |c| if (c.style == .colors) parts.swatchesWidth(c.names.len) + 130 else blk: {
             var w: f32 = 6;
             for (c.names) |n| w += v.wide(faces.choice, n) + 28;
             break :blk w;
@@ -510,19 +510,18 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const jump = r.kind == .jump;
     const lined = !r.sub and !first;
     const t: f32 = if (lined) 1 else 0;
-    var high: f32 = if (r.sub) (if (next_sub) 46 else 52) else if (g.low) (if (first) 52 else 53) else 54;
+    var high: f32 = if (r.sub) (if (next_sub) 46 else 52) else if (g.low) 52 + t else 54 + t;
     const in: f32 = if (r.sub) 26 else if (r.app != null or r.face != null) 34 else if (jump and r.sign != null) 32 else 0;
     var mid = y + if (r.sub) 23 else (high + t) / 2;
-    // Words stand a little higher than what is beside them, as in the design.
-    var name = mid - 0.3;
+    var name = mid;
     const room = v.right - controlWidth(v, r) - 20 - v.left - in;
     var n: usize = 0;
     var out: [6][]const u8 = undefined;
     if (r.help.len > 0) {
         n = @min(out.len, kit.wrap(v.ui.fonts, faces.help, r.help, room, &out));
-        high = 59.2 + t + 19 * @as(f32, @floatFromInt(n -| 1));
-        mid = y + t + 29.6 + 9.5 * @as(f32, @floatFromInt(n -| 1));
-        name = y + t + 18.5;
+        high = 60 + t + 18 * @as(f32, @floatFromInt(n -| 1));
+        mid = y + t + 30 + 9 * @as(f32, @floatFromInt(n -| 1));
+        name = y + t + 19;
     }
     const whole: Rect = .{ .x = v.left - 10, .y = y, .w = v.right - v.left + 20, .h = high };
 
@@ -533,14 +532,19 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const was = v.dim;
     defer v.dim = was;
     // What lies under it with the mouse on it keeps off the lines, and off the edge of its section.
-    const plate: Rect = .{ .x = whole.x, .y = y + t + 4, .w = whole.w, .h = high - t - 8 };
+    // Of one under another its words are in the middle of it: the last has more air below, which isn't its own.
+    const plate: Rect = if (r.sub and n == 0) .{ .x = v.left + 16, .y = mid - 19, .w = v.right - v.left - 6, .h = 38 } else .{ .x = whole.x, .y = y + t + 4, .w = whole.w, .h = high - t - 8 };
     const pressed: parts.Press = if (jump and !r.off) v.press(r.id, whole) else .{};
     if (!(jump and !r.off)) kit.elementN(v.ui, "row", rowKey(r));
     if (pressed.over or pressed.down) v.box(plate, look.inner, v.p.over, null);
     if (jump and !r.off) v.ring(r.id, plate, look.inner);
     if (pressed.hit) v.does(.{ .go = r.kind.jump.page });
     if (lined) v.line(v.left, y, v.right - v.left);
-    if (r.sub) branch(v, y, if (n > 0) 19 else 23, if (next_sub) high else null, after_help);
+    if (r.sub) {
+        const name_at: f32 = if (n > 0) 19 else 23;
+        branch(v, y, name_at, if (next_sub) high else null, after_help, v.p.track);
+        if (pressed.over or pressed.down) branch(v, y, name_at, null, after_help, v.p.hot);
+    }
 
     if (r.off) v.dim *= 0.4;
     const x = v.left + in;
@@ -554,7 +558,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
         const grey = v.dim;
         defer v.dim = grey;
         if (r.reason) v.dim = was;
-        for (out[0..n], 0..) |l, i| _ = v.put(faces.help, l, x, y + t + 40.6 + 19 * @as(f32, @floatFromInt(i)), .left, null, v.p.sub);
+        for (out[0..n], 0..) |l, i| _ = v.put(faces.help, l, x, y + t + 41 + 18 * @as(f32, @floatFromInt(i)), .left, null, v.p.sub);
     }
     const rest = v.right - x - wide - 24;
 
@@ -569,7 +573,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             const now = if (s.held) |k| (if (k.id.eql(r.id)) k.value else q.now) else q.now;
             var b: [40]u8 = undefined;
             const words = if (now == 0 and q.zero != null) q.zero.? else std.fmt.bufPrint(&b, "{d}{s}", .{ @round(now), q.unit }) catch "";
-            _ = v.put(faces.number, words, v.right, mid - 0.3, .right, null, v.p.txt);
+            _ = v.put(faces.number, words, v.right, mid, .right, null, v.p.txt);
             v.slider(r.id, v.right - slider_number - sliderWidth(v), mid, sliderWidth(v), q.low, q.high, q.step, now, false, r.off, null);
         },
         .volume => |q| {
@@ -587,7 +591,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             if (q.sign == .mic) v.sign(if (muted) .mic_off else .mic, b.x + 14, mid, ink) else kit.speaker(v.ui, v.app, null, 0, kit.wavesOf(@intCast(now), muted), b.x + 14, mid, kit.usual, ink, ink);
             if (q.sign != .fixed) v.ring(quiet, b, look.inner);
             var words: [16]u8 = undefined;
-            _ = v.put(faces.number, std.fmt.bufPrint(&words, "{d}%", .{now}) catch "", v.right, mid - 0.3, .right, null, v.p.txt);
+            _ = v.put(faces.number, std.fmt.bufPrint(&words, "{d}%", .{now}) catch "", v.right, mid, .right, null, v.p.txt);
             if (q.hears) |level| {
                 const l: Rect = .{ .x = x0, .y = mid + 13, .w = sliderWidth(v), .h = 3 };
                 v.box(l, 1.5, v.p.flat, null);
@@ -596,10 +600,10 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             v.slider(r.id, x0, mid, sliderWidth(v), @floatFromInt(q.least), @floatFromInt(@max(q.most, 1)), 1, @floatFromInt(@min(now, q.most)), muted, false, if (q.most > 100) 100 / @as(f32, @floatFromInt(q.most)) else null);
         },
         .button => |q| if (v.button(r.id, v.right - v.buttonWidth(q.words, false), mid, 32, q.words, null, q.ready and !r.off)) v.does(.{ .set = .{ .id = r.id, .v = .press } }),
-        .value => |q| _ = v.put(faces.number, q, v.right, mid - 0.3, .right, rest, v.p.sub),
+        .value => |q| _ = v.put(faces.number, q, v.right, mid, .right, rest, v.p.sub),
         .jump => |q| {
             v.sign(.after, v.right - 8, mid, v.p.sub);
-            _ = v.put(faces.number, q.value, v.right - 28, mid - 0.3, .right, rest - 28, if (q.good) v.p.good else v.p.sub);
+            _ = v.put(faces.number, q.value, v.right - 28, mid, .right, rest - 28, if (q.good) v.p.good else v.p.sub);
         },
         .field => |q| v.field(r.id, v.right, mid, q.words, q.hint),
         .count => |q| v.count(r.id, v.right, mid, q.now, r.off),
@@ -630,8 +634,8 @@ fn device(v: *View, r: *const Row, d: *const @FieldType(pages.Kind, "device"), y
     const k = v.press(r.id, all);
     if (k.over or k.down) v.box(all, look.inner, v.p.over, null);
     if (d.chosen) kit.box(v.ui, .{ .x = all.x, .y = mid - 8, .w = 3, .h = 16 }, .{ .radius = 1.5, .fill = v.p.hot });
-    _ = v.put(faces.label, r.label, v.left, mid - 0.3, .left, all.w - 90, v.t.key);
-    if (d.chosen) _ = v.put(faces.number, "In use", all.right() - 12, mid - 0.3, .right, null, v.p.sub);
+    _ = v.put(faces.label, r.label, v.left, mid, .left, all.w - 90, v.t.key);
+    if (d.chosen) _ = v.put(faces.number, "In use", all.right() - 12, mid, .right, null, v.p.sub);
     v.ring(r.id, all, look.inner);
     if (k.hit and !d.chosen) v.does(.{ .set = .{ .id = r.id, .v = .press } });
 
@@ -641,7 +645,7 @@ fn device(v: *View, r: *const Row, d: *const @FieldType(pages.Kind, "device"), y
     v.box(b, pal.button, if (d.pinned or q.over or q.down) v.p.on else v.p.flat, v.t.rule);
     const ink = if (d.pinned or q.over) v.p.ink else v.p.sub;
     v.sign(.pin, b.x + 20, mid, ink);
-    _ = v.put(faces.choice, words, b.x + 35, mid - 0.4, .left, null, ink);
+    _ = v.put(faces.choice, words, b.x + 35, mid, .left, null, ink);
     v.ring(pin, b, pal.button);
     if (q.hit) v.does(.{ .set = .{ .id = pin, .v = .press } });
     return high;
@@ -652,16 +656,16 @@ fn rowKey(r: *const Row) u64 {
 
 /// The line that joins a row to the switch above it: it turns to the row's name, `name` below `y`, and
 /// goes on for all of the row's height, `on`, when another such row follows.
-fn branch(v: *View, y: f32, name: f32, on: ?f32, after_help: bool) void {
+fn branch(v: *View, y: f32, name: f32, on: ?f32, after_help: bool, color: Color) void {
     const top: f32 = if (after_help) y - 4 else y - 12;
     const x = v.left + 5;
     const thin = kit.thin(v.ui);
     const end = y + name;
     // The turn: a corner of a box, the rest of which is cut off.
     kit.clip(v.ui, .{ .x = x, .y = top, .w = 12, .h = end - top });
-    kit.box(v.ui, .{ .x = x, .y = top - 20, .w = 40, .h = end - top + 20 }, .{ .radius = 4, .exponent = draw.circle_exponent, .border = .{ .width = thin, .color = v.p.track } });
+    kit.box(v.ui, .{ .x = x, .y = top - 20, .w = 40, .h = end - top + 20 }, .{ .radius = 4, .exponent = draw.circle_exponent, .border = .{ .width = thin, .color = color } });
     kit.unclip(v.ui);
-    if (on) |high| kit.box(v.ui, .{ .x = x, .y = y, .w = thin, .h = high }, .{ .fill = v.p.track });
+    if (on) |high| kit.box(v.ui, .{ .x = x, .y = y, .w = thin, .h = high }, .{ .fill = color });
 }
 
 /// What was found shines for a moment.
@@ -732,8 +736,8 @@ fn viewAll(v: *View, mid: f32, n: usize) void {
     const r: Rect = .{ .x = v.right - w, .y = mid - 15, .w = w, .h = 30 };
     const k = v.press(id, r);
     v.box(r, pal.button, if (k.over or k.down) v.p.on else v.p.flat, v.t.rule);
-    _ = v.put(faces.choice, "View all", r.x + 13, mid - 0.4, .left, null, v.p.ink);
-    _ = v.put(faces.choice, many, r.x + 21 + words, mid - 0.4, .left, null, v.p.sub);
+    _ = v.put(faces.choice, "View all", r.x + 13, mid, .left, null, v.p.ink);
+    _ = v.put(faces.choice, many, r.x + 21 + words, mid, .left, null, v.p.sub);
     v.sign(.after, r.right() - 18, mid, v.p.sub);
     v.ring(id, r, pal.button);
     if (k.hit) v.does(.{ .set = .{ .id = id, .v = .press } });
@@ -767,7 +771,7 @@ pub fn card(v: *View, wall: *const pictures.Wall, i: usize, r: Rect, on: bool) v
     const words = pictures.titleOf(name);
     const wide = @min(v.wide(faces.wall, words), r.w - 30);
     v.box(.{ .x = r.x + 7, .y = r.bottom() - 30, .w = wide + 16, .h = 23 }, look.inner, .hexAlpha(0x0b0c11, 0.77), null);
-    _ = v.put(faces.wall, words, r.x + 15, r.bottom() - 18.7, .left, wide + 0.5, .white);
+    _ = v.put(faces.wall, words, r.x + 15, r.bottom() - 19, .left, wide + 0.5, .white);
     for (b[0..n], told[0..n], 0..) |q, o, j| {
         const what = if (j == 0) large else remove;
         // Among many pictures only those of the one the keys are on: they would be hundreds.
@@ -831,7 +835,7 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
         v.box(c, pal.card, .transparent, Color.white.withAlpha(0.125));
         if (i == q.now) v.outline(c, pal.card, 2, v.p.hot);
         if (i == q.now and s.ringed and s.focused(r.id)) v.outline(c, pal.card, 5, v.p.cool);
-        _ = v.put(faces.body, q.names[i], c.x, c.bottom() + 15.5, .left, null, if (i == q.now or k.over) v.p.ink else v.p.txt);
+        _ = v.put(faces.body, q.names[i], c.x, c.bottom() + 16, .left, null, if (i == q.now or k.over) v.p.ink else v.p.txt);
     }
     return y - start + h + 26;
 }
@@ -967,7 +971,7 @@ fn strip(v: *View, c: Rect, side: prefs.Side) void {
         fn of(q: *const look.Pal, under: Color, how: prefs.Fill) @This() {
             return switch (how) {
                 .clear => .{ .under = .transparent, .ink = .white },
-                .glass => .{ .under = under.withAlpha(0.62), .ink = q.txt },
+                .glass, .adaptive => .{ .under = under.withAlpha(0.62), .ink = q.txt },
                 .solid => .{ .under = under, .ink = q.txt },
             };
         }
@@ -991,9 +995,24 @@ fn strip(v: *View, c: Rect, side: prefs.Side) void {
     }
     if (!k.dock.on) return;
     const below: Look = .of(p, solid, k.dock.fill);
-    const d: Rect = .{ .x = kit.onPixel(v.ui, c.x + c.w / 2 - 46), .y = kit.onPixel(v.ui, c.bottom() - 6 - 17), .w = 92, .h = 17 };
+    const long = 92;
+    const thick = 17;
+    const up = k.dock.edge != .bottom;
+    const d: Rect = .{
+        .x = kit.onPixel(v.ui, switch (k.dock.edge) {
+            .bottom => c.x + c.w / 2 - long / 2,
+            .left => c.x + 6,
+            .right => c.right() - 6 - thick,
+        }),
+        .y = kit.onPixel(v.ui, if (up) c.y + (c.h - long) / 2 + 4 else c.bottom() - 6 - thick),
+        .w = if (up) thick else long,
+        .h = if (up) long else thick,
+    };
     if (k.dock.fill != .clear) kit.box(v.ui, d, .{ .radius = 7, .exponent = look.exponent, .fill = below.under });
-    for (0..7) |i| kit.box(v.ui, .{ .x = d.x + 6 + 12.17 * @as(f32, @floatFromInt(i)), .y = d.y + 5, .w = 7, .h = 7 }, .{ .radius = 1.5, .fill = below.ink });
+    for (0..7) |i| {
+        const along = 6 + 12.17 * @as(f32, @floatFromInt(i));
+        kit.box(v.ui, .{ .x = d.x + if (up) 5 else along, .y = d.y + if (up) along else 5, .w = 7, .h = 7 }, .{ .radius = 1.5, .fill = below.ink });
+    }
 }
 
 // ── displays ─────────────────────────────────────────────────────────────────────────────────
@@ -1041,10 +1060,10 @@ fn monitors(v: *View, top: f32) f32 {
             _ = v.put(faces.big, name[8..], r.x + r.w / 2, r.y + r.h / 2 + 1, .middle, null, Color.black.withAlpha(0.45));
             _ = v.put(faces.big, name[8..], r.x + r.w / 2, r.y + r.h / 2, .middle, null, .white);
         }
-        _ = v.put(faces.strong, name, x + cell / 2, top + 153.5, .middle, null, v.p.ink);
+        _ = v.put(faces.strong, name, x + cell / 2, top + 154, .middle, null, v.p.ink);
         const m = o.now orelse o.mode(null);
         const words = a.print("{s} · {s}", .{ screens.dots(a, .{ m.width, m.height }), screens.hertz(a, m.rate, o.rates(a, .{ m.width, m.height })) }) catch "";
-        _ = v.put(faces.body, words, x + cell / 2, top + 176.5, .middle, cell + gap - 8, v.p.sub);
+        _ = v.put(faces.body, words, x + cell / 2, top + 176, .middle, cell + gap - 8, v.p.sub);
         x += cell + gap;
     }
     return high;
@@ -1106,7 +1125,7 @@ fn ring(v: *View, x: f32, y: f32, radius: f32, thick: f32, color: Color) void {
     kit.box(v.ui, .{ .x = x - radius, .y = y - radius, .w = 2 * radius, .h = 2 * radius }, .{ .radius = radius, .exponent = draw.circle_exponent, .border = .{ .width = thick, .color = color } });
 }
 fn brand(v: *View, top: f32) f32 {
-    const high: f32 = 108.89;
+    const high: f32 = 108;
     kit.element(v.ui, "brand");
     v.box(.{ .x = v.left, .y = top, .w = v.right - v.left, .h = high }, look.round, v.p.flat, null);
     const x = v.left + 51;
@@ -1115,8 +1134,8 @@ fn brand(v: *View, top: f32) f32 {
     arc(v, x, y, 315, 495, v.p.ink);
     arc(v, x, y, 135, 225, v.p.cool);
     arc(v, x, y, 225, 315, v.p.hot);
-    _ = v.put(faces.brand, "RyOS", v.left + 93, top + 43, .left, null, v.p.ink);
-    _ = v.put(faces.small, "Experimental desktop", v.left + 93, top + 73.3, .left, null, v.p.sub);
+    _ = v.put(faces.brand, "RyOS", v.left + 93, top + 42, .left, null, v.p.ink);
+    _ = v.put(faces.small, "Experimental desktop", v.left + 93, top + 72, .left, null, v.p.sub);
     return high;
 }
 /// A piece of a ring 50 wide and 4 thick. Degrees go round as a clock does, from the right.
@@ -1151,8 +1170,8 @@ fn results(v: *View, top: f32) f32 {
         if (picked or k.over or k.down) v.box(r, look.inner, if (picked) v.p.flat else v.p.over, null);
         if (picked) kit.box(v.ui, .{ .x = r.x, .y = r.y + 20, .w = 3, .h = 16 }, .{ .radius = 1.5, .fill = v.p.hot });
         v.sign(pages.sign(h.page), r.x + 26, r.y + 28, v.p.sub);
-        _ = v.put(faces.label, h.row.alone(), r.x + 48, r.y + 17.5, .left, r.w - 90, v.t.key);
-        _ = v.put(faces.help, pages.title(h.page), r.x + 48, r.y + 38.5, .left, r.w - 90, v.p.sub);
+        _ = v.put(faces.label, h.row.alone(), r.x + 48, r.y + 18, .left, r.w - 90, v.t.key);
+        _ = v.put(faces.help, pages.title(h.page), r.x + 48, r.y + 39, .left, r.w - 90, v.p.sub);
         v.sign(.after, r.right() - 18, r.y + 28, v.p.sub);
         if (k.hit) v.does(.{ .hit = i });
         if (picked and s.reveal) {
@@ -1175,8 +1194,8 @@ fn sample(v: *View, top: f32) f32 {
     const w = @min(@ceil(@max(v.wide(faces.code, lines[0]), v.wide(faces.code, lines[1]))) + 32, r.w - 52);
     const q: Rect = .{ .x = r.right() - 26 - w, .y = r.y + 26, .w = w, .h = 72 };
     const room = q.x - 28 - r.x - 26;
-    _ = v.put(faces.brand, "Morning light", r.x + 26, r.y + 50.8, .left, room, v.p.ink);
-    _ = v.put(faces.help, "The quick brown fox jumps over the lazy dog.", r.x + 26, r.y + 81.5, .left, room, v.p.sub);
+    _ = v.put(faces.brand, "Morning light", r.x + 26, r.y + 50, .left, room, v.p.ink);
+    _ = v.put(faces.help, "The quick brown fox jumps over the lazy dog.", r.x + 26, r.y + 82, .left, room, v.p.sub);
     v.box(q, 8, v.p.flat, null);
     for (lines, 0..) |l, i| _ = v.put(faces.code, l, q.x + 16, q.y + 24 + 24 * @as(f32, @floatFromInt(i)), .left, w - 31, v.p.ink);
     return r.h;
@@ -1249,7 +1268,7 @@ fn snack(v: *View) void {
     const w = @min(v.wide(faces.body, words), (v.w - v.rail) * 0.9 - 32);
     const r: Rect = .{ .x = v.rail + (v.w - v.rail - w - 32) / 2, .y = v.h - 16 - 37, .w = w + 32, .h = 37 };
     v.ui.list.box(r, .{ .radius = 8, .exponent = look.exponent, .fill = v.t.key }, .{ .dy = look.near.down, .blur = look.near.blur, .color = Color.black.withAlpha(0.2) }) catch |e| v.ui.fail(e);
-    _ = v.put(faces.body, words, r.x + 16, r.y + 18.5, .left, w + 1, v.t.content);
+    _ = v.put(faces.body, words, r.x + 16, r.y + 18, .left, w + 1, v.t.content);
 }
 
 fn dialog(v: *View) void {

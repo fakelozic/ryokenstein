@@ -8,6 +8,7 @@ const look = @import("../look.zig");
 const clock = @import("../clock.zig");
 const faces = @import("../face.zig");
 const question = @import("../question.zig");
+const power = @import("../power.zig");
 const internet = @import("../internet.zig");
 const app_mod = @import("../app.zig");
 const fonts = @import("fonts.zig");
@@ -82,7 +83,7 @@ fn drawDate(ui: *Ui, l: *Lock, at: *const Places) f32 {
 fn drawMan(ui: *Ui, l: *Lock, at: *const Places) void {
     const app = &l.app;
     const p = &app.pal;
-    const face: zui.text.Style = .{ .face = fonts.words, .size = 15.5, .spacing = -0.015 * 15.5 };
+    const face: zui.text.Style = .{ .face = fonts.words, .size = 16, .spacing = -0.015 * 16 };
     const name = question.short(l.name.slice());
     const long = @min(420, wideName(ui, face, name));
     const w = 8 + 26 + 9 + long + 12;
@@ -97,7 +98,7 @@ fn drawMan(ui: *Ui, l: *Lock, at: *const Places) void {
         kit.circle(ui, x + 8 + 13, at.man, 13, p.ink.withAlpha(0.17 * seen));
         var b: [4]u8 = undefined;
         // Ten pixels high, so as much lies over it as under it.
-        kit.letter(ui, style(.bold, 13.5), faces.first(name, &b), x + 8 + 13, at.man, ink);
+        kit.letter(ui, style(.bold, 14), faces.first(name, &b), x + 8 + 13, at.man, ink);
     }
     putName(ui, face, name, x + 8 + 26 + 9, at.man, long, ink);
     if (h.hit) l.asks();
@@ -381,7 +382,7 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     const kind: look.Menu = .ways;
     const ways = all_ways[@intFromBool(!app.end.sleeps.can)..];
     const high = 8 + (kind.row + 2) * @as(f32, @floatFromInt(ways.len)) - 2;
-    const m: Rect = .{ .x = all.right() - 16 - 190, .y = all.bottom() - foot - 8 - high + 6 * (1 - open), .w = 190, .h = high };
+    const m: Rect = .{ .x = all.right() - 16 - power.wide, .y = all.bottom() - foot - 8 - high + 6 * (1 - open), .w = power.wide, .h = high };
     _ = kit.press(ui, "ways", m);
     kit.element(ui, "ways");
     ui.list.box(m, .{ .radius = look.round, .exponent = look.exponent, .fill = p.pop.withAlpha(open) }, .{ .dy = look.near.down, .blur = look.near.blur, .color = p.shade.withAlpha(p.shade.a * open) }) catch |e| ui.fail(e);
@@ -394,8 +395,8 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
         const h = kit.pressN(ui, "way", i, q);
         kit.elementN(ui, "way", i);
         if (h.over) kit.plate(ui, q, p.over.withAlpha(p.over.a * open));
-        kit.signAt(ui, app, w.sign, q.x + 12 + 10, q.y + q.h / 2, 20, p.ink.withAlpha(open), p.cool);
-        _ = put(ui, style(.text, kind.words), w.words, q.x + 12 + 20 + 11, q.y + q.h / 2, .left, null, p.ink.withAlpha(open));
+        kit.signAt(ui, app, w.sign, q.x + power.in + power.sign / 2, q.y + q.h / 2, power.sign, p.ink.withAlpha(open), p.cool);
+        _ = put(ui, style(.text, kind.words), w.words, q.x + power.words_at, q.y + q.h / 2, .left, null, p.ink.withAlpha(open));
         if (h.hit and l.menu) return l.power(w.way);
     }
 }

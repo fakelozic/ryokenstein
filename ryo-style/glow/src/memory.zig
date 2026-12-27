@@ -203,9 +203,9 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     kit.element(ui, "sum");
     const top = r.y + 24;
     var x = r.x + in;
-    x += put(ui, style(.big, 19.5), print(&buf, "{d:.1} GB", .{gb(m.used)}), x, top, .left, null, p.ink) + 7;
-    _ = put(ui, style(.text, 13.5), print(&buf, "of {d} GB RAM in use", .{@ceil(gb(m.total))}), x, top + 2, .left, null, p.sub);
-    _ = put(ui, style(.text, 13.5), print(&buf, "{d:.0}%", .{m.part() * 100}), r.right() - in, top + 2, .right, null, if (m.tight()) p.warn else p.ink);
+    x += put(ui, style(.big, 20), print(&buf, "{d:.1} GB", .{gb(m.used)}), x, top, .left, null, p.ink) + 7;
+    _ = put(ui, style(.text, 13), print(&buf, "of {d} GB RAM in use", .{@ceil(gb(m.total))}), x, top + 2, .left, null, p.sub);
+    _ = put(ui, style(.text, 13), print(&buf, "{d:.0}%", .{m.part() * 100}), r.right() - in, top + 2, .right, null, if (m.tight()) p.warn else p.ink);
 
     var y = r.y + 39;
     // Small changes are to be seen, so it begins at half of the lowest and ends not far above the highest.
@@ -232,13 +232,13 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     for ([_][]const u8{ "Apps", "Kept ready", "Free" }, parts, inks) |words, v, ink| {
         kit.box(ui, .{ .x = x, .y = y + 6, .w = 7, .h = 7 }, .{ .radius = 2, .fill = ink });
         x += 13;
-        x += put(ui, style(.text, 12.5), words, x, y + 9.5, .left, null, p.sub) + 4;
-        x += put(ui, style(.medium, 12.5), print(&buf, "{d:.1}", .{gb(@intFromFloat(v))}), x, y + 9.5, .left, null, p.ink) + 13;
+        x += put(ui, style(.text, 12), words, x, y + 9.5, .left, null, p.sub) + 4;
+        x += put(ui, style(.medium, 12), print(&buf, "{d:.1}", .{gb(@intFromFloat(v))}), x, y + 9.5, .left, null, p.ink) + 13;
     }
     y += 18 + 4;
 
     kit.element(ui, "most");
-    _ = put(ui, style(.medium, 12.5), "Apps that use the most", r.x + in, y + 17, .left, null, p.sub);
+    _ = put(ui, style(.medium, 12), "Apps that use the most", r.x + in, y + 17, .left, null, p.sub);
     y += 28;
     if (m.more.count == 0) y += row_high;
     for (m.more.tops[0..m.more.count]) |*t| {
@@ -249,7 +249,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         const middle = y + 15;
         kit.icon(ui, app, if (known) |a| a.icon else id, if (known) |a| a.name else id, row.x + 12 + 9, middle, 18, 1);
         const w = put(ui, style(.text, 13), if (t.bytes >= 100 << 20) print(&buf, "{d:.1} GB", .{gb(t.bytes)}) else print(&buf, "{d} MB", .{t.bytes >> 20}), row.right() - 12, middle, .right, null, p.sub);
-        _ = put(ui, style(.text, 13.5), if (known) |a| a.name else id, row.x + 40, middle, .left, row.w - 40 - 12 - w - 11, if (h.over) p.ink else p.txt);
+        _ = put(ui, style(.text, 13), if (known) |a| a.name else id, row.x + 40, middle, .left, row.w - 40 - 12 - w - 11, if (h.over) p.ink else p.txt);
         if (h.hit) if (known) |a| return app.goTo(a.id);
         y += row_high;
     }
@@ -275,7 +275,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const h = kit.row(ui, app, "monitor", 0, row);
     const known = app.apps.find("watchtower");
     kit.icon(ui, app, if (known) |a| a.icon else "", "S", row.x + 21, y + 15, 18, 1);
-    _ = put(ui, style(.text, 13.5), "Open System Monitor", row.x + 40, y + 15, .left, null, if (h.over) p.ink else p.txt);
+    _ = put(ui, style(.text, 13), "Open System Monitor", row.x + 40, y + 15, .left, null, if (h.over) p.ink else p.txt);
     if (h.hit) app.goTo("watchtower");
 }
 

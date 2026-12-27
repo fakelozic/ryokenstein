@@ -79,14 +79,20 @@ fn high(app: *const App, m: *const app_mod.Menu) f32 {
 /// Where it opens, on the screen: whole, and 8 from every edge.
 pub fn placeOf(app: *const App, size: [2]f32) [2]f32 {
     const m = &app.menu.?;
-    const bottom = app.low() or m.dock;
+    const edge = app.choices().panel.dock.edge;
+    const beside_dock = m.dock and edge != .bottom;
+    const bottom = app.low() or m.dock and !beside_dock;
     const top: f32 = if (app.low()) 0 else app.high();
-    const end = app.screen[1] - if (m.dock) app.dock.head() else if (app.low()) app.high() else 0;
+    const end = app.screen[1] - if (m.dock and !beside_dock) app.dock.head() else if (app.low()) app.high() else 0;
     // Beside the mouse, on the other side of it where there is no room: never under it, where the next press would choose
     // something.
     if (m.y) |y| return .{
         beside(m.x, size[0], 8, app.screen[0] - 8),
         beside(y, size[1], top + 8, end - 8),
+    };
+    if (beside_dock) return .{
+        if (edge == .left) app.dock.head() + 8 else app.screen[0] - app.dock.head() - 8 - size[0],
+        @max(top + 8, @min(@round(m.x - size[1] / 2), end - 8 - size[1])),
     };
     return .{
         @max(8, @min(@round(m.x - size[0] / 2), app.screen[0] - size[0] - 8)),

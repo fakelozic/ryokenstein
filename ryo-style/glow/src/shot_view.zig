@@ -26,7 +26,7 @@ const Sizes = struct { ways: f32, pointer: f32, slot: f32, all: f32 };
 fn sizes(fonts: *const zui.text.Fonts) Sizes {
     const wide = kit.measure;
     var s: Sizes = .{ .ways = 4 + 2 * (names.len - 1), .pointer = @ceil(wide(fonts, style(.text, 14), pointer)) + 10 + 36, .slot = 0, .all = 0 };
-    for (names) |n| s.ways += wide(fonts, style(.medium, 13.5), n) + 2 * gap;
+    for (names) |n| s.ways += wide(fonts, style(.medium, 13), n) + 2 * gap;
     s.ways = @ceil(s.ways);
     for (hints) |h| s.slot = @max(s.slot, @ceil(wide(fonts, style(.text, 14), h)));
     s.all = pad + s.ways + 2 * gap + s.pointer + 2 * gap + s.slot + gap + 28 + pad;
@@ -75,7 +75,7 @@ pub fn view(ui: *Ui, app: *App) void {
     if (s.now.way == .area and s.now.ready) {
         const h = kit.press(ui, "take", slot);
         kit.plate(ui, slot, p.hot);
-        _ = put(ui, style(.medium, 13.5), "Capture", slot.x + slot.w / 2, mid, .middle, null, p.hot_ink);
+        _ = put(ui, style(.medium, 13), "Capture", slot.x + slot.w / 2, mid, .middle, null, p.hot_ink);
         if (h.hit) app.desk.takePicture();
     } else _ = put(ui, style(.text, 14), hints[now], slot.x + slot.w / 2, mid, .middle, null, p.sub);
     if (kit.small(ui, app, "close", .close, r.right() - pad - 28, mid, null)) app.desk.capture(.none);

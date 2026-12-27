@@ -123,6 +123,66 @@ pub fn weeks(year: i32, month: u8) [42]Day {
     return out;
 }
 
+/// Monday is 0.
+pub fn weekdayOf(d: Day) usize {
+    return @intCast(@mod(number(d) + 3, 7));
+}
+/// The number of its week, as ISO counts them: the week belongs to the year its Thursday lies in.
+pub fn weekOf(d: Day) u8 {
+    const thursday = number(d) - @as(i64, @intCast(weekdayOf(d))) + 3;
+    var year = d.year + 1;
+    while (number(.{ .year = year, .month = 1, .day = 1 }) > thursday) year -= 1;
+    return @intCast(@divFloor(thursday - number(.{ .year = year, .month = 1, .day = 1 }), 7) + 1);
+}
+
+/// "2:05" or "14:05".
+pub fn hm(hour: u8, minute: u8, twelve: bool, buf: []u8) []const u8 {
+    if (twelve) return std.fmt.bufPrint(buf, "{d}:{d:0>2}", .{ if (hour % 12 == 0) 12 else hour % 12, minute }) catch "";
+    return std.fmt.bufPrint(buf, "{d:0>2}:{d:0>2}", .{ hour, minute }) catch "";
+}
+pub fn half(hour: u8) []const u8 {
+    return if (hour < 12) "AM" else "PM";
+}
+/// The same with its half of the day: "2:05 PM".
+pub fn time(hour: u8, minute: u8, twelve: bool, buf: []u8) []const u8 {
+    const n = hm(hour, minute, twelve, buf).len;
+    if (!twelve) return buf[0..n];
+    const more = std.fmt.bufPrint(buf[n..], " {s}", .{half(hour)}) catch return buf[0..n];
+    return buf[0 .. n + more.len];
+}
+/// So many minutes later or earlier than here: "+5:30 h".
+pub fn apart(minutes: i64, buf: []u8) []const u8 {
+    if (minutes == 0) return "same time";
+    const m = @abs(minutes);
+    const sign = if (minutes < 0) "−" else "+";
+    if (m % 60 == 0) return std.fmt.bufPrint(buf, "{s}{d} h", .{ sign, m / 60 }) catch "";
+    return std.fmt.bufPrint(buf, "{s}{d}:{d:0>2} h", .{ sign, m / 60, m % 60 }) catch "";
+}
+
+test "weeks have numbers, and times and distances are written as people do" {
+    const t = std.testing;
+    // By ISO's own rules: years of 52 and of 53 weeks, and days that belong to the week of another year.
+    for ([_]struct { Day, u8, usize }{
+        .{ .{ .year = 2026, .month = 12, .day = 24 }, 52, 3 },
+        .{ .{ .year = 2026, .month = 12, .day = 31 }, 53, 3 },
+        .{ .{ .year = 2027, .month = 1, .day = 3 }, 53, 6 },
+        .{ .{ .year = 2027, .month = 1, .day = 4 }, 1, 0 },
+        .{ .{ .year = 2024, .month = 12, .day = 30 }, 1, 0 },
+        .{ .{ .year = 2025, .month = 1, .day = 1 }, 1, 2 },
+        .{ .{ .year = 2022, .month = 1, .day = 1 }, 52, 5 },
+    }) |c| {
+        try t.expectEqual(c[1], weekOf(c[0]));
+        try t.expectEqual(c[2], weekdayOf(c[0]));
+    }
+    var b: [16]u8 = undefined;
+    try t.expectEqualStrings("00:05", time(0, 5, false, &b));
+    try t.expectEqualStrings("12:05 AM", time(0, 5, true, &b));
+    try t.expectEqualStrings("12:30 PM", time(12, 30, true, &b));
+    try t.expectEqualStrings("+5:30 h", apart(330, &b));
+    try t.expectEqualStrings("−9 h", apart(-540, &b));
+    try t.expectEqualStrings("same time", apart(0, &b));
+}
+
 test "months lie in their weeks" {
     const t = std.testing;
     const dec = weeks(2026, 12);

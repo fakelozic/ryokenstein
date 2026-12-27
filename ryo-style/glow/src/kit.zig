@@ -270,7 +270,7 @@ pub fn tip(ui: *Ui, words: []const u8, x: f32, mid: f32, room: f32, seen_: f32) 
     plate(ui, r, tip_ground.fade(seen_));
     _ = put(ui, tip_style, words, r.x + 7, r.y + tip_high / 2, .left, w - 14, Color.white.fade(seen_));
 }
-pub const tip_style = style(.text, 12.5);
+pub const tip_style = style(.text, 12);
 pub const tip_high = 20;
 const tip_ground: Color = .hex(0x1b2433);
 
@@ -326,17 +326,17 @@ pub fn toggle(ui: *Ui, app: *App, name: []const u8, x: f32, mid: f32, track: *Tr
 /// How large a switch or a row of choices is.
 pub const Switch = struct {
     wide: f32 = 36,
-    high: f32 = 21,
-    knob: f32 = 15,
+    high: f32 = 20,
+    knob: f32 = 14,
 
-    pub const small: Switch = .{ .wide = 31, .high = 18, .knob = 14 };
+    pub const small: Switch = .{ .wide = 32, .high = 18, .knob = 12 };
 };
 pub const Choices = struct {
-    words: f32 = 13.5,
+    words: f32 = 13,
     pad: f32 = 9,
     high: f32 = 26,
 
-    pub const small: Choices = .{ .words = 12.5, .pad = 7, .high = 23 };
+    pub const small: Choices = .{ .words = 12, .pad = 8, .high = 24 };
 };
 pub fn toggleOf(ui: *Ui, app: *App, name: []const u8, x: f32, mid: f32, size: Switch, track: *Track, on: bool) bool {
     const round = size.high / 2;

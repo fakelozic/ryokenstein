@@ -239,6 +239,7 @@ pub fn pretend(s: *Settings) !void {
     });
     // Nobody real: these are seen in pictures.
     s.itself = false;
+    s.renames = true;
     s.accounts.begun = true;
     s.accounts.count = 3;
     s.accounts.all[0..3].* = .{
@@ -318,6 +319,25 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             p.s.go(.shortcuts);
             try p.draw();
             try p.click(.{ .what = .keys, .n = 1 });
+        }
+    }.f },
+    .{ "panel-over", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.panel);
+            try p.draw();
+            const r = try p.where(.{ .what = .jump, .n = @backingInt(pages.Page.dock) });
+            p.s.pointed = true;
+            p.h.move(r.x + 60, r.y + 20);
+        }
+    }.f },
+    .{ "set-over", struct {
+        fn f(p: *Play) !void {
+            p.s.set(.{ .what = .sets }, .{ .pick = 7 });
+            p.s.go(.look);
+            try p.draw();
+            const r = try p.where(.{ .what = .accents });
+            p.s.pointed = true;
+            p.h.move(r.x + r.w - 10, r.y + 10);
         }
     }.f },
     .{ "no-spaces", struct {

@@ -59,6 +59,7 @@ pub const What = enum {
     mode,
     accent,
     accents,
+    sets,
     windows,
     wall,
     motion,
@@ -90,6 +91,7 @@ pub const What = enum {
     dock_on,
     dock_fill,
     dock_show,
+    dock_edge,
     dock_size,
     dock_grow,
     fill,
@@ -182,6 +184,7 @@ pub const What = enum {
     hue,
     face,
     me_name,
+    me_login,
     password,
     no_password,
     other,
@@ -352,6 +355,9 @@ const Maker = struct {
     fn choice(m: *Maker, label: []const u8, what: What, names: []const []const u8, now: ?usize, words: []const u8) !void {
         try m.row(.{ .label = label, .id = .{ .what = what }, .kind = .{ .choice = .{ .names = names, .now = now } }, .words = words });
     }
+    fn colors(m: *Maker, label: []const u8, what: What, comptime all: []const prefs.Accent, now: prefs.Accent) !void {
+        try m.row(.{ .label = label, .id = .{ .what = what }, .words = comptime every(all), .kind = .{ .choice = .{ .names = &comptime titles(all), .style = .colors, .now = std.mem.findScalar(prefs.Accent, all, now) } } });
+    }
     fn range(m: *Maker, label: []const u8, what: What, low: f32, high: f32, step: f32, now: f32, unit: []const u8, words: []const u8) !void {
         try m.row(.{ .label = label, .id = .{ .what = what }, .kind = .{ .range = .{ .low = low, .high = high, .step = step, .now = now, .unit = unit } }, .words = words });
     }
@@ -377,6 +383,12 @@ const Maker = struct {
 };
 
 /// What they are called, for a row of choices.
+/// Their names in one line, to be found by.
+fn every(comptime all: []const prefs.Accent) []const u8 {
+    comptime var out: []const u8 = "accent colours color palette theme highlight gradient";
+    for (all) |x| out = out ++ " " ++ x.title();
+    return out;
+}
 fn titles(comptime all: []const prefs.Accent) [all.len][]const u8 {
     var out: [all.len][]const u8 = undefined;
     for (all, &out) |a, *n| n.* = a.title();
@@ -385,11 +397,12 @@ fn titles(comptime all: []const prefs.Accent) [all.len][]const u8 {
 const dock_sizes = prefs.Prefs.Panel.Dock.sizes;
 /// What the bar, the dock or the panel stands on.
 fn fill(m: *Maker, what: What, now: prefs.Fill, full: []const u8) !void {
-    try m.choice("Background", what, &.{ "Clear", "See-through", "Solid" }, at(now), "taskbar transparency transparent translucent blur");
+    try m.choice("Background", what, &.{ "Clear", "See-through", "Adaptive", "Solid" }, at(now), "taskbar transparency transparent translucent blur");
     m.last().full = full;
     m.last().help = switch (now) {
         .clear => "The wallpaper as it is.",
         .glass => "The wallpaper, blurred.",
+        .adaptive => "See-through, and solid while a window is maximized.",
         .solid => "No wallpaper behind it.",
     };
 }
@@ -407,9 +420,11 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 .dark => 1,
                 .auto => 2,
             } } } });
-            try m.group("");
-            try m.row(.{ .label = "Accent colour", .id = .{ .what = .accent }, .words = "colours color palette theme highlight", .kind = .{ .choice = .{ .names = &comptime titles(&prefs.Accent.ones), .style = .colors, .now = std.mem.findScalar(prefs.Accent, &prefs.Accent.ones, c.accent) } } });
-            try m.row(.{ .label = "Two colours", .id = .{ .what = .accents }, .words = "accent dual color palette theme pair", .kind = .{ .choice = .{ .names = &comptime titles(&prefs.Accent.twos), .style = .colors, .now = std.mem.findScalar(prefs.Accent, &prefs.Accent.twos, c.accent) } } });
+            // Three rows of the same small circles: what is chosen, or under the mouse, has its name beside them.
+            try m.group("Accent colour");
+            try m.colors("One colour", .accent, &prefs.Accent.ones, c.accent);
+            try m.colors("Two colours", .accents, &prefs.Accent.twos, c.accent);
+            try m.colors("Colour sets", .sets, &prefs.Accent.sets, c.accent);
             try m.group("");
             try m.row(.{ .label = "Wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background desktop image photo picture color custom import add preview gallery collection solid colour" });
             try m.group("");
@@ -502,11 +517,14 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "The dock is off." } });
                 try m.group("");
             }
+            try m.choice("Position", .dock_edge, &.{ "Left", "Bottom", "Right" }, at(k.edge), "dock side left right bottom vertical move");
+            m.last().full = "Dock position";
+            const edge = try a.print("Move the pointer to the {t} edge to show it.", .{k.edge});
             try m.choice("Visibility", .dock_show, &.{ "Always", "Adaptive", "Hidden" }, at(k.show), "dock hide show auto-hide intellihide intelligent taskbar");
             m.last().help = switch (k.show) {
-                .always => "Windows end above it.",
-                .adaptive => "Hides when a window covers it. Move the pointer to the bottom edge to show it.",
-                .hidden => "Move the pointer to the bottom edge to show it.",
+                .always => if (k.edge == .bottom) "Windows end above it." else "Windows end beside it.",
+                .adaptive => try a.print("Hides when a window covers it. {s}", .{edge}),
+                .hidden => edge,
             };
             m.last().full = "Dock visibility";
             try fill(m, .dock_fill, k.fill, "Dock background");
@@ -798,7 +816,9 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             if (q.can()) {
                 try m.row(.{ .label = "Name", .id = .{ .what = .me_name }, .kind = .{ .field = .{ .words = me.name.slice(), .hint = "Your name" } }, .words = "full real user" });
             } else try m.fact("Name", me.name.slice(), "full real user");
-            try m.fact("Username", me.login.slice(), "user account login");
+            if (s.renames) {
+                try m.row(.{ .label = "Username", .id = .{ .what = .me_login }, .kind = .{ .field = .{ .words = s.loginSoon(), .hint = me.login.slice() } }, .help = if (s.next_login.len > 0) try a.print("Restart to finish. Until then it is {s}.", .{me.login.slice()}) else "", .words = "user account login rename" });
+            } else try m.fact("Username", me.login.slice(), "user account login");
             try m.button("Password", .password, "Change…", "");
             m.last().words = "change passwd log in sudo security";
             if (s.itself) |on| try m.toggle("Log in automatically", .no_password, on, "No password when the computer starts. The lock screen still asks.", "automatic login autologin without password passwordless");

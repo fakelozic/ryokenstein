@@ -222,7 +222,7 @@ const Chips = struct {
         return if (c.x == 0) 0 else c.y + chip + chip_end;
     }
 };
-const chip_style = style(.text, 12.5);
+const chip_style = style(.text, 12);
 const holds = @import("app.zig").holds;
 
 fn whole(app: *const App) f32 {

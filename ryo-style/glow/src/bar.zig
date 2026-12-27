@@ -103,20 +103,22 @@ pub const Bar = struct {
     pub fn trayAt(b: *const Bar, app: *const App, x: f32) ?*tray.Item {
         if (x < b.kept) return null;
         var k: usize = @intFromFloat((x - b.kept) / app.barSize().step);
-        for (app.tray.items.items) |i| if (tray.Tray.kept(app, i)) {
+        var along: tray.Along = .{ .app = app };
+        while (along.next()) |i| {
             if (k == 0) return i;
             k -= 1;
-        };
+        }
         return null;
     }
     /// The middle of its button, or of the arrow it is behind.
     pub fn middleOfTray(b: *const Bar, app: *const App, number: u32) f32 {
         const d = app.barSize();
         var x = b.kept + d.step / 2 - 1;
-        for (app.tray.items.items) |i| if (tray.Tray.kept(app, i)) {
+        var along: tray.Along = .{ .app = app };
+        while (along.next()) |i| {
             if (i.is.number == number) return x;
             x += d.step;
-        };
+        }
         return b.more;
     }
 
@@ -506,7 +508,7 @@ fn rightWidth(ui: *Ui, app: *App) f32 {
 }
 /// So many of the signs beside the clock are there. Without a microphone there is nothing to turn off.
 fn signs(app: *App) f32 {
-    const more = @intFromBool(app.tray.count(app, false) > 0);
+    const more = @intFromBool(app.tray.arrow(app));
     return 4 + @as(f32, @floatFromInt(@intFromBool(app.shares.running() > 0) + @as(usize, @intFromBool(app.sound.now.many(.in) > 0)) + app.tray.count(app, true) + more));
 }
 
@@ -555,23 +557,37 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
             at += d.step;
         }
         app.bar.kept = at;
-        for (app.tray.items.items) |i| {
-            if (!tray.Tray.kept(app, i)) continue;
+        const here = [2]f32{ 0, if (app.low()) app.screen[1] - d.high else 0 };
+        if (tray.follow(ui, app, "kept", .corner, here)) return ui.refresh();
+        var along: tray.Along = .{ .app = app };
+        while (along.next()) |i| {
             const r: Rect = d.place(at);
-            const h = kit.pressN(ui, "kept", i.is.number, .{ .x = r.x, .y = 0, .w = d.step, .h = d.high });
+            const whole: Rect = .{ .x = r.x, .y = 0, .w = d.step, .h = d.high };
+            // Its place is empty while it is in the hand.
+            if (tray.inHand(app, i)) {
+                kit.elementN(ui, "kept", i.is.number);
+                kit.plate(ui, r, p.on);
+                at += d.step;
+                continue;
+            }
+            const h = kit.handleN(ui, "kept", i.is.number, whole);
+            const did = tray.touched(ui, app, i, h, .corner, here, whole);
             kit.elementN(ui, "kept", i.is.number);
-            if (h.over) kit.plate(ui, r, p.over);
+            if (did == .taken) return ui.refresh();
+            if (h.hovered and app.held == null) kit.plate(ui, r, p.over);
             tray.draw(ui, app, i, at + half, mid, d.tray);
             if (i.is.status == .attention or app.notes.unreadOf(i.is.app) > 0) dot(ui, app, at);
-            if (h.hit) {
+            if (did == .pressed) {
                 tray.press(app, i, at + half, null);
                 return ui.refresh();
             }
             at += d.step;
         }
-        if (app.tray.count(app, false) > 0) {
-            app.bar.more = at + half;
+        app.bar.more = at + half;
+        if (app.tray.arrow(app)) {
             _ = opener(ui, app, "more", d.place(at), .more);
+            // Let go here, the one in the hand goes behind it.
+            if (app.held) |*q| if (q.over == .behind and app.open != .more) kit.plate(ui, d.place(at), p.on);
             kit.signBy(ui, app, if (app.low()) .up else .down, at + half, mid, by, p.sub, p.cool);
             at += d.step;
         }
@@ -779,7 +795,8 @@ pub fn pulled(ui: *Ui, app: *App, h: zui.ui.drag.Handle) void {
 
 /// A place on the panel, or on the dock if the apps are there, on the screen.
 fn onScreen(app: *const App, x: f32, y: f32) [2]f32 {
-    return .{ x, y + if (app.docked()) app.screen[1] - app.dock.high(app) else if (app.low()) app.screen[1] - app.high() else 0 };
+    if (app.docked()) return app.dock.onScreen(app, x, y);
+    return .{ x, y + if (app.low()) app.screen[1] - app.high() else 0 };
 }
 
 test "memory that runs out while the cells are put in order loses nothing and leaves the old ones" {

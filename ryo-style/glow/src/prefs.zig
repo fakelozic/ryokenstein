@@ -12,10 +12,11 @@ const linux = std.os.linux;
 /// The colour, or the two, of what can be chosen. Everything else is grey.
 pub const Accent = @import("accent").Accent;
 pub const Mode = enum { dark, light, auto };
-/// Where the panel is. `dock`: a thin bar at the top, and the apps in a dock at the bottom.
+/// Where the panel is. `dock`: a thin bar at the top, and the apps in a dock at an edge of their own (`Dock.edge`).
 pub const Side = enum { dock, bottom };
 /// What the bar, the dock or the panel at the bottom stands on: nothing but the desktop, soft glass, or a ground of its own.
-pub const Fill = enum { clear, glass, solid };
+/// `adaptive`: glass, and a ground of its own while a window fills the screen, so nothing shines through beside the work.
+pub const Fill = enum { clear, glass, adaptive, solid };
 
 /// So many workspaces there can be.
 pub const most_spaces = 10;
@@ -306,7 +307,7 @@ pub const Prefs = struct {
         dock: Dock = .{},
         /// What the bar at the top stands on, and the panel at the bottom. The dock has its own.
         bar: Fill = .clear,
-        low: Fill = .glass,
+        low: Fill = .adaptive,
         /// How large the apps are.
         icons: u8 = 24,
         /// When memory is shown.
@@ -325,6 +326,7 @@ pub const Prefs = struct {
         pub const Dock = struct {
             /// Turned off, the way to all apps is at the left end of the bar.
             on: bool = true,
+            edge: Edge = .bottom,
             fill: Fill = .clear,
             /// Always there; out of the way while a window lies on its place; or only when it is called.
             show: enum { always, adaptive, hidden } = .adaptive,
@@ -333,6 +335,7 @@ pub const Prefs = struct {
             /// How much they grow under the mouse, in hundredths. 0: they don't.
             grow: u8 = 50,
 
+            pub const Edge = enum { left, bottom, right };
             /// The smallest and the largest size.
             pub const sizes = [2]u8{ 16, 64 };
         };

@@ -24,42 +24,49 @@ const Rect = draw.Rect;
 const Color = draw.Color;
 const Style = text.Style;
 
+/// A circle to choose a colour by, and the room between two.
+const swatch = 24;
+const swatch_gap = 14;
+pub fn swatchesWidth(n: usize) f32 {
+    return (swatch + swatch_gap) * @as(f32, @floatFromInt(n)) - swatch_gap;
+}
+
 fn face(f: kit.Face, size: f32, spacing: f32) Style {
     return .{ .face = f.id(), .size = size, .spacing = spacing };
 }
 pub const faces = struct {
-    pub const label = face(.medium, 14, -0.098);
-    pub const plain = face(.text, 14, -0.098);
+    pub const label = face(.medium, 14, -0.1);
+    pub const plain = face(.text, 14, -0.1);
     /// Its numbers are all as wide as each other: they change while they are looked at.
     pub const number = blk: {
-        var s = face(.text, 14, -0.098);
+        var s = face(.text, 14, -0.1);
         s.tabular = true;
         break :blk s;
     };
-    pub const help = face(.text, 13.3, -0.098);
-    pub const choice = face(.medium, 13.44, -0.098);
-    pub const nav = face(.medium, 15.12, -0.1512);
+    pub const help = face(.text, 13, -0.1);
+    pub const choice = face(.medium, 13, -0.1);
+    pub const nav = face(.medium, 15, -0.15);
     pub const search = face(.text, 15, -0.07);
     pub const window = face(.bold, 15, -0.07);
-    pub const title = face(.bold, 23, -0.874);
-    pub const crumb = face(.text, 18, -0.36);
-    pub const head = face(.bold, 14.84, -0.1484);
-    pub const count = face(.medium, 15, -0.098);
-    pub const me = face(.bold, 19, -0.3);
-    pub const brand = face(.bold, 25.2, -1.008);
-    pub const wall = face(.medium, 13.5, -0.07);
-    pub const key = face(.medium, 13, -0.098);
-    pub const link = face(.medium, 13.44, -0.07);
-    pub const ask = face(.bold, 18, -0.36);
+    pub const title = face(.bold, 24, -0.9);
+    pub const crumb = face(.text, 18, -0.4);
+    pub const head = face(.bold, 15, -0.15);
+    pub const count = face(.medium, 15, -0.1);
+    pub const me = face(.bold, 18, -0.3);
+    pub const brand = face(.bold, 24, -1);
+    pub const wall = face(.medium, 13, -0.07);
+    pub const key = face(.medium, 13, -0.1);
+    pub const link = face(.medium, 13, -0.07);
+    pub const ask = face(.bold, 18, -0.4);
     pub const said = face(.text, 15, -0.07);
     pub const body = face(.text, 14, -0.07);
     pub const strong = face(.medium, 14, -0.07);
-    pub const small = face(.text, 13.3, -0.07);
+    pub const small = face(.text, 13, -0.07);
     pub const big = face(.bold, 24, -0.07);
-    pub const page = face(.bold, 18, -0.27);
+    pub const page = face(.bold, 18, -0.3);
     pub const code: Style = .{ .face = @import("fonts.zig").mono, .size = 15 };
     pub const many = blk: {
-        var s = face(.text, 13.5, -0.07);
+        var s = face(.text, 13, -0.07);
         s.tabular = true;
         break :blk s;
     };
@@ -179,16 +186,16 @@ pub const View = struct {
     // ── controls: each ends at `right`, its middle at `mid` ──────────────────────────────────
 
     pub fn toggle(v: *View, id: Id, right: f32, mid: f32, on: bool, off: bool) void {
-        const r: Rect = .{ .x = right - 36, .y = mid - 10.5, .w = 36, .h = 21 };
+        const r: Rect = .{ .x = right - 36, .y = mid - 10, .w = 36, .h = 20 };
         if (off) kit.elementN(v.ui, @tagName(id.what), id.n) else if (v.press(id, r).hit) v.does(.{ .set = .{ .id = id, .v = .{ .on = !on } } });
         const w = v.s.widget(id);
         if (!w.ready) w.track.jump(if (on) 1 else 0) catch {};
         w.ready = true;
         const t = v.app.slide(v.ui, &w.track, if (on) 1 else 0);
         const is = v.p.switched(t);
-        kit.box(v.ui, r, .{ .radius = 10.5, .exponent = draw.circle_exponent, .fill = v.c(is[0]) });
-        kit.circle(v.ui, r.x + 10.5 + 15 * t, mid, 7.5, v.c(is[1]));
-        v.ring(id, r, 10.5);
+        kit.box(v.ui, r, .{ .radius = 10, .exponent = draw.circle_exponent, .fill = v.c(is[0]) });
+        kit.circle(v.ui, r.x + 10 + 16 * t, mid, 7, v.c(is[1]));
+        v.ring(id, r, 10);
     }
 
     /// Choices beside each other. The plate under the choice slides, and can be slid by hand.
@@ -201,7 +208,7 @@ pub const View = struct {
             place[i][1] = v.wide(faces.choice, n) + extra + 2 * pad;
             all += place[i][1];
         }
-        const r: Rect = .{ .x = right - all, .y = mid - 17.5, .w = all, .h = 35 };
+        const r: Rect = .{ .x = right - all, .y = mid - 17, .w = all, .h = 34 };
         var x = r.x + 3;
         for (place[0..names.len]) |*q| {
             q[0] = x;
@@ -229,28 +236,29 @@ pub const View = struct {
         const near = if (under) |u| u.near else null;
         v.box(r, pal.card, v.p.flat, null);
         if (under) |u| {
-            const plate: Rect = .{ .x = v.app.slideIn(v.ui, &s.x, u.to[0], 1.4), .y = r.y + 3, .w = v.app.slideIn(v.ui, &s.w, u.to[1], 1.4), .h = 29 };
+            const plate: Rect = .{ .x = v.app.slideIn(v.ui, &s.x, u.to[0], 1.4), .y = r.y + 3, .w = v.app.slideIn(v.ui, &s.w, u.to[1], 1.4), .h = 28 };
             v.ui.list.box(plate, .{ .radius = look.inner, .exponent = look.exponent, .fill = v.c(v.t.plate) }, .{ .dy = 1, .blur = 3, .color = v.c(Color.black.withAlpha(0.13)) }) catch |e| v.ui.fail(e);
             v.box(plate, look.inner, .transparent, v.p.flat);
         }
         for (names, 0..) |n, i| {
             const ink = if (near == i) v.p.ink else v.p.sub;
             if (icons) |k| v.sign(k[i], place[i][0] + pad + 10, mid, ink);
-            _ = v.put(faces.choice, n, place[i][0] + pad + extra, mid - 0.4, .left, null, ink);
+            _ = v.put(faces.choice, n, place[i][0] + pad + extra, mid, .left, null, ink);
         }
         v.ring(id, r, pal.card);
         if (new) |n| if (n != now) v.does(.{ .set = .{ .id = id, .v = .{ .pick = n } } });
     }
 
-    /// A circle of its colour before each name, or two that stand apart.
+    /// Small circles, one for each: whole, in two halves, or with all of a set. One name stands before them, of the one
+    /// under the mouse or else the chosen one: eighteen names at once would be noise.
     pub fn colors(v: *View, id: Id, right: f32, mid: f32, names: []const []const u8, now: ?usize) void {
-        const two = id.what == .accents;
-        const all_of: []const prefs.Accent = if (two) &prefs.Accent.twos else &prefs.Accent.ones;
-        // Before a name, and 14 after it.
-        const room: f32 = if (two) 57 else 48;
-        var all: f32 = 6 * @as(f32, @floatFromInt(names.len - 1));
-        for (names) |n| all += v.wide(faces.choice, n) + room;
-        const whole: Rect = .{ .x = right - all, .y = mid - 16, .w = all, .h = 32 };
+        const all_of: []const prefs.Accent = switch (id.what) {
+            .accent => &prefs.Accent.ones,
+            .accents => &prefs.Accent.twos,
+            else => &prefs.Accent.sets,
+        };
+        const all = swatchesWidth(names.len);
+        const whole: Rect = .{ .x = right - all, .y = mid - swatch / 2, .w = all, .h = swatch };
         if (v.s.stop(id, whole)) |a| {
             // With none of these chosen it begins with the first.
             const next: ?usize = switch (a) {
@@ -262,24 +270,38 @@ pub const View = struct {
             };
             if (next) |n| if (n != now) v.does(.{ .set = .{ .id = id, .v = .{ .pick = n } } });
         }
-        var x = whole.x;
-        for (names, 0..) |n, i| {
-            const r: Rect = .{ .x = x, .y = whole.y, .w = v.wide(faces.choice, n) + room, .h = 32 };
-            x += r.w + 6;
-            const k = kit.pressN(v.ui, "colour", @backingInt(all_of[i]), kit.seen(v.app, r));
-            kit.elementN(v.ui, "colour", @backingInt(all_of[i]));
+        var named = now;
+        for (all_of, 0..) |a, i| {
+            const dot: Rect = .{ .x = whole.x + (swatch + swatch_gap) * @as(f32, @floatFromInt(i)), .y = whole.y, .w = swatch, .h = swatch };
+            // The room between them belongs to them: the name doesn't come and go on the way along.
+            const can: Rect = .{ .x = dot.x - swatch_gap / 2, .y = dot.y - 8, .w = dot.w + swatch_gap, .h = dot.h + 16 };
+            const k = kit.pressN(v.ui, "colour", @backingInt(a), kit.seen(v.app, can));
+            kit.elementN(v.ui, "colour", @backingInt(a));
             if (k.hit) {
                 v.s.take(id);
                 if (now != i) v.does(.{ .set = .{ .id = id, .v = .{ .pick = i } } });
             }
-            const on = now == i;
-            v.box(r, 8, if (on) v.p.flat else if (k.over) v.p.over else .transparent, if (on) v.p.hot else v.t.rule);
-            const a = all_of[i];
-            const pair = a.shown(v.p.light);
-            for (pair[0..if (two) 2 else 1], 0..) |q, j| kit.circle(v.ui, r.x + 20 + 9 * @as(f32, @floatFromInt(j)), mid, 7, .hex(q));
-            _ = v.put(faces.choice, n, r.x + room - 14, mid - 0.4, .left, null, if (on or k.over) v.p.ink else v.p.sub);
-            if (on) v.ring(id, r, 6);
+            if (k.over) named = i;
+            var g: draw.Gradient = .{ .rect = dot, .radius = swatch / 2, .exponent = draw.circle_exponent, .angle = 120, .stop_count = 2 };
+            if (a.set()) |s| {
+                g.stop_count = 4;
+                for (g.stops[0..4], s.five[0..4], [4]f32{ 0.06, 0.36, 0.64, 0.94 }) |*stop, q, at| stop.* = .{ .at = at, .color = .hex(q) };
+            } else {
+                const pair = a.shown(v.p.light);
+                // The halves meet in a line as wide as a dot and a half, so it has no steps.
+                const soft = 0.75 / v.ui.info.scale.factor() / swatch;
+                g.stops[0..2].* = .{ .{ .at = 0.5 - soft, .color = .hex(pair[0]) }, .{ .at = 0.5 + soft, .color = .hex(pair[1]) } };
+            }
+            v.ui.list.gradient(g) catch |e| v.ui.fail(e);
+            // A pale one has an edge on a pale ground, and a dark one on a dark.
+            kit.box(v.ui, dot, .{ .radius = swatch / 2, .exponent = draw.circle_exponent, .border = .{ .width = 1, .color = v.p.ink.withAlpha(0.14) } });
+            if (now == i or k.over) {
+                const o: Rect = .{ .x = dot.x - 4, .y = dot.y - 4, .w = dot.w + 8, .h = dot.h + 8 };
+                kit.box(v.ui, o, .{ .radius = o.w / 2, .exponent = draw.circle_exponent, .border = .{ .width = 2, .color = if (now == i) v.p.ink else v.p.track } });
+            }
+            if (now == i) v.ring(id, .{ .x = dot.x - 6, .y = dot.y - 6, .w = dot.w + 12, .h = dot.h + 12 }, swatch / 2 + 6);
         }
+        if (named) |i| _ = v.put(faces.number, names[i], whole.x - 16, mid, .right, null, if (named == now) v.p.sub else v.p.ink);
     }
 
     pub fn buttonWidth(v: *View, words: []const u8, mark: bool) f32 {
@@ -300,7 +322,7 @@ pub const View = struct {
         const over = k.over or k.down;
         v.box(r, pal.button, if (full) (if (over) v.p.track else v.p.on) else if (over) v.p.on else v.p.flat, if (full) null else v.t.rule);
         if (mark) |m| v.sign(m, x + 20, mid, v.p.ink);
-        _ = v.put(faces.choice, words, x + 12 + @as(f32, if (mark != null) 23 else 0), mid - 0.4, .left, null, v.p.ink);
+        _ = v.put(faces.choice, words, x + 12 + @as(f32, if (mark != null) 23 else 0), mid, .left, null, v.p.ink);
         v.ring(id, r, pal.button);
         return k.hit;
     }
@@ -313,7 +335,7 @@ pub const View = struct {
         if (!ready) v.dim *= 0.4;
         defer v.dim = was;
         v.box(r, pal.button, if (k.over or k.down) v.p.hot.mix(v.p.ink, 0.12) else v.p.hot, null);
-        _ = v.put(faces.choice, words, x + 12, mid - 0.4, .left, null, v.p.hot_ink);
+        _ = v.put(faces.choice, words, x + 12, mid, .left, null, v.p.hot_ink);
         v.ring(id, r, pal.button);
         return k.hit;
     }
@@ -353,7 +375,7 @@ pub const View = struct {
         if (open) v.s.menu.?.r = r;
         if (k.hit) v.does(.{ .menu = if (open) null else id });
         v.box(r, pal.button, if (k.over or k.down or open) v.p.on else v.p.flat, v.t.rule);
-        _ = v.put(faces.choice, if (now) |n| names[n] else nothing, r.x + 12, mid - 0.4, .left, width - 42, if (now == null) v.p.dim else v.p.ink);
+        _ = v.put(faces.choice, if (now) |n| names[n] else nothing, r.x + 12, mid, .left, width - 42, if (now == null) v.p.dim else v.p.ink);
         v.sign(.down, r.right() - 16, mid, if (v.p.light) v.p.dim.fade(0.7) else v.p.dim);
         v.ring(id, r, pal.button);
     }
@@ -404,7 +426,7 @@ pub const View = struct {
         v.box(r, pal.button, if (on) v.t.content else v.p.flat, if (on) v.p.cool else v.t.rule);
         if (on) {
             v.typing("words", r, 12, 12, faces.choice, &v.s.edit, hint, true);
-        } else _ = v.put(faces.choice, if (words.len > 0) words else hint, r.x + 12, mid - 0.4, .left, width - 24, if (words.len > 0) v.p.ink else v.p.dim);
+        } else _ = v.put(faces.choice, if (words.len > 0) words else hint, r.x + 12, mid, .left, width - 24, if (words.len > 0) v.p.ink else v.p.dim);
     }
 
     /// Words that are being typed, with the caret and what is selected. `on`: it has the keys.

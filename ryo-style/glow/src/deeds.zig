@@ -41,12 +41,12 @@ pub const Deed = union(enum) {
                 .leave => "sign out exit",
             },
             .page => |p| switch (p) {
-                .look => "theme dark light wallpaper",
+                .look => "theme dark light wallpaper accent colours colors",
                 .lock => "password",
                 .effects => "animations",
                 .type => "fonts size",
                 .panel => "taskbar",
-                .dock => "magnification",
+                .dock => "magnification position",
                 .tray => "tray",
                 .wins => "tiling",
                 .apps => "default apps",
@@ -64,7 +64,7 @@ pub const Deed = union(enum) {
                 .shortcuts => "hotkeys keybindings",
                 .mouse => "pointer scroll",
                 .touchpad => "trackpad tap",
-                .users => "account password picture person login",
+                .users => "account username name password picture person login",
                 .time => "date clock timezone",
                 .info => "version system device name",
                 .back => "go back undo update restore rollback backup",
@@ -131,7 +131,7 @@ test "deeds are found by how their words begin" {
             return name;
         }
     }.first;
-    for ([_][2][]const u8{ .{ "rest", "Restart" }, .{ "reboot", "Restart" }, .{ "shut", "Shut down" }, .{ "turn off", "Shut down" }, .{ "log", "Log out" }, .{ "loc", "Lock" }, .{ "lock s", "Lock screen" }, .{ "sus", "Sleep" }, .{ "displ", "Displays" }, .{ "wifi", "Network" }, .{ "dark", "Appearance" }, .{ "keyboard sh", "Keyboard shortcuts" }, .{ "volume", "Sound" } }) |c| {
+    for ([_][2][]const u8{ .{ "rest", "Restart" }, .{ "reboot", "Restart" }, .{ "shut", "Shut down" }, .{ "turn off", "Shut down" }, .{ "log", "Log out" }, .{ "loc", "Lock" }, .{ "lock s", "Lock screen" }, .{ "sus", "Sleep" }, .{ "displ", "Displays" }, .{ "wifi", "Network" }, .{ "dark", "Appearance" }, .{ "keyboard sh", "Keyboard shortcuts" }, .{ "volume", "Sound" }, .{ "username", "Users" }, .{ "accent c", "Appearance" }, .{ "colo", "Appearance" } }) |c| {
         try t.expectEqualStrings(c[1], first(c[0], false) orelse "nothing");
     }
     // Letters inside of a word aren't enough; a slip of the finger is forgiven when nothing else fits.

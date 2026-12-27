@@ -238,9 +238,12 @@ pub const Settings = struct {
     families: Families,
     /// Another program that changes what only it may.
     job: Job = .{},
-    doing: enum { nothing, zone, name, itself, net, snapshot, go_back, dont_go } = .nothing,
+    doing: enum { nothing, zone, name, itself, login, net, snapshot, go_back, dont_go } = .nothing,
     /// The computer logs this person in by itself when it starts. Null: that isn't to be had.
     itself: ?bool = null,
+    /// The name to log in with can be changed, and what it will be from the next start on.
+    renames: bool = false,
+    next_login: Name = .{},
     /// What RyOS can go back to. Null: it can't.
     backs: ?[]const snapshots.Snapshot = null,
     /// What it is asked for: a time zone, a name.
@@ -528,6 +531,8 @@ pub const Settings = struct {
             .users => {
                 s.accounts.start(s.app.env, true);
                 s.itself = files.loginsItself(s.accounts.me().login.slice());
+                s.renames = files.canRename();
+                s.next_login = files.nextName(s.accounts.me().uid);
             },
             .info, .back => s.lookBack(),
             .wins => s.places = files.places(s.app.gpa, s.app.env),
@@ -739,6 +744,7 @@ pub const Settings = struct {
         const now = switch (id.what) {
             .name => s.pc.name.slice(),
             .me_name => s.accounts.me().name.slice(),
+            .me_login => s.loginSoon(),
             .trying => "",
             else => return,
         };
@@ -747,12 +753,20 @@ pub const Settings = struct {
         s.editing = id;
         s.stir();
     }
+    /// What they log in with, or will from the next start on.
+    pub fn loginSoon(s: *Settings) []const u8 {
+        return if (s.next_login.len > 0) s.next_login.slice() else s.accounts.me().login.slice();
+    }
     pub fn leaveField(s: *Settings) void {
         const id = s.editing orelse return;
         s.editing = null;
-        if (id.what == .name or id.what == .me_name) {
+        if (id.what == .name or id.what == .me_name or id.what == .me_login) {
             const words = std.mem.trim(u8, s.edit.text(), " ");
-            const was = if (id.what == .name) s.pc.name.slice() else s.accounts.me().name.slice();
+            const was = switch (id.what) {
+                .name => s.pc.name.slice(),
+                .me_login => s.loginSoon(),
+                else => s.accounts.me().name.slice(),
+            };
             if (words.len > 0 and !std.mem.eql(u8, words, was)) s.set(id, .{ .words = words });
         }
         s.stir();
@@ -882,6 +896,7 @@ pub const Settings = struct {
             .mode => p.mode = ([_]prefs.Mode{ .light, .dark, .auto })[v.pick],
             .accent => p.accent = prefs.Accent.ones[@min(v.pick, prefs.Accent.ones.len - 1)],
             .accents => p.accent = prefs.Accent.twos[@min(v.pick, prefs.Accent.twos.len - 1)],
+            .sets => p.accent = prefs.Accent.sets[@min(v.pick, prefs.Accent.sets.len - 1)],
             .windows => p.windows = E.pick(@TypeOf(p.windows), v.pick),
             .wall => {
                 const all = s.wallsNow();
@@ -926,6 +941,7 @@ pub const Settings = struct {
             .text_size => p.text.size = E.pick(@TypeOf(p.text.size), v.pick),
             .side => p.panel.side = E.pick(prefs.Side, v.pick),
             .dock_on => p.panel.dock.on = v.on,
+            .dock_edge => p.panel.dock.edge = E.pick(prefs.Prefs.Panel.Dock.Edge, v.pick),
             .dock_fill => p.panel.dock.fill = E.pick(prefs.Fill, v.pick),
             .dock_show => p.panel.dock.show = E.pick(@TypeOf(p.panel.dock.show), v.pick),
             .dock_size => p.panel.dock.size = rounded(u8, v),
@@ -1103,6 +1119,11 @@ pub const Settings = struct {
                 if (std.mem.findAny(u8, v.words, ",:=") != null) return s.say("Use a name without commas, colons or equals signs.", .{});
                 s.accounts.rename(v.words);
                 return s.stir();
+            },
+            .me_login => {
+                if (files.noName(v.words)) |why| return s.say("{s}", .{why});
+                for (s.accounts.others()) |*o| if (std.mem.eql(u8, o.login.slice(), v.words)) return s.say("Somebody else has this username.", .{});
+                return s.ask(.login, v.words);
             },
             .add => {
                 s.asks.choose = true;
@@ -1467,6 +1488,7 @@ pub const Settings = struct {
             .zone => s.zone = .of(value),
             .name => s.pc.name = .of(value),
             .itself => s.itself = std.mem.eql(u8, value, "on"),
+            .login => s.next_login = if (std.mem.eql(u8, value, s.accounts.me().login.slice())) .{} else .of(value),
             .snapshot, .go_back, .dont_go => {},
             .nothing, .net => unreachable,
         }
@@ -1483,6 +1505,7 @@ pub const Settings = struct {
         s.want = .{};
         s.pc.ready = false;
         if (s.itself != null and s.app.live) s.itself = files.loginsItself(s.accounts.me().login.slice());
+        if (s.app.live) s.next_login = files.nextName(s.accounts.me().uid);
         if (s.app.live and s.page == .back) s.lookBack();
     }
     /// As if it had just been pressed, for tests and pictures: there no program is started.
@@ -1493,7 +1516,7 @@ pub const Settings = struct {
     }
     fn rights(what: @FieldType(Settings, "doing")) bool {
         return switch (what) {
-            .itself, .snapshot, .go_back, .dont_go => true,
+            .itself, .login, .snapshot, .go_back, .dont_go => true,
             else => false,
         };
     }
@@ -1519,6 +1542,12 @@ pub const Settings = struct {
             .zone => .{ "Change the time zone?", "Change time zone" },
             .name => .{ "Change the device name?", "Change device name" },
             .itself => if (s.itself.?) .{ "Turn on automatic login?", "Turn on" } else .{ "Turn off automatic login?", "Turn off" },
+            .login => login: {
+                if (s.next_login.len == 0) break :login .{ "Keep your username?", "Keep" };
+                title = titled("Change your username to “{s}”?", s.next_login.slice());
+                words = "It changes when you restart. Your home folder keeps its name.";
+                break :login .{ title.slice(), "Change username" };
+            },
             .snapshot => .{ "Take a snapshot?", "Take snapshot" },
             .dont_go => .{ "Stay with RyOS as it is?", "Stay" },
             .go_back => go: {
@@ -1541,8 +1570,8 @@ pub const Settings = struct {
         };
         const good = if (s.doing == .snapshot or s.doing == .go_back or s.doing == .dont_go)
             s.job.start(s.app.env, &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", "ryo-back", way, v.z() }, secret)
-        else if (s.doing == .itself)
-            s.job.start(s.app.env, &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", files.no_password, v.z() }, secret)
+        else if (s.doing == .itself or s.doing == .login)
+            s.job.start(s.app.env, &.{ "sh", "-c", aloud, "sh", "sudo", "-S", "-k", "-p", "", "sh", "-c", marked, "sh", if (s.doing == .login) files.username else files.no_password, v.z() }, secret)
         else if (secret.len == 0)
             s.job.start(s.app.env, if (zone) &.{ "sh", "-c", aloud, "sh", "timedatectl", "--no-ask-password", "set-timezone", v.z() } else &.{ "sh", "-c", aloud, "sh", "hostnamectl", "--no-ask-password", "set-hostname", "--", v.z() }, "")
         else
@@ -1558,7 +1587,7 @@ pub const Settings = struct {
         switch (what) {
             .nothing => {},
             .net => if (good and s.job.said.items.len > 0) s.heardNet(s.job.said.items),
-            .zone, .name, .itself, .snapshot, .go_back, .dont_go => {
+            .zone, .name, .itself, .login, .snapshot, .go_back, .dont_go => {
                 if (good) {
                     s.shut();
                     @import("../clock.zig").settle();

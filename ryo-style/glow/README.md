@@ -35,6 +35,8 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `waiting.zig` | the line on which the panel tells the lock screen which messages wait: with previews off never their words |
 | `shot.zig`, `shot_view.zig` | pictures of the screen: onto the clipboard, into `Pictures/Screenshots`, and the message; the bar on the frozen screen |
 | `fonts.zig`, `outside.zig` | the chosen fonts for our own words; the same choice for programs that aren't ours |
+| `qt.zig` | the colours, words and icons for Qt's and KDE's programs, which are Breeze inside |
+| `looks_portal.zig` | tells all programs, through the portal, when any of that changes |
 | `desk.zig`, `prefs.zig` | talks to ryo-cage; the settings in `~/.config/ryo/settings.zon` |
 
 Which apps are installed, how they are started, finding their icons, and writing a picture as a PNG are

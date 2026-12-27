@@ -20,7 +20,7 @@ pub const Window = struct {
     asked: bool = false,
 };
 
-pub const Dock = struct { x: i32 = 0, width: u32 = 0, height: u32 = 0, reach: u32 = 0, keep: u32 = 0 };
+pub const Dock = struct { edge: @import("prefs.zig").Prefs.Panel.Dock.Edge = .bottom, x: i32 = 0, width: u32 = 0, height: u32 = 0, reach: u32 = 0, keep: u32 = 0 };
 
 pub const State = packed struct(u32) {
     active: bool = false,
@@ -105,7 +105,7 @@ pub const Desk = struct {
             .key => |e| return .{ .key = .{ .press = @fromBackingInt(e.press), .down = e.down != 0 } },
             .elsewhere => return .elsewhere,
             .dock => |e| d.dock_is = .{ .covered = e.covered != 0, .near = e.near != 0 },
-            .wall => |e| d.bright = @bitCast(@as(u6, @truncate(e.bright))),
+            .wall => |e| d.bright = @bitCast(@as(u8, @truncate(e.bright))),
             .emptied => return .emptied,
             .woke => return .woke,
             .capture => |e| return .{ .capture = .{ .way = std.enums.fromInt(shot.Way, e.way) orelse .none, .ready = e.ready != 0, .busy = e.busy != 0, .pointer = e.pointer != 0 } },
@@ -239,7 +239,14 @@ pub const Desk = struct {
         if (std.meta.eql(d.dock, dock)) return;
         d.dock = dock;
         if (dock.width == 0) d.dock_is = null;
-        if (d.docks()) |c| line.dock(c, d.id, dock.x, dock.width, dock.height, dock.reach, dock.keep) catch {};
+        const c = d.docks() orelse return;
+        // An older window program knows only the lower edge.
+        if (c.version(d.id) < 9) return line.dock(c, d.id, dock.x, dock.width, dock.height, dock.reach, dock.keep) catch {};
+        line.dock_at(c, d.id, switch (dock.edge) {
+            .bottom => line.Side.bottom,
+            .left => line.Side.left,
+            .right => line.Side.right,
+        }, dock.x, dock.width, dock.height, dock.reach, dock.keep) catch {};
     }
     fn docks(d: *const Desk) ?*wl.Conn {
         const c = d.conn orelse return null;

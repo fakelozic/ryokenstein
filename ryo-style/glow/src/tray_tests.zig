@@ -212,3 +212,76 @@ test "the part breaks: nothing moves on the panel, and all works again" {
     try s.p.frame();
     try s.there.start();
 }
+
+test "an icon is taken from behind the arrow onto the panel, to another place there, and back" {
+    for ([_]prefs.Side{ .dock, .bottom }) |side| {
+        const s = try Stage.init(.{ .panel = .{ .side = side }, .tray = .{ .keep = &.{ "gone", "slack" } } });
+        defer s.deinit();
+        try s.there.register(":1.30", ":1.30");
+        try s.there.register(":1.31", "/pretend/item");
+        try s.wait(1000);
+        const app = &s.app;
+        const items = app.tray.items.items;
+        try t.expectEqual(2, items.len);
+        const slack = for (items) |i| {
+            if (std.mem.eql(u8, i.is.app, "slack")) break i.is.number;
+        } else unreachable;
+        const other = for (items) |i| {
+            if (i.is.number != slack) break i;
+        } else unreachable;
+        const id = other.is.app;
+        // Out of the window behind the arrow, left of the one that is there.
+        try s.click(try s.p.where(.bar, "more"));
+        try t.expect(app.open == .more);
+        const from = try s.p.whereN(.pop, "background", other.is.number);
+        const kept = try s.p.whereN(.bar, "kept", slack);
+        try s.p.carry(from, .{ kept[0] - 20, kept[1] });
+        try t.expect(app.held != null and app.held.?.over == .corner and app.open == .more);
+        try t.expectEqual(2, app.tray.count(app, true));
+        // Nothing is kept until it is let go.
+        try t.expectEqual(2, app.choices().tray.keep.len);
+        try s.p.release(kept[0] - 20, kept[1]);
+        try s.turn();
+        try t.expect(app.held == null);
+        try t.expectEqual(3, app.choices().tray.keep.len);
+        try t.expect(app.tray.count(app, false) == 0 and app.open == .none);
+        const a = try s.p.whereN(.bar, "kept", other.is.number);
+        const b = try s.p.whereN(.bar, "kept", slack);
+        try t.expect(a[0] < b[0] and app.bar.trayAt(app, a[0]) == app.tray.find(other.is.number));
+        // To the right of the other one. The app that doesn't run keeps its place too.
+        try s.p.carry(a, .{ b[0] + 4, b[1] });
+        // The others stay where they are meanwhile: nothing comes under the hand that wasn't there.
+        try t.expect(!app.tray.arrow(app));
+        try s.p.release(b[0] + 4, b[1]);
+        try s.turn();
+        try t.expectEqualStrings(id, app.choices().tray.keep[2]);
+        try t.expect((try s.p.whereN(.bar, "kept", other.is.number))[0] > (try s.p.whereN(.bar, "kept", slack))[0]);
+        // Let go anywhere else, it stays where it was.
+        try s.p.carry(try s.p.whereN(.bar, "kept", slack), .{ 700, 500 });
+        try t.expect(app.held.?.over == .nothing and app.tray.arrow(app));
+        try s.p.release(700, 500);
+        try s.turn();
+        try t.expect(app.held == null and app.choices().tray.keep.len == 3 and !app.tray.arrow(app));
+        // Onto the arrow, which is there as long as something is in the hand.
+        try s.p.carry(try s.p.whereN(.bar, "kept", other.is.number), .{ 700, 500 });
+        const arrow = try s.p.where(.bar, "more");
+        try s.p.move(arrow[0], arrow[1]);
+        try t.expect(app.held.?.over == .behind);
+        const now = try s.p.where(.bar, "more");
+        try s.p.release(now[0], now[1]);
+        try s.turn();
+        try t.expect(app.choices().tray.keep.len == 2 and app.tray.count(app, false) == 1 and app.tray.arrow(app));
+        // Out again, let go right of the arrow, over the signs beside the clock: it lies there as the last one.
+        try s.click(try s.p.where(.bar, "more"));
+        const right = [2]f32{ (try s.p.where(.bar, "more"))[0] + 60, now[1] };
+        try s.p.carry(try s.p.whereN(.pop, "background", other.is.number), right);
+        try t.expect(app.held.?.over == .corner);
+        try s.p.release(right[0], right[1]);
+        try s.turn();
+        try t.expectEqualStrings(id, app.choices().tray.keep[2]);
+        // A click is still a click.
+        s.there.told.clearRetainingCapacity();
+        try s.click(try s.p.whereN(.bar, "kept", slack));
+        try t.expect(std.mem.find(u8, s.there.told.items, " Activate ") != null);
+    }
+}

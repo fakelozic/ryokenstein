@@ -17,14 +17,14 @@ const Track = zui.motion.Track;
 const style = kit.style;
 const put = kit.put;
 
-pub const wide = 372;
+pub const wide = 360;
 
-const title_face = style(.bold, 20);
-const words_face = style(.text, 14.5);
-const button_face = style(.medium, 14.5);
+const title_face = style(.bold, 18);
+const words_face = style(.text, 14);
+const button_face = style(.medium, 14);
 /// From one line to the next.
-const title_line = 26;
-const line = 20;
+const title_line = 24;
+const line = 19;
 /// What it is about is at least so high.
 const least = 32;
 /// Its two edges.
@@ -33,11 +33,11 @@ const side = 20;
 const near = 4;
 const apart = 20;
 /// The answers, and what is typed in.
-const high = 36;
-const field = 40;
+const high = 34;
+const field = 38;
 /// Beside a title alone, and beside a title with words.
-const sign_size = [2]f32{ 30, 36 };
-const app_size = [2]f32{ 32, 40 };
+const sign_size = [2]f32{ 28, 34 };
+const app_size = [2]f32{ 32, 38 };
 /// Between what it is about and the words.
 const beside = 14;
 
@@ -188,7 +188,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect, q: *const Question, m: *Moves) Said {
             at += 32 + 8;
         }
         var b: [12]u8 = undefined;
-        if (q.apps.more > 0) _ = put(ui, style(.medium, 14.5), std.fmt.bufPrint(&b, "+{d}", .{q.apps.more}) catch "", at - 12, y + 16, .left, null, p.sub);
+        if (q.apps.more > 0) _ = put(ui, style(.medium, 14), std.fmt.bufPrint(&b, "+{d}", .{q.apps.more}) catch "", at - 12, y + 16, .left, null, p.sub);
         y += 32;
     }
     if (q.choose) |c| if (c.high() > 0) {
@@ -453,14 +453,13 @@ pub fn withPassword(q: *Question, a: *const @import("app.zig").Ask, time: u64, b
 pub fn place(app: *App, fonts: *const zui.text.Fonts) ?Rect {
     var b: [600]u8 = undefined;
     const q = now(app, &b) orelse return null;
-    const k = view_mod.density(.ask);
-    const size: [2]f32 = .{ view_mod.dense(wide, k), view_mod.dense(height(fonts, &q), k) };
+    const size: [2]f32 = .{ wide, height(fonts, &q) };
     const w, const h = app.screen;
     const middle: Rect = .{ .x = @round((w - size[0]) / 2), .y = @round((h - size[1]) / 2 - h * 0.06), .w = size[0], .h = size[1] };
     // An app that asks whether to save does so in the middle.
     const a = app.ask orelse {
         if (!app.waits()) return middle;
-        const under = if (app.docks()) app.dock.head() else if (app.low()) app.high() else 0;
+        const under = if (app.dockLow()) app.dock.head() else if (app.low()) app.high() else 0;
         return .{ .x = @round((w - size[0]) / 2), .y = h - under - look.gap - size[1], .w = size[0], .h = size[1] };
     };
     if (a.what == .wifi) return .{

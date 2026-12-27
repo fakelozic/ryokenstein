@@ -16,7 +16,9 @@ const its = "org.freedesktop.impl.portal.Settings";
 const space = "org.freedesktop.appearance";
 const gnome = "org.gnome.desktop.interface";
 const ours = zui.dbus.portal.ryokenstein_namespace;
-const spaces = [_][]const u8{ space, gnome, ours };
+/// Qt's own reader of KDE's files (qt.zig) looks at them again when it hears this.
+const kde = "org.kde.kdeglobals.General";
+const spaces = [_][]const u8{ space, gnome, kde, ours };
 /// In points, as GNOME has it. How large words really are is told as a part of it.
 pub const points = 11;
 
@@ -58,11 +60,13 @@ const Key = enum {
     @"document-font-name",
     @"monospace-font-name",
     @"text-scaling-factor",
+    ColorScheme,
     colors,
 
     fn in(k: Key) []const u8 {
         return switch (k) {
             .@"color-scheme", .@"accent-color", .contrast => space,
+            .ColorScheme => kde,
             .colors => ours,
             else => gnome,
         };
@@ -87,6 +91,10 @@ const Key = enum {
             .@"text-scaling-factor" => {
                 w.variant("d");
                 w.double(look.larger);
+            },
+            .ColorScheme => {
+                w.variant("s");
+                w.string(@import("qt.zig").named(look.light));
             },
             .colors => look.colors.write(w),
         }
@@ -149,12 +157,25 @@ fn readAll(ctx: *anyopaque, call: *bus.Call) wire.Error!void {
 
 /// Says what is different now.
 pub fn changed(s: *Bus, old: Look, new: Look) void {
+    // First, so that who paints by KDE's files has them read again when the rest arrives.
+    if (!std.meta.eql(old, new)) reread(s);
     if (old.light != new.light) tell(s, .@"color-scheme", new);
     if (!std.meta.eql(old.hot, new.hot)) tell(s, .@"accent-color", new);
     if (!std.meta.eql(old.colors, new.colors)) tell(s, .colors, new);
     if (!std.meta.eql(old.font, new.font)) for ([_]Key{ .@"font-name", .@"document-font-name" }) |k| tell(s, k, new);
     if (!std.meta.eql(old.mono, new.mono)) tell(s, .@"monospace-font-name", new);
     if (old.larger != new.larger) tell(s, .@"text-scaling-factor", new);
+    // Whatever it is, it is in those files.
+    if (!std.meta.eql(old, new)) tell(s, .ColorScheme, new);
+}
+
+/// KDE's library reads its files once and keeps them. Breeze takes the colours of menu bars from what was kept, so
+/// they stayed as they were when the app was started. On this signal, which KDE's settings give out for new icons, each
+/// open app reads them anew.
+fn reread(s: *Bus) void {
+    var w = s.conn.signalTo(null, "/KIconLoader", "org.kde.KIconLoader", "iconChanged", "i");
+    w.int32(0);
+    _ = s.conn.send(&w);
 }
 
 fn tell(s: *Bus, key: Key, look: Look) void {

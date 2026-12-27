@@ -71,7 +71,7 @@ pub fn draw(ui: *Ui, l: *Lock, at: *const Places, from: f32, all: Rect) void {
     const awake = app.slideIn(ui, &l.moves.song, if (l.awake) 1 else 0, 2.7);
     const mid = all.bottom() - places.song_up;
     const name = kit.style(.medium, 15);
-    const more = kit.style(.text, 13.5);
+    const more = kit.style(.text, 14);
     var b: [340]u8 = undefined;
     const who = if (song.artist.len > 0) std.fmt.bufPrint(&b, "{s} · {s}", .{ song.player.slice(), song.artist.slice() }) catch song.player.slice() else song.player.slice();
     const title = if (song.title.len > 0) song.title.slice() else song.player.slice();

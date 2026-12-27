@@ -369,6 +369,40 @@ pub fn zoneNow() Name {
 /// The program that turns it on and off, with sudo.
 pub const no_password = "/usr/lib/ryo/no-password";
 
+/// The program that gives somebody another name to log in with, at the next start and with sudo.
+pub const username = "/usr/lib/ryo/username";
+pub fn canRename() bool {
+    return linux.errno(linux.access(username, linux.X_OK)) == .SUCCESS;
+}
+/// What this person will be called from the next start on. Empty: as now.
+pub fn nextName(uid: u32) Name {
+    var buf: [200]u8 = undefined;
+    return nextIn(zui.os.private_file.read("/var/lib/ryo/new-username", &buf) catch return .{}, uid);
+}
+fn nextIn(text: []const u8, uid: u32) Name {
+    var words = std.mem.tokenizeAny(u8, text, " \n");
+    if ((std.fmt.parseInt(u32, words.next() orelse return .{}, 10) catch return .{}) != uid) return .{};
+    return .of(words.next() orelse return .{});
+}
+/// Why nobody can be called that, or null: they can. The program itself looks again.
+pub fn noName(words: []const u8) ?[]const u8 {
+    if (words.len > 32) return "Use at most 32 characters.";
+    for (words, 0..) |c, i| switch (c) {
+        'a'...'z', '_' => {},
+        '0'...'9', '-' => if (i == 0) return "Begin with a letter.",
+        else => return "Use small letters, digits, - and _ only.",
+    };
+    return null;
+}
+
+test "names to log in with, and the one that waits for the next start" {
+    const t = std.testing;
+    for ([_][]const u8{ "ann", "ann-lee2", "_x" }) |w| try t.expect(noName(w) == null);
+    for ([_][]const u8{ "Ann", "1ann", "-a", "zo\u{eb}", "a b", "a:b", "a\"b", "a$(b)", "a_name_that_is_longer_than_any_may_be" }) |w| try t.expect(noName(w) != null);
+    try t.expectEqualStrings("annie", nextIn("1000 annie\n", 1000).slice());
+    for ([_][]const u8{ "1001 annie\n", "", "1000", "x annie" }) |w| try t.expectEqual(0, nextIn(w, 1000).len);
+}
+
 /// Whether the computer logs this person in by itself when it starts. Null: it has no login screen of ours.
 pub fn loginsItself(login: []const u8) ?bool {
     if (linux.errno(linux.access(no_password, linux.X_OK)) != .SUCCESS) return null;

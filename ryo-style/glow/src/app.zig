@@ -212,6 +212,8 @@ pub const Held = struct {
     y: f32,
     pins: std.ArrayList([]const u8) = .empty,
     favourites: std.ArrayList([]const u8) = .empty,
+    /// The background apps on the panel.
+    keep: std.ArrayList([]const u8) = .empty,
     folders: []const folders.Folder = &.{},
     /// Held over the middle of a favourite for a moment: let go, the two lie together.
     onto: Name = .{},
@@ -228,7 +230,8 @@ pub const Held = struct {
         _ = h.words.reset(.retain_capacity);
         const a = h.words.allocator();
         h.folders = prefs.copy([]const folders.Folder, a, c.folders) catch &.{};
-        for ([_]*std.ArrayList([]const u8){ &h.pins, &h.favourites }, [_][]const []const u8{ c.pins, c.favourites orelse c.pins[0..@min(12, c.pins.len)] }) |to, from| {
+        h.keep.clearRetainingCapacity();
+        for ([_]*std.ArrayList([]const u8){ &h.pins, &h.favourites, &h.keep }, [_][]const []const u8{ c.pins, c.favourites orelse c.pins[0..@min(12, c.pins.len)], c.tray.keep }) |to, from| {
             for (from) |id| to.append(gpa, a.dupe(u8, id) catch return) catch return;
         }
     }
@@ -249,9 +252,14 @@ pub const Held = struct {
         h.folders = c.folders;
     }
 
-    pub const From = enum { panel, favourites, all, folder };
+    /// `corner` and `behind` are for apps in the background: on the panel beside the clock, or behind the small arrow.
+    pub const From = enum { panel, favourites, all, folder, corner, behind };
     /// `within`: the open folder it comes from.
-    pub const Over = enum { nothing, panel, favourites, list, within };
+    pub const Over = enum { nothing, panel, favourites, list, within, corner, behind };
+    /// It is the icon of an app in the background: it only goes between the panel and the arrow.
+    pub fn background(h: *const Held) bool {
+        return h.from == .corner or h.from == .behind;
+    }
     /// `leaves`: out of the open folder, which closes then.
     pub const Next = struct { over: Over, k: usize = 0, onto: Name = .{}, leaves: bool = false, at: u64 = 0 };
 };
@@ -336,8 +344,7 @@ pub const App = struct {
     lights: @import("lights.zig").Lights = .{},
     /// In a list that moves: the part that is seen (kit.zig).
     seen: ?Rect = null,
-    /// Months from now in the calendar.
-    month: i32 = 0,
+    calendar: @import("calendar.zig").Calendar = .{},
 
     pub fn init(gpa: Allocator, env: sys.Environ) !App {
         var s: App = .{
@@ -369,6 +376,7 @@ pub const App = struct {
         s.dock.deinit(s.gpa);
         s.launcher.deinit(s.gpa);
         s.memory.deinit(s.gpa);
+        s.calendar.deinit(s.gpa);
         s.internet.deinit(s.gpa);
         s.end.deinit(s.gpa);
         s.shots.deinit();
@@ -405,17 +413,28 @@ pub const App = struct {
     pub fn barSize(s: *const App) *const look.Bar {
         return if (s.docked()) &look.bar_top else &look.bar_low;
     }
-    /// The apps stand in a dock at the bottom. Without one, the way to all of them is at the left end of the bar.
+    /// The apps stand in a dock at an edge of the screen. Without one, the way to all of them is at the left end of the bar.
     pub fn docks(s: *const App) bool {
         return s.docked() and s.choices().panel.dock.on;
     }
-    /// What the panel or the dock stands on. Where nothing can be softened, glass is solid.
+    /// That edge is the lower one.
+    pub fn dockLow(s: *const App) bool {
+        return s.docks() and s.choices().panel.dock.edge == .bottom;
+    }
+    /// How much of the left and the right side of the screen the dock takes. One that hides takes nothing.
+    pub fn sides(s: *const App) [2]f32 {
+        const d = &s.choices().panel.dock;
+        if (!s.docks() or d.edge == .bottom or !s.dock.here) return .{ 0, 0 };
+        return if (d.edge == .left) .{ s.dock.shape.top(), 0 } else .{ 0, s.dock.shape.top() };
+    }
+    /// What the panel or the dock stands on now: never `adaptive`. Where nothing can be softened, glass is solid.
     pub fn fill(s: *const App, of: enum { bar, dock }) prefs.Fill {
         const c = &s.choices().panel;
-        const f = switch (of) {
+        const chosen = switch (of) {
             .bar => if (s.docked()) c.bar else c.low,
             .dock => c.dock.fill,
         };
+        const f: prefs.Fill = if (chosen != .adaptive) chosen else if (s.desk.full()) .solid else .glass;
         return if (f == .glass and !s.soft) .solid else f;
     }
     /// The colours for what stands right on the desktop at this part of its edges.
@@ -427,13 +446,13 @@ pub const App = struct {
     }
     /// How much of the screen's lower edge is taken, by the panel or the dock.
     pub fn foot(s: *const App) f32 {
-        return if (s.docks()) s.dock.shape.top() else if (s.low()) s.high() else 0;
+        return if (s.dockLow()) s.dock.shape.top() else if (s.low()) s.high() else 0;
     }
 
     /// All apps open from the bottom: from the dock, or from the panel there. Without a dock the ring is at the top left,
-    /// and they open right below it.
+    /// and they open right below it; with one at a side, beside it.
     pub fn appsLow(s: *const App) bool {
-        return s.low() or s.docks();
+        return s.low() or s.dockLow();
     }
 
     /// Messages come up at the bottom of the screen, not at its top.
@@ -520,6 +539,10 @@ pub const App = struct {
     /// Kept on the panel, those that are installed. As they would be, while one is in the hand.
     pub fn pins(s: *const App) []const []const u8 {
         return if (s.held) |*h| h.pins.items else s.choices().pins;
+    }
+    /// The background apps on the panel, from the left, also those that don't run.
+    pub fn onPanel(s: *const App) []const []const u8 {
+        return if (s.held) |*h| h.keep.items else s.choices().tray.keep;
     }
     pub fn favourites(s: *const App) []const []const u8 {
         if (s.held) |*h| return h.favourites.items;
@@ -692,7 +715,7 @@ pub const App = struct {
                 s.end.sleeps.ask(s.env, s.live);
             },
             .memory => s.memory.opened(),
-            .calendar => s.month = 0,
+            .calendar => s.calendar.opened(s.env, s.live),
             .sound => {
                 s.sound.opened();
                 s.quick.until = 0;
@@ -736,8 +759,20 @@ pub const App = struct {
         };
         // All apps open in the middle of the screen, wherever the ring is among the others. Alone it is in the corner.
         const middle = if (s.open == .launcher and s.appsLow()) s.screen[0] / 2 else s.at;
+        if (s.open == .launcher and s.docks() and !s.dockLow()) {
+            // Beside the dock, whether that shows already or comes with it; its upper end where the ring is.
+            const far = s.dock.shape.top() + look.gap;
+            const top = s.high() + look.gap;
+            return .{
+                .x = if (s.choices().panel.dock.edge == .left) far else s.screen[0] - far - size[0],
+                .y = @max(top, @min(s.dock.shape.x, s.screen[1] - look.gap - size[1])),
+                .w = size[0],
+                .h = size[1],
+            };
+        }
+        const left, const right = s.sides();
         return .{
-            .x = @max(look.gap, @min(s.screen[0] - size[0] - look.gap, @round(middle - size[0] / 2))),
+            .x = @max(left + look.gap, @min(s.screen[0] - right - size[0] - look.gap, @round(middle - size[0] / 2))),
             .y = if (if (s.open == .launcher) s.appsLow() else s.low()) s.screen[1] - s.foot() - look.gap - size[1] else s.high() + look.gap,
             .w = size[0],
             .h = size[1],
@@ -924,8 +959,10 @@ pub const App = struct {
                 .favourites => h.alter(s.gpa, .without, 0),
                 // Out of its folder, and still a favourite.
                 .folder => h.alter(s.gpa, .place, h.favourites.items.len),
-                .panel, .all => {},
+                .panel, .all, .corner, .behind => {},
             },
+            .corner => putIn(s.gpa, &h.keep, id, k),
+            .behind => takeOut(&h.keep, id),
             .nothing, .within => {},
         }
     }
@@ -942,6 +979,7 @@ pub const App = struct {
                 next.pins = h.pins.items;
                 next.favourites = h.favourites.items;
                 next.folders = h.folders;
+                next.tray.keep = h.keep.items;
                 s.store.set(next);
             }
         }
@@ -967,6 +1005,7 @@ pub const App = struct {
         const h = &(s.held orelse return);
         h.pins.deinit(s.gpa);
         h.favourites.deinit(s.gpa);
+        h.keep.deinit(s.gpa);
         h.words.deinit();
         s.held = null;
     }

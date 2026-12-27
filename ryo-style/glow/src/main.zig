@@ -13,6 +13,8 @@ const view_mod = @import("view.zig");
 const app_mod = @import("app.zig");
 const fonts_mod = @import("fonts.zig");
 const outside = @import("outside.zig");
+const qt = @import("qt.zig");
+const looks = @import("looks_portal.zig");
 const sheet_mod = @import("sheet.zig");
 const Icons = @import("pictures").icons.Icons;
 const gpu = @import("gpu.zig");
@@ -64,6 +66,8 @@ const Main = struct {
     agent: *Agent,
     /// What GTK was told last.
     dressed: ?outside.Dress = null,
+    /// And how all looked when it was written down for Qt.
+    painted: ?looks.Look = null,
     scopes: *Scopes,
     messages: *Bus,
     waiting: *Teller,
@@ -157,8 +161,6 @@ const Main = struct {
         if (event == .key) return m.key(&event.key);
         if (event == .pointer) {
             const f = &event.pointer;
-            // What is drawn smaller is meant in the sizes of its design.
-            if (m.kindOf(f.target())) |k| if (m.sheets.get(k)) |s| s.meant(f);
             hands.point(app, m.kindOf(f.surface), f.x, f.y);
             for (f.buttons()) |b| if (b.pressed) if (m.kindOf(f.surface)) |k| {
                 if (b.code == right_button) hands.secondary(app, k, b.x, b.y);
@@ -339,6 +341,8 @@ const Main = struct {
         if (app.clip.step(app)) |at| loop.wakeAt(at);
         if (app.asking()) |at| loop.wakeAt(at);
         app.end.wait(loop);
+        // The portal tells Qt's programs to look again: what they find has to be there before.
+        m.dressOthers();
         m.messages.step(app, loop, &m.slots.messages);
         if (app.notes.step(app)) |at| loop.wakeAt(at);
         notify_file.step(app, m.messages.before.slice(), false);
@@ -349,10 +353,11 @@ const Main = struct {
             if (app.open == .memory) app.stir();
         }
         app.memory.card.step(app, counted);
+        if (app.calendar.step(app.gpa, app.env, app.live)) app.stir();
+        app.calendar.job.wait(loop);
         if (came(loop, m.slots.clipboard)) m.clipboard.step(now);
         try m.admin.step(app, loop, &m.slots.admin);
         m.agent.step(app, loop, &m.slots.agent);
-        m.dressOthers();
         m.scopes.step(app, loop, &m.slots.bus);
         if (m.late_fonts.count > 0) _ = m.late_fonts.reap();
         while (m.seat.repeat(now)) |event| try m.take(event);
@@ -445,6 +450,11 @@ const Main = struct {
 
     /// Light or dark, which may come with the hour, and the pointer.
     fn dressOthers(m: *Main) void {
+        const all: looks.Look = .of(m.app);
+        if (m.painted == null or !std.meta.eql(m.painted.?, all)) {
+            m.painted = all;
+            qt.dress(m.app.env, .{ .light = m.app.pal.light, .accent = m.app.choices().accent, .text = &m.app.choices().text });
+        }
         const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer };
         if (m.dressed) |was| if (std.meta.eql(was, as)) return;
         m.dressed = as;
@@ -456,7 +466,7 @@ const Main = struct {
     fn beat(app: *const App) u64 {
         const c = &app.choices().panel;
         const watch = c.memory_when;
-        if (c.seconds or watch == .always or app.memory.low and watch == .low or app.open == .memory or app.open == .internet) return second;
+        if (c.seconds or watch == .always or app.memory.low and watch == .low or app.open == .memory or app.open == .internet or app.open == .calendar) return second;
         return if (watch == .low) 10 * second else 60 * second;
     }
 
@@ -636,7 +646,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .cache = &cache,
     };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 8)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 9)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -645,6 +655,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     _ = app.internet.net.look();
     m.ticked(app.time);
     m.tellOthers();
+    m.dressOthers();
     m.share();
     var loop: surface.Loop = .init(&display.conn);
     m.slots.clipboard = try loop.add(m.clipboard.fd, POLL.IN);
@@ -688,7 +699,8 @@ test {
     _ = @import("starts.zig");
     _ = @import("deeds.zig");
     _ = @import("notify_portal.zig");
-    _ = @import("looks_portal.zig");
+    _ = looks;
+    _ = qt;
     _ = @import("notify_ticket.zig");
     _ = @import("notify_bus.zig");
     _ = @import("notify_tests.zig");
@@ -711,6 +723,7 @@ test {
     _ = @import("lights.zig");
     _ = @import("stuck.zig");
     _ = @import("clock.zig");
+    _ = @import("calendar.zig");
     _ = @import("memory.zig");
     _ = @import("pins.zig");
     _ = @import("stats.zig");

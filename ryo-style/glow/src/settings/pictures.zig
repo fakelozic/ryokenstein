@@ -103,6 +103,7 @@ pub const Wall = struct {
 fn place(n: walls.Name) u8 {
     return switch (n) {
         .afterglow, .still => 1,
+        .rim => 6,
         .fold => 6,
         .glow => 7,
         .dawn => 13,

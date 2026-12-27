@@ -24,6 +24,7 @@ const clip_picture = @import("clip_picture.zig");
 const clip_file = @import("clip_file.zig");
 const clock = @import("clock.zig");
 const shot_mod = @import("shot.zig");
+const dock_mod = @import("dock.zig");
 
 const App = app_mod.App;
 const Kind = view_mod.Kind;
@@ -67,6 +68,10 @@ pub const scenes = [_]Scene{
     .{ .name = "dock-grown-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .choices = .{ .mode = .light }, .run = dockGrown },
     .{ .name = "dock-largest", .choices = .{ .panel = .{ .dock = .{ .size = 64, .grow = 100 } } }, .run = dockGrown },
     .{ .name = "dock-smallest", .choices = .{ .panel = .{ .dock = .{ .size = 16, .grow = 0 } } }, .run = dockGrown },
+    .{ .name = "dock-left", .choices = .{ .panel = .{ .dock = .{ .edge = .left, .fill = .glass } } }, .run = dockGrown },
+    .{ .name = "dock-right", .choices = .{ .mode = .light, .panel = .{ .bar = .glass, .dock = .{ .edge = .right, .show = .always } } }, .run = dockLoads },
+    .{ .name = "dock-left-menu", .choices = .{ .panel = .{ .dock = .{ .edge = .left } } }, .run = dockMenu },
+    .{ .name = "dock-left-start", .choices = .{ .panel = .{ .dock = .{ .edge = .left } } }, .run = launcher },
     .{ .name = "dock-loading", .run = dockLoads },
     .{ .name = "dock-loading-light", .choices = .{ .mode = .light, .panel = .{ .dock = .{ .fill = .glass } } }, .run = dockLoads },
     .{ .name = "dock-menu", .run = dockMenu },
@@ -141,7 +146,9 @@ pub const scenes = [_]Scene{
     .{ .name = "memory-light", .choices = .{ .mode = .light, .panel = .{ .memory_when = .always } }, .run = memorySeen },
     .{ .name = "memory-green", .choices = .{ .accent = .green, .panel = .{ .memory_when = .always } }, .run = memorySeen },
     .{ .name = "calendar", .run = calendar },
-    .{ .name = "calendar-light", .choices = .{ .mode = .light }, .run = calendar },
+    .{ .name = "calendar-light", .choices = .{ .mode = .light }, .run = calendarFull },
+    .{ .name = "calendar-full", .choices = .{ .panel = .{ .twelve = true } }, .run = calendarFull },
+    .{ .name = "calendar-months", .run = calendarMonths },
     .{ .name = "panel-menu", .run = panelMenu },
     .{ .name = "sound", .run = soundSeen },
     .{ .name = "glass", .soft = true, .run = soundSeen },
@@ -218,7 +225,7 @@ pub const scenes = [_]Scene{
 
 /// The wallpaper is bright along all edges.
 fn brightWall(p: *Play) !void {
-    p.app.desk.bright = @bitCast(@as(u6, 63));
+    p.app.desk.bright = @bitCast(@as(u8, 255));
     p.app.stir();
     try p.wait(400);
 }
@@ -312,20 +319,24 @@ pub const Play = struct {
             var w = view_mod.wanted(p.app, p.fonts, k);
             if (p.sheets.get(k)) |s| if (w == null or w.?.what != s.what) p.drop(k);
             const q = &(w orelse continue);
-            if (k == .bar or k == .dock) {
+            if (k == .dock and !p.app.dockLow()) {
+                const turn = p.app.dock.turn(p.app);
+                q.place.size[1] = @intFromFloat(p.app.screen[1] - turn.begins);
+                q.place.at = .{ if (turn.edge == .left) 0 else @intFromFloat(p.app.screen[0] - turn.whole), @intFromFloat(turn.begins) };
+            } else if (k == .bar or k == .dock) {
                 q.place.size[0] = @intFromFloat(p.app.screen[0]);
                 if (k == .dock or p.app.low()) q.place.at[1] = @as(i32, @intFromFloat(p.app.screen[1])) - @as(i32, @intCast(q.place.size[1]));
             }
             if (p.sheets.get(k)) |s| {
                 s.place = q.place;
-                try s.h.resize(q.place.inside(q.place.size));
+                try s.h.resize(q.place.size);
                 continue;
             }
             const s = try p.gpa.create(One);
             errdefer p.gpa.destroy(s);
             s.* = .{ .h = undefined, .app = p.app, .kind = k, .what = q.what, .place = q.place };
             // As sheet.zig does it.
-            try s.h.init(p.gpa, .{ .size = q.place.inside(q.place.size), .scale = q.place.scaled(p.scale), .fonts = p.fonts, .format = .argb8888 });
+            try s.h.init(p.gpa, .{ .size = q.place.size, .scale = p.scale, .fonts = p.fonts, .format = .argb8888 });
             p.sheets.set(k, s);
         }
     }
@@ -380,7 +391,7 @@ pub const Play = struct {
     /// The surface at a place of the screen, the uppermost, and where in it that is.
     fn at(p: *Play, x: f32, y: f32) ?*One {
         for ([_]Kind{ .capture, .ask, .menu, .pop, .deck_a, .deck_b, .deck_c, .dock, .bar }) |k| if (p.sheets.get(k)) |s| {
-            const m: f32 = if (k == .bar) 0 else view_mod.dense(look.margin, s.place.k);
+            const m: f32 = if (k == .bar) 0 else look.margin;
             if (view_mod.seen(p.app, k)) |part| {
                 const q = in(s, x, y);
                 if (part[0].contains(q[0], q[1])) return s;
@@ -392,7 +403,7 @@ pub const Play = struct {
         return null;
     }
     fn in(s: *One, x: f32, y: f32) [2]f32 {
-        return .{ s.place.into(x - @as(f32, @floatFromInt(s.place.at[0]))), s.place.into(y - @as(f32, @floatFromInt(s.place.at[1]))) };
+        return .{ x - @as(f32, @floatFromInt(s.place.at[0])), y - @as(f32, @floatFromInt(s.place.at[1])) };
     }
 
     // The mouse, at places on the screen.
@@ -403,7 +414,7 @@ pub const Play = struct {
         };
         // What the window program says of it.
         if (p.app.desk.dock.width > 0 and p.grabbed == null) {
-            const near = y >= p.app.screen[1] - if (p.app.desk.near()) @as(f32, @floatFromInt(p.app.desk.dock.reach)) else 4;
+            const near = dock_mod.fromEdge(p.app, .{ x, y })[1] <= if (p.app.desk.near()) @as(f32, @floatFromInt(p.app.desk.dock.reach)) else 4;
             p.app.desk.dock_is = .{ .covered = p.covered, .near = near };
         }
         const on = if (s) |o| in(o, x, y) else .{ 0, 0 };
@@ -456,7 +467,7 @@ pub const Play = struct {
             std.debug.print("nothing called \"{s}\"\n", .{name});
             return e;
         }).center();
-        return .{ view_mod.dense(c[0], s.place.k) + @as(f32, @floatFromInt(s.place.at[0])), view_mod.dense(c[1], s.place.k) + @as(f32, @floatFromInt(s.place.at[1])) };
+        return .{ c[0] + @as(f32, @floatFromInt(s.place.at[0])), c[1] + @as(f32, @floatFromInt(s.place.at[1])) };
     }
     pub fn whereN(p: *Play, k: Kind, name: []const u8, n: u64) ![2]f32 {
         var b: [64]u8 = undefined;
@@ -744,6 +755,21 @@ fn rest(p: *Play) !void {
 fn calendar(p: *Play) !void {
     try p.click(try p.where(.bar, "clock"));
     try p.wait(300);
+}
+/// With what the Clock app knows, and a day pressed.
+fn calendarFull(p: *Play) !void {
+    // Three hours and a half ahead of this PC, wherever it is, and so on.
+    const here = clock.number(.{ .year = 2026, .month = 12, .day = 24 }) * 86400 + 14 * 3600 + 32 * 60 + 7 - p.app.wall;
+    var b: [300]u8 = undefined;
+    p.app.calendar.heard(try std.fmt.bufPrint(&b, "city\t{d}\tTokyo\ncity\t{d}\tNew York\ncity\t{d}\tMumbai\nalarm\t{d}\tWake up\n", .{ here + 210 * 60, here - 630 * 60, here, p.app.wall + 60_000 }));
+    try calendar(p);
+    try p.click(try p.whereN(.pop, "day", 37));
+    try p.wait(200);
+}
+fn calendarMonths(p: *Play) !void {
+    try calendar(p);
+    try p.click(try p.where(.pop, "month"));
+    try p.wait(200);
 }
 fn memorySeen(p: *Play) !void {
     try p.click(try p.where(.bar, "memory"));
@@ -1523,7 +1549,7 @@ test "the panel: apps, workspaces, the desktop" {
     try p.click(try p.where(.bar, "clock"));
     try t.expectEqual(.calendar, q.app.open);
     try p.click(try p.where(.pop, "after"));
-    try t.expectEqual(1, q.app.month);
+    try t.expectEqual(1, q.app.calendar.month);
     try p.click(.{ 700, 300 });
     try t.expectEqual(.none, q.app.open);
     // Let go beside it: nothing.
@@ -1532,6 +1558,45 @@ test "the panel: apps, workspaces, the desktop" {
     try p.press(c[0], c[1]);
     try p.release(c[0], c[1] - 300);
     try q.did(before.slice());
+}
+
+test "the calendar: by months, by years, a day, and back to today" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    const c = &q.app.calendar;
+    try calendarFull(p);
+    try t.expectEqual(clock.Day{ .year = 2027, .month = 1, .day = 6 }, c.day.?);
+    // The wheel goes a month for each notch, and up is back.
+    const over = try p.where(.pop, "month");
+    try p.move(over[0], over[1]);
+    hands.wheel(&q.app, .pop, 0, 240, 0);
+    try p.wait(50);
+    try t.expectEqual(2, c.month);
+    hands.wheel(&q.app, .pop, 0, -120, 0);
+    try p.wait(50);
+    try t.expectEqual(1, c.month);
+    try p.click(try p.where(.pop, "month"));
+    try t.expectEqual(.months, c.shows);
+    try p.click(try p.where(.pop, "before"));
+    try t.expectEqual(-11, c.month);
+    try p.click(try p.where(.pop, "month"));
+    try t.expectEqual(.years, c.shows);
+    // 2016 to 2027: the fourth is 2019. Then March.
+    try p.click(try p.whereN(.pop, "part", 3));
+    try t.expectEqual(.months, c.shows);
+    try p.click(try p.whereN(.pop, "part", 2));
+    try t.expect(c.shows == .days and c.month == -7 * 12 - 9);
+    try p.click(try p.where(.pop, "today"));
+    try t.expect(c.month == 0 and c.day == null and c.shows == .days);
+    // It has an end, and nothing breaks there.
+    for (0..250) |_| hands.wheel(&q.app, .pop, 0, 12000, 0);
+    try p.wait(50);
+    try t.expectEqual(2400, c.month);
+    try p.click(try p.whereN(.pop, "clock", 1));
+    try t.expect(q.app.open == .none);
+    try q.did("start noon");
 }
 
 test "with many apps nothing on the panel lies over something else" {
@@ -1614,6 +1679,61 @@ test "the dock: apps, all apps above it, and its own right click" {
     try p.secondary(bare[0], bare[1]);
     try p.click(try p.whereN(.menu, "item", q.app.menu.?.len - 1));
     try t.expectEqual(.hidden, q.app.choices().panel.dock.show);
+}
+
+test "the dock at a side of the screen: apps, names, all apps beside it, and its right click" {
+    for ([_]prefs.Prefs.Panel.Dock.Edge{ .left, .right }) |edge| for ([_]@FieldType(prefs.Prefs.Panel.Dock, "show"){ .adaptive, .always }) |show| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .dock = .{ .edge = edge, .show = show } } });
+        defer q.deinit();
+        const p = &q.p;
+        const d = &q.app.dock;
+        const last: f32 = if (edge == .left) 0 else 1919;
+        const inward: f32 = if (edge == .left) 1 else -1;
+        try p.wait(400);
+        // In the middle of the side, under the bar.
+        try t.expectEqual((1080 + q.app.high()) / 2, d.shape.x + d.shape.w / 2);
+        // From the top: those further down are further right in the list. Over the very edge too.
+        const buzz = try p.onBar("buzz");
+        const tally = try p.onBar("tally");
+        try t.expect(buzz[0] == tally[0] and buzz[1] < tally[1]);
+        try p.click(.{ last, buzz[1] });
+        try q.did("start buzz");
+        // Icons grow into the screen, and the click still means the one under the mouse.
+        try p.wait(400);
+        try t.expect(d.k.value(p.now) > 0.49);
+        const folio = try p.onBar("folio");
+        try p.move(last + inward * 20, folio[1]);
+        try p.wait(200);
+        try p.click(.{ last + inward * (d.shape.top() + 8), folio[1] });
+        try q.asked(.raise, 2);
+        try t.expectEqualStrings("folio", d.tip_of.slice());
+        // Its menu stands beside it, at the height of its icon.
+        try p.secondary(last + inward * 20, folio[1]);
+        const shown = p.sheets.get(.menu).?.place;
+        const from: f32 = @as(f32, @floatFromInt(shown.at[0])) + look.margin;
+        const to: f32 = @as(f32, @floatFromInt(shown.at[0])) + @as(f32, @floatFromInt(shown.size[0])) - look.margin;
+        try t.expectEqual(d.head() + 8, if (edge == .left) from else 1920 - to);
+        try t.expect(@abs(@as(f32, @floatFromInt(shown.at[1])) + @as(f32, @floatFromInt(shown.size[1])) / 2 - folio[1]) <= 1);
+        try p.key(.escape);
+        // All apps open beside it.
+        try p.click(try p.ring());
+        try p.wait(400);
+        const all = q.app.popRect();
+        try t.expect(q.app.open == .launcher and all.y >= q.app.high() + look.gap and all.bottom() <= 1080 - look.gap);
+        try t.expectEqual(d.shape.top() + look.gap, if (edge == .left) all.x else 1920 - all.right());
+        try p.click(try p.ring());
+        // One is taken along it to another place.
+        try p.carry(try p.onBar("buzz"), try p.onBar("tally"));
+        try t.expectEqualStrings("buzz", q.app.pins()[2]);
+        try p.release(tally[0], tally[1]);
+        try t.expectEqualStrings("buzz", q.app.choices().pins[2]);
+        // Taken away from it: nothing changes.
+        try p.carry(try p.onBar("buzz"), .{ 960, 600 });
+        try t.expect(q.app.held.?.over == .nothing);
+        try p.release(960, 600);
+        try t.expectEqualStrings("buzz", q.app.choices().pins[2]);
+    };
 }
 
 test "the dock makes way for a window, and the edge of the screen brings it back" {
@@ -1884,7 +2004,6 @@ test "a surface of the panel shows all of what changes, also one that is drawn s
         defer display.deinit();
         var loop: surface.Loop = .init(&display.conn);
         const want = view_mod.wanted(&q.app, &q.fonts, .ask).?;
-        try t.expect(want.place.k != view_mod.Place.usual);
         var s: Sheet = undefined;
         try s.init(t.allocator, &display, &q.fonts, 0, .ask, want.what, want.place, &q.app, true, q.app.screen);
         defer s.deinit(&display);
@@ -3003,7 +3122,7 @@ test "anything in any order" {
                 },
                 22 => if (r.uintLessThan(u8, 4) == 0) {
                     var c = q.app.choices().*;
-                    c.panel.dock = .{ .on = r.uintLessThan(u8, 4) > 0, .fill = r.enumValue(prefs.Fill), .show = r.enumValue(@TypeOf(c.panel.dock.show)), .size = r.intRangeAtMost(u8, 16, 64), .grow = r.uintAtMost(u8, 100) };
+                    c.panel.dock = .{ .on = r.uintLessThan(u8, 4) > 0, .edge = r.enumValue(prefs.Prefs.Panel.Dock.Edge), .fill = r.enumValue(prefs.Fill), .show = r.enumValue(@TypeOf(c.panel.dock.show)), .size = r.intRangeAtMost(u8, 16, 64), .grow = r.uintAtMost(u8, 100) };
                     q.app.store.set(c);
                     q.app.stir();
                     try p.frame();

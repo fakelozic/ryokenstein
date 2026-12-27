@@ -148,7 +148,7 @@ fn page(s: *Settings, k: *const KeyEvent, held: bool) void {
         .space, .enter, .kp_enter => {
             if (held) return;
             s.ringed = true;
-            if (id.what == .name or id.what == .me_name or id.what == .trying) return s.enterField(id);
+            if (id.what == .name or id.what == .me_name or id.what == .me_login or id.what == .trying) return s.enterField(id);
             s.act = .{ .id = id, .act = .press };
             return;
         },

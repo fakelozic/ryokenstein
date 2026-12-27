@@ -8,6 +8,7 @@ const part = @import("tray");
 const kit = @import("kit.zig");
 const look = @import("look.zig");
 const app_mod = @import("app.zig");
+const hold = @import("hold.zig");
 const Tickets = @import("notify_ticket.zig").Tickets;
 const App = app_mod.App;
 const Name = app_mod.Name;
@@ -108,6 +109,8 @@ const Points = struct { id: u64, image: ?Image = null, none: bool = false };
 
 pub const Tray = struct {
     gpa: Allocator,
+    /// The icon that is pressed, and whether it is in the hand.
+    grab: struct { item: u32 = 0, state: enum { none, pressed, lifted } = .none } = .{},
     /// Null in scenes: what is asked for goes nowhere.
     line: ?*Client = null,
     tickets: ?*Tickets = null,
@@ -377,16 +380,117 @@ pub const Tray = struct {
         return next;
     }
 
-    /// Whether it is on the panel itself.
+    /// Whether it is on the panel itself. As it would be, while one is in the hand.
     pub fn kept(app: *const App, i: *const Item) bool {
-        return i.is.status != .passive and app_mod.holds(app.choices().tray.keep, i.is.app);
+        return i.is.status != .passive and app_mod.holds(app.onPanel(), i.is.app);
+    }
+    /// Behind the arrow. One that was taken there keeps its row, empty, until it is let go.
+    pub fn behind(app: *const App, i: *const Item) bool {
+        return !kept(app, i) or if (app.held) |*h| h.from == .behind and inHand(app, i) else false;
     }
     pub fn count(s: *const Tray, app: *const App, on_panel: bool) usize {
         var n: usize = 0;
-        for (s.items.items) |i| n += @intFromBool(kept(app, i) == on_panel);
+        for (s.items.items) |i| n += @intFromBool(if (on_panel) kept(app, i) else behind(app, i));
         return n;
     }
+    /// The small arrow is there when something is behind it, and when something could be put there. One taken from the
+    /// panel is only put in another place at first: the arrow would push all of them aside under the hand. It comes when
+    /// the hand leaves them.
+    pub fn arrow(s: *const Tray, app: *const App) bool {
+        return s.count(app, false) > 0 or if (app.held) |*h| h.background() and (h.from == .behind or h.over != .corner) else false;
+    }
+    /// One of this app is on the panel now.
+    pub fn shown(app: *const App, id: []const u8) bool {
+        for (app.tray.items.items) |i| if (kept(app, i) and std.mem.eql(u8, i.is.app, id)) return true;
+        return false;
+    }
+    pub fn named(s: *const Tray, id: []const u8) ?*Item {
+        for (s.items.items) |i| if (std.mem.eql(u8, i.is.app, id)) return i;
+        return null;
+    }
 };
+
+/// Those on the panel from the left, in the order somebody put them in.
+pub const Along = struct {
+    app: *const App,
+    k: usize = 0,
+    j: usize = 0,
+
+    pub fn next(a: *Along) ?*Item {
+        const list = a.app.onPanel();
+        const all = a.app.tray.items.items;
+        while (a.k < list.len) : (a.k += 1) {
+            while (a.j < all.len) {
+                a.j += 1;
+                const i = all[a.j - 1];
+                if (Tray.kept(a.app, i) and std.mem.eql(u8, i.is.app, list[a.k])) return i;
+            }
+            a.j = 0;
+        }
+        return null;
+    }
+};
+/// Where in the list of those that are kept, without this one, it comes to lie at the `place`th icon of the panel: apps
+/// that don't run now have places too, but nobody sees them.
+pub fn placeIn(app: *const App, id: []const u8, place: usize) usize {
+    var seen: usize = 0;
+    var n: usize = 0;
+    for (app.onPanel()) |other| {
+        if (std.mem.eql(u8, other, id)) continue;
+        if (seen >= place) return n;
+        for (app.tray.items.items) |i| seen += @intFromBool(Tray.kept(app, i) and std.mem.eql(u8, i.is.app, other));
+        n += 1;
+    }
+    return n;
+}
+
+// ── in the hand ──────────────────────────────────────────────────────────────────────────────
+
+pub fn inHand(app: *const App, i: *const Item) bool {
+    return if (app.held) |*h| h.background() and std.mem.eql(u8, h.id.slice(), i.is.app) else false;
+}
+/// What the mouse did with one. `on`: its surface lies there on the screen.
+pub fn touched(ui: *Ui, app: *App, i: *const Item, h: zui.ui.drag.Handle, from: app_mod.Held.From, on: [2]f32, whole: Rect) enum { nothing, pressed, taken } {
+    const s = &app.tray;
+    while (ui.dragged(h)) |d| switch (d.phase) {
+        .grab => s.grab = .{ .item = i.is.number, .state = .pressed },
+        // One that says it has nothing to show is always behind the arrow.
+        .move => if (s.grab.state == .pressed and std.math.hypot(d.dx, d.dy) >= hold.enough and i.is.status != .passive and i.is.app.len > 0) {
+            const at_ = [2]f32{ on[0] + d.x, on[1] + d.y };
+            // The window behind the arrow has the mouse: it stays until that lets go.
+            if (from == .corner) app.close();
+            app.lift(i.is.app, from, at_[0], at_[1]);
+            s.grab.state = .lifted;
+            hold.move(app, at_);
+            pulled(ui, app, h, on);
+            return .taken;
+        },
+        .release => {
+            s.grab.state = .none;
+            if (whole.contains(d.x, d.y)) return .pressed;
+        },
+        .cancel => s.grab.state = .none,
+    };
+    return .nothing;
+}
+fn pulled(ui: *Ui, app: *App, h: zui.ui.drag.Handle, on: [2]f32) void {
+    while (ui.dragged(h)) |d| switch (d.phase) {
+        .grab => {},
+        .move => hold.move(app, .{ on[0] + d.x, on[1] + d.y }),
+        .release, .cancel => {
+            app.tray.grab.state = .none;
+            app.letGo(d.phase == .release);
+        },
+    };
+}
+/// The one in the hand still belongs to the surface it was taken from, wherever its place there goes. True: it was let go.
+pub fn follow(ui: *Ui, app: *App, name: []const u8, from: app_mod.Held.From, on: [2]f32) bool {
+    const s = &app.tray;
+    const h = &(app.held orelse return false);
+    if (s.grab.state != .lifted or h.from != from) return false;
+    pulled(ui, app, kit.handleN(ui, name, s.grab.item, hold.nowhere), on);
+    return s.grab.state == .none;
+}
 
 /// What it is called: the app's own name, or what it says.
 pub fn nameOf(app: *const App, i: *const Item) []const u8 {
@@ -433,7 +537,7 @@ fn high(app: *const App) f32 {
 /// As wide as the longest name.
 pub fn sizeOf(app: *const App) [2]f32 {
     var w: f32 = least;
-    if (app.fonts) |fonts| for (app.tray.items.items) |i| if (!Tray.kept(app, i)) {
+    if (app.fonts) |fonts| for (app.tray.items.items) |i| if (Tray.behind(app, i)) {
         w = @max(w, 8 + words_at + @ceil(kit.measure(fonts, face, nameOf(app, i))) + 12 + if (i.is.status == .attention) @as(f32, waits) else 0);
     };
     return .{ @min(w, widest), @min(high(app), app.screen[1] - 64) };
@@ -448,16 +552,29 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const p = &app.pal;
     var y = r.y + 4 - s.scroll.begin(ui, app, r, high(app));
     defer s.scroll.end(ui, app);
+    const here = app.toScreen(0, 0);
+    if (follow(ui, app, "background", .behind, here)) return ui.refresh();
     for (s.items.items) |i| {
-        if (Tray.kept(app, i)) continue;
+        if (!Tray.behind(app, i)) continue;
         const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = row };
-        const h = kit.row(ui, app, "background", i.is.number, q);
+        if (inHand(app, i)) {
+            kit.elementN(ui, "background", i.is.number);
+            kit.plate(ui, q, p.on);
+            y += row + 2;
+            continue;
+        }
+        const can = kit.seen(app, q);
+        const h = kit.handleN(ui, "background", i.is.number, can);
+        const did = touched(ui, app, i, h, .behind, here, can);
+        kit.elementN(ui, "background", i.is.number);
+        if (did == .taken) return ui.refresh();
+        if (h.hovered or h.held) kit.plate(ui, q, if (h.held) p.on else p.over);
         draw(ui, app, i, q.x + 10 + listed / 2, y + row / 2, listed);
         const wants = i.is.status == .attention;
         _ = kit.put(ui, face, nameOf(app, i), q.x + words_at, y + row / 2, .left, q.w - words_at - 12 - if (wants) @as(f32, waits) else 0, p.txt);
         if (wants) kit.circle(ui, q.right() - 10 - 3, y + row / 2, 3, p.note);
         y += row + 2;
-        if (h.hit) {
+        if (did == .pressed) {
             const on = app.toScreen(q.x + q.w / 2, q.y + row / 2);
             return press(app, i, on[0], on[1]);
         }
@@ -500,7 +617,7 @@ fn under(app: *const App, y_in: f32) ?*Item {
     const y = y_in - look.margin - 4 + app.tray.scroll.to;
     if (y < 0) return null;
     var k: usize = @intFromFloat(y / (row + 2));
-    for (app.tray.items.items) |i| if (!Tray.kept(app, i)) {
+    for (app.tray.items.items) |i| if (Tray.behind(app, i)) {
         if (k == 0) return i;
         k -= 1;
     };
