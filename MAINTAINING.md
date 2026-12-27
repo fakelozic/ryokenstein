@@ -1,0 +1,90 @@
+# Keeping it running
+
+For whoever looks after this next, a person or an AI. Read this first, then the notes it points to. It says where things are,
+how a change is made without breaking its neighbours, and what has already gone wrong once.
+
+## The map
+
+| Where | What | Its own notes |
+| --- | --- | --- |
+| `ryo-cage/src` | the compositor: windows, keys, mouse, drawing | [README](ryo-cage/README.md) |
+| `ryo-cage/parts` | small programs and libraries with one job each: sound, apps, icons, wallpapers, accent colours, passwords | [README](ryo-cage/parts/README.md) |
+| `ryo-cage/protocols` | the messages of our own between the panel and the compositor | the files themselves |
+| `ryo-style/glow/src` | the shell: panel, dock, launcher, messages, questions, Settings, lock screen, desktop | [README](ryo-style/glow/README.md), with a table of every file |
+| `ryo-style/DESIGN.md` | the rules every window follows: corners, sizes, colours, icons | |
+| `HACKS.md` | each place where the standard way wasn't enough, and when it can go. **What isn't on it must not be in the code.** | |
+| [ryos/os](https://github.com/fakelozic/ryos/tree/main/os) | the packages, the installation, the way back after a bad update, the test machine | `README.md` there |
+
+All of it is drawn with [zui](https://github.com/fakelozic/zui). Every program is on the same commit of zui, and they move together.
+
+## Where one thing is decided
+
+Change it there and nowhere else. If a second place turns out to need the same number, let it ask the first.
+
+| What | Where |
+| --- | --- |
+| Accent colours and colour sets | `ryo-cage/parts/accent/accent.zig`: one table; the wallpapers, the compositor, Settings and Qt's programs all read it |
+| Greys, and what lies on them | `ryo-style/glow/src/look.zig` (`Pal`); the bars over windows: `ryo-cage/src/style.zig` |
+| Sizes of menus and of the heads of what opens | `look.zig` (`Menu`, `Head`). A place says which kind it is. A wish about one place changes its kind, never the others |
+| Corners | `look.zig` (`round`, `inner`, `exponent`), `ryo-cage/src/style.zig` for windows |
+| What a person can choose, and what it is without a choice | `ryo-style/glow/src/prefs.zig` |
+| Rows of Settings | `ryo-style/glow/src/settings/pages.zig` |
+| What Qt's, KDE's and GTK's programs look like | `ryo-style/glow/src/qt.zig`, `outside.zig`, and `looks_portal.zig`, which tells them when it changes |
+| Dragging in the panel, the dock and the launcher | `App.held` in `app.zig` and `hold.zig`: one hand carries apps, folders and the icons of background apps alike |
+
+## Numbers
+
+Sizes, distances and words are whole numbers, and even ones where something has to stand in the middle of something else.
+Words are 12, 13, 14, 15, 18, 20 or 24 high. Nothing is drawn at 95 % to make it fit: choose the next whole size. Decimals
+are for motion, colours, letter spacing and the drawings of signs.
+
+## Making a change
+
+1. Find where it is decided (above), and read the notes at the top of that file. They say why it is as it is.
+2. Say to yourself what else uses it: `grep` for the name.
+3. If something is wrong, find out why it happens before changing anything. A change that only hides it goes on `HACKS.md` or not in.
+4. Give it a test whose name is a sentence saying what must hold. If it was a fault, the test fails without the change.
+5. Run the tests of what you changed, and look at pictures of it in light and dark.
+6. If it was meant to look different: `zig build test -Dmeant=NAME`, with the names the test told you.
+7. Update the notes that say otherwise now. Comments say why, in plain sentences; the code says what.
+
+```sh
+cd ryo-style/glow
+zig build test                                  # the shell: a script uses every window
+zig build shots -- FOLDER bell power            # pictures of these scenes (all without names)
+zig build settings-shots -- FOLDER              # every page of Settings
+zig build lock-shots -- FOLDER                  # the lock screen
+cd ../../ryo-cage
+zig build test                                  # the compositor, drawn by the processor
+zig build test -Dcard=/dev/dri/renderD128       # and by the real graphics card
+cd parts && zig build test                      # the parts
+```
+
+The compositor can break in ways no test sees. Try such a change in the virtual machine (ryos/os) before it goes anywhere.
+
+## The protocol between panel and compositor
+
+`ryo-cage/protocols/ryo-desk-v1.xml` has a version. A new request or a new meaning gets the next number, on both sides
+(`main.zig` of glow binds 1 to the newest, `ryo-cage/src/client.zig` offers the newest), and the panel asks for the number before
+it uses it. After an update an old panel can meet a new compositor until the person logs in again.
+
+## What went wrong once
+
+- **Files are written before anyone is told about them.** Qt reads its colours the moment the portal says they changed.
+- **A setting that exists twice drifts apart.** The strength of the shadows was in the design file and as a default in the code.
+- **The dock counts as if it were always at the lower edge** and is turned at the very end (`Turn` in `dock.zig`). Don't write
+  "left" and "right" cases into its sums.
+- **A surface with see-through corners lets what lies behind show there.** `ryo-cage/src/card.zig` fills the gap between an app's own
+  round corner and ours. A new way of drawing windows has to do that too.
+- **Shadows and corner fills must have an edge.** What has none makes the whole screen be drawn again.
+- **Never try passwords with PAM on a computer somebody uses.** Three wrong ones lock the account for ten minutes. Use the virtual machine.
+- **Never call programs with only an app id and hope.** Names of windows, desktop files and icons differ; `parts/apps` knows how.
+- **Tests that start programs give them folders and a message bus of their own.** Otherwise they change the settings of whoever runs them.
+
+## Decided, with the reason
+
+- No wlroots, no toolkit of others for what is seen: we want to be able to mend all of it ourselves.
+- Standards first: other programs only see what every Linux desktop has. Our own protocols are between our own programs.
+- Windows are grey, colour means "look here". Tinted windows were tried and tired the eyes.
+- Zig; C where a library is C; shell for starting things; Python only for tests.
+- Proven programs do the work in the background (NetworkManager, PipeWire, greetd, Snapper), ours are what one sees.

@@ -13,8 +13,8 @@ still inside Glow and move out one by one.
 
 Apps see only the protocols and services every Linux desktop has. What works in KDE or GNOME is meant to work here.
 
-It is being built and changes every day. Daily use isn't advised yet: only one monitor works, and there is no login
-screen ([what is missing](ryo-cage/README.md#not-there-yet)).
+It is being built and changes every day. Daily use isn't advised yet: only one monitor works
+([what is missing](ryo-cage/README.md#not-there-yet)).
 
 ## Build and look at it
 
@@ -27,5 +27,7 @@ scripts/ready.sh
 
 [`ryo-cage/README.md`](ryo-cage/README.md) shows how to run it unseen, in memory, or on a text screen.
 [RyOS](https://github.com/fakelozic/ryos/tree/main/os) installs it on Arch Linux in a virtual machine.
+
+[MAINTAINING.md](MAINTAINING.md) is for whoever changes something: where it is decided, how it is tried, and what went wrong once.
 
 The code is GPL-3.0. [Thanks](THANKS.md) says from whom we learned, what, and where it is.
