@@ -43,7 +43,7 @@ const sys = zui.os.sys;
 const Allocator = std.mem.Allocator;
 
 /// What hangs at the panel. One at a time.
-pub const Open = enum { none, launcher, power, memory, calendar, sound, internet, bell, more, clipboard, sharing };
+pub const Open = enum { none, launcher, power, memory, calendar, sound, internet, energy, bell, more, clipboard, sharing };
 
 /// Names that are kept for a moment: of an app, mostly.
 pub const Name = @import("line").Name;
@@ -345,6 +345,7 @@ pub const App = struct {
     memory: Memory = .{},
     sound: Sound = .{},
     internet: Internet = .{},
+    energy: @import("energy.zig").Energy = .{},
     end: End = .{},
     notes: Notes,
     tray: tray_mod.Tray,
@@ -839,6 +840,7 @@ pub const App = struct {
             },
             .internet => s.internet.opened(s.live),
             .bell => s.notes.opened(s),
+            .energy => {},
             .more => s.tray.scroll = .{},
             .sharing => s.shares.scroll = .{},
             .clipboard => s.clip.opened(s),
@@ -868,6 +870,7 @@ pub const App = struct {
             .calendar => @import("calendar.zig").sizeOf(s),
             .sound => @import("sound.zig").sizeOf(s),
             .internet => @import("internet.zig").sizeOf(s),
+            .energy => @import("energy.zig").sizeOf(s),
             .bell => @import("notify_view.zig").sizeOf(s),
             .more => tray_mod.sizeOf(s),
             .sharing => @import("share_view.zig").sizeOf(s),

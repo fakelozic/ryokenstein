@@ -11,6 +11,7 @@ const scenes = @import("scenes.zig");
 const pictures = @import("pictures.zig");
 const kit = @import("../kit.zig");
 const view = @import("view.zig");
+const prefs = @import("../prefs.zig");
 const Play = scenes.Play;
 const Page = pages.Page;
 const Id = state.Id;
@@ -326,6 +327,25 @@ test "with every switch off, nothing grey can be used on any page" {
         };
     }
     try t.expect(grey >= 5);
+}
+
+test "picking what the display does already asks nothing" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.screen);
+    try p.draw();
+    const now = s.displayNow().?;
+    const scale = std.mem.findScalar(u16, &prefs.Prefs.Display.scales, now.scale).?;
+    s.set(.{ .what = .scale }, .{ .pick = scale });
+    try t.expect(s.dialog == null and s.choices().trial == null);
+    const o = s.screenNow().?;
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for (o.sizes(a), 0..) |one, i| if (one[0] == now.width and one[1] == now.height) s.set(.{ .what = .size }, .{ .pick = i });
+    for (o.rates(a, .{ now.width, now.height }), 0..) |one, i| if (one == now.rate) s.set(.{ .what = .rate }, .{ .pick = i });
+    try t.expect(s.dialog == null and s.choices().trial == null);
 }
 
 test "a display is only changed when it is said to stay" {

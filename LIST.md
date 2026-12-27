@@ -5,13 +5,23 @@ It is written from the list we work with. “You” is the person who decides wh
 
 Last change: 27 December 2026.
 
-## To fix (13)
+## Done lately (10)
+
+- [x] **Power mode and “Keep awake” in the panel** (Panel), 27 December. A sign at the right of the panel. A slider goes from Power saver over Balanced to Performance; a switch keeps the screen on, without sleep and lock, until it is turned off or you log out.
+- [x] **A large PNG is refused as wallpaper** (Look), 27 December. PNG pictures up to 120 million dots are taken now, like JPEG and WebP.
+- [x] **“Keep these settings?” without a change** (Settings), 27 December. Picking what is already in use asks nothing any more.
+- [x] **“Developer” opens a folder called Projects** (Files), 27 December. Files no longer pins it at the left by itself. A folder can still be pinned by hand.
+- [x] **Focus Sounds doesn’t make its folder** (Apps), 27 December. ~/Music/lull is there after the first start.
+- [x] **Show that something was copied** (Text Editor), 27 December. The footer says “Copied”, or “Copied 2 lines”.
+- [x] **How long a message stays: a slider** (Settings), 27 December. From 1 to 10 seconds, in Settings under Notifications.
+- [x] **The real size of the memory** (Panel), 27 December. The panel says 15.6 GB, as the system counts it.
+- [x] **Ghost Kitty: Alt+1, Alt+2 … go to a tab** (Apps), 27 December. Alt+1 to Alt+8 go to that tab, Alt+9 to the last one.
+- [x] **Image Viewer names itself wrongly in a message** (Apps), 27 December. It says “This kind of picture can’t be shown”.
+
+## To fix (9)
 
 Something is wrong. The cause is named where it is known.
 
-- **A large PNG is refused as wallpaper** (Look). PNG pictures wider or higher than 4096 dots are not taken (5118 × 2878 was tried). Cause: `largest` in ryo-cage/parts/pictures/png.zig. JPEG and WebP take up to 120 million dots; PNG has to follow the same rule, without using much more memory while it reads.
-- **“Keep these settings?” without a change** (Settings). Picking the resolution, refresh rate or scale that is already in use still asks. Cause: ryo-style/glow/src/settings/state.zig compares nothing before it asks.
-- **“Developer” opens a folder called Projects** (Files). Files takes the first of Developer, developer, Projects, projects and always calls it Developer (apps/buzz/src/places.zig). It should not be pinned at the left by itself.
 - **No message when a USB stick or phone comes or goes** (Desktop). Nothing says that a stick, a drive or a phone was connected or taken out.
 - **The accent colour doesn’t reach everything** (Look). Text Editor, the memory window and the network window keep their own colours while Settings follows the accent. Cause to be found; it should be one place for all.
 - **The first profile colour is missing on the lock screen** (Log in). The coloured circle everybody starts with is not seen there. A picture of one’s own is.
@@ -19,7 +29,6 @@ Something is wrong. The cause is named where it is known.
 - **Bold changes the shape of letters and numbers** (Look). What is picked turns bold, and shapes close up: the 3 of the workspaces, Home and Recent in Files. Idea: keep the weight and show it with colour and the line in front.
 - **Bottom left is hard to read** (Files). Drives lie over the moving light, and their names and boxes blend into it.
 - **The dock makes the notification window narrower** (Desktop). With the dock at the right, the window gets less room. It needs a better way to share the edge.
-- **Focus Sounds doesn’t make its folder** (Apps). ~/Music/lull has to exist after the first start.
 - **Search doesn’t find Settings** (Apps). Typing “setting” shows only the file settings.zon. Seen in a screenshot. Cause not known yet.
 - **Small faults from the zui review of 27 December** (System). Waits for a go. Files given to an app in a sandbox should be read-only unless it is to change them. Dragging can wait up to a quarter second for a silent system service. Comparing very large changed pictures needs a limit. Reading a PNG takes more memory than needed. A small leak when a transfer fails, a missed wake-up and a needless reread when the desktop’s look changes, and rounding in the graphics accounting.
 
@@ -30,26 +39,22 @@ The look is settled, not built yet.
 - **Watch Later, redesigned** (Apps). A first prototype to click in: side list, Continue watching, a calmer player. Built only after your feedback.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 
-## Wanted (56)
+## Wanted (52)
 
 It is wanted. Most of it has no design yet.
 
 - **Save by itself** (Text Editor). What is typed is saved without Ctrl+S. For files that have a name; undo stays.
 - **Rename the whole name** (Text Editor). The same window as for saving, so the ending can change too, for example from .txt to .md.
-- **Show that something was copied** (Text Editor). After “y” in Visual mode nothing says that it worked. A short word in the footer.
 - **Spell checking** (Text Editor). A proven dictionary program inside, the look is ours.
 - **A button that closes the preview** (Files). Today there is none.
 - **The left side shrinks to icons** (Files). When the window gets narrow, as Settings does it.
 - **Copy a file’s name quickly** (Files). Two ways: select the name in the preview at the right with the mouse, or double click it there, which selects all of it.
 - **A bigger preview of the pointer’s colour** (Settings). Black or white is hard to judge at its real size.
-- **How long a message stays: a slider** (Settings). From 1 to 10 seconds. Today: 4, 6 or 10.
 - **Workspaces: “How many” looks like the panel** (Settings). It shows dots or numbers, whichever is chosen.
 - **Crop and zoom for the profile picture** (Settings). When one is picked.
-- **The real size of the memory** (Panel). 15.6 GB in place of 16, as the system itself counts it.
 - **A nicer user part in the app menu** (Desktop). Name, picture and User settings, at the bottom left. Needs drawings to choose from.
 - **Right click on a title bar, to pin a window** (Windows). The way to the pin on the panel leads over other windows, and as the keys follow the mouse, the window below gets picked in place of the one that was meant. (Earlier decision was: no menu on title bars. This replaces it.)
 - **A blinking cursor in the password field** (Log in). On the lock screen and the login screen, while the field takes the keys.
-- **Ghost Kitty: Alt+1, Alt+2 … go to a tab** (Apps). As in tmux.
 - **Focus Sounds plays more kinds of files** (Apps). Today only .opus. MP3, FLAC, OGG and WAV are the usual others.
 - **The desktop is a real folder** (Desktop). One piece of work: what lies on the desktop is what lies in the Desktop folder. Files and pictures can be dragged there from Files or any app, and several can be picked with Ctrl or by drawing a rectangle.
 - **Drag a file over an app in the dock** (Desktop). Hold it there for a moment and that app’s window comes to the front, so the file can be dropped in it. For every app that takes files.
@@ -109,7 +114,7 @@ Something has to be decided first.
 - **A safe that keeps apps logged in** (System). Slack, Discord and VS Code lock their login with a secret key and ask the system to keep that key. Your website passwords are not part of it, Firefox keeps those itself. What I found: all apps ask in the same standard way, and KWallet, GNOME Keyring and a new one called oo7 all answer it. Your login password opens the safe, so normally you never see it. KDE is leaving its old way behind for this standard. Fedora plans to move its GNOME version to oo7, but oo7 is still young: its code calls itself 0.8 alpha. My advice: GNOME Keyring inside, because it has been used for many years. Only the password window is ours, for the rare moments it is needed. The same window also fits oo7, so we can move there later, and it takes the saved logins along. Do you agree with GNOME Keyring now, and oo7 once it has proven itself?
 - **GitHub builds and gives out RyOS** (System). Each change is built and tested by GitHub, signed, and offered as an update in Settings. Costs nothing for public code. Waits for your go.
 
-## Refine later (35)
+## Refine later (34)
 
 Good enough for now. Another round comes later.
 
@@ -144,7 +149,6 @@ Good enough for now. Another round comes later.
 - **A full disk is not mentioned** (Settings). With a full disk, Settings and the whiteboard don’t keep a change and don’t say so.
 - **Whiteboard missing after a hard end** (Desktop). When the session is cut off and somebody logs in again at once, the whiteboard can stay away until the next login.
 - **Many windows without a graphics card** (Windows). Opening 40 windows at once takes 10 seconds when the processor has to draw. With a card it is fast.
-- **Image Viewer names itself wrongly in a message** (Apps). A picture it can’t read says “Not a picture glance knows”. It has to say it in plain words.
 - **Older programs in full screen** (Apps). “xterm -fullscreen” doesn’t fill the screen. VirtualBox in full screen stays under the top bar, and then no longer gets the keys.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.

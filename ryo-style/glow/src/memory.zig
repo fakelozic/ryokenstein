@@ -204,7 +204,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const top = r.y + 24;
     var x = r.x + in;
     x += put(ui, style(.big, 20), print(&buf, "{d:.1} GB", .{gb(m.used)}), x, top, .left, null, p.ink) + 7;
-    _ = put(ui, style(.text, 13), print(&buf, "of {d} GB RAM in use", .{@ceil(gb(m.total))}), x, top + 2, .left, null, p.sub);
+    _ = put(ui, style(.text, 13), print(&buf, "of {d:.1} GB RAM in use", .{gb(m.total)}), x, top + 2, .left, null, p.sub);
     _ = put(ui, style(.text, 13), print(&buf, "{d:.0}%", .{m.part() * 100}), r.right() - in, top + 2, .right, null, if (m.tight()) p.warn else p.ink);
 
     var y = r.y + 39;

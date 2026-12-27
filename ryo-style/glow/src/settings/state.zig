@@ -1066,7 +1066,7 @@ pub const Settings = struct {
             .quiet => p.notify.quiet = v.on,
             .group => p.notify.group = v.on,
             .words => p.notify.words = v.on,
-            .stay => p.notify.stay = ([_]u8{ 4, 6, 10 })[v.pick],
+            .stay => p.notify.stay = rounded(u8, v),
             .corner => {
                 p.notify.place = if (v.pick == 1) .top_right else .bottom_right;
                 // One comes right there, so the place is seen and not only named.
@@ -1282,6 +1282,7 @@ pub const Settings = struct {
         d.width = m.width;
         d.height = m.height;
         d.rate = m.rate;
+        const before = d;
         switch (what) {
             .size => {
                 const all = o.sizes(a);
@@ -1307,6 +1308,8 @@ pub const Settings = struct {
             },
             else => return,
         }
+        // What is in use already was picked again: there is nothing to try, and nothing to ask.
+        if (std.meta.eql(before, d)) return;
         var p = s.choices().*;
         p.trial = d;
         s.change(p);

@@ -997,6 +997,15 @@ test "apps keep the screen on or the computer awake, until they take it back or 
     try s.turn();
     try t.expect(it.what == .none);
 
+    // The person's own switch, until it is turned off again.
+    s.app.energy.awake = true;
+    try s.turn();
+    try t.expect(it.what == .keep_awake and it.value == 1);
+    s.app.energy.awake = false;
+    try s.turn();
+    try t.expect(it.what == .keep_awake and it.value == 0);
+    it.* = .{};
+
     // A Flatpak: the portal asks for it, and closes it again.
     const its = "org.freedesktop.impl.portal.Inhibit";
     const handle = "/org/freedesktop/portal/desktop/request/1_70/t";

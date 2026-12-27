@@ -291,12 +291,15 @@ pub const Prefs = struct {
         group: bool = true,
         /// What a message says may be seen while it pops up.
         words: bool = true,
-        /// Seconds a message stays: 4, 6 or 10.
+        /// Seconds a message stays.
         stay: u8 = 6,
         /// The apps that stay silent.
         muted: []const []const u8 = &.{},
         /// Where messages come up. Until it is chosen: at the panel's side of the screen.
         place: ?enum { bottom_right, top_right } = null,
+
+        /// The shortest and the longest `stay`.
+        pub const stays = [2]u8{ 1, 10 };
     };
 
     pub const Loud = struct {
@@ -370,7 +373,7 @@ pub const Prefs = struct {
         p.night.warmth = @min(p.night.warmth, 100);
         p.panel.icons = std.math.clamp(p.panel.icons, 16, 32);
         p.spaces.count = std.math.clamp(p.spaces.count, 1, most_spaces);
-        p.notify.stay = if (p.notify.stay < 5) 4 else if (p.notify.stay < 8) 6 else 10;
+        p.notify.stay = std.math.clamp(p.notify.stay, Notify.stays[0], Notify.stays[1]);
         p.mouse.speed = @min(p.mouse.speed, 100);
         p.mouse.scroll = @min(p.mouse.scroll, 100);
         p.mouse.double = std.math.clamp(p.mouse.double, 200, 800);
@@ -638,9 +641,9 @@ test "two programs change different things, and nothing is lost" {
 
     // One that is newer than this program may say more than it knows.
     const file = try sys.Path.join(&.{ dir.slice(), "ryo", "settings.zon" });
-    try zui.os.private_file.replace(file.slice(), ".{ .accent = .pink, .tomorrow = 3, .notify = .{ .stay = 7 }, .panel = .{ .memory = .graph, .memory_when = .never }, .mouse = .{ .double = 9000 } }");
+    try zui.os.private_file.replace(file.slice(), ".{ .accent = .pink, .tomorrow = 3, .notify = .{ .stay = 90 }, .panel = .{ .memory = .graph, .memory_when = .never }, .mouse = .{ .double = 9000 } }");
     try t.expect(panel.again());
-    try t.expect(panel.now.accent == .pink and panel.now.notify.stay == 6 and panel.now.panel.memory == .graph and panel.now.mouse.double == 800);
+    try t.expect(panel.now.accent == .pink and panel.now.notify.stay == 10 and panel.now.panel.memory == .graph and panel.now.mouse.double == 800);
     // Not shown, it is remembered how it was.
     try t.expect(panel.now.panel.memory_when == .never);
 }

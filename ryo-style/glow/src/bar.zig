@@ -9,6 +9,7 @@ const look = @import("look.zig");
 const clock = @import("clock.zig");
 const hold = @import("hold.zig");
 const memory = @import("memory.zig");
+const energy = @import("energy.zig");
 const internet = @import("internet.zig");
 const tray = @import("tray.zig");
 const app_mod = @import("app.zig");
@@ -321,7 +322,7 @@ const Amount = struct { big: []const u8, rest: []const u8, w: f32, part: f32 };
 fn amount(ui: *Ui, app: *App, says: Says, buf: *[48]u8) Amount {
     const m = &app.memory;
     const big = std.fmt.bufPrint(buf[0..16], "{d:.1}", .{memory.gb(m.used)}) catch "";
-    const rest = if (says == .short) " GB" else std.fmt.bufPrint(buf[16..], " of {d} GB", .{@ceil(memory.gb(m.total))}) catch "";
+    const rest = if (says == .short) " GB" else std.fmt.bufPrint(buf[16..], " of {d:.1} GB", .{memory.gb(m.total)}) catch "";
     const size = app.barSize().text;
     const w = kit.wide(ui, style(.medium, size), big) + kit.wide(ui, style(.text, size), rest);
     const part: f32 = switch (app.choices().panel.memory) {
@@ -535,7 +536,7 @@ fn rightWidth(ui: *Ui, app: *App) f32 {
 /// So many of the signs beside the clock are there. Without a microphone there is nothing to turn off.
 fn signs(app: *App) f32 {
     const more = @intFromBool(app.tray.arrow(app));
-    return 4 + pinRoom(app) + @as(f32, @floatFromInt(@intFromBool(app.shares.running() > 0) + @as(usize, @intFromBool(app.sound.now.many(.in) > 0)) + app.tray.count(app, true) + more));
+    return 5 + pinRoom(app) + @as(f32, @floatFromInt(@intFromBool(app.shares.running() > 0) + @as(usize, @intFromBool(app.sound.now.many(.in) > 0)) + app.tray.count(app, true) + more));
 }
 
 /// The pin, and the apps it holds.
@@ -679,6 +680,9 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
         app.bar.net = at;
         const way = internet.sign(&app.internet);
         kit.signBy(ui, app, way, at + half, mid, by, if (way == .net_off) p.dim else p.txt, p.cool);
+        at += d.step;
+        _ = opener(ui, app, "energy", d.place(at), .energy);
+        kit.signBy(ui, app, energy.sign(app), at + half, mid, by, p.txt, p.cool);
         at += d.step;
         app.bar.bell = at + half;
         _ = opener(ui, app, "bell", d.place(at), .bell);

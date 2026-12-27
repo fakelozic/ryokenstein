@@ -39,7 +39,10 @@ pub fn kindOf(data: []const u8) ?Kind {
 pub fn decode(gpa: Allocator, data: []const u8) !Raw {
     const kind = kindOf(data) orelse return error.Unknown;
     if (kind == .png) {
-        const p = try png.decode(gpa, data);
+        // Icons have a small limit of their own. A person's picture may be as large as one of the other kinds.
+        const size = png.sizeOf(data) orelse return error.Corrupt;
+        if (@as(u64, size[0]) * size[1] > most_dots) return error.TooLarge;
+        const p = try png.decodeUpTo(gpa, data, @max(size[0], size[1]));
         return .{ .width = p.width, .height = p.height, .rgba = p.rgba };
     }
     var w: c_int = 0;
@@ -138,6 +141,23 @@ test "a photo whose end is missing is taken, one without a picture in it isn't" 
     defer t_.allocator.free(p.rgba);
     try t_.expect(p.width == 32 and p.height == 32);
     try t_.expectError(error.Corrupt, decode(t_.allocator, data[0..80]));
+}
+
+test "a PNG may be wider than an icon ever is, but not without end" {
+    const w = 5118;
+    const rgba = try t_.allocator.alloc(u8, w * 3 * 4);
+    defer t_.allocator.free(rgba);
+    @memset(rgba, 200);
+    const file = try @import("pictures").write.encode(t_.allocator, t_.allocator, w, 3, rgba, false);
+    defer t_.allocator.free(file);
+    const p = try decode(t_.allocator, file);
+    defer t_.allocator.free(p.rgba);
+    try t_.expect(p.width == w and p.height == 3 and p.rgba[p.rgba.len - 1] == 200);
+    // It only says that it is huge: refused before any room is made for it.
+    std.mem.writeInt(u32, file[16..20], 200_000, .big);
+    std.mem.writeInt(u32, file[20..24], 200_000, .big);
+    try t_.expectError(error.TooLarge, decode(t_.allocator, file));
+    try t_.expectError(error.Corrupt, decode(t_.allocator, file[0..20]));
 }
 
 test "a photo is turned the way it was taken" {

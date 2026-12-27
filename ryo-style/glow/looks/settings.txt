@@ -1933,14 +1933,14 @@ row 285,337,1041,392 3c0fde61 back@green back@light going-back@green going-back@
 row 285,100,631,148 cdc6be18 bell@dark bell@two snack@dark snack@two
 row 285,154,1041,196 f4726b1a bell@dark bell@two snack@dark snack@two
 row 285,209,1041,264 a96280ff bell@dark bell@two snack@dark snack@two
-row 285,346,351,373 4aa617fb bell@dark bell@two snack@dark snack@two
+row 285,346,1046,373 ffc4049f bell@dark bell@two snack@dark snack@two
 row 290,731,1041,773 623b3fae bell@dark bell@two snack@dark snack@two
 row 290,786,1041,828 9db13aab bell@dark bell@two snack@dark snack@two
 row 291,691,365,718 284ad968 bell@dark bell@two snack@dark snack@two
 row 285,100,631,148 be0fa8bc bell@green bell@light snack@green snack@light
 row 285,154,1041,196 19dcc2ed bell@green bell@light snack@green snack@light
 row 285,209,1041,264 6143944c bell@green bell@light snack@green snack@light
-row 285,346,351,373 ec210441 bell@green bell@light snack@green snack@light
+row 285,346,1046,373 406757f0 bell@green bell@light snack@green snack@light
 row 290,731,1041,773 7ac083fe bell@green bell@light snack@green snack@light
 row 290,786,1041,828 44898f6a bell@green bell@light snack@green snack@light
 row 291,691,365,718 6ceec742 bell@green bell@light snack@green snack@light
@@ -2780,8 +2780,12 @@ starts 1005,936,1041,956 7436d69e startup@green startup@light
 starts 1005,991,1041,1011 19ad0a0f startup@green startup@light
 starts 1005,1046,1041,1066 4fb00d8f startup@green startup@light
 starts 1005,1101,1041,1121 dc84837c startup@green startup@light
-stay#0 285,340,1041,416 f214f353 bell@dark bell@two snack@dark snack@two
-stay#0 285,340,1041,416 0fdef278 bell@green bell@light snack@green snack@light
+stay#0 285,350,971,416 59a7f513 bell@dark
+stay#0 285,350,971,416 2e70bd3a bell@green
+stay#0 285,350,971,416 7b9a58dc bell@light
+stay#0 285,350,971,416 d04f2f1a bell@two
+stay#0 285,350,971,416 a6f0da4d snack@dark snack@two
+stay#0 285,350,971,416 2fbe7ecf snack@green snack@light
 tap#0 1005,111,1041,131 6dcb9e5c touchpad@dark
 tap#0 1005,111,1041,131 f21613c4 touchpad@green
 tap#0 1005,111,1041,131 64389b0a touchpad@light

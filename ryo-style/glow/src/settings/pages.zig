@@ -715,11 +715,8 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.toggle("Notification previews", .words, n.words, "When off, banners show the title but not the text.", "message text words privacy");
             const top = if (n.place) |w| w == .top_right else c.panel.side != .bottom;
             try m.group("Banners");
-            try m.choice("Duration", .stay, &.{ "4 s", "6 s", "10 s" }, switch (n.stay) {
-                4 => 0,
-                6 => 1,
-                else => 2,
-            }, "popup timeout");
+            const stays = prefs.Prefs.Notify.stays;
+            try m.range("Duration", .stay, stays[0], stays[1], 1, @floatFromInt(n.stay), " s", "popup timeout seconds");
             m.last().full = "Banner duration";
             try m.row(.{ .label = "Position", .id = .{ .what = .corner }, .kind = .{ .minis = .{ .names = &.{ "Bottom right", "Top right" }, .now = @intFromBool(top), .of = .corner } }, .words = "banner corner place where top bottom preview test notification" });
             try m.group("Allow notifications from");

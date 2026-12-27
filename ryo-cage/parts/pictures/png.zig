@@ -83,6 +83,12 @@ fn count(end: u32, from: u32, by: u32) usize {
     return if (end <= from) 0 else (end - from + by - 1) / by;
 }
 
+/// How large the picture says it is, before anything of it is read. Null: it isn't one.
+pub fn sizeOf(data: []const u8) ?[2]u32 {
+    if (data.len < 24 or !std.mem.startsWith(u8, data, signature) or !std.mem.eql(u8, data[12..16], "IHDR")) return null;
+    return .{ std.mem.readInt(u32, data[16..20], .big), std.mem.readInt(u32, data[20..24], .big) };
+}
+
 pub fn decode(gpa: std.mem.Allocator, data: []const u8) Error!Picture {
     return decodeUpTo(gpa, data, largest);
 }

@@ -24,6 +24,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `memory.zig`, `stats.zig`, `gpu.zig` | memory, processor and graphics card |
 | `clock.zig` | the clock and the calendar |
 | `sound.zig` | sound and microphone; asks the part [`sound`](../../ryo-cage/parts/README.md) |
+| `energy.zig` | the power mode, and the switch that keeps the screen on; the sign for both on the panel |
 | `chimes.zig` | when the desktop makes a sound: a new message, the volume after a change, the start of the computer; the part [`chime`](../../ryo-cage/parts/README.md) plays it |
 | `tray.zig` | apps in the background, on the panel or behind its arrow, and their menus; asks the part [`tray`](../../ryo-cage/parts/README.md) |
 | `net.zig`, `internet.zig`, `job.zig` | the connection, its speed, DNS and Wi-Fi (through NetworkManager's `nmcli`); running other programs |

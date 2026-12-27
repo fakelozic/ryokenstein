@@ -166,6 +166,9 @@ pub const scenes = [_]Scene{
     .{ .name = "quick", .run = quick },
     .{ .name = "quick-light", .run = quickLight },
     .{ .name = "quick-light-none", .choices = .{ .mode = .light }, .run = quickNoLight },
+    .{ .name = "energy", .run = energySeen },
+    .{ .name = "energy-light", .choices = .{ .mode = .light, .accent = .green }, .run = energyAwake },
+    .{ .name = "energy-none", .run = energyNone },
     .{ .name = "net", .run = netSeen },
     .{ .name = "net-light", .choices = .{ .mode = .light, .accent = .green }, .run = netSeen },
     .{ .name = "net-off", .run = netOff },
@@ -316,6 +319,8 @@ pub const Play = struct {
     covered: bool = false,
     /// Which one has the mouse button.
     grabbed: ?*One = null,
+    /// The power modes, without a service behind them.
+    power: @import("settings/bus.zig").Bus = undefined,
 
     const One = struct { h: Harness, app: *App, kind: Kind, what: u8, place: view_mod.Place, version: u64 = 0, moved: u64 = 0 };
 
@@ -854,6 +859,21 @@ fn quickNoLight(p: *Play) !void {
     p.app.brighter(false);
     try p.wait(200);
 }
+fn energySeen(p: *Play) !void {
+    try p.click(try p.where(.bar, "energy"));
+    try p.wait(300);
+}
+fn energyAwake(p: *Play) !void {
+    try energySeen(p);
+    try p.click(try p.where(.pop, "keep"));
+    try p.click(try p.whereN(.pop, "to", 2));
+    try p.wait(300);
+}
+/// No service for the power mode: only the switch is left.
+fn energyNone(p: *Play) !void {
+    p.power.mode = null;
+    try energySeen(p);
+}
 fn netSeen(p: *Play) !void {
     try p.click(try p.where(.bar, "net"));
     p.app.internet.heard("ipv4.dns:\n\n=\nenabled:enabled\n\n=\n :90:WPA2:Maple\n :70:WPA2:Maple Guest\n :41::Harbour Caf\u{e9}\n :12:WPA2:Studio 5\n");
@@ -1384,6 +1404,10 @@ pub fn begin(p: *Play, app: *App, gpa: std.mem.Allocator, scene: Scene, fonts: *
     }
     app.time = 193 * 60 * std.time.ns_per_s;
     p.* = .{ .gpa = gpa, .app = app, .fonts = fonts, .scale = scene.scale };
+    p.power = .init(gpa);
+    p.power.mode = .balanced;
+    p.power.fast = true;
+    app.energy.bus = &p.power;
     errdefer p.deinit();
     try p.frame();
 }
@@ -3205,6 +3229,33 @@ test "the keys for brightness: what they changed shows for a moment, also where 
     try p.wait(100);
     const none = p.sheets.get(.quick).?.place;
     try t.expect(q.app.lights.now == null and @as(f32, @floatFromInt(none.at[0])) + @as(f32, @floatFromInt(none.size[0])) <= 1920 + look.margin);
+}
+
+test "power: the slider rests on a mode, the switch keeps awake, and the panel shows both" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    const energy = @import("energy.zig");
+    try t.expectEqual(.pace, energy.sign(&q.app));
+    try p.click(try p.where(.bar, "energy"));
+    try t.expectEqual(.energy, q.app.open);
+    // Somewhere right of the middle, not on a mode: the nearest one is taken.
+    const at = try p.whereN(.pop, "mode", 0);
+    try p.click(.{ at[0] + 90, at[1] });
+    try t.expectEqual(.performance, p.power.mode.?);
+    try t.expectEqual(.pace_high, energy.sign(&q.app));
+    try p.click(try p.whereN(.pop, "to", 0));
+    try t.expectEqual(.saver, p.power.mode.?);
+    try p.click(try p.where(.pop, "keep"));
+    try t.expect(q.app.energy.awake and energy.sign(&q.app) == .cup);
+    // It goes on when the window is closed.
+    q.app.close();
+    try p.frame();
+    try t.expect(q.app.energy.awake);
+    try p.click(try p.where(.bar, "energy"));
+    try p.click(try p.where(.pop, "keep"));
+    try t.expect(!q.app.energy.awake and energy.sign(&q.app) == .pace_low);
 }
 
 test "sound: the slider, devices, apps, the wheel" {

@@ -78,7 +78,14 @@ pub const Bus = struct {
 
     /// Only a PC that has a Bluetooth part, or the service for the power mode, is asked at all.
     pub fn start(b: *Bus, env: sys.Environ) void {
-        b.likely = if (sys.stat("/sys/class/bluetooth/hci0", true)) |_| true else |_| false;
+        b.begin(env, true);
+    }
+    /// The panel only wants the power mode.
+    pub fn startPower(b: *Bus, env: sys.Environ) void {
+        b.begin(env, false);
+    }
+    fn begin(b: *Bus, env: sys.Environ, blue: bool) void {
+        b.likely = blue and if (sys.stat("/sys/class/bluetooth/hci0", true)) |_| true else |_| false;
         const service = if (sys.stat("/usr/share/dbus-1/system-services/net.hadess.PowerProfiles.service", true)) |_| true else |_| false;
         if (!b.likely and !service) return;
         const address = dbus.conn.Address.parse(env.get("DBUS_SYSTEM_BUS_ADDRESS") orelse "unix:path=/run/dbus/system_bus_socket") catch return;

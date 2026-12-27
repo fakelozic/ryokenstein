@@ -33,6 +33,7 @@ const ClipLine = @import("clip_line.zig").Line;
 const Teller = @import("waiting.zig").Teller;
 const shared = @import("lock/shared.zig");
 const Carry = @import("carry.zig").Carry;
+const PowerBus = @import("settings/bus.zig").Bus;
 
 const App = app_mod.App;
 const Sheet = sheet_mod.Sheet;
@@ -330,6 +331,11 @@ const Main = struct {
             if (app.sound.take(now)) app.stir();
             loop.wakeAt(l.deadline());
         }
+        if (app.energy.bus) |b| if (b.conn) |*c| {
+            // What waits to go out goes with the next event: these are a few short words.
+            const events = (c.pollEvents() & POLL.OUT) | if (came(loop, m.slots.helpers)) @as(i16, POLL.IN) else 0;
+            if (b.step(events, now)) app.stir();
+        };
         app.chimes.listen(app);
         loop.wakeAt(app.chimes.deadline(app));
         app.tray.take(app);
@@ -633,6 +639,10 @@ pub fn main(init: std.process.Init.Minimal) !void {
     var loud: sound.Client = try .init(gpa, env, "sound");
     defer loud.deinit();
     app.sound.line = &loud;
+    var power: PowerBus = .init(gpa);
+    defer power.deinit();
+    power.startPower(env);
+    app.energy.bus = &power;
     var admin: Admin = .{};
     defer admin.deinit();
     var agent: Agent = undefined;
@@ -713,7 +723,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         app.clip.start(clip_file.folderOf(env), line) catch {};
         if (app.clip.work) |w| try m.hear(w.done.fd);
     }
-    for ([_]sys.fd_t{ loud.fd, behind.fd, waiting.fd() }) |fd| if (fd >= 0) try m.hear(fd);
+    for ([_]sys.fd_t{ loud.fd, behind.fd, waiting.fd(), if (power.conn) |*c| c.fd else -1 }) |fd| if (fd >= 0) try m.hear(fd);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     // Not again when only the panel had to be started anew.
     if (std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1")) _ = @import("apps").begin(gpa, env, &app);
@@ -763,6 +773,7 @@ test {
     _ = @import("clock.zig");
     _ = @import("calendar.zig");
     _ = @import("memory.zig");
+    _ = @import("energy.zig");
     _ = @import("pins.zig");
     _ = @import("stats.zig");
     _ = @import("sound.zig");
