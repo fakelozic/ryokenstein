@@ -617,6 +617,74 @@ test "the windows to choose from appear after a moment, and can be clicked" {
     }
 }
 
+test "each window to choose from has the icon of its app on it, and the card under the chosen one has a breath of the accent" {
+    for ([_]bool{ true, false }) |with_card| for ([_]u32{ 120, 180 }) |scale| {
+        const card: ?*Card = if (with_card) try Shop.card() else null;
+        var d = try lively(1200, 700, scale, card);
+        defer d.deinit();
+        const s = &d.server.scene;
+        s.style.motion.on = false;
+        s.style.night.cool = 0x0000ff;
+        s.style.night.hot = 0xff0000;
+        var all: [3]Person = undefined;
+        for (&all, [_][:0]const u8{ "files", "notes", "files" }) |*k, app| {
+            try k.init(&d, 20, 60, 300, 200, 0x00ff00);
+            try p.xdg_toplevel.set_app_id(&k.app.conn, k.win.toplevel, app);
+            try k.app.sync(&d);
+        }
+        defer for (&all) |*k| k.deinit();
+        var blue_icon: [96 * 96]u32 = @splat(0xff0000ff);
+        const fd: zui.os.sys.fd_t = @intCast(try zui.os.sys.check(std.os.linux.memfd_create("icon", 0)));
+        defer zui.os.sys.close(fd);
+        _ = try zui.os.sys.check(std.os.linux.write(fd, @ptrCast(&blue_icon), @sizeOf(@TypeOf(blue_icon))));
+        try s.icons.put("files", 96, fd);
+        try expectRest(&d);
+        wt.hold(&d, key.alt);
+        press(&d, &.{key.tab});
+        _ = wait(&d, 1000);
+        const per = @as(f32, @floatFromInt(scale)) / 120;
+        const px = struct {
+            fn px(at: i32, by: f32) usize {
+                return @intFromFloat(@round(@as(f32, @floatFromInt(at)) * by));
+            }
+        }.px;
+        var icons: usize = 0;
+        for (d.server.focus.walking.?.windows[0..3], 0..) |w, i| {
+            const face = s.cards.picture(i).moved(s.cards.panel.x0, s.cards.panel.y0);
+            const middle = px(@divFloor(face.x0 + face.x1, 2), per);
+            const theirs = std.mem.eql(u8, w.app_id, "files");
+            icons += @intFromBool(theirs);
+            // Above the edge of the picture and below it.
+            try testing.expectEqual(@as(u32, if (theirs) 0xff0000ff else 0xff00ff00), d.at(middle, px(face.y1 - 8, per)));
+            try testing.expectEqual(theirs, d.at(middle, px(face.y1 + 8, per)) == 0xff0000ff);
+            // It ends before the name.
+            try testing.expect(d.at(middle, px(s.cards.named(i).moved(s.cards.panel.x0, s.cards.panel.y0).y0, per) - 1) != 0xff0000ff);
+        }
+        try testing.expectEqual(@as(usize, 2), icons);
+        // The card has both colours of the accent, one at each end, and little of them.
+        const at = d.server.focus.walking.?.at;
+        const on = s.cards.at[at].moved(s.cards.panel.x0, s.cards.panel.y0);
+        const off = s.cards.at[(at + 1) % 3].moved(s.cards.panel.x0, s.cards.panel.y0);
+        const bare = d.at(px(off.x0 + 4, per), px(off.y0 + 60, per));
+        const ends = [2]u32{ d.at(px(on.x0 + 4, per), px(on.y0 + 60, per)), d.at(px(on.x1 - 4, per), px(on.y0 + 60, per)) };
+        for (ends, [_]u5{ 0, 2 }) |end, its| for ([_]u5{ 0, 2 }) |which| {
+            const more = level(end, which) - level(bare, which);
+            try testing.expect(if (which == its) more >= 7 and more <= 20 else more < 5);
+        };
+        try d.checkRedraw();
+        press(&d, &.{key.tab});
+        _ = wait(&d, 1000);
+        try d.checkRedraw();
+        wt.let(&d, key.alt);
+        try expectRest(&d);
+        for (s.icons.all.items) |*i| try testing.expect(i.plate == null);
+    };
+}
+
+fn level(color: u32, which: u5) i32 {
+    return @intCast(color >> (8 * which) & 0xff);
+}
+
 test "the small pictures to choose from are sharp, and none is larger than its window" {
     const card = try Shop.card();
     var d = try lively(1600, 900, 120, card);
@@ -854,10 +922,12 @@ fn anything(card: *Card, rounds: usize) !void {
                 10 => {
                     const k = &people[rnd.uintLessThan(usize, 3)];
                     const w = windowOf(k);
-                    switch (rnd.uintLessThan(u32, 4)) {
+                    switch (rnd.uintLessThan(u32, 6)) {
                         0 => if (w.shown) d.server.minimize(w),
                         1 => d.server.raise(w),
                         2 => if (w.shown) d.server.toggleMaximized(w),
+                        3 => d.server.everywhere(w, rnd.boolean()),
+                        4 => d.server.goTo(rnd.uintLessThan(u8, 3)),
                         else => if (w.shown) d.server.sendTo(w, rnd.uintLessThan(u8, 3)),
                     }
                 },

@@ -86,10 +86,15 @@ pub const Window = struct {
     /// It is the one in use.
     active: bool = false,
     minimized: bool = false,
+    /// It stays in front of the others, with its dialogs. Said of the window they belong to.
+    pinned: bool = false,
+    /// It is on every workspace, with its dialogs. Said of the window they belong to: `desk` is then always the one shown.
+    everywhere: bool = false,
     /// Its workspace.
     desk: u8 = 0,
-    /// When it was used last, in no unit.
+    /// When it was used last, in no unit, and when on each workspace.
     used: u64 = 0,
+    used_on: [server_mod.most_desks]u64 = @splat(0),
     /// By this it hangs on a window of another app.
     by: ?*foreign.Taken = null,
     /// The window it is a dialog of.
@@ -317,6 +322,7 @@ pub const Window = struct {
         // The button for that has another sign now, also when the app is slow.
         if (w.shown and w.want.maximized != to.maximized) server.changed();
         w.want = to;
+        server.order();
         w.pulled = null;
         w.leads = null;
         w.cutFrame();

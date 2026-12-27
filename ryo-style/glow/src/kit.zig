@@ -112,6 +112,11 @@ pub fn plate(ui: *Ui, r: Rect, c: Color) void {
 pub fn level(ui: *Ui, x: f32, y: f32, w: f32, c: Color) void {
     box(ui, .{ .x = x, .y = onPixel(ui, y), .w = w, .h = thin(ui) }, .{ .fill = c });
 }
+/// A line from `y` down, with its middle at `x`.
+pub fn upright(ui: *Ui, x: f32, y: f32, h: f32, c: Color) void {
+    const w = thin(ui);
+    box(ui, .{ .x = onPixel(ui, x - w / 2), .y = y, .w = w, .h = h }, .{ .fill = c });
+}
 pub fn circle(ui: *Ui, x: f32, y: f32, radius: f32, c: Color) void {
     box(ui, .{ .x = x - radius, .y = y - radius, .w = 2 * radius, .h = 2 * radius }, .{ .radius = radius, .exponent = draw.circle_exponent, .fill = c });
 }

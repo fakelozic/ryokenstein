@@ -264,6 +264,7 @@ pub const Server = struct {
         w.desk = v.desk;
         v.join(w);
         if (v.interrupts(w)) v.slip(w) else v.raise(w);
+        v.order();
         w.invited = false;
         v.scene.appear(v, w);
     }
@@ -293,7 +294,10 @@ pub const Server = struct {
     fn slip(v: *Server, w: *Window) void {
         const now = v.in_use.?;
         const list = v.windows.items;
-        std.debug.assert(list[list.len - 1] == w);
+        // It came last, but pinned ones may be above it already.
+        const was = std.mem.findScalar(*Window, list, w).?;
+        std.mem.copyForwards(*Window, list[was .. list.len - 1], list[was + 1 ..]);
+        list[list.len - 1] = w;
         const to = to: {
             // A dialog stays in front of its own window.
             if (w.root() != w) {
@@ -307,8 +311,8 @@ pub const Server = struct {
         list[to] = w;
         // The next one that Alt+Tab goes to.
         v.uses += 2;
-        w.used = v.uses - 1;
-        now.used = v.uses;
+        v.mark(w, v.uses - 1);
+        v.mark(now, v.uses);
         v.changed();
     }
 
@@ -323,7 +327,9 @@ pub const Server = struct {
             other.desk = n;
             other.tell();
         };
+        v.bring();
         if (v.in_use) |now| if (!v.visible(now)) v.use(v.next());
+        v.order();
     }
 
     pub fn hide(v: *Server, w: *Window) void {
@@ -335,6 +341,8 @@ pub const Server = struct {
         if (v.shell) |*s| s.gone(w);
         v.films.gone(v, w);
         w.shown = false;
+        w.pinned = false;
+        w.everywhere = false;
         if (v.in_use == w) {
             v.in_use = null;
             w.active = false;
@@ -369,7 +377,48 @@ pub const Server = struct {
             }
         }
         if (if (w.xwin) |x| x.takesKeys() and !x.quiet else true) v.use(w);
+        v.order();
         v.changed();
+    }
+
+    /// So many can be pinned. More would cover what lies under them.
+    pub const most_pinned = 2;
+    /// Keeps a window in front of the others, whichever is in use, or lets it go again.
+    pub fn pin(v: *Server, w: *Window, on: bool) void {
+        const top = w.root();
+        if (top.kind != .window or !top.shown or top.pinned == on) return;
+        var n: usize = 0;
+        for (v.windows.items) |other| n += @intFromBool(other.pinned);
+        if (on and n >= most_pinned) return;
+        top.pinned = on;
+        v.order();
+        v.changed();
+    }
+
+    /// Whatever brought a window up only says which one is wanted in front. This is applied after it, every time: the pinned
+    /// ones lie above the others, and over them only one that fills the whole screen, while it is in use. Inside each of the
+    /// three the order stays. KDE and GNOME have the same rule.
+    pub fn order(v: *Server) void {
+        const list = v.windows.items;
+        for (list) |w| {
+            if (w.pinned) break;
+        } else return;
+        const Rank = struct {
+            /// The window in use and its dialogs, if one of them fills the screen.
+            film: ?*const Window,
+
+            fn of(r: @This(), w: *Window) u8 {
+                const top = w.root();
+                return if (top == r.film) 2 else @intFromBool(top.pinned);
+            }
+            fn less(r: @This(), a: *Window, b: *Window) bool {
+                return r.of(a) < r.of(b);
+            }
+        };
+        const film: ?*const Window = if (v.in_use) |now| for (list) |w| {
+            if (w.root() == now.root() and w.want.mode() == .fullscreen) break now.root();
+        } else null else null;
+        std.sort.insertion(*Window, list, Rank{ .film = film }, Rank.less);
     }
 
     /// Brings it into sight: its workspace is shown, and nothing is out of the way any more.
@@ -378,6 +427,7 @@ pub const Server = struct {
         const bare = v.bare;
         v.bare = false;
         v.desk = w.desk;
+        v.bring();
         for (v.windows.items) |other| {
             const back = other.root() == w.root() and other.minimized;
             if (back) other.minimized = false;
@@ -392,8 +442,26 @@ pub const Server = struct {
         v.changed();
     }
 
-    /// The window that comes into use when the last one goes: the highest in sight.
+    /// The window that comes into use when the last one goes: the highest in sight. If that is a pinned one, or one that is
+    /// everywhere, its height says nothing, because it is up there while somebody works in another: then it is the one that
+    /// was used last on this workspace.
     fn next(v: *const Server) ?*Window {
+        const high = v.highest() orelse return null;
+        if (!high.root().pinned and !high.root().everywhere) return high;
+        var last = high;
+        for (v.windows.items) |w| {
+            if (v.visible(w) and v.lastUse(w) > v.lastUse(last) and (if (w.xwin) |x| x.takesKeys() else true)) last = w;
+        }
+        return last;
+    }
+    fn lastUse(v: *const Server, w: *Window) u64 {
+        return if (w.root().everywhere) w.used_on[v.desk] else w.used;
+    }
+    fn mark(v: *const Server, w: *Window, when: u64) void {
+        w.used = when;
+        w.used_on[v.desk] = when;
+    }
+    fn highest(v: *const Server) ?*Window {
         var i = v.windows.items.len;
         while (i > 0) {
             i -= 1;
@@ -406,7 +474,7 @@ pub const Server = struct {
     pub fn use(v: *Server, to: ?*Window) void {
         if (to) |w| {
             v.uses += 1;
-            w.used = v.uses;
+            v.mark(w, v.uses);
             if (v.clicked != null) {
                 v.clicked = null;
                 v.changed();
@@ -422,6 +490,8 @@ pub const Server = struct {
             w.active = true;
             w.tell();
         }
+        // One that fills the screen comes over the pinned ones with this, or goes back under them.
+        v.order();
         v.changed();
     }
 
@@ -637,9 +707,8 @@ pub const Server = struct {
     /// the highest one fills the whole screen, or is a dialog of one that does: a film hides the panel.
     pub fn topAt(v: *const Server) usize {
         const all = v.windows.items.len;
-        const highest = v.next() orelse return all;
         var top = all;
-        var at: ?*const Window = highest;
+        var at: ?*const Window = v.highest() orelse return all;
         while (at) |w| : (at = w.over) {
             if ((w.goal.mode == .fullscreen or w.dress.swap != null) and v.visible(w)) top = std.mem.findScalar(*Window, v.windows.items, @constCast(w)) orelse all;
         }
@@ -811,6 +880,7 @@ pub const Server = struct {
             .close => v.close(w),
             .send => |n| v.sendTo(w, n),
             .take => |way| if (v.beside(way)) |n| {
+                if (w.root().everywhere) return v.goTo(n);
                 v.sendTo(w, n);
                 v.raise(w);
             },
@@ -858,6 +928,7 @@ pub const Server = struct {
     pub fn goTo(v: *Server, n: u8) void {
         if (n >= v.desks or (n == v.desk and !v.bare)) return;
         v.desk = n;
+        v.bring();
         v.bare = false;
         v.use(v.next());
         v.tellAll();
@@ -877,13 +948,34 @@ pub const Server = struct {
 
     /// Moves a window and its dialogs to a workspace.
     pub fn sendTo(v: *Server, w: *Window, n: u8) void {
-        if (n >= v.desks or n == w.desk) return;
-        for (v.windows.items) |other| if (other.root() == w.root()) {
+        const top = w.root();
+        if (n >= v.desks or (n == w.desk and !top.everywhere)) return;
+        // Now it is on this one only.
+        top.everywhere = false;
+        for (v.windows.items) |other| if (other.root() == top) {
             other.desk = n;
             other.tell();
         };
         if (v.in_use) |now| if (!v.visible(now)) v.use(v.next());
         v.changed();
+    }
+
+    /// Keeps a window and its dialogs on every workspace, or only on the one that is shown.
+    pub fn everywhere(v: *Server, w: *Window, on: bool) void {
+        const top = w.root();
+        if (top.kind != .window or !top.shown or top.everywhere == on) return;
+        top.everywhere = on;
+        v.bring();
+        for (v.windows.items) |other| if (other.root() == top) other.tell();
+        v.changed();
+    }
+    /// Those that are everywhere come along. Whoever asks which workspace a window is on hears the shown one, so nothing
+    /// else has to know about them.
+    fn bring(v: *Server) void {
+        for (v.windows.items) |w| if (w.desk != v.desk and w.root().everywhere) {
+            w.desk = v.desk;
+            w.tell();
+        };
     }
 
     /// The workspace beside this one. They lie in one row, without a way round.

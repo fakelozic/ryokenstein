@@ -55,6 +55,8 @@ pub fn build(ui: *Ui, s: *Settings) void {
     const h: f32 = @floatFromInt(ui.info.size[1]);
     s.size = .{ w, h };
     s.app.scale = ui.info.scale.factor();
+    // It isn't drawn until the window is large enough, and would be made a second time.
+    if (s.viewer) |*n| _ = s.pictures.screenful(n.slice());
     const small = w <= narrow and s.window == .settings;
     if (!s.rail.ready) {
         s.rail.ready = true;
@@ -770,6 +772,7 @@ pub fn card(v: *View, wall: *const pictures.Wall, i: usize, r: Rect, on: bool) v
         o.* = kit.pressN(v.ui, if (j == 0) "large" else "remove", id.n, kit.seen(v.app, q.*));
         over = over or o.over or o.down;
     }
+    if (told[0].over) _ = v.s.foresee(name);
     if (over) v.box(r, pal.card, Color.white.withAlpha(0.05), null);
     v.box(r, pal.card, .transparent, Color.white.withAlpha(0.125));
     const words = pictures.titleOf(name);
@@ -800,6 +803,10 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
         _ = v.put(faces.head, r.label, v.left, top + 16, .left, null, v.p.ink);
         if (v.button(.{ .what = .note }, v.right - v.buttonWidth("Send test notification", false), top + 16, 32, "Send test notification", null, true)) v.does(.{ .set = .{ .id = .{ .what = .note }, .v = .press } });
         top += 37;
+    } else if (q.of == .menus) {
+        _ = v.put(faces.head, r.label, v.left, top + 15, .left, null, v.p.ink);
+        top += 28;
+        top += 21 * @as(f32, @floatFromInt(v.lines(faces.help, r.help, v.left, top, v.right - v.left, 21, v.p.sub))) + 2;
     }
     const n = q.names.len;
     const w = (v.right - v.left - 14 * @as(f32, @floatFromInt(n - 1))) / @as(f32, @floatFromInt(n));
@@ -822,8 +829,10 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
     }
     for (0..n) |i| {
         const c: Rect = .{ .x = v.left + (w + 14) * @as(f32, @floatFromInt(i)), .y = y, .w = w, .h = h };
-        const k = kit.pressN(v.ui, "mini", i, kit.seen(v.app, .{ .x = c.x, .y = c.y, .w = w, .h = h + 26 }));
-        kit.elementN(v.ui, "mini", i);
+        // A page can have two such rows.
+        const nth = @as(usize, @backingInt(q.of)) * 8 + i;
+        const k = kit.pressN(v.ui, "mini", nth, kit.seen(v.app, .{ .x = c.x, .y = c.y, .w = w, .h = h + 26 }));
+        kit.elementN(v.ui, "mini", nth);
         if (k.hit) {
             s.take(r.id);
             if (i != q.now) v.does(.{ .set = .{ .id = r.id, .v = .{ .pick = i } } });
@@ -831,11 +840,12 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
         const side = if (q.of == .side) std.enums.values(prefs.Side)[i] else s.choices().panel.side;
         switch (q.of) {
             .mode => modePicture(v, c, i),
+            .menus => menuPicture(v, c, i == 0),
             .corner => banner(v, c, i == 1, side),
             .lock => locked(v, c, std.enums.values(@FieldType(prefs.Prefs.Lock, "layout"))[i]),
             else => desktop(v, c, q.of == .place and i == 0, side),
         }
-        kit.elementN(v.ui, "mini edge", i);
+        kit.elementN(v.ui, "mini edge", nth);
         if (k.over) v.box(c, pal.card, Color.white.withAlpha(0.05), null);
         v.box(c, pal.card, .transparent, Color.white.withAlpha(0.125));
         if (i == q.now) v.outline(c, pal.card, 2, v.p.hot);
@@ -867,6 +877,39 @@ fn modePicture(v: *View, c: Rect, which: usize) void {
     for (panes) |q| {
         const r: Rect = .{ .x = c.x + c.w * q[0][0] / 100, .y = c.y + c.h * q[0][1] / 100, .w = c.w * q[0][2] / 100, .h = c.h * q[0][3] / 100 };
         v.ui.list.box(r, .{ .radius = 8, .exponent = look.exponent, .fill = .hex(q[1]) }, .{ .dy = 4, .blur = 14, .color = Color.black.withAlpha(0.2) }) catch |e| v.ui.fail(e);
+    }
+}
+/// A menu over a window with a picture in it, on the wallpaper: the colours behind it shine through, or they don't.
+fn menuPicture(v: *View, c: Rect, glass: bool) void {
+    const p = v.p;
+    painted(v, v.s.choices().wallName(), c, pal.card, 1);
+    const win: Rect = .{ .x = kit.onPixel(v.ui, c.x + c.w * 0.12), .y = kit.onPixel(v.ui, c.y + c.h * 0.16), .w = kit.onPixel(v.ui, c.w * 0.5), .h = kit.onPixel(v.ui, c.h * 0.66) };
+    v.ui.list.box(win, .{ .radius = look.inner, .exponent = look.exponent, .fill = v.t.content }, .{ .dy = 5, .blur = 14, .color = Color.black.withAlpha(0.25) }) catch |e| v.ui.fail(e);
+    v.box(.{ .x = win.x - 1, .y = win.y - 1, .w = win.w + 2, .h = win.h + 2 }, look.inner + 1, .transparent, Color.white.withAlpha(0.15));
+    // Two strong colours, whatever the accent, and most of them under the menu: that is what there is to see.
+    const sea: Color = .hex(0x2f8cff);
+    const sand: Color = .hex(0xff8a1f);
+    const shown: Rect = .{ .x = win.x + win.w * 0.34, .y = win.y + win.h * 0.12, .w = win.w * 0.6, .h = win.h * 0.38 };
+    v.box(shown, 0, sea, null);
+    const low: Rect = .{ .x = shown.x, .y = shown.bottom(), .w = shown.w, .h = shown.h };
+    v.box(low, 0, sand, null);
+    for ([_]f32{ 0.2, 0.2, 0.13 }, 0..) |part, i| kit.box(v.ui, .{ .x = win.x + win.w * 0.07, .y = win.y + win.h * (0.2 + 0.14 * @as(f32, @floatFromInt(i))), .w = win.w * part, .h = 3 }, .{ .radius = 1.5, .fill = p.track });
+
+    const menu_: Rect = .{ .x = kit.onPixel(v.ui, c.x + c.w * 0.38), .y = kit.onPixel(v.ui, c.y + c.h * 0.26), .w = kit.onPixel(v.ui, @min(118, c.w * 0.44)), .h = kit.onPixel(v.ui, c.h * 0.6) };
+    const near = look.near;
+    v.ui.list.box(menu_, .{ .radius = look.inner, .exponent = look.exponent, .fill = p.pop }, .{ .dy = near.down, .blur = near.blur, .color = p.shade }) catch |e| v.ui.fail(e);
+    if (glass) {
+        const things = [_]pictures.Thing{ .{ .at = win, .color = v.t.content }, .{ .at = shown, .color = sea }, .{ .at = low, .color = sand } };
+        if (v.s.pictures.behind(v.s.choices().wallName(), &v.s.wall(), c, menu_, &things, p)) |image|
+            v.ui.list.image(.{ .rect = menu_, .radius = look.inner, .exponent = look.exponent, .image = image }) catch |e| v.ui.fail(e);
+    }
+    v.box(.{ .x = menu_.x - 1, .y = menu_.y - 1, .w = menu_.w + 2, .h = menu_.h + 2 }, look.inner + 1, .transparent, p.edge);
+    const rows = 4;
+    const apart = (menu_.h - 8) / rows;
+    for ([_]f32{ 0.5, 0.68, 0.42, 0.58 }, 0..) |part, i| {
+        const y = menu_.y + 4 + apart * @as(f32, @floatFromInt(i));
+        if (i == 1) v.box(.{ .x = menu_.x + 4, .y = y, .w = menu_.w - 8, .h = apart }, 4, p.over, null);
+        kit.box(v.ui, .{ .x = menu_.x + 13, .y = kit.onPixel(v.ui, y + apart / 2 - 1.5), .w = (menu_.w - 26) * part, .h = 3 }, .{ .radius = 1.5, .fill = p.txt });
     }
 }
 /// A small desktop with a message in one of its corners.
@@ -1331,12 +1374,28 @@ fn dialog(v: *View) void {
     }
 }
 
+/// The one that was made for it. It isn't made here: that takes as long as twenty pictures of the window. While the window
+/// isn't as large as the screen yet, or with a scale that gives no whole number of dots, it has another size than the window.
+fn filled(v: *View, name: []const u8) void {
+    const image = v.s.pictures.screenful(name) orelse return painted(v, name, .{ .x = 0, .y = 0, .w = v.w, .h = v.h }, 0, 1);
+    const k = v.ui.info.scale.factor();
+    var w = @as(f32, @floatFromInt(image.width)) / k;
+    var h = @as(f32, @floatFromInt(image.height)) / k;
+    // One dot more or less: each stays a dot of the screen.
+    if (@abs(w - v.w) * k > 2 or @abs(h - v.h) * k > 2) {
+        const fill = @max(v.w / w, v.h / h);
+        w *= fill;
+        h *= fill;
+    }
+    const r: Rect = .{ .x = if (w - v.w > 2) (v.w - w) / 2 else 0, .y = if (h - v.h > 2) (v.h - h) / 2 else 0, .w = w, .h = h };
+    v.ui.list.image(.{ .rect = r, .radius = 0, .image = image, .opacity = 1 }) catch |e| v.ui.fail(e);
+}
 /// One wallpaper as large as the screen.
 fn viewer(v: *View, name: []const u8) void {
     const s = v.s;
     s.stops.clearRetainingCapacity();
     kit.element(v.ui, "viewer");
-    painted(v, name, .{ .x = 0, .y = 0, .w = v.w, .h = v.h }, 0, 1);
+    filled(v, name);
     const close: Rect = .{ .x = v.w - 54, .y = 20, .w = 34, .h = 34 };
     const id: Id = .{ .what = .done };
     const k = v.press(id, close);

@@ -6,6 +6,7 @@ const zui = @import("zui");
 const look = @import("look.zig");
 const prefs = @import("prefs.zig");
 const hands = @import("hands.zig");
+const hold = @import("hold.zig");
 const kit = @import("kit.zig");
 const walls = @import("walls");
 const view_mod = @import("view.zig");
@@ -71,6 +72,9 @@ pub const scenes = [_]Scene{
     .{ .name = "dock-left", .choices = .{ .panel = .{ .dock = .{ .edge = .left, .fill = .glass } } }, .run = dockGrown },
     .{ .name = "dock-right", .choices = .{ .mode = .light, .panel = .{ .bar = .glass, .dock = .{ .edge = .right, .show = .always } } }, .run = dockLoads },
     .{ .name = "dock-left-menu", .choices = .{ .panel = .{ .dock = .{ .edge = .left } } }, .run = dockMenu },
+    .{ .name = "dock-move", .run = moveMenu },
+    .{ .name = "dock-move-light", .choices = .{ .mode = .light, .panel = .{ .dock = .{ .edge = .right } } }, .run = moveMenu },
+    .{ .name = "bottom-move-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .choices = .{ .accent = .blue_orange, .panel = .{ .side = .bottom } }, .run = moveMenu },
     .{ .name = "dock-left-start", .choices = .{ .panel = .{ .dock = .{ .edge = .left } } }, .run = launcher },
     .{ .name = "dock-loading", .run = dockLoads },
     .{ .name = "dock-loading-light", .choices = .{ .mode = .light, .panel = .{ .dock = .{ .fill = .glass } } }, .run = dockLoads },
@@ -251,13 +255,25 @@ fn kindOf(id: []const u8) @import("folders.zig").Kind {
 fn known(id: []const u8, name: []const u8, icon: []const u8) Known {
     return .{ .id = id, .name = name, .also = if (std.mem.eql(u8, id, "folio")) "folio Text Editor;stone;" else "", .icon = icon, .file = "/usr/share/applications/x.desktop", .exec = "true", .in = "", .class = "", .terminal = false, .flatpak = std.mem.eql(u8, id, "flat"), .kind = kindOf(id) };
 }
+/// One that never has more than one window.
+fn only(id: []const u8, name: []const u8, icon: []const u8) Known {
+    var a = known(id, name, icon);
+    a.single = true;
+    return a;
+}
+/// One with more to do in the menu of its icon.
+fn offering(id: []const u8, name: []const u8, icon: []const u8) Known {
+    var a = known(id, name, icon);
+    a.offers = &.{ .{ .words = "New private window", .exec = "firefox --private-window", .about = .private }, .{ .words = "Settings", .exec = "firefox about:preferences", .about = .settings } };
+    return a;
+}
 pub const installed = [_]Known{
     known("org.kde.ark", "Ark", "ark"),
     known("tally", "Calculator", "tally"),
     known("noon", "Clock", "noon"),
     known("org.kde.kate", "Editor with a long name", "kate"),
     known("buzz", "Files", "buzz"),
-    known("firefox", "Firefox", "firefox"),
+    offering("firefox", "Firefox", "firefox"),
     known("flat", "Flat Pack", "no-such-icon"),
     known("lull", "Focus Sounds", "lull"),
     known("ghost-kitty", "Ghost Kitty", "ghost-kitty"),
@@ -272,7 +288,7 @@ pub const installed = [_]Known{
     known("systemsettings", "System Settings", "systemsettings"),
     known("folio", "Text Editor", "folio"),
     known("vlc", "VLC media player", "vlc"),
-    known("tape", "Watch Later", "tape"),
+    only("tape", "Watch Later", "tape"),
     known("a1", "Weather", "weather-clear"),
     known("a2", "Work notes", "knotes"),
     known("a3", "Xournal", "xournalpp"),
@@ -358,6 +374,7 @@ pub const Play = struct {
         _ = p.app.notes.step(p.app);
         _ = p.app.dock.step(p.app);
         _ = @import("hold.zig").step(p.app);
+        _ = @import("menu.zig").step(p.app);
         _ = p.app.asking();
         _ = p.app.tray.due(p.app);
         for (0..12) |_| {
@@ -390,7 +407,7 @@ pub const Play = struct {
 
     /// The surface at a place of the screen, the uppermost, and where in it that is.
     fn at(p: *Play, x: f32, y: f32) ?*One {
-        for ([_]Kind{ .capture, .ask, .menu, .pop, .deck_a, .deck_b, .deck_c, .dock, .bar }) |k| if (p.sheets.get(k)) |s| {
+        for ([_]Kind{ .capture, .ask, .side, .menu, .pop, .deck_a, .deck_b, .deck_c, .dock, .bar }) |k| if (p.sheets.get(k)) |s| {
             const m: f32 = if (k == .bar) 0 else look.margin;
             if (view_mod.seen(p.app, k)) |part| {
                 const q = in(s, x, y);
@@ -1171,6 +1188,22 @@ fn dockLoads(p: *Play) !void {
     p.app.dock.version += 1;
     try p.wait(400);
 }
+/// "Move to workspace" of an app, one of whose windows is on all of them.
+fn moveMenu(p: *Play) !void {
+    try p.app.desk.take(3, p.app.desk.now, .{ .everywhere = true }, "firefox", "A film");
+    p.app.stir();
+    try p.wait(600);
+    const at = try p.onBar("firefox");
+    try p.move(at[0], at[1]);
+    try p.secondary(at[0], at[1]);
+    try p.wait(200);
+    const row = try p.whereN(.menu, "item", 4);
+    try p.move(row[0], row[1]);
+    try p.wait(300);
+    const other = try p.whereN(.side, "item", 2);
+    try p.move(other[0], other[1]);
+    try p.wait(400);
+}
 fn dockMenu(p: *Play) !void {
     try dockGrown(p);
     const c = try p.ring();
@@ -1415,7 +1448,7 @@ fn together(gpa: std.mem.Allocator, p: *Play) ![]u8 {
     defer gpa.free(pixels);
     var c: zui.draw.Canvas = .init(pixels, whole[0], whole[1], .argb8888, p.scale);
     behind(p.app, pixels, whole[0], whole[1]);
-    for ([_]Kind{ .bar, .dock, .deck_a, .deck_b, .deck_c, .pop, .menu, .ask, .held, .quick, .capture }) |k| if (p.sheets.get(k)) |s| {
+    for ([_]Kind{ .bar, .dock, .deck_a, .deck_b, .deck_c, .pop, .menu, .side, .ask, .held, .quick, .capture }) |k| if (p.sheets.get(k)) |s| {
         // Pixel for pixel.
         const f = p.scale.factor();
         c.image(.{ .x = @floatFromInt(s.place.at[0]), .y = @floatFromInt(s.place.at[1]), .w = @as(f32, @floatFromInt(s.h.width)) / f, .h = @as(f32, @floatFromInt(s.h.height)) / f }, 0, 2, .{ .pixels = s.h.pixels, .width = @intCast(s.h.width), .height = @intCast(s.h.height), .id = 0 }, 1);
@@ -1500,6 +1533,305 @@ test "a key for an app that isn't there says what is missing" {
     try q.did("tell No browser installed");
     q.app.startFor(.term);
     try q.did("tell No terminal installed");
+}
+
+test "the pin keeps the window in use in front, shows whose they are, and lets them go" {
+    const Told = struct {
+        /// The desktop says how window number `n` is now.
+        fn so(q: *Tried, n: u32, state: @import("desk.zig").State) !void {
+            const w = q.app.desk.windows.items[n - 1];
+            try t.expectEqual(n, w.number);
+            var app: [64]u8 = undefined;
+            var title: [128]u8 = undefined;
+            try q.app.desk.take(n, 0, state, try std.fmt.bufPrint(&app, "{s}", .{w.app}), try std.fmt.bufPrint(&title, "{s}", .{w.title}));
+            q.app.stir();
+        }
+    };
+    for ([_]prefs.Side{ .dock, .bottom }) |side| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = side } });
+        defer q.deinit();
+        const p = &q.p;
+        const app = &q.app;
+        app.desk.now = 0;
+        for (1..app.desk.windows.items.len + 1) |n| try Told.so(&q, @intCast(n), .{});
+        try p.frame();
+        // Without a window in use there is nothing to pin.
+        const pin = try p.where(.bar, "pin");
+        try p.click(pin);
+        try q.did("tell No window to pin");
+        try Told.so(&q, 1, .{ .active = true });
+        try p.click(pin);
+        try q.asked(.pin, 1);
+        try Told.so(&q, 1, .{ .active = true, .pinned = true });
+        try p.frame();
+        // The pin stays where it was, and the app stands before it.
+        try t.expectEqual(pin, try p.where(.bar, "pin"));
+        const logo = try p.whereN(.bar, "pinned", 1);
+        try t.expect(logo[0] < pin[0]);
+        try p.click(pin);
+        try q.asked(.unpin, 1);
+        // A dialog of a pinned one is no second one.
+        try Told.so(&q, 2, .{ .pinned = true, .dialog = true });
+        try p.frame();
+        try t.expectError(error.NotFound, p.whereN(.bar, "pinned", 2));
+        // There is room for two.
+        try Told.so(&q, 2, .{ .pinned = true });
+        try Told.so(&q, 1, .{ .pinned = true });
+        try Told.so(&q, 3, .{ .active = true });
+        try p.frame();
+        app.desk.asked = .{};
+        try p.click(pin);
+        try q.did("tell Two windows are already pinned");
+        try q.asked(.none, 0);
+        try p.click(try p.whereN(.bar, "pinned", 2));
+        try q.asked(.unpin, 2);
+    }
+}
+
+test "what an app offers itself is in its menu, between lines, and starts from there" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    try p.wait(400);
+    const at = try p.onBar("firefox");
+    try p.move(at[0], at[1]);
+    try p.secondary(at[0], at[1]);
+    try p.wait(200);
+    const m = &q.app.menu.?;
+    try t.expectEqual(6, m.len);
+    for ([_]@TypeOf(m.items[0].deed){ .new_window, .offer, .offer, .pin, .move, .close }, [_]bool{ false, true, false, true, false, false }, m.items[0..6]) |deed, line, *i| try t.expect(i.deed == deed and i.line == line);
+    try p.click(try p.whereN(.menu, "item", 2));
+    try q.did("offer Settings");
+    try t.expect(q.app.menu == null);
+    // The app was taken away while its menu was open: nothing happens.
+    q.app.startOffer("firefox", 6);
+    q.app.startOffer("gone", 0);
+    try q.did("offer Settings");
+}
+
+test "what is only open lies behind a line, on the dock and on the panel, and every click still finds its app" {
+    for ([_]bool{ true, false }) |dock| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = if (dock) .dock else .bottom } });
+        defer q.deinit();
+        const p = &q.p;
+        const b = &q.app.bar;
+        try p.wait(400);
+        const cells = b.count(&q.app);
+        try t.expect(b.pinned > 0 and b.pinned < cells and b.seam_seen.value(p.now) == 1);
+        // All cells follow each other but at one place.
+        for (b.cells.items[0 .. cells - 1], b.cells.items[1..], 1..) |*one, *next, n| {
+            const step: f32 = b.cell + if (n == b.pinned) b.apart(cells) else 0;
+            try t.expectEqual(step, @as(f32, @floatCast(next.x.target - one.x.target)));
+            const middle = (try p.onBar(next.id))[0];
+            try t.expectEqualStrings(next.id, b.at(middle).?);
+        }
+        // Kept, it moves over to the others; and with nothing behind it the line goes.
+        while (b.pinned < b.count(&q.app)) {
+            q.app.menuOnPanel(b.cells.items[b.pinned].id, 100, dock);
+            q.app.do(.pin);
+            try p.wait(600);
+        }
+        try t.expect(b.seam_seen.value(p.now) == 0 and b.apart(b.count(&q.app)) == 0);
+    }
+}
+
+test "the right button on an app: another window only where there can be one, and one word closes all it has" {
+    var q: Tried = undefined;
+    try q.init(.{ .panel = .{ .side = .bottom } });
+    defer q.deinit();
+    const p = &q.p;
+    const app = &q.app;
+    const words = struct {
+        fn of(a: *App, id: []const u8, into: *[5][]const u8) []const []const u8 {
+            a.menuOnPanel(id, 200, false);
+            const m = &a.menu.?;
+            for (m.items[0..m.len], 0..) |*i, n| into[n] = i.words;
+            return into[0..m.len];
+        }
+    }.of;
+    var b: [5][]const u8 = undefined;
+    // Closed, it can only be opened.
+    try t.expectEqualDeep(&[_][]const u8{ "Open", "Unpin" }, words(app, "buzz", &b));
+    app.do(.open);
+    try q.did("start buzz");
+    // One that has a single window is open already.
+    try t.expectEqualDeep(&[_][]const u8{ "Pin", "Move to workspace", "Close" }, words(app, "tape", &b));
+    try t.expectEqualDeep(&[_][]const u8{ "New window", "Unpin", "Move to workspace", "Close" }, words(app, "folio", &b));
+    app.do(.new_window);
+    try q.did("another folio");
+    // Its dialog is no window of its own; a second one is.
+    try app.desk.take(20, 0, .{ .dialog = true }, "folio", "Save");
+    try t.expectEqualStrings("Close", words(app, "folio", &b)[3]);
+    try app.desk.take(21, 0, .{}, "folio", "Notes");
+    try t.expectEqualStrings("Close all", words(app, "folio", &b)[3]);
+    // With a single workspace there is nowhere to move to.
+    const had = app.desk.count;
+    app.desk.count = 1;
+    try t.expectEqualStrings("Close all", words(app, "folio", &b)[2]);
+    app.desk.count = had;
+    try p.frame();
+}
+
+test "an app is moved to another workspace from its menu, or is on all of them and has a sign for it" {
+    for ([_]bool{ true, false }) |dock| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = if (dock) .dock else .bottom } });
+        defer q.deinit();
+        const p = &q.p;
+        const app = &q.app;
+        const here = app.desk.now;
+        // Two here, and one elsewhere that stays where it is.
+        try app.desk.take(20, here, .{}, "folio", "Notes");
+        try app.desk.take(21, here + 1, .{}, "folio", "Elsewhere");
+        const mine = for (app.desk.windows.items) |*w| {
+            if (std.mem.eql(u8, w.app, "folio")) break w.number;
+        } else unreachable;
+        try app.desk.take(mine, here, .{}, "folio", "Text");
+        try p.wait(400);
+        const at = try p.onBar("folio");
+        try p.secondary(at[0], at[1]);
+        // The menu beside it opens as soon as the mouse is there, on the screen and clear of the other.
+        const row = try p.whereN(.menu, "item", 2);
+        try p.move(row[0], row[1]);
+        try p.wait(100);
+        try t.expect(app.menu.?.side);
+        const first = view_mod.Place.body(p.sheets.get(.menu).?.place.size);
+        const side = p.sheets.get(.side).?.place;
+        const body = view_mod.Place.body(side.size);
+        const x = @as(f32, @floatFromInt(side.at[0])) + body.x;
+        try t.expect(x >= @as(f32, @floatFromInt(p.sheets.get(.menu).?.place.at[0])) + first.right());
+        try t.expect(x + body.w <= app.screen[0] - 8);
+        // Which one it is on has the line. On a slanting way there the mouse may cross another row.
+        const m = app.sideMenu().?;
+        try t.expectEqual(1 + app.desk.count, m.len);
+        for (m.items[0..m.len], 0..) |*i, k| try t.expectEqual(k == 1 + @as(usize, here), i.on);
+        const below = try p.whereN(.menu, "item", 3);
+        try p.move(below[0], below[1]);
+        try p.wait(100);
+        try t.expect(app.menu.?.side);
+        const third = try p.whereN(.side, "item", 3);
+        try p.move(third[0], third[1]);
+        try p.wait(600);
+        try t.expect(app.menu.?.side);
+        try p.click(third);
+        try t.expect(app.menu == null);
+        try q.asked(.move_to, 20);
+        try t.expectEqual(2, app.desk.asked.all);
+
+        // Resting on another row closes it, and so does Escape, which leaves the first.
+        try p.secondary(at[0], at[1]);
+        try p.move(row[0], row[1]);
+        try p.wait(100);
+        try p.move(below[0], below[1]);
+        try p.wait(400);
+        try t.expect(!app.menu.?.side and p.sheets.get(.side) == null);
+        try p.move(row[0], row[1]);
+        try p.wait(100);
+        try p.key(.escape);
+        try t.expect(app.menu != null and !app.menu.?.side);
+        try p.key(.escape);
+        try t.expect(app.menu == null);
+
+        // On all of them.
+        try t.expect(!app.everywhere("folio"));
+        app.sendTo("folio", null);
+        try q.asked(.everywhere, 20);
+        try t.expectEqual(1, app.desk.asked.all);
+        for ([_]u32{ mine, 20 }) |n| try app.desk.take(n, here, .{ .everywhere = true }, "folio", "Text");
+        try t.expect(app.everywhere("folio") and !app.everywhere("tape"));
+        app.menuOnPanel("folio", at[0], dock);
+        app.menu.?.side = true;
+        for (app.sideMenu().?.items[0..m.len], 0..) |*i, k| try t.expectEqual(k == 0, i.on);
+        // Asked for it again, they are only here.
+        app.sendTo("folio", null);
+        try t.expectEqual(0, app.desk.asked.all);
+        try p.frame();
+        // With none here, all it has are meant.
+        for ([_]u32{ mine, 20 }) |n| try app.desk.take(n, here + 2, .{}, "folio", "Text");
+        app.sendTo("folio", here);
+        try q.asked(.move_to, 21);
+        try t.expectEqual(here, app.desk.asked.all);
+    }
+}
+
+test "a file on the panel or in the dock: a click opens it, pulling it hands it over, and it is taken away without being deleted" {
+    for ([_]bool{ true, false }) |dock| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = if (dock) .dock else .bottom }, .pins = &.{ "buzz", "file:1", "folio", "file:2" }, .files = &.{ .{ .id = "file:1", .path = "/usr/share" }, .{ .id = "file:2", .path = "/nowhere/Report.pdf" } } });
+        defer q.deinit();
+        const p = &q.p;
+        try p.wait(400);
+        const share = try p.onBar("file:1");
+        try p.click(share);
+        try q.did("open /usr/share");
+        // One that is gone says so.
+        try p.click(try p.onBar("file:2"));
+        try q.did("tell Couldn’t find Report.pdf");
+        // Pulled: the desktop is asked to carry it, and nothing of ours hangs at the mouse.
+        try p.press(share[0], share[1]);
+        try p.move(share[0] + 9, share[1]);
+        try t.expectEqualStrings("file:1", q.app.pulled.?.slice());
+        try t.expect(q.app.held == null);
+        q.app.pulled = null;
+        try p.release(share[0], share[1]);
+        // The right button: open it, show it where it lies, or take it from here.
+        try p.secondary(share[0], share[1]);
+        try t.expectEqual(3, q.app.menu.?.len);
+        try p.click(try p.whereN(.menu, "item", 1));
+        try q.did("show /usr/share");
+        try p.secondary(share[0], share[1]);
+        try p.click(try p.whereN(.menu, "item", 2));
+        try t.expect(!app_mod.holds(q.app.pins(), "file:1"));
+        try t.expectEqual(1, q.app.choices().files.len);
+    }
+}
+
+test "files another app holds over the panel or the dock get a place there, and stay when they are let go" {
+    for ([_]bool{ true, false }) |dock| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = if (dock) .dock else .bottom }, .pins = &.{ "buzz", "folio", "tally" } });
+        defer q.deinit();
+        const p = &q.p;
+        const app = &q.app;
+        try p.wait(400);
+        const at = try p.onBar("folio");
+        const folio = [2]f32{ at[0] - 8, at[1] };
+        app.lift(@import("links.zig").coming, .file, 0, 0);
+        hold.move(app, .{ 500, 500 });
+        try t.expectEqual(.nothing, app.held.?.over);
+        try p.wait(400);
+        // Over an app, the others make way. Its picture is the other app's, so none of ours is there.
+        hold.move(app, folio);
+        try p.wait(400);
+        try t.expectEqual(.panel, app.held.?.over);
+        try t.expectEqual(1, app.held.?.k);
+        try t.expect(p.sheets.get(.held) == null);
+        const place = try p.onBar(@import("links.zig").coming);
+        try t.expect(place[0] < (try p.onBar("folio"))[0]);
+        // Let go: it is where its place was, and nothing moves.
+        app.letGo(false);
+        app.keepFiles(&.{"/usr/share"}, 1);
+        try p.frame();
+        try t.expectEqual(place, try p.onBar("file:1"));
+        try t.expectEqualStrings("file:1", app.choices().pins[1]);
+        try t.expectEqualStrings("buzz", app.favourites()[0]);
+        try t.expectEqual(3, app.favourites().len);
+        // Taken out of the hand elsewhere, all is as it was.
+        app.lift(@import("links.zig").coming, .file, 0, 0);
+        hold.move(app, folio);
+        app.letGo(false);
+        try p.wait(400);
+        try t.expectEqual(4, app.pins().len);
+        // Too many at once are turned down.
+        var many: [13][]const u8 = undefined;
+        for (&many) |*m| m.* = "/x";
+        app.keepFiles(&many, 0);
+        try q.did("tell Too many files");
+        try t.expectEqual(4, app.pins().len);
+    }
 }
 
 test "the panel: apps, workspaces, the desktop" {
@@ -1622,7 +1954,7 @@ test "with many apps nothing on the panel lies over something else" {
         try q.p.wait(200);
         const h = &q.p.sheets.get(.bar).?.h;
         const bar = &q.app.bar;
-        const end = bar.first + @as(f32, @floatFromInt(bar.fit)) * bar.cell;
+        const end = bar.first + @as(f32, @floatFromInt(bar.fit)) * bar.cell + bar.apart(bar.fit);
         for ([_][]const u8{ "start", "memory", "space5" }) |name| if (h.handle(name)) |n| {
             try t.expect(n.rect.right() <= bar.first);
         } else |_| {};
@@ -1633,7 +1965,7 @@ test "with many apps nothing on the panel lies over something else" {
     }
     // About as many as there is room for, 22 wide each.
     const bar = &q.app.bar;
-    const room = (try q.p.sheets.get(.bar).?.h.handle("clip")).rect.x - bar.first;
+    const room = (try q.p.sheets.get(.bar).?.h.handle("pin")).rect.x - bar.first - bar.apart(bar.fit);
     try t.expect(most < 60 and room - @as(f32, @floatFromInt(most)) * bar.cell < 22 + 12);
 }
 
@@ -2403,15 +2735,17 @@ test "the right button: favourites, the panel, sudo" {
     try p.wait(300);
     const i = try p.onBar("folio");
     try p.secondary(i[0], i[1]);
-    try p.click(try p.whereN(.menu, "item", 2));
+    try p.click(try p.whereN(.menu, "item", q.app.menu.?.len - 1));
     try q.asked(.close, 2);
-    // A program nobody knows can only be closed; beside the apps there is the monitor.
+    // A program nobody knows can only be moved and closed; beside the apps there is the monitor.
     try q.app.desk.take(50, 0, .{}, "Strange", "x");
     q.app.stir();
     try p.wait(200);
     const s = try p.onBar("Strange");
     try p.secondary(s[0], s[1]);
-    try t.expectEqual(1, q.app.menu.?.len);
+    const strange = &q.app.menu.?;
+    try t.expectEqual(2, strange.len);
+    try t.expect(strange.items[0].deed == .move and strange.items[1].deed == .close);
     try p.secondary(1500, 1060);
     try p.click(try p.whereN(.menu, "item", 0));
     try q.did("start watchtower");

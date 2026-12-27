@@ -44,6 +44,8 @@ const strike = [_]Step{ .{ .how = .cut_line, .d = "m5 1 15 15", .w = 2.5 }, .{ .
 
 const open_eye = "M2 10c2-3.6 4.7-5.5 8-5.5c3.3 0 6 1.9 8 5.5c-2 3.6-4.7 5.5-8 5.5C6.7 15.5 4 13.6 2 10Z";
 
+/// The pin in the place of the fourth workspace: the one of the dock, lower, and solid.
+const pressed = "M9.69 8.45H13.31L12.82 10.58L14.25 12.25H8.75L10.18 10.58Z";
 const small = 16;
 const usual = 20;
 
@@ -174,6 +176,12 @@ const steps = .{
         Step{ .how = .cut_line, .d = "M10 6v2.5", .w = 4 },
         Step{ .how = .blue_line, .d = "M10 6v2.5" },
     } },
+    // The field, and its two buttons. The gaps are two pixels, so that they lie on whole ones.
+    .touchpad = .{ usual, .{
+        Step{ .how = .ink, .d = "M4.5 3h11A2.5 2.5 0 0 1 18 5.5V11H2V5.5A2.5 2.5 0 0 1 4.5 3Z" },
+        Step{ .how = .blue, .d = "M2 13h7v4H4.5A2.5 2.5 0 0 1 2 14.5Z" },
+        Step{ .how = .ink, .d = "M11 13h7v1.5a2.5 2.5 0 0 1-2.5 2.5H11Z" },
+    } },
     .time = .{ usual, .{
         Step{ .how = .ink, .d = circle(10, 10, 8) },
         Step{ .how = .cut_line, .d = "M10 5.5V10l3 2", .w = 4 },
@@ -215,6 +223,44 @@ const steps = .{
     } },
     .eye = .{ usual, .{ Step{ .how = .line, .d = open_eye }, Step{ .how = .blue, .d = circle(10, 10, 2.6) } } },
     .eye_off = .{ usual, .{ Step{ .how = .line, .d = open_eye }, Step{ .how = .ink, .d = circle(10, 10, 2.6) }, strike[0], strike[1] } },
+    // Those beside the words of a menu: thin lines, and one colour, so that the words stay what is read.
+    .do_open = .{ small, .{ Step{ .how = .line, .d = "M7 3H4.5A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5 -1.5V9", .w = 1.4 }, Step{ .how = .blue_line, .d = "M9.5 3H13v3.5M13 3 7.5 8.5", .w = 1.4 } } },
+    .do_window = .{ small, .{ Step{ .how = .line, .d = rect(2, 3, 12, 10, 1.5), .w = 1.4 }, Step{ .how = .blue_line, .d = "M8 5.7v4.6M5.7 8h4.6", .w = 1.4 } } },
+    .do_private = .{ small, .{ Step{ .how = .line, .d = "M2 7.5h12M4.5 7.5l.9 -4h5.2l.9 4M7.2 11.2a.9 .9 0 0 1 1.6 0", .w = 1.4 }, Step{ .how = .blue_line, .d = circle(5.2, 11.2, 2), .w = 1.4 }, Step{ .how = .blue_line, .d = circle(10.8, 11.2, 2), .w = 1.4 } } },
+    .do_settings = .{ small, .{ Step{ .how = .line, .d = "M2.5 5.2h5.7M12.3 5.2h1.2M2.5 10.8h1.2M7.8 10.8h5.7", .w = 1.4 }, Step{ .how = .blue_line, .d = circle(10.2, 5.2, 1.9), .w = 1.4 }, Step{ .how = .blue_line, .d = circle(5.8, 10.8, 1.9), .w = 1.4 } } },
+    .do_person = .{ small, .{ Step{ .how = .blue_line, .d = circle(8, 5.4, 2.6), .w = 1.4 }, Step{ .how = .line, .d = "M3 13.5a5 5 0 0 1 10 0", .w = 1.4 } } },
+    .do_start = .{ small, .{Step{ .how = .line, .d = "M5 3.6v8.8a.5 .5 0 0 0 .8 .4l6.8 -4.4a.5 .5 0 0 0 0 -.8L5.8 3.2a.5 .5 0 0 0 -.8 .4Z", .w = 1.4 }} },
+    .do_pin = .{ small, .{ Step{ .how = .line, .d = "M5.5 2.5h5l-.7 4 2 2.2a.5 .5 0 0 1 -.4 .8H4.6a.5 .5 0 0 1 -.4 -.8l2 -2.2Z", .w = 1.4 }, Step{ .how = .blue_line, .d = "M8 11v2.5", .w = 1.4 } } },
+    .do_unpin = .{ small, .{ Step{ .how = .line, .d = "M5.5 2.5h5l-.7 4 2 2.2a.5 .5 0 0 1 -.4 .8H4.6a.5 .5 0 0 1 -.4 -.8l2 -2.2ZM8 9.5v4", .w = 1.4 }, Step{ .how = .cut_line, .d = "m3.5 2 11 11", .w = 1.6 }, Step{ .how = .line, .d = "m2.5 2.5 11 11", .w = 1.4 } } },
+    .do_star = .{ small, .{Step{ .how = .blue_line, .d = "M8.00 2.40L9.59 6.32L13.80 6.61L10.57 9.33L11.59 13.44L8.00 11.20L4.41 13.44L5.43 9.33L2.20 6.61L6.41 6.32Z", .w = 1.4 }} },
+    .do_unstar = .{ small, .{ Step{ .how = .line, .d = "M8.00 2.40L9.59 6.32L13.80 6.61L10.57 9.33L11.59 13.44L8.00 11.20L4.41 13.44L5.43 9.33L2.20 6.61L6.41 6.32Z", .w = 1.4 }, Step{ .how = .cut_line, .d = "m3.5 2 11 11", .w = 1.6 }, Step{ .how = .line, .d = "m2.5 2.5 11 11", .w = 1.4 } } },
+    // From one workspace to another.
+    .do_move = .{ small, .{ Step{ .how = .line, .d = rect(2.2, 2.7, 4.6, 4.6, 1), .w = 1.4 }, Step{ .how = .line, .d = rect(2.2, 9.2, 4.6, 4.1, 1), .w = 1.4 }, Step{ .how = .line, .d = rect(9.2, 2.7, 4.6, 4.6, 1), .w = 1.4 }, Step{ .how = .blue_line, .d = "M9 9l4.5 4.5M13.5 10.2v3.3h-3.3", .w = 1.4 } } },
+    // The same workspaces, one of them a pin: an app that is on all of them. Together they are a square, so that they
+    // sit in the middle of a circle. The other pins are for the dock, and for a window that stays in front. Solid, for it is also a small sign over an app: lines would run into each other there.
+    .all_spaces = .{ small, .{
+        Step{ .how = .ink, .d = rect(1.4, 1.4, 5.6, 5.6, 1.5) },
+        Step{ .how = .ink, .d = rect(9, 1.4, 5.6, 5.6, 1.5) },
+        Step{ .how = .ink, .d = rect(1.4, 9, 5.6, 5.6, 1.5) },
+        Step{ .how = .blue, .d = pressed },
+        Step{ .how = .blue_line, .d = pressed, .w = 1.1 },
+        Step{ .how = .blue_line, .d = "M11.5 12.3v1.95", .w = 1.3 },
+    } },
+    .do_close = .{ small, .{Step{ .how = .line, .d = "M4 4l8 8M12 4l-8 8", .w = 1.4 }} },
+    .do_root = .{ small, .{ Step{ .how = .line, .d = rect(3, 7, 10, 6.5, 1.5), .w = 1.4 }, Step{ .how = .blue_line, .d = "M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2", .w = 1.4 } } },
+    .do_folder = .{ small, .{Step{ .how = .line, .d = "M2.2 12V4.4a1.2 1.2 0 0 1 1.2 -1.2h2.8l1.6 1.8h4.8a1.2 1.2 0 0 1 1.2 1.2V12a1.2 1.2 0 0 1 -1.2 1.2H3.4a1.2 1.2 0 0 1 -1.2 -1.2Z", .w = 1.4 }} },
+    .do_rename = .{ small, .{ Step{ .how = .line, .d = "M3 13l.7 -2.8L10.5 3.4a1.3 1.3 0 0 1 1.9 0l.3 .3a1.3 1.3 0 0 1 0 1.9L5.8 12.3Z", .w = 1.4 }, Step{ .how = .blue_line, .d = "M9.3 4.6l2.2 2.2", .w = 1.4 } } },
+    .do_apart = .{ small, .{ Step{ .how = .line, .d = "M9.8 6.2l3.4 -3.4M10 2.8h3.2V6", .w = 1.4 }, Step{ .how = .blue_line, .d = "M6.2 9.8l-3.4 3.4M2.8 10v3.2H6", .w = 1.4 } } },
+    .do_out = .{ small, .{ Step{ .how = .blue_line, .d = "M8 9.5V2.7M5.2 5.4 8 2.6l2.8 2.8", .w = 1.4 }, Step{ .how = .line, .d = "M3 9.5v2.3A1.2 1.2 0 0 0 4.2 13h7.6a1.2 1.2 0 0 0 1.2 -1.2V9.5", .w = 1.4 } } },
+    .do_monitor = .{ small, .{Step{ .how = .blue_line, .d = "M1.8 8.5h2.6l1.9 -4.8 3 8.6 1.9 -3.8h3", .w = 1.4 }} },
+    .do_dock = .{ small, .{ Step{ .how = .line, .d = rect(2, 3, 12, 10, 1.5), .w = 1.4 }, Step{ .how = .blue_line, .d = "M5.3 10.4h5.4", .w = 1.4 } } },
+    .do_no_dock = .{ small, .{ Step{ .how = .line, .d = rect(2, 3, 12, 10, 1.5), .w = 1.4 }, Step{ .how = .line, .d = "M5.3 10.4h5.4", .w = 1.4 }, Step{ .how = .cut_line, .d = "m3.5 2 11 11", .w = 1.6 }, Step{ .how = .line, .d = "m2.5 2.5 11 11", .w = 1.4 } } },
+    .do_paste = .{ small, .{ Step{ .how = .line, .d = "M6 3.5H4.7A1.2 1.2 0 0 0 3.5 4.7v7.6a1.2 1.2 0 0 0 1.2 1.2h6.6a1.2 1.2 0 0 0 1.2 -1.2V4.7a1.2 1.2 0 0 0 -1.2 -1.2H10", .w = 1.4 }, Step{ .how = .blue_line, .d = rect(6, 2.2, 4, 2.6, 0.8), .w = 1.4 } } },
+    .do_undo = .{ small, .{ Step{ .how = .blue_line, .d = "M5.5 3.2 2.7 6l2.8 2.8", .w = 1.4 }, Step{ .how = .line, .d = "M3 6h6.5a3.5 3.5 0 0 1 0 7H6.5", .w = 1.4 } } },
+    .do_copy = .{ small, .{ Step{ .how = .line, .d = rect(5.7, 5.7, 8, 8, 1.3), .w = 1.4 }, Step{ .how = .blue_line, .d = "M10.3 5.5V3.6A1.3 1.3 0 0 0 9 2.3H3.6A1.3 1.3 0 0 0 2.3 3.6V9a1.3 1.3 0 0 0 1.3 1.3H5.5", .w = 1.4 } } },
+    .do_picture = .{ small, .{ Step{ .how = .line, .d = rect(2, 3, 12, 10, 1.5), .w = 1.4 }, Step{ .how = .blue_line, .d = circle(5.4, 6.2, 0.9), .w = 1.4 }, Step{ .how = .line, .d = "M2.5 11.5l3.3 -3.1 2.3 2 2.4 -2.5 3.1 3.1", .w = 1.4 } } },
+    .do_screen = .{ small, .{ Step{ .how = .line, .d = rect(2, 2.7, 12, 8.3, 1.5), .w = 1.4 }, Step{ .how = .blue_line, .d = "M5.5 13.6h5", .w = 1.4 } } },
+    .do_remove = .{ small, .{Step{ .how = .line, .d = "M2.8 4.5h10.4M6 4.3V2.9h4v1.4M4.2 4.7l.6 8.5h6.4l.6 -8.5M6.8 7.2v3.5M9.2 7.2v3.5", .w = 1.4 }} },
     .moon = .{ usual, .{
         Step{ .how = .ink, .d = "M17.5 12.4A8 8 0 1 1 7.6 2.5a6.5 6.5 0 0 0 9.9 9.9Z" },
         Step{ .how = .blue, .d = circle(14.5, 5.5, 1.5) },

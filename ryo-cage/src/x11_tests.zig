@@ -820,6 +820,17 @@ test "what X11 apps ask for: full screen, everything, small, another workspace" 
     try testing.expectEqualSlices(u32, &.{2}, try f.property(id, "_NET_WM_DESKTOP"));
     try f.message(id, "_NET_WM_DESKTOP", .{ 99, 0, 0, 0, 0 });
     try testing.expectEqual(@as(usize, 2), w.desk);
+    // On all of them, and on one again.
+    const all = 0xffff_ffff;
+    try f.message(id, "_NET_WM_DESKTOP", .{ all, 0, 0, 0, 0 });
+    try testing.expect(w.everywhere and w.desk == d.server.desk);
+    try testing.expectEqualSlices(u32, &.{all}, try f.property(id, "_NET_WM_DESKTOP"));
+    d.server.goTo(1);
+    try testing.expect(d.server.visible(w));
+    try testing.expectEqualSlices(u32, &.{all}, try f.property(id, "_NET_WM_DESKTOP"));
+    try f.message(id, "_NET_WM_DESKTOP", .{ 1, 0, 0, 0, 0 });
+    try testing.expect(!w.everywhere);
+    try testing.expectEqualSlices(u32, &.{1}, try f.property(id, "_NET_WM_DESKTOP"));
 }
 
 test "X11 windows that begin in another way" {

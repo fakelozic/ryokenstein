@@ -32,6 +32,7 @@ const clip_file = @import("clip_file.zig");
 const ClipLine = @import("clip_line.zig").Line;
 const Teller = @import("waiting.zig").Teller;
 const shared = @import("lock/shared.zig");
+const Carry = @import("carry.zig").Carry;
 
 const App = app_mod.App;
 const Sheet = sheet_mod.Sheet;
@@ -61,6 +62,11 @@ const Main = struct {
     clipboard: input.Clipboard,
     pasted: ?input.clipboard.Reading = null,
     paste_slot: ?usize = null,
+    /// Files on their way to the panel, or from it.
+    carry: Carry = undefined,
+    carry_slot: ?usize = null,
+    /// The last press of the left button, which the desktop wants to know of.
+    pressed: u32 = 0,
     stats: *Stats,
     admin: *Admin,
     agent: *Agent,
@@ -155,6 +161,8 @@ const Main = struct {
         if (try app.clip.line.handle(msg)) |e| return app.clip.heard(app, e);
         if (try m.seat.handle(msg)) |event| try m.take(event);
         try m.clipboard.handle(msg);
+        if (m.clipboard.takeDrag()) |e| try m.carry.carried(app, e, if (e == .over) m.kindOf(e.over.surface) else null);
+        if (m.clipboard.takeIncoming()) |e| try m.carry.visited(app, e, if (e == .over) m.kindOf(e.over.surface) else null);
     }
 
     fn take(m: *Main, given: input.Event) !void {
@@ -164,6 +172,10 @@ const Main = struct {
         if (event == .key) return m.key(&event.key);
         if (event == .pointer) {
             const f = &event.pointer;
+            for (f.buttons()) |b| if (b.pressed and b.code == left_button) {
+                m.pressed = b.serial;
+            };
+            m.carry.point(app, f);
             hands.point(app, m.kindOf(f.surface), f.x, f.y);
             for (f.buttons()) |b| if (b.pressed) if (m.kindOf(f.surface)) |k| {
                 if (b.code == right_button) hands.secondary(app, k, b.x, b.y);
@@ -311,6 +323,7 @@ const Main = struct {
         if (app.quick.until > now) loop.wakeAt(app.quick.until);
         if (app.dock.step(app)) |at| loop.wakeAt(at);
         if (@import("hold.zig").step(app)) |at| loop.wakeAt(at);
+        if (@import("menu.zig").step(app)) |at| loop.wakeAt(at);
         // The session ends: what isn't on the disk yet is written on the way out.
         if (came(loop, m.slots.end)) return loop.stop();
         if (app.sound.line) |l| {
@@ -328,9 +341,11 @@ const Main = struct {
             m.apps_at = null;
             app.apps.load();
             if (app.icons) |icons| icons.renew();
+            app.desk.given.clear();
             app.launcher.search(app);
         } else loop.wakeAt(at);
         if (came(loop, m.slots.icons) and app.icons.?.take()) app.stir();
+        app.giveIcons();
         if (came(loop, m.slots.helpers)) {
             if (m.moved.take()) {
                 m.minute = 99;
@@ -378,6 +393,22 @@ const Main = struct {
         if (app.copy) |*c| {
             m.clipboard.copy(.{ .text = c.slice() }, m.seat.lastSerial()) catch {};
             app.copy = null;
+        }
+        if (m.carry_slot) |i| loop.remove(i);
+        m.carry_slot = null;
+        if (try m.carry.step(app, now)) |w| {
+            m.carry_slot = try loop.add(w.fd, POLL.IN);
+            loop.wakeAt(w.until);
+        }
+        if (app.pulled) |id| {
+            app.pulled = null;
+            if (m.sheets.get(if (app.docked()) .dock else .bar)) |s| {
+                // The button comes up somewhere else.
+                _ = s.ui.inputAt(.pointer_cancel, now);
+                const side = if (app.docked()) app.dock.shape.icon else @min(@as(f32, @floatFromInt(app.choices().panel.icons)), app.high() - 8);
+                try m.carry.pull(app, id.slice(), &s.layer.surface, m.pressed, side);
+                app.stir();
+            }
         }
         // What a view did may open or close something: at once, not with the next event.
         if (try m.arrange()) for (std.enums.values(Kind)) |k| if (m.sheets.get(k)) |s| try s.step(app, &m.display.conn, &m.renderer, loop, now);
@@ -560,6 +591,7 @@ const Main = struct {
             m.gpa.destroy(s);
         };
         m.dropPaste();
+        m.carry.deinit();
         if (m.lamps) |*c| c.deinit();
         m.clipboard.deinit();
         if (m.links >= 0) sys.close(m.links);
@@ -648,8 +680,9 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .loaded = .of(&app.choices().text),
         .cache = &cache,
     };
+    m.carry = .{ .clipboard = &m.clipboard, .display = &display, .share = .{ .gpa = gpa, .env = env } };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 9)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 10)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -694,6 +727,8 @@ pub fn main(init: std.process.Init.Minimal) !void {
 test {
     _ = @import("fonts.zig");
     _ = @import("bar.zig");
+    _ = @import("links.zig");
+    _ = @import("carry.zig");
     _ = @import("who.zig");
     _ = @import("entries.zig");
     _ = outside;

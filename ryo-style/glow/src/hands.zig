@@ -222,6 +222,10 @@ fn back(app: *App) void {
     if (!app.waits()) return app.end.stop();
     if (app.menu) |*m| {
         // Out of the rows under a row first.
+        if (m.side) {
+            m.side = false;
+            return;
+        }
         if (app.tray.menu) |*o| if (m.tray == o.item and o.deep > 0) {
             o.deep -= 1;
             app.tray.menu_scroll = .{};

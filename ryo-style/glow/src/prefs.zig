@@ -46,7 +46,10 @@ pub const Prefs = struct {
         pins: []const []const u8 = &.{},
     } = .{},
     /// Kept on the panel, in this order. The names of their .desktop files, without the ending.
+    /// A file or a folder stands there by its id.
     pins: []const []const u8 = &.{ "buzz", "folio", "tally", "watchtower", "lull", "firefox", "ghost-kitty", "ryo-settings" },
+    /// The files and folders among them (links.zig).
+    files: []const File = &.{},
     /// Null: the first twelve of `pins`.
     favourites: ?[]const []const u8 = null,
     /// Those that lie together among the favourites. There a folder stands by its id.
@@ -120,6 +123,7 @@ pub const Prefs = struct {
             return if (m.letter) "" else m.photo;
         }
     };
+    pub const File = struct { id: []const u8, path: []const u8 };
     pub const Folder = struct { id: []const u8, name: []const u8, apps: []const []const u8 };
 
     pub const Wall = struct {

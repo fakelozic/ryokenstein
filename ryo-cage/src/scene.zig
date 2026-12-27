@@ -27,6 +27,8 @@ const Style = @import("style.zig").Style;
 const arrange = @import("arrange.zig");
 const Edges = arrange.Edges;
 const trim = @import("trim.zig");
+const Icons = @import("icons.zig").Icons;
+const Shell = @import("shell.zig").Shell;
 const layer_mod = @import("layer.zig");
 const wallpaper = @import("wallpaper.zig");
 const Wallpaper = wallpaper.Wallpaper;
@@ -270,6 +272,8 @@ pub const Scene = struct {
     shades_are: [2]u32 = @splat(0),
     cool: ?Plate = null,
     idle: ?Plate = null,
+    /// Both colours of the accent, from one to the other.
+    both: ?Plate = null,
     dots_are: u32 = 0,
     keys: u64 = 0,
     ghosts: std.ArrayList(Ghost) = .empty,
@@ -282,6 +286,8 @@ pub const Scene = struct {
     zone_on: bool = false,
 
     chooser: ?Plate = null,
+    names: ?Plate = null,
+    icons: Icons,
     chooser_is: u64 = 0,
     cards: trim.Cards = .{},
     /// Pictures of the windows to choose from.
@@ -295,7 +301,7 @@ pub const Scene = struct {
     desktop: usize = 0,
 
     const Face = struct { window: *Window, shot: Shot, key: u64 };
-    const Key = enum(u8) { wall = 1, wall_too, zone, zone_edge, chooser, mark, mark_edge, count };
+    const Key = enum(u8) { wall = 1, wall_too, zone, zone_edge, chooser, mark, mark_edge, icon, name = 8 + trim.Cards.most, count = 8 + 2 * trim.Cards.most };
 
     /// An app gets so long to draw its new size before its old picture is given up.
     const patience = std.time.ns_per_s;
@@ -303,7 +309,7 @@ pub const Scene = struct {
     const most_ghosts = 12;
 
     pub fn init(gpa: Allocator, scale: u32) Allocator.Error!Scene {
-        return .{ .gpa = gpa, .wall = .{ .gpa = gpa }, .pen = try .init(gpa), .part = .{ .gpa = gpa, .scale = scale } };
+        return .{ .gpa = gpa, .wall = .{ .gpa = gpa }, .icons = .{ .gpa = gpa }, .pen = try .init(gpa), .part = .{ .gpa = gpa, .scale = scale } };
     }
 
     pub fn deinit(s: *Scene) void {
@@ -312,9 +318,10 @@ pub const Scene = struct {
         s.faces.deinit(s.gpa);
         s.part.items.deinit(s.gpa);
         s.wall.deinit();
-        for ([_]*?Plate{ &s.cool, &s.idle, &s.chooser, &s.shades[0], &s.shades[1] }) |at| {
+        for ([_]*?Plate{ &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.shades[0], &s.shades[1] }) |at| {
             if (at.*) |*plate| plate.deinit(s.gpa);
         }
+        s.icons.deinit();
         s.pen.deinit();
         s.* = undefined;
     }
@@ -330,6 +337,7 @@ pub const Scene = struct {
     fn dropFaces(s: *Scene) void {
         for (s.faces.items) |*f| f.shot.deinit();
         s.faces.clearRetainingCapacity();
+        s.icons.rest();
         s.mark_on = false;
     }
 
@@ -859,9 +867,10 @@ pub const Scene = struct {
     pub fn drawn(s: *Scene, v: *Server) void {
         if (s.moving) v.changed();
         v.capture.drawn();
-        for ([_]*?Plate{ &s.wall.plate, &s.wall.old, &s.cool, &s.idle, &s.chooser, &s.shades[0], &s.shades[1] }) |at| {
+        for ([_]*?Plate{ &s.wall.plate, &s.wall.old, &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.shades[0], &s.shades[1] }) |at| {
             if (at.*) |*plate| plate.fresh.clear();
         }
+        s.icons.drawn();
         for (v.windows.items) |w| if (w.dress.bar) |*plate| plate.fresh.clear();
         for ([_][]const *Window{ v.windows.items, v.layers.items }) |list| for (list) |w| glassDrawn(w);
         for (&s.panes) |*u| u.fresh.clear();
@@ -1203,6 +1212,7 @@ pub const Scene = struct {
         if (s.dots_are == s.version) return;
         try s.pen.dot(&s.cool, s.style.colors().cool);
         try s.pen.dot(&s.idle, if (s.style.look == .night) s.style.colors().hair else 0);
+        try s.pen.blend(&s.both, s.style.colors().cool, s.style.colors().hot);
         s.dots_are = s.version;
     }
 
@@ -1234,14 +1244,14 @@ pub const Scene = struct {
         const seen = std.math.clamp(s.zone_seen.value(s.now), 0, 1);
         if (seen == 0) return;
         if (!s.zone.resting(s.now)) s.moving = true;
-        try s.addPane(list, s.zone.at(s.now), s.style.corner.radius, 1.5, .{ s.key(v, .zone), s.key(v, .zone_edge) }, .{ 0.16 * seen, 0.85 * seen });
+        try s.addPane(list, &s.cool.?, s.zone.at(s.now), s.style.corner.radius, 1.5, .{ s.key(v, .zone), s.key(v, .zone_edge) }, .{ 0.16 * seen, 0.85 * seen });
     }
 
-    /// A see-through pane with an edge, in the cool colour.
-    fn addPane(s: *Scene, list: *paint.List, at: [4]f32, radius: f32, edge: f32, keys: [2]u64, much: [2]f32) Error!void {
+    /// A see-through pane with an edge, both in the colour of `dot`.
+    fn addPane(s: *Scene, list: *paint.List, dot: *Plate, at: [4]f32, radius: f32, edge: f32, keys: [2]u64, much: [2]f32) Error!void {
         const per = @as(f32, @floatFromInt(list.scale)) / 120;
         const p = [4]f32{ at[0] * per, at[1] * per, at[2] * per, at[3] * per };
-        for (keys, much, [_]f32{ 0, @max(1, edge * per) }) |k, opacity, ring| try list.addPlate(&s.cool.?, .{
+        for (keys, much, [_]f32{ 0, @max(1, edge * per) }) |k, opacity, ring| try list.addPlate(dot, .{
             .key = k,
             .pose = p,
             .clip = .{ .x0 = p[0], .y0 = p[1], .x1 = p[0] + p[2], .y1 = p[1] + p[3], .radius = radius * per, .exponent = s.style.corner.exponent, .ring = ring },
@@ -1268,7 +1278,8 @@ pub const Scene = struct {
         const is = hash.final() | 1;
         if (s.chooser == null or s.chooser_is != is) {
             s.cards = .of(sizes[0..windows.len], v.work());
-            try s.pen.chooser(&s.chooser, &s.cards, titles[0..windows.len], &s.style, list.scale);
+            try s.pen.chooser(&s.chooser, &s.cards, &s.style, list.scale);
+            try s.pen.names(&s.names, &s.cards, titles[0..windows.len], &s.style, list.scale);
             s.chooser_is = is;
         }
         const panel = s.cards.panel;
@@ -1284,8 +1295,54 @@ pub const Scene = struct {
         s.mark_on = true;
         if (!s.style.motion.on) for (&s.mark.parts) |*t| t.finish();
         if (!s.mark.resting(s.now)) s.moving = true;
-        try s.addPane(list, s.mark.at(s.now), trim.Cards.roundOf(&s.style), 1, .{ s.key(v, .mark), s.key(v, .mark_edge) }, .{ 0.18, 0.55 });
+        // The accent, but only a breath of it, so that the windows are what is seen.
+        try s.mixDots();
+        try s.addPane(list, &s.both.?, s.mark.at(s.now), trim.Cards.roundOf(&s.style), 1, .{ s.key(v, .mark), s.key(v, .mark_edge) }, .{ 0.06, 0.22 });
         try s.addFaces(v, windows, list);
+        try s.addIcons(v, windows, list);
+        try s.addNames(v, walk.at, list);
+    }
+
+    /// Where the small picture of a window lies, in pixels, if it has so many itself. Never larger than it is: that is
+    /// only blurred.
+    fn lies(s: *const Scene, i: usize, size: [2]f32, per: f32) [4]f32 {
+        const box = floats(s.cards.picture(i).moved(s.cards.panel.x0, s.cards.panel.y0));
+        const fit = @min(1, box[2] * per / size[0], box[3] * per / size[1]);
+        const wide = size[0] * fit;
+        const high = size[1] * fit;
+        return .{ @round(box[0] * per + (box[2] * per - wide) / 2), @round(box[1] * per + (box[3] * per - high) / 2), wide, high };
+    }
+
+    /// The icon of its app lies on the lower edge of each picture, half on it.
+    fn addIcons(s: *Scene, v: *Server, windows: []const *Window, list: *paint.List) Error!void {
+        const per = @as(f32, @floatFromInt(list.scale)) / 120;
+        const side: i32 = @intFromFloat(@round(@as(f32, @floatFromInt(s.cards.icon)) * per));
+        if (side == 0) return;
+        for (windows, 0..) |w, i| {
+            const plate = try s.icons.at(Shell.appOf(w), @intCast(side)) orelse continue;
+            const r = floats(w.place());
+            const at = s.lies(i, .{ r[2] * per, r[3] * per }, per);
+            const half = @as(f32, @floatFromInt(side)) / 2;
+            const x: i32 = @intFromFloat(@round(at[0] + at[2] / 2 - half));
+            const y: i32 = @intFromFloat(@round(at[1] + at[3] - half));
+            try list.addPlate(plate, .{ .key = s.key(v, .icon) + i, .rect = .of(x, y, side, side) });
+        }
+    }
+
+    /// The name of the one it would be now is read first, the others step back.
+    fn addNames(s: *Scene, v: *Server, chosen: usize, list: *paint.List) Error!void {
+        const plate = &s.names.?;
+        const line: i32 = @intCast(plate.picture.height / @as(u32, @intCast(@max(1, s.cards.count))));
+        for (0..s.cards.count) |i| {
+            const at = pixels(s.cards.named(i).moved(s.cards.panel.x0, s.cards.panel.y0), list.scale);
+            const wide = @min(at.width(), @as(i32, @intCast(plate.picture.width)));
+            try list.addPlate(plate, .{
+                .key = s.key(v, .name) + i,
+                .rect = .of(at.x0, at.y0, wide, line),
+                .source = .{ 0, @floatFromInt(line * @as(i32, @intCast(i))), @floatFromInt(wide), @floatFromInt(line) },
+                .opacity = if (i == chosen) 0.9 else 0.6,
+            });
+        }
     }
 
     /// Without a card the windows' own pictures are made small right where they lie.
@@ -1297,15 +1354,11 @@ pub const Scene = struct {
             own.items.clearRetainingCapacity();
             try w.collectOwn(&own);
             const from = floats(w.place());
-            const box = floats(s.cards.picture(i).moved(s.cards.panel.x0, s.cards.panel.y0));
-            // Never larger than it is: that is only blurred.
-            const fit = @min(1, box[2] / from[2], box[3] / from[3]);
+            const at = s.lies(i, .{ from[2] * per, from[3] * per }, per);
+            const fit = at[2] / (from[2] * per);
             if (!(fit > 0)) continue;
-            const size = [2]f32{ from[2] * fit * per, from[3] * fit * per };
-            const x = @round(box[0] * per + (box[2] * per - size[0]) / 2);
-            const y = @round(box[1] * per + (box[3] * per - size[1]) / 2);
-            const clip: paint.Clip = .{ .x0 = x, .y0 = y, .x1 = x + size[0], .y1 = y + size[1], .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent };
-            for (own.items.items) |*e| try list.addSmall(e, .{ from[0] * per, from[1] * per }, .{ x, y }, fit, clip);
+            const clip: paint.Clip = .{ .x0 = at[0], .y0 = at[1], .x1 = at[0] + at[2], .y1 = at[1] + at[3], .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent };
+            for (own.items.items) |*e| try list.addSmall(e, .{ from[0] * per, from[1] * per }, at[0..2].*, fit, clip);
         }
     }
 
@@ -1333,17 +1386,11 @@ pub const Scene = struct {
         }
         const per = @as(f32, @floatFromInt(list.scale)) / 120;
         for (windows, 0..) |w, i| for (s.faces.items) |*f| if (f.window == w) {
-            const box = floats(s.cards.picture(i).moved(s.cards.panel.x0, s.cards.panel.y0));
-            const size = floats(f.shot.frame);
-            const fit = @min(1, box[2] * per / size[2], box[3] * per / size[3]);
-            const wide = size[2] * fit;
-            const high = size[3] * fit;
-            const x = @round(box[0] * per + (box[2] * per - wide) / 2);
-            const y = @round(box[1] * per + (box[3] * per - high) / 2);
+            const at = s.lies(i, floats(f.shot.frame)[2..4].*, per);
             try list.addShot(&f.shot, .{
                 .key = f.key,
-                .pose = .{ x, y, wide, high },
-                .clip = .{ .x0 = x, .y0 = y, .x1 = x + wide, .y1 = y + high, .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent },
+                .pose = at,
+                .clip = .{ .x0 = at[0], .y0 = at[1], .x1 = at[0] + at[2], .y1 = at[1] + at[3], .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent },
             });
         };
     }

@@ -528,3 +528,238 @@ test "a dock at a side: a window covers it there, the mouse calls it there, and 
         try testing.expect(std.mem.find(u8, t.reason_buf[0..t.reason_len], "side 3") != null);
     }
 }
+
+test "two windows can be pinned: they stay in front whichever is in use, and only a film goes over them" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var people: [3]Person = undefined;
+    for (&people, 0..) |*k, i| try k.init(&d, 10 + 20 * @as(i32, @intCast(i)), 10, 300, 200, 0xff0000);
+    defer for (&people) |*k| k.deinit();
+    const a = windowOf(&people[0]);
+    const b = windowOf(&people[1]);
+    const c = windowOf(&people[2]);
+    var q: Panel = undefined;
+    try q.initAs(&d, 10);
+    defer q.deinit();
+    const line = &q.app.conn;
+    try q.expect(&d, "desks:0/6 way0 {d}@0:0:: {d}@0:0:: {d}@0:1:: .", .{ a.number, b.number, c.number });
+    const top = struct {
+        fn top(s: anytype) @TypeOf(s.windows.items[0]) {
+            return s.windows.items[s.windows.items.len - 1];
+        }
+    }.top;
+
+    // It comes up at once, but whoever writes goes on writing.
+    try D.pin(line, q.id, a.number, 1);
+    try q.expect(&d, "{d}@0:64:: .", .{a.number});
+    try testing.expect(top(v) == a and v.in_use == c);
+    v.raise(b);
+    try testing.expect(top(v) == a and v.windows.items[1] == b and v.in_use == b);
+    // Where both are, the mouse finds the pinned one.
+    try testing.expect(v.pick(150, 100).?.surface == a.surface);
+
+    // Among the pinned ones the order is as ever. A third stays as it is.
+    try D.pin(line, q.id, b.number, 1);
+    try D.pin(line, q.id, c.number, 1);
+    try q.app.sync(&d);
+    try testing.expect(a.pinned and b.pinned and !c.pinned);
+    v.raise(a);
+    v.raise(c);
+    try testing.expect(v.windows.items[0] == c and v.windows.items[1] == b and top(v) == a);
+
+    // A film is in front as long as it is in use, and hides the panel then.
+    try p.xdg_toplevel.set_fullscreen(&people[2].app.conn, people[2].win.toplevel, 0);
+    try people[2].app.sync(&d);
+    try testing.expect(top(v) == c);
+    v.raise(b);
+    try testing.expect(v.windows.items[0] == c and top(v) == b);
+    v.raise(c);
+    try testing.expect(top(v) == c);
+    try p.xdg_toplevel.unset_fullscreen(&people[2].app.conn, people[2].win.toplevel);
+    try people[2].app.sync(&d);
+    try testing.expect(v.windows.items[0] == c);
+
+    // Out of the way and back it is still pinned; let go, it is like any other.
+    v.minimize(b);
+    v.raise(b);
+    v.raise(c);
+    try testing.expect(b.pinned and v.windows.items[0] == c);
+    try D.pin(line, q.id, b.number, 0);
+    try q.app.sync(&d);
+    v.raise(c);
+    try testing.expect(v.windows.items[0] == b and v.windows.items[1] == c and top(v) == a);
+
+    // Another one opens under the pinned one, and when it goes the one used before has the keys, not the highest.
+    var late: Person = undefined;
+    try late.init(&d, 40, 40, 100, 100, 0xff00);
+    try testing.expect(top(v) == a and v.windows.items[2] == windowOf(&late) and v.in_use == windowOf(&late));
+    late.deinit();
+    d.turn();
+    try testing.expect(v.in_use == c);
+    try t.checkWindows(&d);
+}
+
+test "a dialog of a pinned window is in front with it, and a closed one is pinned no more" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var people: [3]Person = undefined;
+    for (&people, 0..) |*k, i| try k.init(&d, 10 + 20 * @as(i32, @intCast(i)), 10, 300, 200, 0xff0000);
+    defer for (&people) |*k| k.deinit();
+    const a = windowOf(&people[0]);
+    const b = windowOf(&people[1]);
+    const c = windowOf(&people[2]);
+    v.pin(a, true);
+    // `b` turns out to be a dialog of it.
+    b.over = a;
+    v.join(b);
+    try testing.expect(v.windows.items[0] == c);
+    v.raise(b);
+    v.raise(c);
+    try testing.expect(v.windows.items[0] == c and v.windows.items[1] == a and v.windows.items[2] == b);
+    // Asked for the dialog, its window is meant.
+    v.pin(b, false);
+    try testing.expect(!a.pinned and !b.pinned);
+    v.pin(b, true);
+    try testing.expect(a.pinned and !b.pinned);
+    b.over = null;
+    v.hide(a);
+    try testing.expect(!a.pinned);
+    v.show(a);
+    v.raise(c);
+    try testing.expect(v.windows.items[2] == c);
+}
+
+test "a window can be on every workspace: it comes along, and whoever works there has the keys" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var people: [3]Person = undefined;
+    for (&people, 0..) |*k, i| try k.init(&d, 10 + 20 * @as(i32, @intCast(i)), 10, 300, 200, 0xff0000);
+    defer for (&people) |*k| k.deinit();
+    const film = windowOf(&people[0]);
+    const text = windowOf(&people[1]);
+    const other = windowOf(&people[2]);
+    var q: Panel = undefined;
+    try q.initAs(&d, 10);
+    defer q.deinit();
+    const line = &q.app.conn;
+    try q.app.sync(&d);
+    try D.move_to(line, q.id, text.number, 1);
+    try D.move_to(line, q.id, other.number, 2);
+    v.raise(film);
+    try q.app.sync(&d);
+    q.len = 0;
+    try D.everywhere(line, q.id, film.number, 1);
+    try q.expect(&d, "{d}@0:129:: .", .{film.number});
+
+    // It is seen on the next one, but the keys go to the window that was used there.
+    try D.go(line, q.id, 1);
+    try q.app.sync(&d);
+    try testing.expect(v.visible(film) and v.visible(text) and film.desk == 1);
+    try testing.expect(v.in_use == text);
+    // Where it was used last itself, it has them again.
+    v.goTo(0);
+    try testing.expect(v.in_use == film);
+    v.goTo(1);
+    v.raise(film);
+    v.goTo(2);
+    try testing.expect(v.in_use == other);
+    v.goTo(1);
+    try testing.expect(v.in_use == film);
+    // One on an empty workspace.
+    v.goTo(4);
+    try testing.expect(v.in_use == film);
+    // A window that is brought up elsewhere takes it there.
+    v.raise(other);
+    try testing.expect(v.desk == 2 and film.desk == 2);
+    try t.checkWindows(&d);
+
+    // Its dialogs are where it is, and so is one that is given to it.
+    text.over = film;
+    v.join(text);
+    v.goTo(3);
+    try testing.expect(v.visible(text) and v.visible(film));
+    try t.checkWindows(&d);
+    text.over = null;
+    v.join(text);
+    v.goTo(0);
+    try testing.expect(!v.visible(text) and v.visible(film));
+
+    // Moved to one, it is only there. Let go, it stays where it is seen.
+    try D.move_to(line, q.id, film.number, 0);
+    try q.app.sync(&d);
+    try testing.expect(!film.everywhere and film.desk == 0);
+    v.goTo(1);
+    try testing.expect(!v.visible(film));
+    try D.everywhere(line, q.id, film.number, 1);
+    try q.app.sync(&d);
+    try testing.expect(v.visible(film));
+    try D.everywhere(line, q.id, film.number, 0);
+    try q.app.sync(&d);
+    v.goTo(0);
+    try testing.expect(!v.visible(film) and film.desk == 1);
+    // Fewer workspaces, and a window that is closed.
+    v.everywhere(film, true);
+    v.goTo(5);
+    v.setDesks(2);
+    try testing.expect(film.desk == 1 and v.desk == 1);
+    try t.checkWindows(&d);
+    v.hide(film);
+    try testing.expect(!film.everywhere);
+    v.show(film);
+}
+
+/// A square of one colour in a file, as the panel gives an icon.
+fn iconFile(color: u32, count: usize) !zui.wl.Fd {
+    const fd: zui.os.sys.fd_t = @intCast(try zui.os.sys.check(std.os.linux.memfd_create("icon", 0)));
+    errdefer zui.os.sys.close(fd);
+    const pixels = try testing.allocator.alloc(u32, count);
+    defer testing.allocator.free(pixels);
+    @memset(pixels, color);
+    const bytes = std.mem.sliceAsBytes(pixels);
+    try testing.expectEqual(bytes.len, try zui.os.sys.check(std.os.linux.write(fd, bytes.ptr, bytes.len)));
+    return @fromBackingInt(fd);
+}
+
+test "the panel gives the icons of the apps, and a bad one ends only the panel" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const icons = &d.server.scene.icons;
+    {
+        var q: Panel = undefined;
+        try q.initAs(&d, 10);
+        defer q.deinit();
+        const line = &q.app.conn;
+        try D.icon(line, q.id, "files", 8, try iconFile(0xff112233, 64));
+        try q.app.sync(&d);
+        try testing.expect(!q.app.broken and try icons.at("notes", 8) == null);
+        try testing.expectEqual(0xff112233, (try icons.at("files", 8)).?.picture.pixels[9]);
+        // Smaller, it is still that colour.
+        const small = (try icons.at("files", 4)).?;
+        try testing.expect(small.picture.width == 4 and small.picture.pixels[5] == 0xff112233);
+        // A new one takes the place of the old one.
+        try D.icon(line, q.id, "files", 4, try iconFile(0xff445566, 16));
+        try q.app.sync(&d);
+        try testing.expectEqual(0xff445566, (try icons.at("files", 4)).?.picture.pixels[5]);
+        // The first ones make room when there are too many.
+        for (0..68) |i| {
+            var name: [8]u8 = undefined;
+            try D.icon(line, q.id, try std.fmt.bufPrint(&name, "app{d}", .{i}), 1, try iconFile(0xff000000, 1));
+            try q.app.sync(&d);
+        }
+        try testing.expect(icons.all.items.len == 64 and try icons.at("files", 4) == null and try icons.at("app67", 1) != null and try icons.at("app4", 1) != null);
+    }
+    d.turn();
+    for ([_]struct { u32, usize, []const u8 }{ .{ 0, 1, "side 0" }, .{ 257, 1, "side 257" }, .{ 8, 63, "shorter than it says" } }) |bad| {
+        var q: Panel = undefined;
+        try q.initAs(&d, 10);
+        defer q.deinit();
+        try D.icon(&q.app.conn, q.id, "bad", bad[0], try iconFile(0xff000000, bad[1]));
+        try q.app.sync(&d);
+        for (icons.all.items) |*i| try testing.expect(!std.mem.eql(u8, i.app, "bad"));
+        try testing.expect(std.mem.find(u8, t.reason_buf[0..t.reason_len], bad[2]) != null);
+        d.turn();
+    }
+}

@@ -116,7 +116,7 @@ fn under(app: *const App, at: [2]f32) app_mod.Held.Next {
         const place = @floor((along - first) / b.cell);
         return .{ .over = .panel, .k = @min(most, @as(usize, @intFromFloat(@max(0, place)))) };
     }
-    if (app.open != .launcher) return .{ .over = .nothing };
+    if (app.open != .launcher or h.file()) return .{ .over = .nothing };
     if (l.shelf.contains(at[0], at[1])) {
         const cols: f32 = @floatFromInt(l.columns(app));
         const g = l.shelf_grid;

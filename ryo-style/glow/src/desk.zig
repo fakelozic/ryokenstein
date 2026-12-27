@@ -30,7 +30,11 @@ pub const State = packed struct(u32) {
     dialog: bool = false,
     /// It was asked to close, and its app doesn't answer.
     stuck: bool = false,
-    _: u26 = 0,
+    /// It, or the window it belongs to, stays in front of the others.
+    pinned: bool = false,
+    /// It, or the window it belongs to, is on every workspace.
+    everywhere: bool = false,
+    _: u24 = 0,
 };
 
 pub const News = union(enum) {
@@ -79,11 +83,13 @@ pub const Desk = struct {
     clock: u64 = 0,
     /// What the window program was told of the dock, and what it says of it.
     dock: Dock = .{},
+    /// The apps whose icons it has, or that have none.
+    given: Given = .{},
     dock_is: ?struct { covered: bool, near: bool } = null,
     /// Null: it never said. An older window program doesn't.
     bright: ?walls.Bright = null,
     /// What was asked for last, for the tests.
-    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, end, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
+    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, end, pin, unpin, everywhere, move_to, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
 
     pub fn deinit(d: *Desk) void {
         for (d.windows.items) |*w| d.free(w);
@@ -211,6 +217,38 @@ pub const Desk = struct {
         const c = d.conn orelse return;
         if (c.version(d.id) >= 8) line.end(c, d.id, number) catch {};
     }
+    /// So many can be pinned; the window program takes no more.
+    pub const most_pinned = 2;
+    /// Keeps a window in front of the others, or lets it go again.
+    pub fn pin(d: *Desk, number: u32, on: bool) void {
+        d.asked = .{ .what = if (on) .pin else .unpin, .value = number };
+        const c = d.conn orelse return;
+        if (d.canPin()) line.pin(c, d.id, number, @intFromBool(on)) catch {};
+    }
+    /// An older window program can't.
+    pub fn canPin(d: *const Desk) bool {
+        return if (d.conn) |c| c.version(d.id) >= 10 else true;
+    }
+    /// Keeps a window on every workspace, or only on the one that is shown.
+    pub fn everywhere(d: *Desk, number: u32, on: bool) void {
+        d.asked = .{ .what = .everywhere, .value = number, .all = @intFromBool(on) };
+        const c = d.conn orelse return;
+        if (d.canPin()) line.everywhere(c, d.id, number, @intFromBool(on)) catch {};
+    }
+    /// Puts a window on one workspace. That one isn't shown for it.
+    pub fn moveTo(d: *Desk, number: u32, desk: u8) void {
+        d.asked = .{ .what = .move_to, .value = number, .all = desk };
+        if (d.conn) |c| line.move_to(c, d.id, number, desk) catch {};
+    }
+    /// The pinned windows, in the order they came. Their dialogs are pinned with them and aren't told of.
+    pub fn pinned(d: *const Desk, into: *[most_pinned]*const Window) []const *const Window {
+        var n: usize = 0;
+        for (d.windows.items) |*w| if (w.state.pinned and !w.state.dialog and n < into.len) {
+            into[n] = w;
+            n += 1;
+        };
+        return into[0..n];
+    }
     /// Has this window paste what is on the clipboard, as with Ctrl+V; a terminal wants Shift too.
     pub fn paste(d: *Desk, number: u32, terminal: bool) void {
         d.asked = .{ .what = if (terminal) .paste_terminal else .paste, .value = number };
@@ -283,12 +321,76 @@ pub const Desk = struct {
         line.film(c, d.id, @fromBackingInt(fd), window) catch return false;
         return true;
     }
+    /// The icon of an app, for the windows to choose from. A square of colours multiplied by their alpha. Without memory
+    /// for it, or with an older window program, only the app's name is there.
+    pub fn giveIcon(d: *Desk, app: []const u8, i: zui.draw.canvas.Image) void {
+        std.debug.assert(i.width == i.height and i.stride == 0);
+        const c = d.conn orelse return;
+        if (c.version(d.id) < 10) return;
+        const fd = pictureFile(i.pixels[0 .. @as(usize, i.width) * i.height]) catch return;
+        line.icon(c, d.id, app, i.width, @fromBackingInt(fd)) catch {};
+    }
+
     /// Ends the session.
     pub fn leave(d: *Desk) void {
         d.asked = .{ .what = .leave, .value = 0 };
         if (d.conn) |c| line.leave(c, d.id) catch {};
     }
 };
+
+/// What was given already, by the app's name as a number: a few dozen at most, and a name that is taken for another only
+/// leaves one icon out.
+const Given = struct {
+    all: [64]u64 = undefined,
+    len: usize = 0,
+
+    pub fn clear(g: *Given) void {
+        g.len = 0;
+    }
+    pub fn has(g: *const Given, app: []const u8) bool {
+        return std.mem.findScalar(u64, g.all[0..g.len], std.hash.Wyhash.hash(0, app)) != null;
+    }
+    pub fn add(g: *Given, app: []const u8) void {
+        // As many as the window program keeps. After that they are given anew.
+        if (g.len == g.all.len) g.len = 0;
+        g.all[g.len] = std.hash.Wyhash.hash(0, app);
+        g.len += 1;
+    }
+};
+
+/// A file in memory with these pixels.
+fn pictureFile(pixels: []const u32) !zui.os.sys.fd_t {
+    const sys = zui.os.sys;
+    const linux = std.os.linux;
+    const fd: sys.fd_t = @intCast(try sys.check(linux.memfd_create("ryo-icon", linux.MFD.CLOEXEC)));
+    errdefer sys.close(fd);
+    const bytes = std.mem.sliceAsBytes(pixels);
+    var at: usize = 0;
+    while (at < bytes.len) at += sys.check(linux.pwrite(fd, bytes[at..].ptr, bytes.len - at, @intCast(at))) catch |e| switch (e) {
+        error.Interrupted => continue,
+        else => return e,
+    };
+    return fd;
+}
+
+test "an icon goes over as a file that holds just its pixels, and each app's only once" {
+    const linux = std.os.linux;
+    const fd = try pictureFile(&.{ 1, 2, 3, 0xff445566 });
+    defer zui.os.sys.close(fd);
+    var got: [5]u32 = undefined;
+    try std.testing.expectEqual(16, linux.pread(fd, @ptrCast(&got), 20, 0));
+    try std.testing.expectEqualSlices(u32, &.{ 1, 2, 3, 0xff445566 }, got[0..4]);
+    var g: Given = .{};
+    g.add("files");
+    try std.testing.expect(g.has("files") and !g.has("notes"));
+    for (0..64) |i| {
+        var name: [4]u8 = undefined;
+        g.add(try std.fmt.bufPrint(&name, "{d}", .{i}));
+    }
+    try std.testing.expect(g.len == 1 and g.has("63") and !g.has("files"));
+    g.clear();
+    try std.testing.expect(!g.has("63"));
+}
 
 test "windows come, change and go, and the one last in use is known" {
     const t = std.testing;

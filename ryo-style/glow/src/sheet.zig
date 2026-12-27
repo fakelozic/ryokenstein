@@ -69,7 +69,7 @@ pub const Sheet = struct {
                 .dock => app.dock.zone(app),
                 else => -1,
             },
-            .keyboard = if (band or kind == .held or kind == .quick or kind == .capture or kind == .ask and app.waits() or view_mod.deckOf(kind) != null) .none else .exclusive,
+            .keyboard = if (band or kind == .held or kind == .quick or kind == .side or kind == .capture or kind == .ask and app.waits() or view_mod.deckOf(kind) != null) .none else .exclusive,
             .input = switch (kind) {
                 .bar => null,
                 // Nothing of them is there before they are drawn.

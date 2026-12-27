@@ -1313,7 +1313,10 @@ pub fn checkWindows(d: *Desk) !void {
     const free = v.work();
     try testing.expect(free.width() * 2 >= v.screen.logical().width() and free.height() * 2 >= v.screen.logical().height());
     try testing.expect(v.desk < v.desks);
-    for (v.windows.items) |w| try testing.expect(w.desk < v.desks);
+    for (v.windows.items) |w| {
+        try testing.expect(w.desk < v.desks);
+        if (w.root().everywhere) try testing.expectEqual(v.desk, w.desk);
+    }
     if (v.focus.follow) |to| try testing.expect(to.window.shown);
     if (v.focus.walking) |w| {
         try testing.expect(w.at < w.count);

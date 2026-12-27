@@ -9,5 +9,6 @@ Terminal=false
 Categories=Settings;
 Keywords=preferences;display;sound;wallpaper;network;wifi;bluetooth;keyboard;mouse;time;panel;
 StartupWMClass=ryo-settings
+SingleMainWindow=true
 StartupNotify=true
 OnlyShowIn=RyOS;

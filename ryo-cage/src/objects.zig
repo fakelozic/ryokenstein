@@ -272,7 +272,7 @@ fn solidify(pixels: []u32) void {
     for (pixels) |*pixel| pixel.* |= 0xff000000;
 }
 
-fn readAll(fd: sys.fd_t, into: []u8, from: usize) error{Failed}!void {
+pub fn readAll(fd: sys.fd_t, into: []u8, from: usize) error{Failed}!void {
     var at: usize = 0;
     while (at < into.len) {
         const got = sys.check(linux.pread(fd, into[at..].ptr, into.len - at, @intCast(from + at))) catch |err| switch (err) {

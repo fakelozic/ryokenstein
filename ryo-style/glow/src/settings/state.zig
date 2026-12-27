@@ -653,13 +653,18 @@ pub const Settings = struct {
         if (s.viewer) |*name| return if (s.whole or late) name else null;
         return if (s.leaving != null and s.whole and !late) &s.leaving.? else null;
     }
+    /// Makes one as large as the screen: also while the mouse is only on its button, so it is there with the click.
+    /// True: it is there.
+    pub fn foresee(s: *Settings, name: []const u8) bool {
+        const k = s.app.scale;
+        const dots = s.dots orelse [2]u32{ @intFromFloat(@ceil(s.size[0] * k)), @intFromFloat(@ceil(s.size[1] * k)) };
+        return s.pictures.fetch(name, &s.wall(), dots[0], dots[1]);
+    }
     /// One that is wanted is shown when it is made.
     fn sight(s: *Settings) void {
         if (s.pictures.stepped()) s.stir();
         const name = &(s.wanted orelse return);
-        const k = s.app.scale;
-        const dots = s.dots orelse [2]u32{ @intFromFloat(@ceil(s.size[0] * k)), @intFromFloat(@ceil(s.size[1] * k)) };
-        if (!s.pictures.fetch(name.slice(), &s.wall(), dots[0], dots[1])) return;
+        if (!s.foresee(name.slice())) return;
         if (s.viewer == null) {
             s.viewer_at = s.app.time;
             s.before = s.focus;

@@ -91,12 +91,13 @@ pub const Shape = struct {
         const size: f32 = @floatFromInt(app.choices().panel.dock.size);
         const q = look.dock;
         const begins, const long = span(app);
-        const wide = long - 32;
+        const apart = app.bar.apart(count);
+        const wide = long - 32 - apart;
         const n: f32 = @floatFromInt(count + 1);
         const cell = @floor(std.math.clamp(@floor(wide / n), cell_least, size + 12) / 2) * 2;
         const icon = @min(size, cell - 8);
         const room = @min(count, @as(usize, @intFromFloat(@max(0, @floor(wide / cell) - 1))));
-        const w = @as(f32, @floatFromInt(room + 1)) * cell + 2 * q.pad;
+        const w = @as(f32, @floatFromInt(room + 1)) * cell + 2 * q.pad + app.bar.apart(room);
         return .{ .icon = icon, .cell = cell, .high = icon + q.above + q.below, .x = @round(begins + (long - w) / 2), .w = w, .fit = room };
     }
 
@@ -211,7 +212,7 @@ pub const Dock = struct {
                 d.late = null;
             }
         }
-        const wanted = d.called or now < d.parade or (app.held != null and !app.held.?.background()) or app.open == .launcher or d.menu(app);
+        const wanted = d.called or now < d.parade or (if (app.held) |*h| !h.background() and (!h.file() or h.over == .panel) else false) or app.open == .launcher or d.menu(app);
         const free = switch (c.show) {
             .always => true,
             .adaptive => app.desk.dockFree(),
@@ -405,8 +406,8 @@ pub fn view(ui: *Ui, app: *App) void {
     named(ui, app, ground, k);
     if (k == 0) d.rest(app.gpa);
     // Ready before somebody comes near.
-    if (most > 0) if (app.icons) |icons| for (b.cells.items) |*c| if (app.apps.find(c.id)) |a| {
-        _ = icons.get(a.icon, large(ui, s));
+    if (most > 0) if (app.icons) |icons| for (b.cells.items) |*c| {
+        _ = icons.get(app.face(c.id, @intFromFloat(@round(s.icon * ui.info.scale.factor()))).icon, large(ui, s));
     };
     b.drawn = true;
     d.drawn = true;
@@ -429,7 +430,7 @@ fn named(ui: *Ui, app: *App, ground: Rect, k: f32) void {
     if (t == 0) return;
     const id = d.tip_of.slice();
     const base = app.bar.middleOf(id) orelse return;
-    const words = if (app.apps.find(id)) |a| a.name else id;
+    const words = app.face(id, 0).name;
     const w = @ceil(kit.wide(ui, kit.tip_style, words)) + 14;
     const mid = base + if (k > 0) d.push(base, k) else 0;
     const top = ground.y + look.dock.above - d.shape.icon * (d.scale(base, k) - 1);
@@ -516,8 +517,8 @@ fn apps(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
         }
         const grows = if (k > 0) d.scale(base, k) else 1;
         if (!mine) {
-            const known = app.apps.find(c.id);
-            const picture: What = .{ .app = .{ .icon = if (known) |a| a.icon else c.id, .name = if (known) |a| a.name else c.id } };
+            const face = app.face(c.id, @intFromFloat(@round(s.icon * ui.info.scale.factor())));
+            const picture: What = .{ .app = .{ .icon = face.icon, .name = face.name } };
             grown(ui, app, key, picture, mid, foot, s.icon * grows, q.size);
         }
         const unread = if (mine) 0 else app.notes.unreadOf(c.id);
@@ -526,6 +527,7 @@ fn apps(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
         loading(ui, app, c, if (mine or c.going) null else app.loads.of(app, c.id), icon.x + size / 2, icon.y, size, unread > 0);
         // At the upper right of its icon, wherever the dock is.
         if (unread > 0 and q.size == 1) bar_mod.badge(ui, app, unread, icon.right() + (b.cell - s.icon) / 2 - 2, icon.y + 3 - look.dock.above, 16, 11);
+        if (!mine and q.size == 1 and app.everywhere(c.id)) bar_mod.allOver(ui, app, icon.x - 6, icon.y - 5);
         if (line > 0) {
             const more = std.math.clamp(line - 1, 0, 1);
             const w = 3 + 9 * more;
@@ -533,6 +535,11 @@ fn apps(ui: *Ui, app: *App, ground: Rect, y: f32, k: f32, calm: f32) void {
             const color = p.seat.mix(p.sun, more);
             kit.box(ui, turn.rect(.{ .x = mid - w / 2, .y = foot + 7 - h / 2, .w = w, .h = h }), .{ .radius = h / 2, .exponent = zui.draw.circle_exponent, .fill = color.fade(@min(1, line) * q.size) });
         }
+    }
+    if (b.seamAt(ui, app)) |q| {
+        const x = q.x + if (k > 0) d.push(q.x, k) else 0;
+        const w = kit.thin(ui);
+        kit.box(ui, turn.rect(.{ .x = kit.onPixel(ui, x - w / 2), .y = foot - s.icon + 3, .w = w, .h = s.icon - 6 }), .{ .fill = p.hair.fade(q.seen) });
     }
 }
 
@@ -744,6 +751,7 @@ test "the shape: as chosen, or as the screen lets it" {
     const t = std.testing;
     var q: App = undefined;
     q.store.now = .{};
+    q.bar = .{};
     q.screen = .{ 1920, 1080 };
     var s: Shape = .of(&q, 9);
     try t.expectEqual(Shape{ .icon = 28, .cell = 40, .high = 49, .x = 755, .w = 410, .fit = 9 }, s);

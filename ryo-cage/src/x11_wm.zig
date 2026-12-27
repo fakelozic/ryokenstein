@@ -234,6 +234,9 @@ const most_pixels = 1 << 14;
 /// A size X11 can have.
 const Size = [2]i32;
 
+/// What X11 apps and their manager call "on every workspace".
+const every_desk = 0xffff_ffff;
+
 pub const XWin = struct {
     m: *Manager,
     id: u32,
@@ -860,7 +863,7 @@ pub const XWin = struct {
         goal.pixels = size;
         x.tellState(.{ .max = w.want.maximized, .full = w.want.fullscreen, .hidden = w.minimized, .focused = w.active, .skips = x.skips, .modal = x.modal });
         x.tellBar(high);
-        x.tellDesk(w.desk);
+        x.tellDesk(if (w.root().everywhere) every_desk else w.desk);
         x.sync.refit = false;
         if (std.meta.eql(size, x.size)) {
             // It has that size, or gets it soon, and then this counts too.
@@ -1573,7 +1576,7 @@ pub const Manager = struct {
         if (about == m.a(._NET_ACTIVE_WINDOW)) return if (m.mayRaise(x)) v.raise(w);
         if (about == m.a(._NET_CLOSE_WINDOW)) return v.close(w);
         if (about == m.a(.WM_CHANGE_STATE)) return if (first == 3) v.minimize(w);
-        if (about == m.a(._NET_WM_DESKTOP)) return if (first < v.desks) v.sendTo(w, @intCast(first));
+        if (about == m.a(._NET_WM_DESKTOP)) return if (first == every_desk) v.everywhere(w, true) else if (first < v.desks) v.sendTo(w, @intCast(first));
         if (about == m.a(._NET_WM_MOVERESIZE)) {
             // Only of the window that was pressed.
             const pressed = v.focus.under orelse return;

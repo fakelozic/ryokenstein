@@ -84,6 +84,12 @@ const Main = struct {
     /// Lets every key come here while a shortcut is chosen.
     all_keys: u32 = 0,
     all_keys_on: u32 = 0,
+    /// Gives our window a name for others. The window for choosing a file is hung on it that way: it stays in front of ours,
+    /// and never gets lost behind it.
+    exporter: u32 = 0,
+    exported: u32 = 0,
+    /// Such a window is wanted, and waits for the name.
+    wants_files: ?Talk.What = null,
     chrome: surface.Chrome = own,
     edge: u32 = 0,
     shape: input.Shape = .default,
@@ -121,6 +127,15 @@ const Main = struct {
             }
             return m.s.stir();
         }
+        if (m.exported != 0 and msg.id == m.exported) {
+            switch (try msg.decode(wire.zxdg_exported_v2)) {
+                .handle => |e| {
+                    var b: [300]u8 = undefined;
+                    m.askFiles(std.fmt.bufPrint(&b, "wayland:{s}", .{e.handle}) catch "");
+                },
+            }
+            return;
+        }
         for (m.s.screens.items) |*o| if (o.id == msg.id) {
             if (o.hear(m.gpa, try msg.decode(p.wl_output))) m.s.stir();
             return;
@@ -137,6 +152,26 @@ const Main = struct {
         };
         if (try m.seat.handle(msg)) |event| try m.take(event);
         try m.clipboard.handle(msg);
+    }
+
+    /// Opens a window for choosing files, or none if one is open: that one is in front of ours.
+    fn chooseFiles(m: *Main, what: Talk.What) !void {
+        if (m.talk.choosing or m.wants_files != null) return;
+        m.wants_files = what;
+        if (m.exporter == 0) return m.askFiles("");
+        try m.unname();
+        m.exported = try wire.zxdg_exporter_v2.export_toplevel(&m.display.conn, m.exporter, m.window.surface.id);
+    }
+    fn askFiles(m: *Main, parent: []const u8) void {
+        const what = m.wants_files orelse return;
+        m.wants_files = null;
+        m.talk.choose(m.env, what, parent);
+        m.s.stir();
+    }
+    fn unname(m: *Main) !void {
+        if (m.exported == 0) return;
+        try wire.zxdg_exported_v2.destroy(&m.display.conn, m.exported);
+        m.exported = 0;
     }
 
     /// The window with all wallpapers is this program once more. `token` lets it come to the front.
@@ -468,8 +503,8 @@ const Main = struct {
             try m.show(if (m.window.states.maximized) m.room() else size);
         }
         if (a.note and !m.talk.send(m.env, now)) s.say("Couldn’t send the test notification. Try again.", .{});
-        if (a.choose) m.talk.choose(m.env, .walls);
-        if (a.face) m.talk.choose(m.env, .face);
+        if (a.choose) try m.chooseFiles(.walls);
+        if (a.face) try m.chooseFiles(.face);
         const revents = came(loop, m.slots.talk);
         while (m.talk.step(m.env, if (m.talk.conn != null) revents else 0, now)) |n| switch (n) {
             .sent => |good| if (!good) s.say("Couldn’t send the test notification. Try again.", .{}) else if (s.choices().notify.quiet or pages.has(s.choices().notify.muted, app_id)) s.say("Banners are off. Open Notifications on the panel.", .{}),
@@ -539,6 +574,8 @@ const Main = struct {
     }
     fn hide(m: *Main) void {
         m.letKeys() catch {};
+        m.unname() catch {};
+        m.wants_files = null;
         m.window.deinit();
     }
 
@@ -653,6 +690,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .cache = &cache,
         .shows = try display.bindRange(wire.ryo_display_v1, 1, 1) orelse 0,
         .all_keys = try display.bindRange(wire.zwp_keyboard_shortcuts_inhibit_manager_v1, 1, 1) orelse 0,
+        .exporter = try display.bindRange(wire.zxdg_exporter_v2, 1, 1) orelse 0,
     };
     defer m.ui.deinit();
     defer m.clipboard.deinit();

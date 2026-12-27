@@ -274,6 +274,13 @@ pub fn radio(s: *Settings) void {
 
 /// What there is between the pages.
 const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
+    .{ "menus", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.look);
+            try p.draw();
+            _ = try p.where(.{ .what = .windows });
+        }
+    }.f },
     .{ "found", struct {
         fn f(p: *Play) !void {
             _ = p.keyDown(.f, .{ .ctrl = true }, .pressed);

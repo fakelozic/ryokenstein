@@ -13,7 +13,7 @@ const bar = @import("bar.zig");
 const App = @import("app.zig").App;
 const Rect = zui.draw.Rect;
 
-pub const Kind = enum { bar, dock, pop, menu, ask, held, quick, deck_a, deck_b, deck_c, capture };
+pub const Kind = enum { bar, dock, pop, menu, side, ask, held, quick, deck_a, deck_b, deck_c, capture };
 
 /// Which deck of messages a surface shows.
 pub fn deckOf(kind: Kind) ?u8 {
@@ -77,6 +77,13 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
             const at = menu.placeOf(app, size);
             return .{ .what = m.number, .place = .around(.{ .x = at[0], .y = at[1], .w = size[0], .h = size[1] }) };
         },
+        .side => {
+            const m = &(app.menu orelse return null);
+            if (!m.side) return null;
+            const size = menu.sizeOf(app, fonts, m);
+            const at = menu.placeOf(app, size);
+            return .{ .what = m.number, .place = .around(menu.sideOf(app, .{ .x = at[0], .y = at[1], .w = size[0], .h = size[1] }) orelse return null) };
+        },
         .ask => {
             const r = question.place(app, fonts) orelse return null;
             return .{ .what = if (app.ask != null) 0 else if (app.waits()) 1 else 2, .place = .around(r) };
@@ -94,6 +101,8 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
         },
         .held => {
             const h = &(app.held orelse return null);
+            // The desktop carries its picture.
+            if (h.file()) return null;
             return .{ .what = 0, .place = .{ .size = .{ hold.room, hold.room }, .at = .{ @intFromFloat(@round(h.x - hold.room / 2)), @intFromFloat(@round(h.y - hold.room / 2)) } } };
         },
     }
@@ -116,9 +125,10 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
     var r: Rect = .{ .x = look.margin, .y = look.margin, .w = all[0] - 2 * look.margin, .h = all[1] - 2 * look.margin };
     if (kind == .pop and app.open == .bell) r = notify_view.listRect(ui, app, r);
     if (kind == .pop and app.open == .launcher) r = @import("launcher.zig").cardOf(ui, app, r);
-    kit.ground(ui, app, r, if (kind == .menu or kind == .quick or kind == .pop and app.open == .power) look.near else look.far);
+    kit.ground(ui, app, r, if (kind == .menu or kind == .side or kind == .quick or kind == .pop and app.open == .power) look.near else look.far);
     switch (kind) {
         .menu => menu.view(ui, app, r),
+        .side => menu.viewSide(ui, app, r),
         .ask => question.panel(ui, app, r),
         .quick => sound.quick(ui, app, r),
         .pop => switch (app.open) {

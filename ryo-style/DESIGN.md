@@ -53,6 +53,10 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 - On a bright wallpaper the signs on a clear bar turn dark by themselves.
 - The dock's icons begin at 28 and go from 16 to 64. No tray behind them, only a very slight shadow under each. The name of
   the app under the mouse is over its icon, and so is the line of a download.
+- Apps that are kept there come first, then a thin line, then those that are only open.
+- Two pins, never mixed up. The pin on the bar or the bottom panel keeps a window in front of the others. An app that is on
+  every workspace has the sign of the workspaces above its icon, with a pin in the place of the fourth: the same drawing as in
+  the menu. "Pin" and "Unpin" in the menu only say whether an app is kept in the dock.
 - What is seldom needed isn't there until it is: the memory shows when it runs low, a card about it comes once.
 
 ## Centred for the eye
@@ -68,7 +72,8 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 - What is selected has a thin line in the accent colour in front of it, never a tick.
 - A row under the mouse and a selected one never touch, and the one under the mouse is the softer of the two.
 - Nothing moves, grows or gets bolder because something is chosen.
-- The accent colour means "look here" and nothing else.
+- The accent colour means "look here" and nothing else. In Alt+Tab it is only a trace of it.
+- What a setting looks like is shown by a small picture of it, over something colourful where it is about glass.
 
 ## Sizes
 
@@ -108,8 +113,18 @@ icon, a title and those three buttons is wasted space.
 - **One icon is one drawing.** It is the same at 16 and at 256, in the dock, the menu, a title bar and Files. No simpler
   drawing for small sizes: then the icon changes when it grows, and looks like another one in the next place.
 - So it has to work small. Look at it at 16, 22, 32, 48 and 128, on dark and on light.
+- The small signs in a window (side list, title bar) are thin lines in one colour with a soft fill in their bodies, the same
+  set in every app: `ryos/apps/shared/signs.zig`. They don't take the accent; only what is chosen does.
+- The signs beside the words of a menu are thin lines too, with one part in the accent colour.
+- A sign that stands in a circle is as wide as it is high, or it never looks centred.
 - Every app has a shape and a colour of its own. What makes them a family is how they are made: colour from light to deep, a
   light upper edge, a darker lip below, a soft shadow.
+
+## What can't be undone
+
+- It is asked about in a window of its own in the middle, never in a line at the edge: what goes, how much, and "This can't be
+  undone". Everything else simply happens, and offers Undo for a few seconds.
+- The button that starts it floats at the lower right of the list, in orange (`note`), over nothing one reads.
 
 ## Words
 

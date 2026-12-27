@@ -169,34 +169,67 @@ pub fn decodeUpTo(gpa: std.mem.Allocator, data: []const u8, side: u32) Error!Pic
             above = row;
             rest = rest[stride + 1 ..];
             const y = p.y + j * p.dy;
-            for (0..w) |i| rgba[(y * h.w + p.x + i * p.dx) * 4 ..][0..4].* = pixel(h, row, i, &palette, clear);
+            // Nearly every photo is one of these two.
+            if (!h.woven and h.bits == 8 and h.kind == .rgba) {
+                @memcpy(rgba[y * h.w * 4 ..][0..stride], row);
+            } else if (!h.woven and h.bits == 8 and h.kind == .rgb and clear == null) {
+                for (std.mem.bytesAsSlice([4]u8, rgba[y * h.w * 4 ..][0 .. w * 4]), std.mem.bytesAsSlice([3]u8, row)) |*o, q| o.* = q ++ .{255};
+            } else for (0..w) |i| rgba[(y * h.w + p.x + i * p.dx) * 4 ..][0..4].* = pixel(h, row, i, &palette, clear);
         }
     }
     return .{ .width = h.w, .height = h.h, .rgba = rgba };
 }
 
 fn unfilter(kind: u8, row: []u8, above: []const u8, back: usize) Error!void {
-    if (kind > 4) return error.Corrupt;
-    for (row, above, 0..) |*v, up, i| {
-        const a: u8 = if (i >= back) row[i - back] else 0;
-        const c: u8 = if (i >= back) above[i - back] else 0;
-        v.* +%= switch (kind) {
-            0 => 0,
+    switch (kind) {
+        0 => {},
+        2 => for (row, above) |*v, up| {
+            v.* +%= up;
+        },
+        1, 3, 4 => switch (back) {
+            // All there are.
+            inline 1, 2, 3, 4, 6, 8 => |n| switch (kind) {
+                inline 1, 3, 4 => |k| undo(k, n, row, above),
+                else => unreachable,
+            },
+            else => unreachable,
+        },
+        else => return error.Corrupt,
+    }
+}
+
+/// A pixel leans on the one before it, so they come one after the other; but the `n` bytes of one can go together.
+/// A photo has 25 million of them: one at a time that took longer than unpacking it.
+fn undo(comptime kind: u8, comptime n: usize, row: []u8, above: []const u8) void {
+    const V = @Vector(n, u8);
+    var a: V = @splat(0);
+    var c: V = @splat(0);
+    var i: usize = 0;
+    while (i + n <= row.len) : (i += n) {
+        const b: V = above[i..][0..n].*;
+        const x: V = row[i..][0..n].*;
+        a = x +% switch (kind) {
             1 => a,
-            2 => up,
-            3 => @intCast((@as(u16, a) + up) / 2),
-            else => nearest(a, up, c),
+            // Half of both, without a ninth bit.
+            3 => (a & b) + ((a ^ b) >> @splat(1)),
+            4 => nearest(n, a, b, c),
+            else => comptime unreachable,
         };
+        c = b;
+        row[i..][0..n].* = a;
     }
 }
 
 /// Of the three neighbours the one nearest to a + b - c.
-fn nearest(a: u8, b: u8, c: u8) u8 {
-    const p = @as(i16, a) + b - c;
-    const pa = @abs(p - a);
-    const pb = @abs(p - b);
-    const pc = @abs(p - c);
-    return if (pa <= pb and pa <= pc) a else if (pb <= pc) b else c;
+fn nearest(comptime n: usize, a: @Vector(n, u8), b: @Vector(n, u8), c: @Vector(n, u8)) @Vector(n, u8) {
+    const W = @Vector(n, i16);
+    const toward_b = @as(W, b) - @as(W, c);
+    const toward_a = @as(W, a) - @as(W, c);
+    const pa = @abs(toward_b);
+    const pb = @abs(toward_a);
+    const pc = @abs(toward_a + toward_b);
+    const rest = @select(u8, pb <= pc, b, c);
+    return @select(u8, pa <= pb, @select(u8, pa <= pc, a, rest), rest);
 }
 
 fn pixel(h: Head, row: []const u8, i: usize, palette: *const [256][4]u8, clear: ?[3]u16) [4]u8 {

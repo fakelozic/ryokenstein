@@ -4,6 +4,7 @@
 const std = @import("std");
 const zui = @import("zui");
 const png = @import("pictures").png;
+const quick = @import("pictures").write;
 const photo = @import("../photo.zig");
 const walls = @import("walls");
 const shared = @import("../lock/shared.zig");
@@ -12,6 +13,9 @@ const sys = zui.os.sys;
 const linux = std.os.linux;
 const private_file = zui.os.private_file;
 const Image = zui.draw.canvas.Image;
+const Rect = zui.draw.Rect;
+const Color = zui.draw.Color;
+const design = @import("../look.zig");
 const Allocator = std.mem.Allocator;
 
 /// How a wallpaper of the person's own is called in the settings.
@@ -23,6 +27,8 @@ const small_end = ".small.png";
 const small: [2]u32 = .{ 512, 320 };
 const largest: [2]u32 = .{ 3840, 2400 };
 const most_file = 96 << 20;
+/// What is wider is one that fills the screen. Only those that are seen are kept.
+const most_small = 700;
 
 pub fn folder(env: sys.Environ) ?sys.Path {
     if (env.folder("XDG_DATA_HOME")) |d| return sys.Path.join(&.{ d, "ryo/walls" }) catch null;
@@ -88,6 +94,9 @@ pub fn shipped(env: sys.Environ) ?sys.Path {
     return null;
 }
 
+/// Something on a small desktop, seen through a menu.
+pub const Thing = struct { at: Rect, color: Color };
+
 pub const Kind = enum { own, landscape, abstract, illustration, solid };
 /// One wallpaper: what it is called in the settings, and among which others it is.
 pub const Wall = struct {
@@ -143,6 +152,8 @@ pub const Pictures = struct {
     /// One that is to be the person's own picture.
     face: ?sys.Path = null,
     making: ?*Making = null,
+    /// The last one that `fetch` couldn't make: it isn't tried again and again.
+    failed: ?Key = null,
 
     const Key = struct { name: u64, w: u32, h: u32 };
     const Kept = struct { image: Image, round: u32 };
@@ -169,7 +180,7 @@ pub const Pictures = struct {
         if (s.have.count() < 40) {
             // The large ones would soon fill the memory.
             var it = s.have.iterator();
-            while (it.next()) |e| if (e.key_ptr.w > 700 and s.round -% e.value_ptr.round > 1) break s.lose(e.key_ptr);
+            while (it.next()) |e| if (e.key_ptr.w > most_small and s.round -% e.value_ptr.round > 1) break s.lose(e.key_ptr);
             return;
         }
         var old: [64]Key = undefined;
@@ -253,6 +264,77 @@ pub const Pictures = struct {
         }
         return s.keep(key, look, pixels);
     }
+    /// What is seen through a menu at `part` of a small desktop at `whole`, whose things lie on this wallpaper: soft, as
+    /// the window program makes it, with the menu's own colour over it. Null: there is no memory for it, or no such
+    /// picture.
+    pub fn behind(s: *Pictures, name: []const u8, look: *const walls.Look, whole: Rect, part: Rect, things: []const Thing, p: *const design.Pal) ?Image {
+        // So many units are one dot: what is this soft needs no more.
+        const unit = 3;
+        const w: u32 = @intFromFloat(@ceil(whole.w / unit));
+        const h: u32 = @intFromFloat(@ceil(whole.h / unit));
+        const under = s.get(name, look, w, h) orelse return null;
+        const wide: u32 = @intFromFloat(@ceil(part.w / unit));
+        const high: u32 = @intFromFloat(@ceil(part.h / unit));
+        // Its name says all it is made of, but what `look` does: another one drops them all.
+        var hash: std.hash.Wyhash = .init(7);
+        hash.update(name);
+        for (things) |t| hash.update(std.mem.asBytes(&[_]u32{ t.color.pixel(), @bitCast(t.at.x - whole.x), @bitCast(t.at.y - part.y), @bitCast(t.at.w) }));
+        hash.update(std.mem.asBytes(&p.glass.pixel()));
+        const key: Key = .{ .name = hash.final(), .w = wide, .h = high };
+        if (s.have.getPtr(key)) |k| {
+            k.round = s.round;
+            return k.image;
+        }
+        const Dot = @Vector(4, f32);
+        const dots = s.gpa.alloc(Dot, @as(usize, w) * h * 2) catch return null;
+        defer s.gpa.free(dots);
+        var from = dots[0 .. dots.len / 2];
+        var to = dots[dots.len / 2 ..];
+        for (from, 0..) |*d, i| {
+            const at = [2]f32{ whole.x + (@as(f32, @floatFromInt(i % w)) + 0.5) * unit, whole.y + (@as(f32, @floatFromInt(i / w)) + 0.5) * unit };
+            var c: Color = .hex(@truncate(under.pixels[i]));
+            for (things) |t| if (t.at.contains(at[0], at[1])) {
+                c = t.color;
+            };
+            d.* = .{ c.r, c.g, c.b, 1 };
+        }
+        // Three plain means in each direction are as good as a round blur.
+        const reach = 2;
+        for (0..3) |_| for ([_]bool{ true, false }) |across| {
+            for (to, 0..) |*d, i| {
+                const x: i32 = @intCast(i % w);
+                const y: i32 = @intCast(i / w);
+                var sum: Dot = @splat(0);
+                var k: i32 = -reach;
+                while (k <= reach) : (k += 1) {
+                    const qx: usize = @intCast(std.math.clamp(if (across) x + k else x, 0, @as(i32, @intCast(w)) - 1));
+                    const qy: usize = @intCast(std.math.clamp(if (across) y else y + k, 0, @as(i32, @intCast(h)) - 1));
+                    sum += from[qy * w + qx];
+                }
+                d.* = sum / @as(Dot, @splat(2 * reach + 1));
+            }
+            std.mem.swap([]Dot, &from, &to);
+        };
+        const pixels = s.gpa.alloc(u32, @as(usize, wide) * high) catch return null;
+        const x0: usize = @intFromFloat(@max(0, @round((part.x - whole.x) / unit)));
+        const y0: usize = @intFromFloat(@max(0, @round((part.y - whole.y) / unit)));
+        for (pixels, 0..) |*out, i| {
+            const d = from[@min(h - 1, y0 + i / wide) * w + @min(w - 1, x0 + i % wide)];
+            const seen = p.film.of(.{ .r = d[0], .g = d[1], .b = d[2], .a = 1 }).mix(p.glass.withAlpha(1), p.glass.a);
+            out.* = seen.pixel() | 0xff000000;
+        }
+        return s.keep(key, look, pixels);
+    }
+    /// This one as large as `fetch` made it, whatever size that was. Null: there is none.
+    pub fn screenful(s: *Pictures, name: []const u8) ?Image {
+        const key = keyOf(name, 0, 0).name;
+        var it = s.have.iterator();
+        while (it.next()) |e| if (e.key_ptr.name == key and e.key_ptr.w > most_small) {
+            e.value_ptr.round = s.round;
+            return e.value_ptr.image;
+        };
+        return null;
+    }
     /// Other colours: they are all painted anew when they are seen.
     fn wear(s: *Pictures, look: *const walls.Look) void {
         if (std.meta.eql(look.*, s.look)) return;
@@ -309,6 +391,7 @@ pub const Pictures = struct {
             k.round = s.round;
             return true;
         }
+        if (s.failed) |*f| if (std.meta.eql(f.*, keyOf(name, w, h))) return true;
         const m = s.gpa.create(Making) catch return true;
         m.* = .{ .name = .of(name), .look = look.*, .env = s.env, .w = w, .h = h, .pixels = &.{}, .done = zui.os.sync.Bell.open() catch {
             s.gpa.destroy(m);
@@ -338,6 +421,7 @@ pub const Pictures = struct {
         s.making = null;
         const key = keyOf(m.name.slice(), m.w, m.h);
         const good = m.good and std.meta.eql(m.look, s.look);
+        s.failed = if (m.good) null else key;
         const pixels = m.end(s.gpa);
         if (good and !s.have.contains(key)) _ = s.keep(key, &s.look, pixels) else s.gpa.free(pixels);
         return true;
@@ -543,7 +627,9 @@ fn write(gpa: Allocator, p: *const photo.Raw, most: [2]u32, to: sys.Path, name: 
     cover(p.rgba, p.width, p.height, pixels, w, h);
     // From how pictures are drawn to how PNG has them.
     for (pixels) |*q| q.* = std.mem.nativeToBig(u32, q.* << 8 | 0xff);
-    const file = try zui.draw.png.encode(gpa, w, h, std.mem.sliceAsBytes(pixels));
+    // The writer for pictures of the screen: a tenth of a second for the largest, and hardly larger than what zui's own
+    // makes of it in ten.
+    const file = try quick.encode(gpa, gpa, w, h, std.mem.sliceAsBytes(pixels), true);
     defer gpa.free(file);
     var b: [260]u8 = undefined;
     const at = try sys.Path.join(&.{ to.slice(), try std.fmt.bufPrint(&b, "{s}{s}", .{ name, end }) });
@@ -736,5 +822,15 @@ test "a large one is made beside all else, and is there when it is asked for aga
     // One that isn't there any more isn't waited for a second time.
     try t_.expect(!s.fetch("own:gone.png", &look, 900, 500));
     while (!s.stepped()) sys.sleepNs(std.time.ns_per_ms);
+    try t_.expect(s.fetch("own:gone.png", &look, 900, 500));
+    // Whoever wants it asks for the picture and not for its size, and as long as somebody does it stays.
+    for (0..5) |_| {
+        s.turn();
+        try t_.expectEqual(900, s.screenful("glow").?.width);
+    }
+    try t_.expectEqual(null, s.screenful("deep"));
+    s.turn();
+    s.turn();
+    try t_.expectEqual(null, s.screenful("glow"));
     try t_.expectEqual(null, s.get("own:gone.png", &look, 900, 500));
 }

@@ -28,15 +28,30 @@ const Row = struct {
     back: bool = false,
     picture: ?zui.draw.canvas.Image = null,
     icon: []const u8 = "",
+    sign: ?kit.Sign = null,
     id: i32 = 0,
     deed: app_mod.Deed = .open,
+    nth: u8 = 0,
 };
 
 fn rowOf(app: *const App, m: *const app_mod.Menu, i: usize) ?Row {
     if (m.tray == 0) {
         if (i >= m.len) return null;
         const q = &m.items[i];
-        return .{ .words = q.words, .off = q.off, .line = q.line, .deed = q.deed };
+        var words = q.words;
+        var sign = signOf(q);
+        if (q.deed == .offer) {
+            const o = if (app.apps.find(m.app.slice())) |a| a.offers else &.{};
+            words = if (q.nth < o.len) o[q.nth].words else "";
+            if (q.nth < o.len) sign = switch (o[q.nth].about) {
+                .private => .do_private,
+                .settings => .do_settings,
+                .window => .do_window,
+                .person => .do_person,
+                .other => .do_start,
+            };
+        }
+        return .{ .words = words, .off = q.off or words.len == 0, .line = q.line, .on = q.on, .more = q.deed == .move, .sign = sign, .deed = q.deed, .nth = q.nth };
     }
     const o = if (app.tray.menu) |*o| o else return null;
     if (o.item != m.tray) return null;
@@ -50,9 +65,36 @@ fn rowOf(app: *const App, m: *const app_mod.Menu, i: usize) ?Row {
     return .{ .words = q.words, .off = q.off, .line = q.line or (o.deep > 0 and k == 0), .on = q.mark == .on, .more = q.sub, .picture = app.tray.image(q.points), .icon = q.icon, .id = q.id };
 }
 
+/// What stands before the words. Two words that turn into each other have two signs.
+fn signOf(q: *const app_mod.Menu.Item) ?kit.Sign {
+    return switch (q.deed) {
+        .open, .file, .show => .do_open,
+        .admin => .do_root,
+        .favourite => if (std.mem.startsWith(u8, q.words, "Remove")) .do_unstar else .do_star,
+        .beside, .folder => .do_folder,
+        .pin => if (std.mem.eql(u8, q.words, "Unpin")) .do_unpin else .do_pin,
+        .new_window => .do_window,
+        .offer, .to, .everywhere => null,
+        .close => .do_close,
+        .move => .do_move,
+        .monitor => .do_monitor,
+        .edit => .do_settings,
+        .hide_dock => if (std.mem.startsWith(u8, q.words, "Stop")) .do_dock else .do_no_dock,
+        .rename => .do_rename,
+        .apart => .do_apart,
+        .out => .do_out,
+        .paste => .do_paste,
+        .undo => .do_undo,
+        .wallpaper => .do_picture,
+        .displays => .do_screen,
+        .copy => .do_copy,
+        .remove => .do_remove,
+    };
+}
+
 /// Words begin further in where a row has a picture, or a way back.
 fn indent(app: *const App, m: *const app_mod.Menu) f32 {
-    if (m.tray == 0) return 0;
+    if (m.tray == 0) return 24;
     var i: usize = 0;
     while (rowOf(app, m, i)) |q| : (i += 1) if (q.picture != null or q.icon.len > 0 or q.back) return 24;
     return 0;
@@ -76,14 +118,61 @@ fn high(app: *const App, m: *const app_mod.Menu) f32 {
     return h;
 }
 
+/// Where a row begins, from the top of its menu.
+fn rowAt(app: *const App, m: *const app_mod.Menu, n: usize) f32 {
+    var y: f32 = 4;
+    for (0..n + 1) |i| {
+        const q = rowOf(app, m, i) orelse break;
+        if (q.line) y += 7;
+        if (i < n) y += kindOf(m).row + 2;
+    }
+    return y;
+}
+
+/// The one beside the row "Move to workspace": its first row is as high as that one, if there is room. `menu`: where that is.
+pub fn sideOf(app: *const App, menu: Rect) ?Rect {
+    const m = app.sideMenu() orelse return null;
+    const size: [2]f32 = .{ cell + 8, 4 + sideAt(m.len) - 2 + 4 };
+    const from = &app.menu.?;
+    const n = for (from.items[0..from.len], 0..) |*i, k| {
+        if (i.deed == .move) break k;
+    } else return null;
+    const gap = 4;
+    const right = menu.right() + gap;
+    const at = limits(app);
+    // A dock at that side keeps its place.
+    const wall = app.screen[0] - 8 - if (from.dock and app.choices().panel.dock.edge == .right) app.dock.head() else 0;
+    return .{
+        .x = if (right + size[0] <= wall) right else @max(8, menu.x - gap - size[0]),
+        .y = @max(at[0] + 8, @min(menu.y + rowAt(app, from, n) - 4 - (cell - look.Menu.ours.row) / 2, at[1] - 8 - size[1])),
+        .w = size[0],
+        .h = size[1],
+    };
+}
+/// Its cells are squares, as those of the workspaces on the panel.
+const cell = 28;
+/// Where a cell begins, from the first one. A line is after the pin.
+fn sideAt(k: usize) f32 {
+    return (cell + 2) * @as(f32, @floatFromInt(k)) + if (k > 0) @as(f32, 7) else 0;
+}
+
+/// From where to where on the screen a menu may be, above and below.
+fn limits(app: *const App) [2]f32 {
+    const m = &app.menu.?;
+    const beside_dock = m.dock and app.choices().panel.dock.edge != .bottom;
+    return .{
+        if (app.low()) 0 else app.high(),
+        app.screen[1] - if (m.dock and !beside_dock) app.dock.head() else if (app.low()) app.high() else 0,
+    };
+}
+
 /// Where it opens, on the screen: whole, and 8 from every edge.
 pub fn placeOf(app: *const App, size: [2]f32) [2]f32 {
     const m = &app.menu.?;
     const edge = app.choices().panel.dock.edge;
     const beside_dock = m.dock and edge != .bottom;
     const bottom = app.low() or m.dock and !beside_dock;
-    const top: f32 = if (app.low()) 0 else app.high();
-    const end = app.screen[1] - if (m.dock and !beside_dock) app.dock.head() else if (app.low()) app.high() else 0;
+    const top, const end = limits(app);
     // Beside the mouse, on the other side of it where there is no room: never under it, where the next press would choose
     // something.
     if (m.y) |y| return .{
@@ -114,8 +203,51 @@ test beside {
     try std.testing.expectEqual(150, beside(500, 50, 8, 200));
 }
 
+/// So long the menu beside a row stays when the mouse goes over another row, as on a slanting way to it.
+const patience = 250 * std.time.ns_per_ms;
+
+/// When the menu beside a row closes, if the mouse stays where it is.
+pub fn step(app: *App) ?u64 {
+    const m = &(app.menu orelse return null);
+    const at = (m.left orelse return null) + patience;
+    if (app.time < at) return at;
+    m.side = false;
+    m.left = null;
+    app.stir();
+    return null;
+}
+
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
-    const m = &(app.menu orelse return);
+    if (app.menu) |*m| draw(ui, app, m, r);
+}
+/// A pin for all workspaces, and one number for each. Where the app is has the ground it has on the panel.
+pub fn viewSide(ui: *Ui, app: *App, r: Rect) void {
+    const m = app.sideMenu() orelse return;
+    const p = &app.pal;
+    kit.level(ui, r.x + 8, r.y + 4 + cell + 4, r.w - 16, p.hair);
+    var hit: ?*const app_mod.Menu.Item = null;
+    for (m.items[0..m.len], 0..) |*i, k| {
+        const q: Rect = .{ .x = r.x + 4, .y = r.y + 4 + sideAt(k), .w = cell, .h = cell };
+        const h = kit.pressN(ui, "item", k, q);
+        kit.elementN(ui, "item", k);
+        // The mouse has arrived: the row beside it may keep it open.
+        if (h.over and app.menu.?.left != null) {
+            app.menu.?.left = null;
+            app.stir();
+        }
+        if (i.on or h.over) kit.plate(ui, q, if (i.on) p.mark_ground else p.over);
+        const ink = if (i.on) p.mark else p.ink;
+        const at = [2]f32{ q.x + cell / 2, q.y + cell / 2 };
+        if (i.deed == .everywhere) kit.signWith(ui, app, .all_spaces, at[0], at[1], if (i.on) ink else p.sub, if (i.on) ink else p.cool) else _ = put(ui, style(if (i.on) .bold else .text, look.Menu.ours.words), i.words, at[0], at[1], .middle, null, ink);
+        if (h.hit) hit = i;
+    }
+    const i = hit orelse return;
+    const id = m.app;
+    app.close();
+    app.sendTo(id.slice(), if (i.deed == .to) i.nth else null);
+}
+
+fn draw(ui: *Ui, app: *App, m: *const app_mod.Menu, r: Rect) void {
     const p = &app.pal;
     const in = indent(app, m);
     const row = kindOf(m).row;
@@ -124,6 +256,9 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const all = high(app, m);
     var y = r.y + 4 - if (m.tray != 0) s.begin(ui, app, r, all) else 0;
     var hit: ?Row = null;
+    // The row the mouse is on, and the one that keeps its ground because the menu beside it is open.
+    var on: ?app_mod.Deed = null;
+    var held: ?Rect = null;
     var n: usize = 0;
     while (rowOf(app, m, n)) |i| : (n += 1) {
         if (i.line) {
@@ -135,19 +270,53 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
         if (q.bottom() < r.y or q.y > r.bottom()) continue;
         const h = kit.pressN(ui, "item", n, kit.seen(app, q));
         kit.elementN(ui, "item", n);
-        if (h.over and !i.off) kit.plate(ui, q, p.over);
+        if (h.over and !i.off) {
+            kit.plate(ui, q, p.over);
+            on = i.deed;
+        } else if (i.deed == .move and m.side) held = q;
         const mid = q.y + row / 2;
         const ink = if (i.off) p.dim.withAlpha(0.6) else p.ink;
         if (i.on) kit.chosen(ui, app, q);
         if (i.back) kit.sign(ui, app, .before, q.x + 12 + 7, mid, p.sub);
-        if (i.picture) |image| kit.shown(ui, image, q.x + 12 + 8, mid, 16, 0) else if (i.icon.len > 0) drawNamed(ui, app, i.icon, q.x + 12 + 8, mid);
+        if (i.picture) |image| kit.shown(ui, image, q.x + 12 + 8, mid, 16, 0) else if (i.icon.len > 0) drawNamed(ui, app, i.icon, q.x + 12 + 8, mid) else if (i.sign) |g| {
+            kit.signWith(ui, app, g, q.x + 12 + 7, mid, if (i.off) ink else p.sub, if (i.off) ink else p.cool);
+        }
         if (i.more) kit.sign(ui, app, .after, q.right() - 14, mid, p.sub);
-        _ = put(ui, style(if (i.back) .medium else .text, words), i.words, q.x + 12 + in, mid, .left, if (m.tray == 0) null else q.w - 24 - in - if (i.more) @as(f32, 16) else 0, ink);
+        _ = put(ui, style(if (i.back) .medium else .text, words), i.words, q.x + 12 + in, mid, .left, if (m.tray == 0 and i.deed != .offer) null else q.w - 24 - in - if (i.more) @as(f32, 16) else 0, ink);
         if (h.hit and !i.off) hit = i;
     }
     if (m.tray != 0) s.end(ui, app);
+    if (m.tray == 0) {
+        const own = &app.menu.?;
+        // The one beside a row opens as soon as the mouse is on its row.
+        const was = .{ own.side, own.left };
+        const came = on == .move and !own.there;
+        own.there = on == .move;
+        if (on == .move) {
+            if (came) own.side = true;
+            own.left = null;
+        } else if (on == null) {
+            own.left = null;
+            if (held) |q| kit.plate(ui, q, p.over);
+        } else if (own.side and own.left == null) own.left = app.time;
+        if (!std.meta.eql(was, .{ own.side, own.left })) app.stir();
+    }
     const i = hit orelse return;
-    if (m.tray == 0) return app.do(i.deed);
+    if (m.tray == 0) {
+        const id = m.app;
+        switch (i.deed) {
+            .move => {
+                app.menu.?.side = true;
+                return app.stir();
+            },
+            .offer => {
+                app.close();
+                app.startOffer(id.slice(), i.nth);
+            },
+            else => return app.do(i.deed),
+        }
+        return app.stir();
+    }
     s.* = .{};
     const o = &app.tray.menu.?;
     if (i.back) o.deep -= 1 else if (i.more) {

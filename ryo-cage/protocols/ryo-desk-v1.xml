@@ -72,7 +72,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="9">
+  <interface name="ryo_desk_v1" version="10">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -89,6 +89,8 @@
       <entry name="fullscreen" value="8"/>
       <entry name="dialog" value="16" summary="it belongs to another window"/>
       <entry name="stuck" value="32" since="8" summary="it was asked to close, and its app doesn't answer"/>
+      <entry name="pinned" value="64" since="10" summary="it, or the window it belongs to, stays in front of the others"/>
+      <entry name="everywhere" value="128" since="10" summary="it, or the window it belongs to, is on every workspace: its desk is the shown one"/>
     </enum>
     <enum name="press">
       <entry name="launcher" value="0" summary="the Windows key alone"/>
@@ -224,6 +226,31 @@
       <arg name="depth" type="uint" summary="with the gap: a window here covers it"/>
       <arg name="reach" type="uint" summary="the mouse is near it until it is farther away than this"/>
       <arg name="keep" type="uint" summary="new windows stay so far away from the side, if there is room"/>
+    </request>
+    <request name="pin" since="10">
+      <description summary="keep a window in front of the others">
+        It stays there, with its dialogs, whichever window is in use; only one that fills the whole screen lies over it, and
+        only while that is in use. It can be moved and used as before. There are at most two of them: a third is ignored.
+      </description>
+      <arg name="window" type="uint"/>
+      <arg name="on" type="uint" summary="0: it is like any other again"/>
+    </request>
+    <request name="everywhere" since="10">
+      <description summary="keep a window on every workspace">
+        With its dialogs. "move_to" ends it too, and then the window is only on that one.
+      </description>
+      <arg name="window" type="uint"/>
+      <arg name="on" type="uint" summary="0: it is only on the workspace that is shown"/>
+    </request>
+    <request name="icon" since="10">
+      <description summary="the icon of an app">
+        For the windows to choose from. It takes the place of the one the app had. The picture is read at once: a square,
+        row after row, four bytes a pixel as in wl_shm's argb8888, with the colours multiplied by the alpha. It is shown
+        smaller than it is, so one of 96 pixels is enough. An app without an icon only has its name there.
+      </description>
+      <arg name="app" type="string" summary="as in the event window"/>
+      <arg name="side" type="uint" summary="in pixels, 1 to 256"/>
+      <arg name="picture" type="fd"/>
     </request>
     <event name="desks">
       <arg name="count" type="uint"/>

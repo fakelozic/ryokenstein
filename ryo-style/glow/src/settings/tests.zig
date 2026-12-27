@@ -800,7 +800,9 @@ test "the plate between two choices is slid by hand" {
     const p = try play();
     defer done(p);
     const s = &p.s;
-    const r = try p.where(.{ .what = .windows });
+    s.go(.panel);
+    try p.draw();
+    const r = try p.where(.{ .what = .spaces_as });
     const y = r.y + r.h / 2;
     p.h.move(r.x + 30, y);
     p.h.press(r.x + 30, y);
@@ -809,10 +811,26 @@ test "the plate between two choices is slid by hand" {
     try p.draw();
     p.h.move(r.right() - 5, y);
     try p.draw();
-    try t.expectEqual(.glass, s.choices().windows);
+    try t.expectEqual(.dots, s.choices().spaces.show);
     p.h.release(r.right() - 5, y);
     try p.draw();
-    try t.expectEqual(.solid, s.choices().windows);
+    try t.expectEqual(.numbers, s.choices().spaces.show);
+}
+
+test "how menus look is chosen by its picture" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    const r = try p.where(.{ .what = .windows });
+    for ([_]f32{ 0.75, 0.25 }, [_]@TypeOf(s.choices().windows){ .solid, .glass }) |part, wanted| {
+        const at = [2]f32{ r.x + r.w * part, r.y + r.h / 2 };
+        p.h.move(at[0], at[1]);
+        p.h.press(at[0], at[1]);
+        try p.draw();
+        p.h.release(at[0], at[1]);
+        try p.draw();
+        try t.expectEqual(wanted, s.choices().windows);
+    }
 }
 
 test "a wallpaper seen large: another one, taken, or left alone" {

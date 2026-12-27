@@ -13,8 +13,9 @@ pub fn build(b: *std.Build) void {
     const zui = b.dependency("zui", .{ .target = target, .optimize = optimize });
     // The one description of our line, kept by the window program.
     const line = b.path("../../ryo-cage/protocols/ryo-desk-v1.xml");
-    // Settings hears every key while a shortcut is chosen, and the panel of all that is copied.
-    const desk = zui_build.protocols(b, zui, &.{ line, b.path("../../ryo-cage/protocols/keyboard-shortcuts-inhibit-unstable-v1.xml"), b.path("../../ryo-cage/protocols/ext-data-control-v1.xml"), b.path("../../ryo-cage/protocols/alpha-modifier-v1.xml") });
+    // Settings hears every key while a shortcut is chosen, and the window for choosing a file is hung on it; the panel hears
+    // of all that is copied.
+    const desk = zui_build.protocols(b, zui, &.{ line, b.path("../../ryo-cage/protocols/keyboard-shortcuts-inhibit-unstable-v1.xml"), b.path("../../ryo-cage/protocols/ext-data-control-v1.xml"), b.path("../../ryo-cage/protocols/alpha-modifier-v1.xml"), b.path("../../ryo-cage/protocols/xdg-foreign-unstable-v2.xml") });
 
     const Make = struct {
         fn module(o: *std.Build, root: []const u8, t: std.Build.ResolvedTarget, m: std.lang.Optimize, strip: bool, lib: *std.Build.Module, extra: *std.Build.Module) *std.Build.Module {

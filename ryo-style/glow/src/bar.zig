@@ -13,6 +13,8 @@ const internet = @import("internet.zig");
 const tray = @import("tray.zig");
 const app_mod = @import("app.zig");
 const prefs = @import("prefs.zig");
+const links = @import("links.zig");
+const Desk = @import("desk.zig").Desk;
 
 const App = app_mod.App;
 const Ui = zui.Ui;
@@ -54,6 +56,11 @@ pub const Bar = struct {
     first: f32 = 0,
     /// So many have room.
     fit: usize = 0,
+    /// So many are kept here. What is only open comes after them, behind a line.
+    pinned: usize = 0,
+    /// Where that line is, and how much of it is seen.
+    seam_x: Track = .{},
+    seam_seen: Track = .{},
     ring: Track = .{},
     drawn: bool = false,
     /// How much of the memory is seen: it may come only when it runs low.
@@ -88,14 +95,14 @@ pub const Bar = struct {
     /// The app at `x`.
     pub fn at(b: *const Bar, x: f32) ?[]const u8 {
         for (b.cells.items) |*c| {
-            if (!c.going and x >= c.x.target and x < c.x.target + b.cell) return if (x < b.first + @as(f32, @floatFromInt(b.fit)) * b.cell) c.id else null;
+            if (!c.going and x >= c.x.target and x < c.x.target + b.cell) return if (x < b.first + @as(f32, @floatFromInt(b.fit)) * b.cell + b.apart(b.fit)) c.id else null;
         }
         return null;
     }
 
     /// The middle of an app's cell.
     pub fn middleOf(b: *Bar, id: []const u8) ?f32 {
-        const c = b.find(id) orelse return null;
+        const c = b.cellOf(id) orelse return null;
         return @as(f32, @floatCast(c.x.target)) + b.cell / 2;
     }
 
@@ -122,7 +129,7 @@ pub const Bar = struct {
         return b.more;
     }
 
-    fn find(b: *Bar, id: []const u8) ?*Cell {
+    pub fn cellOf(b: *Bar, id: []const u8) ?*Cell {
         for (b.cells.items) |*c| if (std.mem.eql(u8, c.id, id)) return c;
         return null;
     }
@@ -134,6 +141,21 @@ pub const Bar = struct {
         return n;
     }
 
+    /// The room for the line between what is kept and what is only open, when there are so many cells.
+    pub fn apart(b: *const Bar, all: usize) f32 {
+        return if (b.pinned == 0 or b.pinned >= all) 0 else seam;
+    }
+
+    /// The line's middle. Null: it isn't there.
+    pub fn seamAt(b: *Bar, ui: *Ui, app: *App) ?struct { x: f32, seen: f32 } {
+        const there = b.apart(b.fit) > 0;
+        const x = b.first + @as(f32, @floatFromInt(b.pinned)) * b.cell + seam / 2;
+        if (!b.drawn or b.seam_seen.target == 0) b.seam_x.jump(x) catch {};
+        const lies = app.slideIn(ui, &b.seam_x, if (there) x else @floatCast(b.seam_x.target), 1.3);
+        const seen = app.slide(ui, &b.seam_seen, if (there) 1 else 0);
+        return if (seen > 0) .{ .x = lies, .seen = seen } else null;
+    }
+
     /// The cells as they should be: what is kept on the panel, then what else is open. One that has no
     /// place any more stays where it was until it has shrunk away.
     pub fn arrange(b: *Bar, app: *App) !void {
@@ -142,9 +164,12 @@ pub const Bar = struct {
         defer arena.deinit();
         const a = arena.allocator();
         var ids: std.ArrayList([]const u8) = .empty;
+        app.shelf.look(gpa, app.env, app.choices().files);
         for (app.pins()) |id| {
-            if (!app_mod.holds(ids.items, id) and (app.apps.find(id) != null or app.has(id))) try ids.append(a, id);
+            const there = app.apps.find(id) != null or app.has(id) or app.shelf.find(id) != null or std.mem.eql(u8, id, links.coming);
+            if (!app_mod.holds(ids.items, id) and there) try ids.append(a, id);
         }
+        const pinned = ids.items.len;
         for (app.desk.windows.items) |*w| {
             const id = app.ownerOf(w);
             if (id.len > 0 and !app_mod.holds(ids.items, id)) try ids.append(a, id);
@@ -154,9 +179,9 @@ pub const Bar = struct {
         errdefer next.deinit(gpa);
         try next.ensureTotalCapacity(gpa, ids.items.len + old.len);
         // The names of the new ones are only ours as long as `b` hasn't taken them.
-        errdefer for (next.items) |c| if (b.find(c.id) == null) gpa.free(c.id);
+        errdefer for (next.items) |c| if (b.cellOf(c.id) == null) gpa.free(c.id);
         for (ids.items) |id| {
-            var c: Cell = if (b.find(id)) |c| c.* else .{ .id = try gpa.dupe(u8, id) };
+            var c: Cell = if (b.cellOf(id)) |c| c.* else .{ .id = try gpa.dupe(u8, id) };
             c.going = false;
             next.appendAssumeCapacity(c);
         }
@@ -168,6 +193,7 @@ pub const Bar = struct {
         }
         b.cells.deinit(gpa);
         b.cells = next;
+        b.pinned = pinned;
     }
 };
 
@@ -234,18 +260,18 @@ pub fn view(ui: *Ui, app: *App) void {
     // The apps lie in the middle. When it gets tight, memory says less, then nothing; then they move out of
     // the middle, and at last get closer together.
     var says: Says = .all;
-    while (says != .nothing and wide - 2 * @max(leftEnd(ui, app, says) + 12, end) < d.ring + n * d.cell) says = @fromBackingInt(@backingInt(says) + 1);
+    while (says != .nothing and wide - 2 * @max(leftEnd(ui, app, says) + 12, end) < d.ring + n * d.cell + b.apart(count)) says = @fromBackingInt(@backingInt(says) + 1);
     const from = leftEnd(ui, app, says) + 12;
     app.pal = at_left.*;
     left(ui, app, says);
     app.pal = if (boxed) usual else at_right.*;
     right(ui, app, wide);
     app.pal = at_middle.*;
-    const room = @max(1, wide - end - from - d.ring);
+    const room = @max(1, wide - end - from - d.ring - b.apart(count));
     b.cell = std.math.clamp(@floor(room / @max(1, n)), cell_least, d.cell);
     // Past that, the last ones don't fit.
     b.fit = @min(count, @as(usize, @intFromFloat(room / b.cell)));
-    const row = @as(f32, @floatFromInt(b.fit)) * b.cell;
+    const row = @as(f32, @floatFromInt(b.fit)) * b.cell + b.apart(b.fit);
     b.first = d.ring + @round(std.math.clamp((wide - d.ring - row) / 2, from, @max(from, wide - end - row - d.ring)));
     ring(ui, app);
     apps(ui, app);
@@ -509,7 +535,46 @@ fn rightWidth(ui: *Ui, app: *App) f32 {
 /// So many of the signs beside the clock are there. Without a microphone there is nothing to turn off.
 fn signs(app: *App) f32 {
     const more = @intFromBool(app.tray.arrow(app));
-    return 4 + @as(f32, @floatFromInt(@intFromBool(app.shares.running() > 0) + @as(usize, @intFromBool(app.sound.now.many(.in) > 0)) + app.tray.count(app, true) + more));
+    return 4 + pinRoom(app) + @as(f32, @floatFromInt(@intFromBool(app.shares.running() > 0) + @as(usize, @intFromBool(app.sound.now.many(.in) > 0)) + app.tray.count(app, true) + more));
+}
+
+/// The pin, and the apps it holds.
+fn pinRoom(app: *const App) f32 {
+    if (!app.desk.canPin()) return 0;
+    var held: [Desk.most_pinned]*const @import("desk.zig").Window = undefined;
+    return 1 + @as(f32, @floatFromInt(app.desk.pinned(&held).len));
+}
+/// Pressed, the pin keeps the window in use in front of the others. The apps it holds stand before it, so it stays where it
+/// is when one comes; pressed, one is let go.
+fn pins(ui: *Ui, app: *App, from: f32) f32 {
+    if (!app.desk.canPin()) return from;
+    const p = &app.pal;
+    const d = app.barSize();
+    var held: [Desk.most_pinned]*const @import("desk.zig").Window = undefined;
+    const all = app.desk.pinned(&held);
+    var at = from;
+    kit.element(ui, "pinned");
+    // The apps and the pin are one thing.
+    if (all.len > 0) kit.plate(ui, d.ground(at, d.step * @as(f32, @floatFromInt(all.len + 1)) - 2), p.over);
+    for (all) |w| {
+        const r = d.place(at);
+        const h = kit.pressN(ui, "pinned", w.number, .{ .x = r.x, .y = 0, .w = d.step, .h = d.high });
+        kit.elementN(ui, "pinned", w.number);
+        if (h.over) kit.plate(ui, r, p.on);
+        const face = app.face(app.ownerOf(w), @intFromFloat(@round(d.tray * ui.info.scale.factor())));
+        kit.icon(ui, app, face.icon, face.name, at + d.step / 2 - 1, d.mid(), d.tray, 1);
+        if (h.hit) app.desk.pin(w.number, false);
+        at += d.step;
+    }
+    const r = d.place(at);
+    const h = kit.press(ui, "pin", .{ .x = r.x, .y = 0, .w = d.step, .h = d.high });
+    const now = app.desk.active();
+    kit.element(ui, "pin");
+    if (h.over) kit.plate(ui, r, if (all.len > 0) p.on else p.over);
+    const ink = if (now == null) p.dim else if (now.?.state.pinned) p.mark else p.txt;
+    kit.signBy(ui, app, .pin, at + d.step / 2 - 1, d.mid(), d.signs(), ink, ink);
+    if (h.hit) app.pinNow();
+    return at + d.step;
 }
 
 /// The date and the time. Pressed, they open the calendar.
@@ -544,7 +609,7 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
     const x = wide - d.end - if (timeLeft(app)) 0 else 18 + time(ui, app, &buf).w;
     {
         const s = &app.sound;
-        var at = x - 4 - signs(app) * d.step;
+        var at = pins(ui, app, x - 4 - signs(app) * d.step);
         // Somebody sees the screen: nothing else in the panel is as loud.
         if (app.shares.running() > 0) {
             const r = d.place(at);
@@ -655,11 +720,16 @@ fn ring(ui: *Ui, app: *App) void {
     kit.box(ui, .{ .x = x + (d.ring - size) / 2, .y = d.mid() - size / 2, .w = size, .h = size }, .{ .radius = size / 2, .exponent = zui.draw.circle_exponent, .border = .{ .width = 2, .color = if (open) p.sun else p.ink } });
 }
 
+/// The room for the line between what is kept and what is only open.
+const seam = 12;
+
 /// Goes over the cells: each slides to its place, and one that went is taken out.
 pub const Walk = struct {
     x: f32,
     i: usize = 0,
     place: usize = 0,
+    /// Beyond the line between what is kept and what is only open.
+    past: bool = false,
 
     /// Where it is now, and how much of it is there.
     pub const Step = struct { cell: *Cell, at: f32, size: f32 };
@@ -668,6 +738,10 @@ pub const Walk = struct {
         const b = &app.bar;
         while (w.i < b.cells.items.len) {
             const c = &b.cells.items[w.i];
+            if (!c.going and !w.past and w.place == b.pinned) {
+                w.x += b.apart(b.fit);
+                w.past = true;
+            }
             if (!b.drawn) c.size.jump(1) catch {};
             // A new one grows where it belongs; the others make room.
             if (!b.drawn or (c.size.target == 0 and !c.going)) c.x.jump(w.x) catch {};
@@ -704,6 +778,14 @@ pub fn badge(ui: *Ui, app: *App, unread: usize, right_end: f32, y: f32, h: f32, 
     const r: Rect = .{ .x = kit.onPixel(ui, right_end - w), .y = kit.onPixel(ui, y), .w = w, .h = h };
     kit.box(ui, r, .{ .radius = h / 2, .exponent = zui.draw.circle_exponent, .fill = app.pal.note });
     _ = put(ui, face, words, r.x + w / 2, r.y + h / 2, .middle, null, app.pal.note_ink);
+}
+
+/// The workspaces with a pin on them, in a small circle, at the upper left of an icon: the app is on every workspace. The menu has the same one.
+pub fn allOver(ui: *Ui, app: *App, x: f32, y: f32) void {
+    const p = &app.own;
+    const r: Rect = .{ .x = kit.onPixel(ui, x), .y = kit.onPixel(ui, y), .w = 20, .h = 20 };
+    kit.box(ui, r, .{ .radius = 10, .exponent = zui.draw.circle_exponent, .fill = p.pop, .border = .{ .width = 1, .color = p.edge } });
+    kit.signBy(ui, app, .all_spaces, r.x + 10, r.y + 10, 0.875, p.sub, p.cool);
 }
 
 /// The line of an app that is open (1), or in use (2).
@@ -745,13 +827,15 @@ fn apps(ui: *Ui, app: *App) void {
             kit.plate(ui, .{ .x = middle - w / 2, .y = (high - d.button) / 2, .w = w, .h = d.button }, p.on.withAlpha(p.on.a * ground * q.size));
         }
         if (!mine) {
-            const known = app.apps.find(c.id);
-            kit.icon(ui, app, if (known) |a| a.icon else c.id, if (known) |a| a.name else c.id, middle, high / 2, icon, q.size);
+            const face = app.face(c.id, @intFromFloat(@round(icon * ui.info.scale.factor())));
+            kit.icon(ui, app, face.icon, face.name, middle, high / 2, icon, q.size);
         }
         const unread = if (mine) 0 else app.notes.unreadOf(c.id);
         if (unread > 0 and q.size == 1) badge(ui, app, unread, q.at + b.cell, (high - d.button) / 2 - 1, 16, 11);
+        if (!mine and q.size == 1 and app.everywhere(c.id)) allOver(ui, app, middle - icon / 2 - 6, (high - icon) / 2 - 5);
         if (line > 0) mark(ui, app, middle, if (app.low()) high - 2 else 0, line, q.size);
     }
+    if (b.seamAt(ui, app)) |q| kit.upright(ui, q.x, (high - icon) / 2 + 1, icon - 2, p.hair.fade(q.seen));
 }
 
 /// What the mouse did with an app's cell. True: the cells are others now.
@@ -759,9 +843,15 @@ pub fn touched(ui: *Ui, app: *App, h: zui.ui.drag.Handle, key: u64, id: []const 
     const b = &app.bar;
     while (ui.dragged(h)) |d| switch (d.phase) {
         .grab => b.grab = .{ .id = key, .state = .pressed },
-        .move => if (b.grab.state == .pressed and std.math.hypot(d.dx, d.dy) >= hold.enough and app.apps.find(id) != null) {
+        .move => if (b.grab.state == .pressed and std.math.hypot(d.dx, d.dy) >= hold.enough and (app.apps.find(id) != null or app.shelf.find(id) != null)) {
             const on = onScreen(app, d.x, d.y);
             app.close();
+            // A file can be let go over any app, so the desktop carries it.
+            if (links.is(id)) {
+                app.pulled = .of(id);
+                b.grab.state = .none;
+                return true;
+            }
             app.lift(id, .panel, on[0], on[1]);
             b.grab.state = .lifted;
             hold.move(app, on);
@@ -827,5 +917,5 @@ test "memory that runs out while the cells are put in order loses nothing and le
         break;
     }
     try t.expect(fail > 2);
-    for (names) |n| try t.expect(b.find(n) != null);
+    for (names) |n| try t.expect(b.cellOf(n) != null);
 }

@@ -81,7 +81,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &p.ext_session_lock_manager_v1.interface, 1 },
     .{ &more.wp_security_context_manager_v1.interface, 1 },
     // Only for the panel.
-    .{ &more.ryo_desk_v1.interface, 9 },
+    .{ &more.ryo_desk_v1.interface, 10 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
     // Only while the card draws.
     .{ &more.zwp_linux_dmabuf_v1.interface, 5 },

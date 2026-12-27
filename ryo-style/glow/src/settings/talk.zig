@@ -27,10 +27,10 @@ pub const News = union(enum) {
     unable,
 };
 
-/// Wallpapers, many at once, or the one picture of the person.
-pub const What = enum { walls, face };
-
 pub const Talk = struct {
+    /// Wallpapers, many at once, or the one picture of the person.
+    pub const What = enum { walls, face };
+
     gpa: Allocator,
     conn: ?dbus.Conn = null,
     buffers: dbus.conn.Buffers = undefined,
@@ -100,22 +100,23 @@ pub const Talk = struct {
         k.note_until = now + 5 * second;
     }
 
-    /// Opens a window to choose pictures in. The answer comes with `step`.
-    pub fn choose(k: *Talk, env: sys.Environ, what: What) void {
+    /// Opens a window to choose pictures in. The answer comes with `step`. `parent`: what ours is called, "wayland:WORD";
+    /// the new one stays in front of it. Empty: nobody knows.
+    pub fn choose(k: *Talk, env: sys.Environ, what: What, parent: []const u8) void {
         if (k.choosing) return;
         k.what = what;
         k.choosing = true;
         k.picked.clearRetainingCapacity();
         k.tried = 0;
-        if (k.connect(env)) k.chooseOn();
+        if (k.connect(env)) k.chooseOn(parent);
     }
-    fn chooseOn(k: *Talk) void {
+    fn chooseOn(k: *Talk, parent: []const u8) void {
         const c = &k.conn.?;
         // Whatever name the request gets: only we hear of it.
         _ = dbus.bus.addMatch(c, .{ .sender = portal, .interface = request, .member = "Response" });
         var serial: u32 = 0;
         var w = c.beginCall(portal, portal_path, chooser, "OpenFile", "ssa{sv}", &serial);
-        w.string("");
+        w.string(parent);
         w.string(if (k.what == .walls) "Add images" else "Choose a picture");
         const options = w.beginArray(8);
         w.entry("modal", "b", true);
@@ -269,10 +270,12 @@ test "a message to try, and a picture that is chosen" {
     // One picture of oneself, so the window for it doesn't speak of many.
     k.what = .face;
     k.choosing = true;
-    k.chooseOn();
+    k.chooseOn("wayland:ab12");
     m = try f.receiveOther();
     try t.expect(m.is(chooser, "OpenFile"));
     const words = m.data[m.body_start..];
+    // It is told whose window it belongs to.
+    try t.expect(std.mem.find(u8, words, "wayland:ab12") != null);
     try t.expect(std.mem.find(u8, words, "Choose a picture") != null and std.mem.find(u8, words, "Add images") == null);
     w = f.replyFrom(":1.4", &m, "o");
     w.string("/org/freedesktop/portal/desktop/request/1_9/t");
@@ -307,7 +310,7 @@ test "without anybody who answers it says so" {
     var k: Talk = .init(t.allocator);
     defer k.deinit();
     try t.expect(!k.send(env, 0));
-    k.choose(env, .face);
+    k.choose(env, .face, "");
     try t.expectEqual(News.unable, k.step(env, 0, 1).?);
     try t.expectEqual(null, k.step(env, 0, 2));
 }

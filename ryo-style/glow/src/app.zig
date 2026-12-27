@@ -5,6 +5,7 @@ const std = @import("std");
 const zui = @import("zui");
 const look = @import("look.zig");
 const folders = @import("folders.zig");
+const links = @import("links.zig");
 const prefs = @import("prefs.zig");
 const signs = @import("signs.zig");
 const clock = @import("clock.zig");
@@ -51,10 +52,19 @@ pub const Deed = enum {
     open,
     admin,
     favourite,
+    /// A file kept on the panel, or its folder.
+    file,
+    beside,
     pin,
     folder,
     new_window,
+    /// What the app itself offers there: which one, says the item.
+    offer,
     close,
+    /// Opens the menu beside it, whose rows are the two after this one: which workspace, says the item.
+    move,
+    to,
+    everywhere,
     monitor,
     edit,
     hide_dock,
@@ -83,10 +93,15 @@ pub const Menu = struct {
     number: u8 = 0,
     /// The menu of an app in the background: its rows are in `App.tray`.
     tray: u32 = 0,
-    items: [8]Item = undefined,
+    items: [@max(6 + apps_mod.most_offers, 1 + prefs.most_spaces)]Item = undefined,
     len: usize = 0,
+    /// The menu beside its row "Move to workspace" is open too, and since when the mouse is on another row.
+    side: bool = false,
+    left: ?u64 = null,
+    /// The mouse was on that row already: it opens when the mouse comes, not again after Escape.
+    there: bool = false,
 
-    pub const Item = struct { deed: Deed, words: []const u8, off: bool = false, line: bool = false };
+    pub const Item = struct { deed: Deed, words: []const u8, off: bool = false, line: bool = false, nth: u8 = 0, on: bool = false };
 
     pub fn add(m: *Menu, i: Item) void {
         m.items[m.len] = i;
@@ -254,9 +269,14 @@ pub const Held = struct {
     }
 
     /// `corner` and `behind` are for apps in the background: on the panel beside the clock, or behind the small arrow.
-    pub const From = enum { panel, favourites, all, folder, corner, behind };
+    /// `file`: another app holds it over the panel.
+    pub const From = enum { panel, favourites, all, folder, corner, behind, file };
     /// `within`: the open folder it comes from.
     pub const Over = enum { nothing, panel, favourites, list, within, corner, behind };
+    /// The desktop carries it, and not the panel: it can be let go over any app.
+    pub fn file(h: *const Held) bool {
+        return links.is(h.id.slice());
+    }
     /// It is the icon of an app in the background: it only goes between the panel and the arrow.
     pub fn background(h: *const Held) bool {
         return h.from == .corner or h.from == .behind;
@@ -277,7 +297,10 @@ pub const App = struct {
     apps: apps_mod.Apps,
     icons: ?*Icons = null,
     signs: signs.Kept,
+    /// The colours of what is drawn now. On the panel and in the dock they can be those for bare wallpaper; `own` are
+    /// always the ones of our own ground.
     pal: look.Pal,
+    own: look.Pal,
     /// For what stands right on the desktop's picture: where that is dark, and where it is bright.
     bare_pals: [2]look.Pal,
     /// Whether the window program can soften what lies behind something.
@@ -314,6 +337,9 @@ pub const App = struct {
 
     bar: Bar = .{},
     dock: Dock = .{},
+    shelf: links.Shelf = .{},
+    /// A file on the panel was pulled away: main.zig gives it to the desktop to carry.
+    pulled: ?Name = null,
     grip: @import("kit.zig").Grip = .{},
     launcher: Launcher = .{},
     memory: Memory = .{},
@@ -356,6 +382,7 @@ pub const App = struct {
             .apps = try .init(gpa, env),
             .signs = .{ .gpa = gpa },
             .pal = undefined,
+            .own = undefined,
             .bare_pals = undefined,
             .notes = .{ .gpa = gpa },
             .tray = .{ .gpa = gpa },
@@ -375,6 +402,7 @@ pub const App = struct {
         s.answer(false);
         s.bar.deinit(s.gpa);
         s.dock.deinit(s.gpa);
+        s.shelf.deinit();
         s.launcher.deinit(s.gpa);
         s.memory.deinit(s.gpa);
         s.calendar.deinit(s.gpa);
@@ -475,6 +503,7 @@ pub const App = struct {
             .light => true,
             .auto => s.now.hour >= 7 and s.now.hour < 19,
         }, c.accent);
+        s.own = s.pal;
         for (&s.bare_pals, [_]bool{ false, true }) |*p, bright| p.* = .bare(s.pal.light, c.accent, bright);
         kit.setLarger(c.text.factor());
         s.stir();
@@ -528,6 +557,40 @@ pub const App = struct {
         return false;
     }
 
+    /// How many windows it has open. A dialog belongs to its window and doesn't count.
+    pub fn windowsOf(s: *const App, id: []const u8) usize {
+        var n: usize = 0;
+        for (s.desk.windows.items) |*w| n += @intFromBool(!w.state.dialog and std.mem.eql(u8, s.ownerOf(w), id));
+        return n;
+    }
+
+    /// The picture and the name of what stands on the panel under `id`. `px`: how large it will be drawn.
+    pub fn face(s: *const App, id: []const u8, px: u32) struct { icon: []const u8, name: []const u8 } {
+        if (s.apps.find(id)) |a| return .{ .icon = a.icon, .name = a.name };
+        const o = s.shelf.find(id) orelse return .{ .icon = id, .name = id };
+        const icon = for (o.icons) |name| {
+            if (s.icons == null or s.icons.?.get(name, px) != .none) break name;
+        } else o.icons[o.icons.len - 1];
+        return .{ .icon = icon, .name = o.name };
+    }
+
+    /// The desktop shows them on the windows to choose from (Alt+Tab): one icon for each app that is open, once.
+    pub fn giveIcons(s: *App) void {
+        const icons = s.icons orelse return;
+        const side = 96;
+        for (s.desk.windows.items) |*w| {
+            if (w.app.len == 0 or s.desk.given.has(w.app)) continue;
+            switch (icons.get(s.face(s.ownerOf(w), side).icon, side)) {
+                .coming => {},
+                .none => s.desk.given.add(w.app),
+                .image => |i| {
+                    s.desk.giveIcon(w.app, i);
+                    s.desk.given.add(w.app);
+                },
+            }
+        }
+    }
+
     /// The one of its windows that was last in use.
     pub fn windowOf(s: *const App, id: []const u8) ?*const Window {
         var best: ?*const Window = null;
@@ -566,6 +629,24 @@ pub const App = struct {
         const pid = apps_mod.start(s.gpa, s.env, app) orelse return starts.failed(s, app.name, starts.missing);
         s.started(pid, id);
         s.waitedFor(app.name, .app);
+    }
+    /// One more window of an app that is open.
+    pub fn startAnother(s: *App, id: []const u8) void {
+        const app = s.apps.find(id) orelse return;
+        s.note("another", id);
+        if (!s.live) return;
+        const pid = apps_mod.startAnother(s.gpa, s.env, app) orelse return starts.failed(s, app.name, starts.missing);
+        s.started(pid, id);
+        s.waitedFor(app.name, .app);
+    }
+    /// What the app offers in the menu of its icon.
+    pub fn startOffer(s: *App, id: []const u8, nth: usize) void {
+        const app = s.apps.find(id) orelse return;
+        if (nth >= app.offers.len) return;
+        s.note("offer", app.offers[nth].words);
+        if (!s.live) return;
+        const pid = apps_mod.startOffer(s.gpa, s.env, app, &app.offers[nth]) orelse return starts.failed(s, app.name, starts.missing);
+        s.started(pid, id);
     }
     /// The app chosen for this in Settings, or the first that can do it. It is looked up each time: Settings is a
     /// program of its own, and so are the others that may change it.
@@ -608,6 +689,14 @@ pub const App = struct {
         s.started(pid, first);
         s.waitedFor(name, kind);
     }
+    /// The window in use stays in front of the others from now on, or no longer.
+    pub fn pinNow(s: *App) void {
+        const w = s.desk.active() orelse return s.tell(.pin, "No window to pin", "Click a window first, then the pin.");
+        if (w.state.pinned) return s.desk.pin(w.number, false);
+        var held: [desk_mod.Desk.most_pinned]*const Window = undefined;
+        if (s.desk.pinned(&held).len == held.len) return s.tell(.pin, "Two windows are already pinned", "Click an app next to the pin to unpin it.");
+        s.desk.pin(w.number, true);
+    }
     /// What somebody asked for didn't happen: they hear that, and why. It is an answer, so it shows also when
     /// messages are to be quiet.
     pub fn tell(s: *App, sign: signs.Name, title: []const u8, words: []const u8) void {
@@ -624,6 +713,17 @@ pub const App = struct {
         s.runFor(&.{ "buzz", path.z() }, std.fs.path.basename(path.slice()), .file);
         s.note("open", path.slice());
     }
+    /// One that is kept on the panel.
+    fn openLink(s: *App, id: []const u8) void {
+        const o = s.shelf.find(id) orelse return;
+        if (!links.there(o.path)) return s.lost(o.name);
+        const path = sys.Path.from(o.path) catch return;
+        if (o.folder) s.openFolder(&path) else s.openFile(&path);
+    }
+    fn lost(s: *App, name: []const u8) void {
+        var b: [300]u8 = undefined;
+        s.tell(.info, std.fmt.bufPrint(&b, "Couldn’t find {s}", .{name}) catch "Couldn’t find it", "It was moved, renamed or deleted.");
+    }
     /// The folder a file is in, and the file marked there.
     pub fn showFile(s: *App, path: [:0]const u8) void {
         s.runFor(&.{ "buzz", "--pick", path }, std.fs.path.basename(std.fs.path.dirname(path) orelse path), .file);
@@ -637,6 +737,7 @@ pub const App = struct {
     /// A click on an app: its window comes to the front, or goes away if it is there already. Without one
     /// it starts.
     pub fn use(s: *App, id: []const u8) void {
+        if (links.is(id)) return s.openLink(id);
         const w = s.windowOf(id) orelse return s.start(id);
         if (s.desk.active() == w) s.desk.minimize(w.number) else s.desk.raise(w.number);
         s.note("use", id);
@@ -834,17 +935,89 @@ pub const App = struct {
         s.close();
         var m: Menu = .{ .app = .of(id orelse ""), .x = x, .y = null, .dock = dock };
         if (id) |i| {
-            if (s.apps.find(i) != null) {
-                m.add(.{ .deed = .new_window, .words = "New window" });
-                m.add(.{ .deed = .pin, .words = s.keepWords(i) });
+            if (s.shelf.find(i)) |o| {
+                m.add(.{ .deed = .file, .words = "Open" });
+                m.add(.{ .deed = .beside, .words = "Show in folder", .off = o.path.len == 1 });
+                m.add(.{ .deed = .pin, .words = "Unpin", .line = true });
+            } else if (s.apps.find(i)) |app| {
+                // One that has a single window is opened, or it is there.
+                if (!s.has(i)) m.add(.{ .deed = .open, .words = "Open" }) else if (!app.single) m.add(.{ .deed = .new_window, .words = "New window" });
+                // Its words are looked up when they are drawn: the list of apps may be another one by then.
+                for (0..app.offers.len) |n| m.add(.{ .deed = .offer, .words = "", .nth = @intCast(n), .line = n == 0 and m.len > 0 });
+                m.add(.{ .deed = .pin, .words = s.keepWords(i), .line = app.offers.len > 0 });
             }
-            if (s.has(i)) m.add(.{ .deed = .close, .words = "Close" });
+            if (s.has(i) and s.desk.count > 1 and s.desk.canPin()) m.add(.{ .deed = .move, .words = "Move to workspace" });
+            if (s.has(i)) m.add(.{ .deed = .close, .words = if (s.windowsOf(i) > 1) "Close all" else "Close" });
         } else {
             m.add(.{ .deed = .monitor, .words = "System Monitor" });
             if (s.settings_at != null) m.add(.{ .deed = .edit, .words = "Edit panel" });
             if (dock) m.add(.{ .deed = .hide_dock, .words = if (s.choices().panel.dock.show == .hidden) "Stop hiding the dock" else "Hide the dock", .line = true });
         }
         s.show(m);
+    }
+
+    /// What is beside "Move to workspace", while that is open: a pin for all of them, and each one's number.
+    pub fn sideMenu(s: *const App) ?Menu {
+        const from = s.menu orelse return null;
+        if (!from.side) return null;
+        var m: Menu = .{ .app = from.app, .x = from.x, .y = from.y, .dock = from.dock, .number = from.number };
+        const at = s.placesOf(from.app.slice());
+        m.add(.{ .deed = .everywhere, .words = "", .on = at.everywhere });
+        for (0..@min(s.desk.count, spaces.len)) |k| m.add(.{ .deed = .to, .words = spaces[k], .nth = @intCast(k), .on = !at.everywhere and at.on[k] });
+        return m;
+    }
+    const spaces = blk: {
+        var out: [prefs.most_spaces][]const u8 = undefined;
+        for (&out, 1..) |*w, k| w.* = std.fmt.comptimePrint("{d}", .{k});
+        break :blk out;
+    };
+
+    /// The windows of an app that its menu moves: those that are here, or, with none here, all it has. A window's dialogs go
+    /// with it.
+    const Moving = struct {
+        app: *const App,
+        id: []const u8,
+        here: bool,
+        i: usize = 0,
+
+        fn next(m: *Moving) ?*const Window {
+            const all = m.app.desk.windows.items;
+            while (m.i < all.len) {
+                m.i += 1;
+                const w = &all[m.i - 1];
+                if (!w.state.dialog and (!m.here or w.desk == m.app.desk.now) and std.mem.eql(u8, m.app.ownerOf(w), m.id)) return w;
+            }
+            return null;
+        }
+    };
+    fn moving(s: *const App, id: []const u8) Moving {
+        var here: Moving = .{ .app = s, .id = id, .here = true };
+        return .{ .app = s, .id = id, .here = here.next() != null };
+    }
+    /// Where those windows are.
+    fn placesOf(s: *const App, id: []const u8) struct { everywhere: bool, on: [prefs.most_spaces]bool } {
+        var on: [prefs.most_spaces]bool = @splat(false);
+        var every = true;
+        var n: usize = 0;
+        var it = s.moving(id);
+        while (it.next()) |w| : (n += 1) {
+            if (w.desk < on.len) on[w.desk] = true;
+            every = every and w.state.everywhere;
+        }
+        return .{ .everywhere = every and n > 0, .on = on };
+    }
+    /// One of its windows is on every workspace.
+    pub fn everywhere(s: *const App, id: []const u8) bool {
+        if (s.desk.count < 2) return false;
+        for (s.desk.windows.items) |*w| if (w.state.everywhere and std.mem.eql(u8, s.ownerOf(w), id)) return true;
+        return false;
+    }
+    /// Moves an app to a workspace, or onto all of them; asked for that again, it is only here.
+    pub fn sendTo(s: *App, id: []const u8, where: ?u8) void {
+        const every = !s.placesOf(id).everywhere;
+        var it = s.moving(id);
+        while (it.next()) |w| if (where) |k| s.desk.moveTo(w.number, k) else s.desk.everywhere(w.number, every);
+        s.stir();
     }
 
     fn keepWords(s: *const App, id: []const u8) []const u8 {
@@ -865,7 +1038,9 @@ pub const App = struct {
             .open => s.launcher.launch(s, id),
             .rename => s.launcher.fold.show(s, id, true),
             .apart, .out => s.sort(id, deed),
-            .new_window => s.start(id),
+            .new_window => s.startAnother(id),
+            // Its row says which (menu.zig).
+            .offer, .move, .to, .everywhere => {},
             .monitor => s.goTo("watchtower"),
             .edit => s.settings("panel"),
             .hide_dock => {
@@ -880,6 +1055,11 @@ pub const App = struct {
                 s.ask = a;
             },
             .favourite => s.sort(id, deed),
+            .file => s.openLink(id),
+            .beside => {
+                const o = s.shelf.find(id) orelse return;
+                if (links.there(o.path)) s.showFile(o.path) else s.lost(o.name);
+            },
             .pin => s.keep(if (holds(s.pins(), id)) .{ .without = id } else .{ .with = id }),
             .folder => {
                 const app = s.apps.find(id) orelse return;
@@ -915,6 +1095,26 @@ pub const App = struct {
         // What is a favourite because it is on the panel stays one.
         next.favourites = s.favourites();
         next.pins = s.changed(arena.allocator(), s.pins(), pinned) orelse return;
+        next.files = links.used(arena.allocator(), next.files, next.pins) catch return;
+        s.store.set(next);
+        s.stir();
+    }
+
+    /// Files were let go at place `k` of the panel.
+    pub fn keepFiles(s: *App, paths: []const []const u8, k: usize) void {
+        if (paths.len == 0) return;
+        if (paths.len > links.most) return s.tell(.info, "Too many files", std.fmt.comptimePrint("Up to {d} can be pinned at once.", .{links.most}));
+        var arena: std.heap.ArenaAllocator = .init(s.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var next = s.choices().*;
+        next.favourites = next.favourites orelse next.pins[0..@min(12, next.pins.len)];
+        const first = links.keep(a, &next, paths, k) catch return;
+        // The place that was kept free for it is its own now.
+        if (s.bar.cellOf(links.coming)) |c| if (s.bar.cellOf(first) == null) if (s.gpa.dupe(u8, first)) |id| {
+            s.gpa.free(c.id);
+            c.id = id;
+        } else |_| {};
         s.store.set(next);
         s.stir();
     }
@@ -976,7 +1176,7 @@ pub const App = struct {
                 .favourites => h.alter(s.gpa, .without, 0),
                 // Out of its folder, and still a favourite.
                 .folder => h.alter(s.gpa, .place, h.favourites.items.len),
-                .panel, .all, .corner, .behind => {},
+                .panel, .all, .corner, .behind, .file => {},
             },
             .corner => putIn(s.gpa, &h.keep, id, k),
             .behind => takeOut(&h.keep, id),

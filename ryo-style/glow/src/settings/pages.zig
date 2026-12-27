@@ -239,7 +239,7 @@ pub const Kind = union(enum) {
     network: struct { bars: u8, words: []const u8 },
     walls,
     /// Two or three small pictures to choose from. `corner`: with a button that sends a message there.
-    minis: struct { names: []const []const u8, now: usize, of: enum { mode, side, place, corner, lock } },
+    minis: struct { names: []const []const u8, now: usize, of: enum { mode, menus, side, place, corner, lock } },
     monitors,
     brand,
     /// Who is logged in: their face, their name, and the skies to choose from.
@@ -431,8 +431,10 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.group("");
             try m.row(.{ .label = "Wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background desktop image photo picture color custom import add preview gallery collection solid colour" });
             try m.group("");
+            try m.row(.{ .label = "Menus", .id = .{ .what = .windows }, .kind = .{ .minis = .{ .names = &.{ "See-through", "Solid" }, .now = at(c.windows), .of = .menus } }, .words = "transparency transparent translucent blur glass effects preview" });
+            m.last().help = "Colours behind a menu shine through it. Over grey or black you can hardly tell.";
+            try m.group("");
             m.low = true;
-            try m.choice("Menus", .windows, &.{ "See-through", "Solid" }, at(c.windows), "transparency transparent translucent blur glass effects");
             try m.jump("Motion", .effects, speed_names[nearest(&speeds, c.motion)], "animations effects reduce");
             try m.jump("Text", .type, fontNow(s), "font size typeface letters");
         },

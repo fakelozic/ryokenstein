@@ -257,8 +257,8 @@ test "choosing puts it on the clipboard and into the app in use; removing takes 
     c.choose(app, c.items.items[0]);
     try t.expect(c.offered == null and app.desk.asked.what == .paste);
     for ([_]struct { []const u8, @TypeOf(c.pasted) }{
-        .{ "ghost-kitty", .terminal }, .{ "com.mitchellh.ghostty", .terminal }, .{ "org.kde.konsole", .terminal },  .{ "kitty", .terminal }, .{ "org.gnome.Console", .terminal },
-        .{ "emacs", .only_copied },              .{ "org.gnu.emacs", .only_copied }, .{ "folio", .usual },    .{ "stone", .usual },
+        .{ "ghost-kitty", .terminal }, .{ "com.mitchellh.ghostty", .terminal }, .{ "org.kde.konsole", .terminal }, .{ "kitty", .terminal }, .{ "org.gnome.Console", .terminal },
+        .{ "emacs", .only_copied },    .{ "org.gnu.emacs", .only_copied },      .{ "folio", .usual },              .{ "stone", .usual },
     }) |q| {
         try app.desk.take(1, 0, .{ .active = true }, q[0], "x");
         c.choose(app, c.items.items[1]);

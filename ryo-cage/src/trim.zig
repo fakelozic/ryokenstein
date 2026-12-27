@@ -112,6 +112,13 @@ pub const Pen = struct {
         return .init(pic.pixels, pic.width, pic.height, if (pic.solid) .xrgb8888 else .argb8888, .{ .per120 = scale });
     }
 
+    /// From one colour to the other, from left to right, to be stretched over anything.
+    pub fn blend(q: *Pen, at: *?Plate, from: u24, to: u24) Allocator.Error!void {
+        const steps = 64;
+        const row = (try q.renew(at, steps, 1, true)).picture.pixels;
+        for (row, 0..) |*pixel, i| pixel.* = Color.hex(from).mix(.hex(to), @as(f32, @floatFromInt(i)) / (steps - 1)).pixel() | 0xff000000;
+    }
+
     /// One pixel of one colour, to be stretched over anything.
     pub fn dot(q: *Pen, at: *?Plate, color: u24) Allocator.Error!void {
         const to = try q.renew(at, 1, 1, true);
@@ -240,7 +247,7 @@ pub const Pen = struct {
 
     /// The panel with the names of the windows. Their pictures go on top of it. The picture is
     /// larger than the panel by `Cards.room` on each side, for its shadow.
-    pub fn chooser(q: *Pen, at: *?Plate, cards: *const Cards, titles: []const []const u8, s: *const Style, scale: u32) Allocator.Error!void {
+    pub fn chooser(q: *Pen, at: *?Plate, cards: *const Cards, s: *const Style, scale: u32) Allocator.Error!void {
         const all = cards.panel;
         const room = Cards.room;
         const px = zui.draw.Scale{ .per120 = scale };
@@ -254,14 +261,26 @@ pub const Pen = struct {
         const radius = s.corner.radius;
         c.shadow(box, radius, s.corner.exponent, .{ .dy = 10, .blur = room - 12, .color = Color.black.withAlpha(0.5) });
         c.box(box, .{ .radius = radius, .exponent = s.corner.exponent, .fill = .hex(colors.panel), .border = .{ .width = 1, .color = Color.hex(colors.panel).mix(.hex(colors.hair), 0.09) } });
+    }
+
+    /// Their names, each on a line of its own and in the middle of it: whoever draws them takes one line for each card,
+    /// and one name can stand out without the others being drawn anew.
+    pub fn names(q: *Pen, at: *?Plate, cards: *const Cards, titles: []const []const u8, s: *const Style, scale: u32) Allocator.Error!void {
+        const px = zui.draw.Scale{ .per120 = scale };
+        var widest: i32 = 1;
+        for (cards.at[0..cards.count]) |card| widest = @max(widest, card.width() - 2 * Cards.edge);
+        const line: u32 = @intFromFloat(@round(px.device(Cards.name)));
+        const to = try q.renew(at, @intFromFloat(@ceil(px.device(@floatFromInt(widest)))), line * @as(u32, @intCast(@max(1, cards.count))), false);
+        var c = canvas(to, scale);
         const style: zui.text.Style = q.sized(12);
-        const high = lineHeight(q, style);
-        for (cards.at[0..cards.count], titles) |card, title| {
-            const width = zui.text.measure(&q.faces.fonts, style, title);
+        const down = (Cards.name - lineHeight(q, style)) / 2;
+        for (cards.at[0..cards.count], titles, 0..) |card, title, i| {
             const most: f32 = @floatFromInt(card.width() - 2 * Cards.edge);
-            const x = @as(f32, @floatFromInt(card.x0 + room)) + Cards.edge + @max(0, (most - width) / 2);
-            const y = @as(f32, @floatFromInt(card.y1 + room - Cards.edge - Cards.name)) + (Cards.name - high) / 2 + 2;
-            q.words(&c, style, x, y, .hex(colors.ink), title, most);
+            const x = @max(0, (most - zui.text.measure(&q.faces.fonts, style, title)) / 2);
+            const top = px.fromDevice(@intCast(line * i));
+            c.clip.y0 = @intCast(line * i);
+            c.clip.y1 = @intCast(line * (i + 1));
+            q.words(&c, style, x, top + down, .hex(s.colors().ink), title, most);
         }
     }
 };
@@ -273,6 +292,8 @@ pub const Cards = struct {
     /// From the panel's corner.
     at: [most]Rect = undefined,
     count: usize = 0,
+    /// How large the icons are, in units. 0: there is no room for any.
+    icon: i32 = 0,
 
     pub const most = 64;
     /// Around the panel, for its shadow.
@@ -286,7 +307,18 @@ pub const Cards = struct {
     /// The place for a window's picture on its card, from the panel's corner.
     pub fn picture(c: *const Cards, i: usize) Rect {
         const r = c.at[i];
-        return .{ .x0 = r.x0 + edge, .y0 = r.y0 + edge, .x1 = r.x1 - edge, .y1 = r.y1 - edge - name };
+        return .{ .x0 = r.x0 + edge, .y0 = r.y0 + edge, .x1 = r.x1 - edge, .y1 = r.y1 - edge - name - under(c.icon) };
+    }
+
+    /// The place for its name.
+    pub fn named(c: *const Cards, i: usize) Rect {
+        const r = c.at[i];
+        return .{ .x0 = r.x0 + edge, .y0 = r.y1 - edge - name, .x1 = r.x1 - edge, .y1 = r.y1 - edge };
+    }
+
+    /// The icon lies on the lower edge of the picture, half of it below, and doesn't touch the name.
+    fn under(icon: i32) i32 {
+        return if (icon == 0) 2 else @divFloor(icon, 2) + 4;
     }
 
     /// How round a card is, and the picture on it: tighter the further in.
@@ -307,7 +339,10 @@ pub const Cards = struct {
         const wide = @max(200, @divFloor(area.width() * 9, 10)) - 2 * pad;
         const tall = @max(120, @divFloor(area.height() * 9, 10)) - 2 * pad;
         var c: Cards = .{ .count = @min(sizes.len, most) };
-        for ([_]i32{ 200, 150, 120, 96, 72, 52, 36, 24, 12 }) |high| if (c.lay(sizes[0..c.count], high, wide) <= tall) break;
+        for ([_]i32{ 200, 150, 120, 96, 72, 52, 36, 24, 12 }, [_]i32{ 40, 36, 32, 32, 28, 24, 20, 0, 0 }) |high, icon| {
+            c.icon = icon;
+            if (c.lay(sizes[0..c.count], high, wide) <= tall) break;
+        }
         const size = [2]i32{ c.panel.width(), c.panel.height() };
         c.panel = .of(area.x0 + @divFloor(area.width() - size[0], 2), area.y0 + @divFloor(area.height() - size[1], 2), size[0], size[1]);
         return c;
@@ -315,7 +350,7 @@ pub const Cards = struct {
 
     /// Lays them in rows with pictures so high. Says how high it all is.
     fn lay(c: *Cards, sizes: []const [2]i32, high: i32, wide: i32) i32 {
-        const full = high + 2 * edge + name;
+        const full = high + 2 * edge + name + under(c.icon);
         var widest: i32 = 0;
         var y: i32 = pad;
         var i: usize = 0;

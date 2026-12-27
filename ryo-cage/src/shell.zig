@@ -16,6 +16,7 @@ const Server = @import("server.zig").Server;
 const Rect = @import("region.zig").Rect;
 const server_mod = @import("server.zig");
 const capture_mod = @import("capture.zig");
+const Icons = @import("icons.zig").Icons;
 
 /// The keys for the panel.
 pub const Press = enum(u32) {
@@ -51,6 +52,7 @@ pub const Press = enum(u32) {
 pub const Told = struct { desk: u8, state: u32, app: u64, title: u64 };
 
 /// Longer names are cut: a message has only so much room, and a panel even less.
+/// Of a name on the line, in bytes.
 const longest = .{ .app = 256, .title = 512 };
 
 /// The panel's dock at an edge of the screen, as it told us. In units, along that edge and away from it.
@@ -145,6 +147,8 @@ pub const Shell = struct {
             op(D, "raise") => if (find(v, r.uint(0))) |w| v.raise(w),
             op(D, "minimize") => if (find(v, r.uint(0))) |w| v.minimize(w),
             op(D, "close") => if (find(v, r.uint(0))) |w| v.close(w),
+            op(D, "pin") => if (find(v, r.uint(0))) |w| v.pin(w, r.uint(1) != 0),
+            op(D, "everywhere") => if (find(v, r.uint(0))) |w| v.everywhere(w, r.uint(1) != 0),
             op(D, "end") => if (find(v, r.uint(0))) |w| v.endApp(w),
             op(D, "move_to") => if (find(v, r.uint(0))) |w| v.sendTo(w, std.math.lossyCast(u8, r.uint(1))),
             // Not from a locked screen: what comes after it may be open.
@@ -170,6 +174,17 @@ pub const Shell = struct {
                 s.docks(r, side, 1);
             },
             op(D, "film") => try v.films.invite(v, r.takeFd(0), if (r.uint(1) == 0) .screen else .{ .window = r.uint(1) }),
+            op(D, "icon") => {
+                const fd = r.takeFd(2);
+                defer zui.os.sys.close(fd);
+                const side = r.uint(1);
+                if (side == 0 or side > Icons.largest) return c.conn.fail(r.id, D.Error.bad_value, "side {d}", .{side});
+                v.scene.icons.put(r.string(0), side, fd) catch |err| switch (err) {
+                    error.OutOfMemory => return error.OutOfMemory,
+                    error.Failed => return c.conn.fail(r.id, D.Error.bad_value, "the picture is shorter than it says", .{}),
+                };
+                if (v.focus.choosing() != null) v.changed();
+            },
             op(D, "filling") => if (v.shell) |*s| {
                 s.filling = true;
             },
@@ -281,7 +296,7 @@ pub const Shell = struct {
         if (on != s.client) s.client.conn.send(D, s.id, .{ .elsewhere = .{} });
     }
 
-    fn stateOf(v: *const Server, w: *const Window) u32 {
+    fn stateOf(v: *const Server, w: *Window) u32 {
         const S = D.State;
         var bits: u32 = 0;
         if (v.in_use == w) bits |= S.active;
@@ -289,6 +304,8 @@ pub const Shell = struct {
         if (w.want.maximized) bits |= S.maximized;
         if (w.want.fullscreen) bits |= S.fullscreen;
         if (w.closing.stuck) bits |= S.stuck;
+        if (w.root().pinned) bits |= S.pinned;
+        if (w.root().everywhere) bits |= S.everywhere;
         if (w.over) |up| if (up.shown) {
             bits |= S.dialog;
         };
@@ -297,6 +314,11 @@ pub const Shell = struct {
             bits |= S.dialog;
         };
         return bits;
+    }
+
+    /// What the panel knows the app of a window by.
+    pub fn appOf(w: *Window) []const u8 {
+        return cut(w.root().app_id, longest.app);
     }
 
     /// The beginning of a text, with whole letters.

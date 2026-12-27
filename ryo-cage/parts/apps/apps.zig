@@ -13,6 +13,28 @@ fn read(a: std.mem.Allocator, path: [*:0]const u8, most: usize) ?[]u8 {
     return zui.os.private_file.readAlloc(a, path, most, null) catch null;
 }
 
+/// One thing an app does when asked from outside (`Actions` in its file).
+pub const Offer = struct {
+    words: []const u8,
+    exec: []const u8,
+    about: About = .other,
+
+    /// What it is about, for a sign beside its words. Read from the action's own name, which is the same in every language.
+    pub const About = enum {
+        private,
+        settings,
+        window,
+        person,
+        other,
+
+        fn of(id: []const u8) About {
+            const names = [_]struct { []const u8, About }{ .{ "private", .private }, .{ "incognito", .private }, .{ "preferences", .settings }, .{ "settings", .settings }, .{ "config", .settings }, .{ "profile", .person }, .{ "account", .person }, .{ "window", .window }, .{ "new", .window } };
+            for (names) |n| if (std.ascii.findIgnoreCase(id, n[0]) != null) return n[1];
+            return .other;
+        }
+    };
+};
+
 pub const App = struct {
     /// The .desktop file's name without its ending: "org.kde.dolphin".
     id: []const u8,
@@ -28,6 +50,12 @@ pub const App = struct {
     /// What its windows call themselves, if that is something else.
     class: []const u8,
     terminal: bool,
+    /// It has one window only (`SingleMainWindow`): another one can't be asked for.
+    single: bool = false,
+    /// What opens another window of it, if that isn't `exec` (its action "new-window").
+    another: []const u8 = "",
+    /// What else it offers from outside, in its own words and order: "New private window", "Settings".
+    offers: []const Offer = &.{},
     /// It lives in a box of its own, and can't be given more rights.
     flatpak: bool,
     /// It is a terminal itself.
@@ -237,10 +265,55 @@ fn parse(a: std.mem.Allocator, id: []const u8, file: []const u8, text: []const u
         .in = entry(text, "Path") orelse "",
         .class = entry(text, "StartupWMClass") orelse "",
         .terminal = yes(text, "Terminal"),
+        // The second is what GNOME's apps said before there was a word for it.
+        .single = yes(text, "SingleMainWindow") or yes(text, "X-GNOME-SingleWindow"),
+        .another = anotherOf(a, text) catch "",
+        .offers = offersOf(a, text, exec) catch &.{},
         .flatpak = entry(text, "X-Flatpak") != null,
         .emulator = std.mem.find(u8, entry(text, "Categories") orelse "", "TerminalEmulator") != null,
         .kind = .of(entry(text, "Categories") orelse ""),
     };
+}
+
+/// More would be a list to read.
+pub const most_offers = 6;
+
+fn isNewWindow(id: []const u8) bool {
+    return for ([_][]const u8{ "new-window", "newwindow", "new_window" }) |name| {
+        if (std.ascii.eqlIgnoreCase(id, name)) break true;
+    } else false;
+}
+
+/// An action's part of the file.
+fn actionOf(a: std.mem.Allocator, text: []const u8, id: []const u8, key: []const u8) !?[]const u8 {
+    return try plain(a, entryOf(text, try a.print("[Desktop Action {s}]", .{id}), key) orelse return null);
+}
+
+fn anotherOf(a: std.mem.Allocator, text: []const u8) ![]const u8 {
+    var ids = std.mem.tokenizeAny(u8, entry(text, "Actions") orelse "", "; ");
+    while (ids.next()) |id| if (isNewWindow(id)) return try actionOf(a, text, id, "Exec") orelse "";
+    return "";
+}
+
+/// All but another window, for which there is a word of ours, and but what only opens the app, whatever it calls that.
+fn offersOf(a: std.mem.Allocator, text: []const u8, exec: []const u8) ![]const Offer {
+    var out: std.ArrayList(Offer) = .empty;
+    var ids = std.mem.tokenizeAny(u8, entry(text, "Actions") orelse "", "; ");
+    while (ids.next()) |id| {
+        if (out.items.len == most_offers) break;
+        if (isNewWindow(id)) continue;
+        const words = try actionOf(a, text, id, "Name") orelse continue;
+        const does = try actionOf(a, text, id, "Exec") orelse continue;
+        if (words.len == 0 or does.len == 0 or std.mem.eql(u8, bare(does), bare(exec))) continue;
+        try out.append(a, .{ .words = words, .exec = does, .about = .of(id) });
+    }
+    return out.items;
+}
+
+/// Without the place for files at its end.
+fn bare(exec: []const u8) []const u8 {
+    const s = std.mem.trimEnd(u8, exec, " ");
+    return if (s.len > 2 and s[s.len - 2] == '%') std.mem.trimEnd(u8, s[0 .. s.len - 2], " ") else s;
 }
 
 /// Meant for every desktop, or for ours.
@@ -259,12 +332,15 @@ fn there(try_exec: []const u8) bool {
 
 /// The value of `key` in the file's own group.
 fn entry(text: []const u8, key: []const u8) ?[]const u8 {
+    return entryOf(text, "[Desktop Entry]", key);
+}
+fn entryOf(text: []const u8, group: []const u8, key: []const u8) ?[]const u8 {
     var in = false;
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         if (line[0] == '[') {
             if (in) return null;
-            in = std.mem.eql(u8, std.mem.trimEnd(u8, line, " "), "[Desktop Entry]");
+            in = std.mem.eql(u8, std.mem.trimEnd(u8, line, " "), group);
             continue;
         }
         if (!in) continue;
@@ -388,6 +464,20 @@ pub fn start(gpa: std.mem.Allocator, env: sys.Environ, app: *const App) ?spawn.p
     defer arena.deinit();
     const argv = command(arena.allocator(), env, app) orelse return null;
     return spawned(env, argv, app.in, "", if (app.flatpak) &(always ++ for_qt) else &always);
+}
+
+/// Opens one more window of an app that is open already.
+pub fn startAnother(gpa: std.mem.Allocator, env: sys.Environ, app: *const App) ?spawn.pid_t {
+    var other = app.*;
+    if (app.another.len > 0) other.exec = app.another;
+    return start(gpa, env, &other);
+}
+
+/// Does what an app offers from outside.
+pub fn startOffer(gpa: std.mem.Allocator, env: sys.Environ, app: *const App, offer: *const Offer) ?spawn.pid_t {
+    var other = app.*;
+    other.exec = offer.exec;
+    return start(gpa, env, &other);
 }
 
 /// Starts what opens after they log in: what the person picked (`~/.config/autostart`), and what programs of the
@@ -596,9 +686,9 @@ test "apps are read from their files, and windows find their app" {
     const sub = try sys.Path.join(&.{ all.slice(), "kde" });
     for ([_][]const u8{ own.slice(), sub.slice() }) |d| try sys.makePath(d, 0o700);
     const files = [_][3][]const u8{
-        .{ own.slice(), "b.desktop", "[Desktop Entry]\nName=beta\\sone\nExec=b %u\nIcon=b\n[Desktop Action x]\nName=No\n" },
+        .{ own.slice(), "b.desktop", "[Desktop Entry]\nName=beta\\sone\nExec=b %u\nIcon=b\nActions=hide;new-window;again;lost;x;\n[Desktop Action x]\nName[de]=Nein\nName=Settings\nExec=b --settings\n[Desktop Action new-window]\nName=New\nExec=b --new %u\n[Desktop Action hide]\nName=Private\\s window\nExec=b -p %U\n[Desktop Action again]\nName=Open it\nExec=b\n[Desktop Action other]\nName=Not named above\nExec=c\n" },
         .{ all.slice(), "b.desktop", "[Desktop Entry]\nName=Other\nExec=other\n" },
-        .{ all.slice(), "org.kde.dolphin.desktop", "[Desktop Entry]\nName=Dolphin\nExec=dolphin\nStartupWMClass=Fish\n" },
+        .{ all.slice(), "org.kde.dolphin.desktop", "[Desktop Entry]\nName=Dolphin\nExec=dolphin\nStartupWMClass=Fish\nSingleMainWindow=true\n" },
         .{ all.slice(), "org.x.App.desktop", "[Desktop Entry]\nName=Alpha\nGenericName=Text Editor\nKeywords=write;note;\nExec=flatpak run org.x.App\nX-Flatpak=org.x.App\nTerminal=true\n" },
         .{ all.slice(), "helper.desktop", "[Desktop Entry]\nName=Helper\nExec=h\nNoDisplay=true\n" },
         .{ all.slice(), "kcm.desktop", "[Desktop Entry]\nName=Module\nExec=k\nOnlyShowIn=KDE;\n" },
@@ -620,6 +710,20 @@ test "apps are read from their files, and windows find their app" {
     for (s.all[0..s.shown]) |*a| if (std.mem.startsWith(u8, a.file, dir.slice())) try names.print(testing.allocator, "{s}={s} ", .{ a.id, a.name });
     try testing.expectEqualStrings("org.x.App=Alpha b=beta one kde-deep=Deep org.kde.dolphin=Dolphin ", names.items);
     try testing.expectEqualStrings("b", s.owner("B").?.id);
+    // How another window is opened, and where there is only one.
+    try testing.expectEqualStrings("b --new %u", s.owner("b").?.another);
+    try testing.expect(!s.owner("b").?.single and s.owner("dolphin").?.single);
+    try testing.expectEqualStrings("", s.owner("dolphin").?.another);
+    // What it offers besides, in the order of its list. What only opens it is no offer, and neither is one without a part.
+    const offers = s.owner("b").?.offers;
+    try testing.expect(offers.len == 2 and s.owner("dolphin").?.offers.len == 0);
+    try testing.expectEqualStrings("Private  window", offers[0].words);
+    try testing.expectEqualStrings("b -p %U", offers[0].exec);
+    try testing.expectEqualStrings("Settings", offers[1].words);
+    try testing.expectEqual(.private, Offer.About.of("new-private-window"));
+    try testing.expectEqual(.settings, Offer.About.of("Preferences"));
+    try testing.expectEqual(.window, Offer.About.of("new-empty-window"));
+    try testing.expectEqual(.other, Offer.About.of("mute"));
     try testing.expectEqualStrings("org.kde.dolphin", s.owner("dolphin").?.id);
     try testing.expectEqualStrings("org.kde.dolphin", s.owner("fish").?.id);
     try testing.expectEqualStrings("helper", s.owner("helper").?.id);
