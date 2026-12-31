@@ -5,10 +5,11 @@
 //! parent ("sync") keeps its commits back until the parent commits, so a video and the window
 //! around it never move apart.
 //!
-//! An app's pixels are copied at commit, so it gets its memory back at once and can't change or
-//! take away what is on the screen. A picture in the graphics card is borrowed instead, and the card
-//! may still be drawing it when the commit comes. Then the commit waits in a line (`waiting`), with
-//! all that belongs to it, and the old picture stays: a slow app never holds up the screen.
+//! An app's pixels are copied when its commit counts, and only those that changed. Then it gets its
+//! memory back, so it can't change or take away what is on the screen. If the commit has to wait, all
+//! of them are copied at once. A picture in the graphics card is borrowed instead, and the card may
+//! still be drawing it when the commit comes. Then the commit waits in a line (`waiting`), with all
+//! that belongs to it, and the old picture stays: a slow app never holds up the screen.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -55,8 +56,10 @@ pub const Changes = struct {
         keep,
         /// Hidden from now on.
         none,
-        /// In the app's memory, not looked at yet.
+        /// Attached, and not committed yet.
         buffer: *Buffer,
+        /// In the app's memory, not looked at yet. The app may not draw in it until it hears that it is free.
+        lent: *Buffer,
         /// Copied or borrowed already.
         taken: Picture,
     } = .keep,
@@ -98,7 +101,16 @@ pub const Changes = struct {
     window: ?Window.Commit = null,
 
     const Place = struct { part: *Surface, at: [2]i32 };
-    const OfPart = struct { part: *Surface, changes: Changes };
+    const OfPart = struct {
+        part: *Surface,
+        changes: Changes,
+
+        /// They count no more. (Those that counted already are empty.)
+        fn drop(of: *OfPart, c: *Client) void {
+            if (of.changes.picture != .keep) of.part.torn = true;
+            of.changes.deinit(c);
+        }
+    };
 
     pub fn deinit(ch: *Changes, c: *Client) void {
         const gpa = c.gpa();
@@ -110,7 +122,7 @@ pub const Changes = struct {
         for ([_]*?sync.Point{ &ch.acquire, &ch.release }) |point| if (point.*) |it| it.deinit();
         if (ch.stack) |*list| list.deinit(gpa);
         ch.places.deinit(gpa);
-        for (ch.parts.items) |*of| of.changes.deinit(c);
+        for (ch.parts.items) |*of| of.drop(c);
         ch.parts.deinit(gpa);
         for (ch.callbacks.items) |id| c.conn.delete(id);
         ch.callbacks.deinit(gpa);
@@ -123,6 +135,7 @@ pub const Changes = struct {
         switch (ch.picture) {
             .keep, .none => {},
             .buffer => |b| b.unref(),
+            .lent => |b| b.finished(),
             .taken => |*pic| pic.deinit(gpa),
         }
         ch.picture = .keep;
@@ -198,7 +211,7 @@ pub const Changes = struct {
         i = 0;
         while (i < ch.parts.items.len) if (ch.parts.items[i].part.within(part)) {
             var of = ch.parts.orderedRemove(i);
-            of.changes.deinit(c);
+            of.drop(c);
         } else {
             ch.parts.items[i].changes.forget(c, part);
             i += 1;
@@ -286,6 +299,8 @@ pub const Surface = struct {
     painted: Rect = .{},
     /// The app was told which screen it is on.
     entered: bool = false,
+    /// A picture it committed was dropped. What the next one says it changed isn't all that is new.
+    torn: bool = false,
     /// What changed in the picture since the screen last looked, in the picture's pixels.
     fresh: Region = .{},
     /// Callbacks for the next frame.
@@ -477,16 +492,20 @@ pub const Surface = struct {
     pub fn setSync(s: *Surface, on: bool) void {
         const part = &(s.part orelse return);
         part.sync = on;
-        if (!on and !s.inStep()) s.letHeldGo() catch s.client.conn.outOfMemory();
+        if (!on and !s.inStep()) s.letHeldGo() catch |err| s.failed(err);
     }
 
     // ── commit ───────────────────────────────────────────────────────────────────────────────
 
     pub fn commit(s: *Surface) void {
-        s.tryCommit() catch |err| switch (err) {
+        s.tryCommit() catch |err| s.failed(err);
+    }
+
+    fn failed(s: *Surface, err: error{ OutOfMemory, Failed }) void {
+        switch (err) {
             error.OutOfMemory => s.client.conn.outOfMemory(),
             error.Failed => s.client.conn.fail(s.id, p.wl_shm.Error.invalid_fd, "the memory is smaller than the pool it was given for", .{}),
-        };
+        }
     }
 
     fn tryCommit(s: *Surface) error{ OutOfMemory, Failed }!void {
@@ -512,11 +531,9 @@ pub const Surface = struct {
                 ch.picture = .{ .taken = .borrow(&c.pixels, b, ch.release) };
                 ch.release = null;
                 b.unref();
-            } else if (in_step or s.waiting.items.len > 0) {
-                // Copied whole now: the app may draw in its memory again right after this.
-                const pic = try s.copyOf(b);
-                s.giveBack(b);
-                ch.picture = .{ .taken = pic };
+            } else {
+                b.uses += 1;
+                ch.picture = .{ .lent = b };
             }
         }
         if (s.order_changed) {
@@ -670,18 +687,22 @@ pub const Surface = struct {
 
     /// The window starts again from the beginning: what still waits was for the old one.
     pub fn dropWaiting(s: *Surface) void {
-        for (s.waiting.items) |*ch| ch.deinit(s.client);
+        for (s.waiting.items) |*ch| {
+            if (ch.picture != .keep) s.torn = true;
+            ch.deinit(s.client);
+        }
         s.waiting.clearRetainingCapacity();
         const list = &s.client.server.in_line;
         if (std.mem.findScalar(*Surface, list.items, s)) |i| _ = list.swapRemove(i);
     }
 
-    /// It won't count at once, and the app gets its memory back now.
+    /// It won't count at once, and the app gets its memory back now, also that of its parts.
     fn takeCopy(s: *Surface, ch: *Changes) error{ OutOfMemory, Failed }!void {
-        if (ch.picture != .buffer) return;
-        const b = ch.picture.buffer;
+        for (ch.parts.items) |*of| try of.part.takeCopy(&of.changes);
+        if (ch.picture != .lent) return;
+        const b = ch.picture.lent;
         const pic = try s.copyOf(b);
-        s.giveBack(b);
+        b.finished();
         ch.picture = .{ .taken = pic };
     }
 
@@ -698,20 +719,11 @@ pub const Surface = struct {
         try pic.read(s.client.gpa(), b, part);
     }
 
-    /// The app may use its memory again.
-    fn giveBack(s: *Surface, b: *Buffer) void {
-        if (!b.destroyed) s.client.conn.send(p.wl_buffer, b.id, .{ .release = .{} });
-        b.unref();
-    }
-
-    fn letHeldGo(s: *Surface) error{OutOfMemory}!void {
+    fn letHeldGo(s: *Surface) error{ OutOfMemory, Failed }!void {
         var held = s.held orelse return;
         s.held = null;
         defer held.deinit(s.client);
-        s.enter(&held) catch |err| switch (err) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.Failed => unreachable, // As in `advance`.
-        };
+        try s.enter(&held);
     }
 
     /// Makes the changes count.
@@ -730,7 +742,8 @@ pub const Surface = struct {
         // another way from now on, all of it changed.
         const next: ?[2]u32 = switch (ch.picture) {
             .keep, .none => null,
-            .buffer => |b| .{ b.width, b.height },
+            .buffer => unreachable, // `tryCommit` made it another.
+            .lent => |b| .{ b.width, b.height },
             .taken => |pic| .{ pic.width, pic.height },
         };
         if (next != null) s.painted = s.solid;
@@ -746,8 +759,9 @@ pub const Surface = struct {
                 if (s.picture) |*pic| pic.deinit(gpa);
                 s.picture = null;
             },
-            .buffer => |b| {
-                const fits = if (s.picture) |pic| pic.width == b.width and pic.height == b.height and pic.solid == b.solid and pic.buffer == null else false;
+            .buffer => unreachable,
+            .lent => |b| {
+                const fits = if (s.torn) false else if (s.picture) |pic| pic.width == b.width and pic.height == b.height and pic.solid == b.solid and pic.buffer == null else false;
                 if (!fits) {
                     const pic = try s.copyOf(b);
                     if (s.picture) |*old| old.deinit(gpa);
@@ -761,12 +775,12 @@ pub const Surface = struct {
                     try s.fresh.add(gpa, r.intersect(s.picture.?.bounds()));
                 }
                 ch.picture = .keep;
-                s.giveBack(b);
+                b.finished();
             },
             .taken => |pic| {
                 // Of a picture in the card only what the app names is new, like in its memory. A copy
                 // was made whole, so there it doesn't matter what the app said.
-                const part = pic.buffer != null and !all and if (s.picture) |old| old.width == pic.width and old.height == pic.height and old.solid == pic.solid else false;
+                const part = pic.buffer != null and !all and !s.torn and if (s.picture) |old| old.width == pic.width and old.height == pic.height and old.solid == pic.solid else false;
                 if (s.picture) |*old| old.deinit(gpa);
                 s.picture = pic;
                 ch.picture = .keep;
@@ -775,6 +789,7 @@ pub const Surface = struct {
                 } else try s.fresh.add(gpa, pic.bounds());
             },
         }
+        if (next != null) s.torn = false;
         const drew = if (next == null) Rect{} else if (ch.damage.empty()) s.picture.?.bounds() else ch.damage.bounds();
         ch.damage.clear();
         s.fresh.roughen(damage_parts);

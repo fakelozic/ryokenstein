@@ -138,7 +138,7 @@ pub const Pair = struct {
         const view: surface_mod.View = .{ .source = ch.source orelse page.view.source, .size = ch.size orelse page.view.size };
         const pixels: [2]u32 = switch (ch.picture) {
             .taken => |pic| .{ pic.width, pic.height },
-            .buffer => |b| .{ b.width, b.height },
+            .buffer, .lent => |b| .{ b.width, b.height },
             .keep => if (page.picture) |pic| .{ pic.width, pic.height } else return null,
             .none => return null,
         };

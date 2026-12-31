@@ -563,6 +563,90 @@ test "parts move with their window, above and below it, and in step" {
     try testing.expectEqual(@as(usize, 0), reason_len);
 }
 
+test "a part in step is read when its window commits, and only where it changed" {
+    var d: Desk = try .init(testing.allocator, 100, 80, 120);
+    defer d.deinit();
+    var a: App = try .init(&d);
+    defer a.deinit();
+    const w: Win = try .init(&a, &d);
+    var base: Paper = try .init(&a, 100, 80, xrgb, 0x00202020);
+    defer base.deinit();
+    var papers: [3]Paper = undefined;
+    for (&papers, 0..) |*paper, i| {
+        errdefer for (papers[0..i]) |*old| old.deinit();
+        paper.* = try .init(&a, 20, 20, xrgb, 0x00ff0000);
+    }
+    defer for (&papers) |*paper| paper.deinit();
+    const s = try p.wl_compositor.create_surface(&a.conn, a.compositor);
+    _ = try p.wl_subcompositor.get_subsurface(&a.conn, a.subcompositor, s, w.surface);
+    try present(&a, s, &papers[0]);
+    try a.sync(&d);
+    // Not looked at yet, so it isn't free.
+    try testing.expectEqual(@as(usize, 0), a.releases);
+    try w.show(&a, &d, &base);
+    try testing.expectEqual(@as(usize, 2), a.releases);
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(5, 5));
+
+    // Two pictures before the window commits: what either says is new, out of the last one. The first is free at once.
+    papers[1].fill(.of(0, 0, 20, 4), 0x0000ff00);
+    try p.wl_surface.attach(&a.conn, s, papers[1].buffer, 0, 0);
+    try p.wl_surface.damage_buffer(&a.conn, s, 0, 0, 20, 4);
+    try p.wl_surface.commit(&a.conn, s);
+    papers[2].fill(.of(0, 0, 20, 20), 0x000000ff);
+    try p.wl_surface.attach(&a.conn, s, papers[2].buffer, 0, 0);
+    try p.wl_surface.damage_buffer(&a.conn, s, 0, 10, 20, 4);
+    try p.wl_surface.commit(&a.conn, s);
+    try a.sync(&d);
+    try testing.expectEqual(@as(usize, 3), a.releases);
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(5, 2));
+    const kept = a.client.pixels;
+    try p.wl_surface.commit(&a.conn, w.surface);
+    try a.sync(&d);
+    try testing.expectEqual(kept, a.client.pixels);
+    try testing.expectEqual(@as(usize, 4), a.releases);
+    try testing.expectEqual(@as(u32, 0xff0000ff), d.at(5, 2));
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(5, 6));
+    try testing.expectEqual(@as(u32, 0xff0000ff), d.at(5, 12));
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(5, 16));
+
+    // The same one twice: free only after the second.
+    for (0..2) |_| try present(&a, s, &papers[1]);
+    try a.sync(&d);
+    try testing.expectEqual(@as(usize, 4), a.releases);
+    // It goes, and its window with it: nobody waits for it any more.
+    try p.wl_surface.destroy(&a.conn, s);
+    try a.sync(&d);
+    try testing.expectEqual(@as(usize, 5), a.releases);
+    try testing.expectEqual(@as(u32, 0xff202020), d.at(5, 5));
+    try testing.expect(!a.broken and reason_len == 0);
+}
+
+test "a part in step whose memory is too small ends its app when the window commits" {
+    var d: Desk = try .init(testing.allocator, 100, 80, 120);
+    defer d.deinit();
+    for ([_]bool{ false, true }) |let_go| {
+        reason_len = 0;
+        var a: App = try .init(&d);
+        defer a.deinit();
+        const w: Win = try .init(&a, &d);
+        var base: Paper = try .init(&a, 100, 80, xrgb, 0x00202020);
+        defer base.deinit();
+        var small: Paper = try .init(&a, 20, 20, xrgb, 0x00ff0000);
+        defer small.deinit();
+        const s = try p.wl_compositor.create_surface(&a.conn, a.compositor);
+        const part = try p.wl_subcompositor.get_subsurface(&a.conn, a.subcompositor, s, w.surface);
+        try w.show(&a, &d, &base);
+        try present(&a, s, &small);
+        try testing.expectEqual(0, linux.ftruncate(small.fd, 100));
+        try a.sync(&d);
+        try testing.expectEqual(@as(usize, 0), reason_len);
+        if (let_go) try p.wl_subsurface.set_desync(&a.conn, part) else try p.wl_surface.commit(&a.conn, w.surface);
+        try a.sync(&d);
+        try testing.expect(std.mem.find(u8, reason_buf[0..reason_len], "the memory is smaller") != null);
+    }
+    reason_len = 0;
+}
+
 test "a title bar beside the window's own picture is part of the window" {
     var d: Desk = try .init(testing.allocator, 100, 80, 120);
     defer d.deinit();

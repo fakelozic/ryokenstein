@@ -839,6 +839,61 @@ test "an app that says nothing about it is waited for all the same" {
     try testing.expectEqual(@as(u32, 0xffff0000), d.at(5, 5));
 }
 
+test "a picture of a part that was never shown leaves no hole in the next one" {
+    const card = try Shop.card();
+    const photos: Photos = try .init(100, 80);
+    defer photos.deinit();
+    photos.fill(0, .of(0, 0, 100, 80), 0x00ff00);
+    var d: Desk = try .initWith(testing.allocator, 100, 80, 120, card);
+    defer d.deinit();
+    var a: App = try .init(&d);
+    defer a.deinit();
+    const w: Win = try .init(&a, &d);
+    var base: Paper = try .init(&a, 100, 80, t.xrgb, 0x00202020);
+    defer base.deinit();
+    var paper: Paper = try .init(&a, 20, 20, t.xrgb, 0x00ff0000);
+    defer paper.deinit();
+    const s = try p.wl_compositor.create_surface(&a.conn, a.compositor);
+    _ = try p.wl_subcompositor.get_subsurface(&a.conn, a.subcompositor, s, w.surface);
+    try t.present(&a, s, &paper);
+    try w.show(&a, &d, &base);
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(5, 5));
+
+    // The window waits for the card, and with it the upper half of the part. Then the window goes.
+    const buffer = try photos.buffer(&a.conn, try a.bind(Dmabuf, 3), 0);
+    try a.sync(&d);
+    const slow = try sys.eventFd();
+    defer sys.close(slow);
+    const planes = &a.client.conn.get(buffer).?.data.buffer.from.card.planes;
+    sys.close(planes.fds[0]);
+    planes.fds[0] = sync.dup(slow).?;
+    paper.fill(.of(0, 0, 20, 10), 0x000000ff);
+    try p.wl_surface.attach(&a.conn, s, paper.buffer, 0, 0);
+    try p.wl_surface.damage_buffer(&a.conn, s, 0, 0, 20, 10);
+    try p.wl_surface.commit(&a.conn, s);
+    try attach(&a, w.surface, buffer);
+    try p.wl_surface.commit(&a.conn, w.surface);
+    try a.sync(&d);
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(5, 5));
+    // It was copied: the app has it back, and may draw in it.
+    try testing.expectEqual(@as(usize, 3), a.releases);
+    paper.fill(.of(0, 10, 20, 10), 0x0000ffff);
+    try p.xdg_toplevel.destroy(&a.conn, w.toplevel);
+    _ = try p.xdg_surface.get_toplevel(&a.conn, w.xdg);
+    try p.wl_surface.attach(&a.conn, w.surface, 0, 0, 0);
+    try p.wl_surface.commit(&a.conn, w.surface);
+    try a.sync(&d);
+    try w.ack(&a);
+    // Only the lower half is said to be new.
+    try p.wl_surface.attach(&a.conn, s, paper.buffer, 0, 0);
+    try p.wl_surface.damage_buffer(&a.conn, s, 0, 10, 20, 10);
+    try p.wl_surface.commit(&a.conn, s);
+    try w.show(&a, &d, &base);
+    try testing.expectEqualStrings("", t.reason_buf[0..t.reason_len]);
+    try testing.expectEqual(@as(u32, 0xff00ffff), d.at(5, 15));
+    try testing.expectEqual(@as(u32, 0xff0000ff), d.at(5, 5));
+}
+
 test "which pictures the card takes is told in every version" {
     const card = try Shop.card();
     _ = try Shop.app();
