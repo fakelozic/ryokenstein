@@ -3,7 +3,7 @@
 Everything RyOS still needs, in one place: faults, wishes and open questions, for the desktop, the apps and the system.
 It is written from the list we work with. “You” is the person who decides what goes in. Nothing here is promised.
 
-Last change: 27 December 2026.
+Last change: 31 December 2026.
 
 ## Done lately (10)
 
@@ -32,12 +32,13 @@ Something is wrong. The cause is named where it is known.
 - **Search doesn’t find Settings** (Apps). Typing “setting” shows only the file settings.zon. Seen in a screenshot. Cause not known yet.
 - **Small faults from the zui review of 27 December** (System). Waits for a go. Files given to an app in a sandbox should be read-only unless it is to change them. Dragging can wait up to a quarter second for a silent system service. Comparing very large changed pictures needs a limit. Reading a PNG takes more memory than needed. A small leak when a transfer fails, a missed wake-up and a needless reread when the desktop’s look changes, and rounding in the graphics accounting.
 
-## Designed (2)
+## Designed (3)
 
 The look is settled, not built yet.
 
 - **Watch Later, redesigned** (Apps). A first prototype to click in: side list, Continue watching, a calmer player. Built only after your feedback.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
+- **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. Later it is shown in the window for updates and in the list of updates in Settings.
 
 ## Wanted (52)
 
