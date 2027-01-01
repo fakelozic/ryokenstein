@@ -1267,6 +1267,7 @@ pub const Scene = struct {
         var sizes: [trim.Cards.most][2]i32 = undefined;
         var titles: [trim.Cards.most][]const u8 = undefined;
         var hash: std.hash.Wyhash = .init(s.version);
+        hash.update(std.mem.asBytes(&walk.stays));
         for (windows, sizes[0..windows.len], titles[0..windows.len]) |w, *size, *title| {
             const r = w.place();
             size.* = .{ r.width(), r.height() };
@@ -1277,7 +1278,7 @@ pub const Scene = struct {
         }
         const is = hash.final() | 1;
         if (s.chooser == null or s.chooser_is != is) {
-            s.cards = .of(sizes[0..windows.len], v.work());
+            s.cards = .of(sizes[0..windows.len], v.work(), walk.stays);
             try s.pen.chooser(&s.chooser, &s.cards, &s.style, list.scale);
             try s.pen.names(&s.names, &s.cards, titles[0..windows.len], &s.style, list.scale);
             s.chooser_is = is;

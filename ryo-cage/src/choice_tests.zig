@@ -124,6 +124,21 @@ test "the keys for the clipboard's history are those that were chosen" {
     try testing.expectEqual(null, own.find(.{ .meta = true }, 'v', 6));
 }
 
+test "the key for all windows can be switched off, and then it is the apps'" {
+    var d: Desk = try .init(testing.allocator, 200, 100, 120);
+    defer d.deinit();
+    const f = &d.server.focus;
+    const Action = @import("shortcuts.zig").Action;
+    try testing.expectEqual(Action.overview, f.own.find(.{ .meta = true }, 'w', 6).?);
+    choose(&d, .{ .overview = .{ .on = false, .all = true } });
+    try testing.expectEqual(null, f.own.find(.{ .meta = true }, 'w', 6));
+    choose(&d, .{ .overview = .{ .all = true } });
+    try testing.expect(f.shows_all and f.own.find(.{ .meta = true }, 'w', 6) != null);
+    // Somebody had given these keys to closing a window before there was this: it stays so.
+    choose(&d, .{ .keys = .{ .close = "Super + W" } });
+    try testing.expectEqual(Action.close, f.own.find(.{ .meta = true }, 'w', 6).?);
+}
+
 test "two clicks are a double click for as long as the person chose" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();
@@ -201,7 +216,7 @@ test "a new window opens where the last one of its app was" {
     try wt.follow(&a, &d);
     a.deinit();
     d.turn();
-    try testing.expectEqual([2]i32{ 40, 60 }, places.of(gpa, "buzz", .{ 300, 200 }).?);
+    try testing.expectEqual([2]i32{ 40, 60 }, places.of(gpa, "buzz", .{ 300, 200 }).?.at);
     try Named.open(&a, &d, "buzz");
     defer a.deinit();
     try expectPlace(&a, 40, 60, 300, 200);
@@ -215,11 +230,77 @@ test "a new window opens where the last one of its app was" {
     defer c.deinit();
     try testing.expect(windowOf(&c).x != 40);
     // From a screen that was larger.
-    places.keep(gpa, "far", .{ 5000, -300 }, .{ 300, 200 });
+    places.keep(gpa, .{ .app = "far", .x = 5000, .y = -300, .w = 300, .h = 200 });
     var e: Person = undefined;
     try Named.open(&e, &d, "far");
     defer e.deinit();
     try expectPlace(&e, 700, 0, 300, 200);
+}
+
+test "a new window opens as large as the last one was, and nobody sees it grow" {
+    const gpa = testing.allocator;
+    const dir = try private_file.testing_dir.make("ryo-last-size");
+    defer private_file.testing_dir.removeTree(dir.slice()) catch {};
+    const places: Places = .{ .path = try .join(&.{ dir.slice(), "places.zon" }) };
+    var d: Desk = try .init(gpa, 1000, 600, 120);
+    defer d.deinit();
+    d.server.places = places;
+    const v = &d.server;
+    const open = struct {
+        fn open(k: *Person, desk: *Desk, app: []const u8) !void {
+            k.app = try .init(desk);
+            try k.hands.init(&k.app, 9);
+            k.win = try .init(&k.app, desk);
+            try p.xdg_toplevel.set_app_id(&k.app.conn, k.win.toplevel, app);
+            k.paper = try .init(&k.app, 300, 200, t.xrgb, 0xff0000);
+            _ = try p.wl_surface.frame(&k.app.conn, k.win.surface);
+            try k.win.show(&k.app, desk, &k.paper);
+        }
+    }.open;
+    places.keep(gpa, .{ .app = "buzz", .x = 40, .y = 60, .w = 500, .h = 400, .from = .{ 300, 200 } });
+    var a: Person = undefined;
+    try open(&a, &d, "buzz");
+    // Its first picture isn't shown, but it hears that it was: many draw the next one only then.
+    try testing.expect(v.windows.items.len == 0 and a.app.frames == 1);
+    try testing.expectEqual(@as(u32, t.background), d.at(200, 200));
+    try testing.expectEqual([2]i32{ 500, 400 }, a.app.last_size);
+    try wt.follow(&a, &d);
+    try testing.expectEqual(1, v.windows.items.len);
+    try expectPlace(&a, 40, 60, 500, 400);
+    // It fills the screen when it ends. So does the next one, and that goes back to the size from before.
+    windowOf(&a).become(.{ .maximized = true }, null);
+    try wt.follow(&a, &d);
+    a.deinit();
+    d.turn();
+    try open(&a, &d, "buzz");
+    try testing.expectEqual(0, v.windows.items.len);
+    try wt.follow(&a, &d);
+    try testing.expectEqual(.maximized, windowOf(&a).goal.mode);
+    windowOf(&a).become(.{}, null);
+    try wt.follow(&a, &d);
+    try expectPlace(&a, 40, 60, 500, 400);
+    a.deinit();
+    d.turn();
+    // One that doesn't answer is shown after a moment, as it is. One that ends before is forgotten.
+    try open(&a, &d, "buzz");
+    try testing.expect(v.due(v.time).? <= 250);
+    v.time +%= 251;
+    d.turn();
+    try testing.expectEqual(1, v.windows.items.len);
+    try testing.expectEqual([2]i32{ 300, 200 }, windowOf(&a).size);
+    var b: Person = undefined;
+    try open(&b, &d, "buzz");
+    try testing.expectEqual(1, v.held.items.len);
+    b.deinit();
+    d.turn();
+    try testing.expectEqual(0, v.held.items.len);
+    a.deinit();
+    // A screen that is smaller now, and an app that can't be so large.
+    places.keep(gpa, .{ .app = "far", .x = 900, .y = 500, .w = 3000, .h = 2000, .from = .{ 300, 200 } });
+    try open(&a, &d, "far");
+    defer a.deinit();
+    try wt.follow(&a, &d);
+    try expectPlace(&a, 0, 0, 1000, 600);
 }
 
 test "both files count together, and one with a mistake leaves all as it was" {

@@ -366,7 +366,9 @@ const Main = struct {
             if (app.pictures.take()) app.stir();
             if (app.clip.take(app)) app.stir();
             app.shots.step(app);
+            app.trail.heard(now);
         }
+        if (app.trail.at) |at| if (now >= at) app.follow() else loop.wakeAt(at);
         if (app.clip.step(app)) |at| loop.wakeAt(at);
         if (app.asking()) |at| loop.wakeAt(at);
         app.end.wait(loop);
@@ -699,7 +701,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     };
     m.carry = .{ .clipboard = &m.clipboard, .display = &display, .share = .{ .gpa = gpa, .env = env } };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 10)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 11)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -727,6 +729,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     app.shares.helpers = m.helpers;
     m.moved = .init("/etc");
     if (m.moved.fd >= 0) try m.hear(m.moved.fd);
+    if (app.trail.fd >= 0) try m.hear(app.trail.fd);
     try app.shots.start();
     try m.hear(app.shots.done.fd);
     // Only the window program that started us has this line.
@@ -750,6 +753,7 @@ test {
     _ = @import("fonts.zig");
     _ = @import("bar.zig");
     _ = @import("links.zig");
+    _ = @import("trail.zig");
     _ = @import("carry.zig");
     _ = @import("who.zig");
     _ = @import("entries.zig");

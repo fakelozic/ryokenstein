@@ -485,6 +485,79 @@ test "Alt+Tab goes back to the window used before, also a minimized one" {
     try t.checkWindows(&d);
 }
 
+test "all windows are shown side by side until one is taken, also those of other workspaces" {
+    var d: Desk = try .init(testing.allocator, 1200, 800, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var people: [4]Person = undefined;
+    for (&people, 0..) |*k, i| try k.init(&d, @intCast(i * 50), 0, 300, 200, @as(u32, 0xff0000) >> @intCast(i * 8));
+    defer for (&people) |*k| k.deinit();
+    const a = windowOf(&people[0]);
+    const b = windowOf(&people[1]);
+    const c = windowOf(&people[2]);
+    const e = windowOf(&people[3]);
+    v.sendTo(a, 2);
+    v.minimize(b);
+    v.use(e);
+    const w_key = 17;
+    press(&d, &.{ key.meta, w_key });
+    // It stays without a key held, and is there at once.
+    try testing.expectEqual(@as(usize, 3), v.focus.choosing().?.count);
+    try testing.expect(v.focus.choosing().?.windows[0] == e);
+    d.turn();
+    // The app below hears neither the mouse nor the keys.
+    try testing.expect(v.focus.under == null);
+    // The same keys, Escape, and a click beside them end it, and nothing has changed.
+    press(&d, &.{ key.meta, w_key });
+    try testing.expect(v.focus.walking == null and v.in_use == e);
+    press(&d, &.{ key.meta, w_key });
+    press(&d, &.{key.esc});
+    try testing.expect(v.focus.walking == null and v.in_use == e);
+    press(&d, &.{ key.meta, w_key });
+    d.turn();
+    @import("input_tests.zig").go(&d, 1, 799);
+    @import("input_tests.zig").click(&d);
+    try testing.expect(v.focus.walking == null and v.in_use == e);
+    // Arrows choose, and Enter takes: here one that was out of the way.
+    press(&d, &.{ key.meta, w_key });
+    d.turn();
+    const at = for (v.focus.choosing().?.windows[0..3], 0..) |w, i| {
+        if (w == b) break i;
+    } else unreachable;
+    for (0..at) |_| press(&d, &.{106});
+    press(&d, &.{28});
+    try testing.expect(v.focus.walking == null and v.in_use == b and v.visible(b));
+    // With those of all workspaces a click goes to the one where it is.
+    v.focus.shows_all = true;
+    press(&d, &.{ key.meta, w_key });
+    d.turn();
+    try testing.expectEqual(@as(usize, 4), v.focus.choosing().?.count);
+    const there = for (v.focus.choosing().?.windows[0..4], 0..) |w, i| {
+        if (w == a) break i;
+    } else unreachable;
+    const card = v.scene.cards.picture(there).moved(v.scene.cards.panel.x0, v.scene.cards.panel.y0);
+    @import("input_tests.zig").go(&d, @floatFromInt(card.x0 + 5), @floatFromInt(card.y0 + 5));
+    @import("input_tests.zig").click(&d);
+    try testing.expect(v.in_use == a and v.desk == 2);
+    // The last one ends meanwhile.
+    v.focus.shows_all = false;
+    press(&d, &.{ key.meta, w_key });
+    try testing.expectEqual(@as(usize, 1), v.focus.choosing().?.count);
+    try p.xdg_toplevel.destroy(&people[0].app.conn, people[0].win.toplevel);
+    try people[0].app.sync(&d);
+    try testing.expect(v.focus.walking == null);
+    // Nothing to show, nothing happens; and so with a locked screen.
+    press(&d, &.{ key.meta, w_key });
+    try testing.expect(v.focus.walking == null);
+    v.goTo(0);
+    press(&d, &.{ key.meta, w_key });
+    try testing.expect(v.focus.walking != null);
+    v.focus.lockBegan(v);
+    try testing.expect(v.focus.walking == null);
+    _ = c;
+    try t.checkWindows(&d);
+}
+
 test "a dialog stays in front of its window, in its middle, and goes where it goes" {
     var d: Desk = try .init(testing.allocator, 600, 400, 120);
     defer d.deinit();

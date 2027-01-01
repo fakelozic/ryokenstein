@@ -21,6 +21,8 @@ pub const Action = union(enum) {
     kill,
     /// Through the windows, the one used last first.
     walk: struct { back: bool = false, same_app: bool = false },
+    /// All windows side by side, to click one.
+    overview,
     /// Everything away, and back.
     bare,
     /// Another workspace, by its number from 0, or one further.
@@ -62,7 +64,7 @@ pub const power = 0x1008ff2a;
 pub const sleep = 0x1008ff2f;
 pub const sleep_too = 0x1008ffa7;
 
-fn wayOf(s: u32) ?Way {
+pub fn wayOf(s: u32) ?Way {
     return switch (s) {
         sym.left => .left,
         sym.right => .right,
@@ -70,6 +72,11 @@ fn wayOf(s: u32) ?Way {
         sym.down => .down,
         else => null,
     };
+}
+
+/// The keys that take what is chosen.
+pub fn takes(s: u32) bool {
+    return s == sym.enter or s == 0xff8d or s == ' ';
 }
 
 /// A key with others held down: "Super + Shift + S".
@@ -138,11 +145,12 @@ pub const Own = struct {
     files: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'e' },
     browser: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'b' },
     terminal: ?Combo = .{ .mods = .{ .meta = true }, .sym = sym.enter },
+    overview: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'w' },
 
     /// They go before all others. The newest are last here: where somebody had given these keys to something else
     /// before there were such, it stays that way.
     pub fn find(o: *const Own, m: Mods, s: u32, count: u8) ?Action {
-        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } }, .{ "close", Action.close }, .{ "fullscreen", Action.fullscreen }, .{ "maximize", Action.maximize }, .{ "minimize", Action.minimize }, .{ "files", Action{ .panel = .files } }, .{ "browser", Action{ .panel = .browser } }, .{ "terminal", Action{ .panel = .terminal } } }) |x| {
+        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } }, .{ "close", Action.close }, .{ "fullscreen", Action.fullscreen }, .{ "maximize", Action.maximize }, .{ "minimize", Action.minimize }, .{ "files", Action{ .panel = .files } }, .{ "browser", Action{ .panel = .browser } }, .{ "terminal", Action{ .panel = .terminal } }, .{ "overview", Action.overview } }) |x| {
             if (@field(o, x[0])) |c| if (c.sym == s and c.mods == m) return x[1];
         }
         return builtIn(m, s, count);

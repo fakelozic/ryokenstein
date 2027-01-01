@@ -70,7 +70,7 @@ pub const Carry = struct {
 
     /// The file `id` was pulled away from `from`, with the press `serial`. `side`: how large its picture is there.
     pub fn pull(c: *Carry, app: *App, id: []const u8, from: *const surface.Surface, serial: u32, side: f32) !void {
-        const o = app.shelf.find(id) orelse return;
+        const o = app.linked(id) orelse return;
         // Nothing can be done with one that is gone: a click says so.
         if (c.own != .none or !links.there(o.path)) return;
         c.end();

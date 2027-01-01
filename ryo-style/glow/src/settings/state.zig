@@ -1028,6 +1028,8 @@ pub const Settings = struct {
             .forget => return s.open(.{ .what = .forget, .title = .of("Forget all saved window positions?"), .yes = "Forget all" }),
             .focus => p.focus = E.pick(@TypeOf(p.focus), v.pick),
             .snap => p.snap = v.on,
+            .overview => p.overview.on = v.on,
+            .overview_all => p.overview.all = v.pick == 1,
             .spaces_on => p.spaces.on = v.on,
             .spaces => p.spaces.count = @intCast(v.pick + 1),
             .spaces_as => p.spaces.show = E.pick(@TypeOf(p.spaces.show), v.pick),

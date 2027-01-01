@@ -166,6 +166,7 @@ pub const Bar = struct {
         const a = arena.allocator();
         var ids: std.ArrayList([]const u8) = .empty;
         app.shelf.look(gpa, app.env, app.choices().files);
+        app.trail.keep(app.choices().files);
         for (app.pins()) |id| {
             const there = app.apps.find(id) != null or app.has(id) or app.shelf.find(id) != null or std.mem.eql(u8, id, links.coming);
             if (!app_mod.holds(ids.items, id) and there) try ids.append(a, id);

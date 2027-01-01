@@ -6,6 +6,7 @@ const zui = @import("zui");
 const look = @import("look.zig");
 const folders = @import("folders.zig");
 const links = @import("links.zig");
+const Trail = @import("trail.zig").Trail;
 const prefs = @import("prefs.zig");
 const signs = @import("signs.zig");
 const clock = @import("clock.zig");
@@ -58,6 +59,8 @@ pub const Deed = enum {
     pin,
     folder,
     new_window,
+    /// All its windows side by side, to take one.
+    all_windows,
     /// What the app itself offers there: which one, says the item.
     offer,
     close,
@@ -338,6 +341,7 @@ pub const App = struct {
     bar: Bar = .{},
     dock: Dock = .{},
     shelf: links.Shelf = .{},
+    trail: Trail,
     /// A file on the panel was pulled away: main.zig gives it to the desktop to carry.
     pulled: ?Name = null,
     grip: @import("kit.zig").Grip = .{},
@@ -393,6 +397,7 @@ pub const App = struct {
             .clip = undefined,
             .shots = .{ .gpa = gpa },
             .pictures = .{ .gpa = gpa, .env = env },
+            .trail = .init(gpa, env),
             .now = clock.local(@intCast(sys.wallNs() / std.time.ns_per_s)),
         };
         s.clip = .init(gpa, s.choices());
@@ -407,6 +412,7 @@ pub const App = struct {
         s.bar.deinit(s.gpa);
         s.dock.deinit(s.gpa);
         s.shelf.deinit();
+        s.trail.deinit();
         s.launcher.deinit(s.gpa);
         s.memory.deinit(s.gpa);
         s.calendar.deinit(s.gpa);
@@ -728,10 +734,28 @@ pub const App = struct {
     }
     /// One that is kept on the panel.
     fn openLink(s: *App, id: []const u8) void {
-        const o = s.shelf.find(id) orelse return;
+        const o = s.linked(id) orelse return;
         if (!links.there(o.path)) return s.lost(o.name);
         const path = sys.Path.from(o.path) catch return;
         if (o.folder) s.openFolder(&path) else s.openFile(&path);
+    }
+    /// The same with where it is now: nobody says when a folder above it moved.
+    pub fn linked(s: *App, id: []const u8) ?*const links.Shelf.One {
+        const o = s.shelf.find(id) orelse return null;
+        if (links.there(o.path)) return o;
+        s.follow();
+        return s.shelf.find(id);
+    }
+    /// Files on the panel that are elsewhere now are found there from here on.
+    pub fn follow(s: *App) void {
+        if (!s.trail.look()) return;
+        var arena: std.heap.ArenaAllocator = .init(s.gpa);
+        defer arena.deinit();
+        var next = s.choices().*;
+        next.files = s.trail.told(arena.allocator(), next.files) catch return;
+        s.store.set(next);
+        s.shelf.look(s.gpa, s.env, s.choices().files);
+        s.stir();
     }
     fn lost(s: *App, name: []const u8) void {
         var b: [300]u8 = undefined;
@@ -965,6 +989,7 @@ pub const App = struct {
             } else if (s.apps.find(i)) |app| {
                 // One that has a single window is opened, or it is there.
                 if (!s.has(i)) m.add(.{ .deed = .open, .words = "Open" }) else if (!app.single) m.add(.{ .deed = .new_window, .words = "New window" });
+                if (s.windowsOf(i) > 1 and s.desk.canChoose()) m.add(.{ .deed = .all_windows, .words = "Show all windows" });
                 // Its words are looked up when they are drawn: the list of apps may be another one by then.
                 for (0..app.offers.len) |n| m.add(.{ .deed = .offer, .words = "", .nth = @intCast(n), .line = n == 0 and m.len > 0 });
                 m.add(.{ .deed = .pin, .words = s.keepWords(i), .line = app.offers.len > 0 });
@@ -1062,6 +1087,16 @@ pub const App = struct {
             .rename => s.launcher.fold.show(s, id, true),
             .apart, .out => s.sort(id, deed),
             .new_window => s.startAnother(id),
+            .all_windows => {
+                var numbers: [64]u32 = undefined;
+                var n: usize = 0;
+                for (s.desk.windows.items) |*w| if (n < numbers.len and !w.state.dialog and std.mem.eql(u8, s.ownerOf(w), id)) {
+                    numbers[n] = w.number;
+                    n += 1;
+                };
+                s.close();
+                s.desk.choose(numbers[0..n]);
+            },
             // Its row says which (menu.zig).
             .offer, .move, .to, .everywhere => {},
             .monitor => s.goTo("watchtower"),
@@ -1080,7 +1115,7 @@ pub const App = struct {
             .favourite => s.sort(id, deed),
             .file => s.openLink(id),
             .beside => {
-                const o = s.shelf.find(id) orelse return;
+                const o = s.linked(id) orelse return;
                 if (links.there(o.path)) s.showFile(o.path) else s.lost(o.name);
             },
             .pin => s.keep(if (holds(s.pins(), id)) .{ .without = id } else .{ .with = id }),

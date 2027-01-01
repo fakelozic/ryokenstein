@@ -65,6 +65,8 @@ pub const Server = struct {
     clients: std.ArrayList(*Client) = .empty,
     /// The shown ones of every workspace, from the bottom to the top. Not all are in sight: `visible`.
     windows: std.ArrayList(*Window) = .empty,
+    /// They have a picture, but aren't shown yet: their apps were asked for another size (`likeLast`).
+    held: std.ArrayList(*Window) = .empty,
     /// The desktop's own parts (layer.zig): those of a lower level first, then the older ones. Not all
     /// have a picture yet.
     layers: std.ArrayList(*Window) = .empty,
@@ -179,6 +181,7 @@ pub const Server = struct {
         v.clients.deinit(v.gpa);
         std.debug.assert(v.windows.items.len == 0);
         v.windows.deinit(v.gpa);
+        v.held.deinit(v.gpa);
         std.debug.assert(v.layers.items.len == 0);
         v.layers.deinit(v.gpa);
         std.debug.assert(v.loose.items.len == 0);
@@ -348,7 +351,15 @@ pub const Server = struct {
 
     pub fn hide(v: *Server, w: *Window) void {
         const i = std.mem.findScalar(*Window, v.windows.items, w) orelse return;
-        if (v.places) |*places| if (w.over == null) if (w.lastPlace()) |r| places.keep(v.gpa, w.app_id, .{ r.x0, r.y0 }, .{ r.width(), r.height() });
+        if (v.places) |*places| if (w.over == null) if (w.lastPlace()) |r| places.keep(v.gpa, .{
+            .app = w.app_id,
+            .x = r.x0,
+            .y = r.y0,
+            .w = r.width(),
+            .h = r.height(),
+            .from = w.born,
+            .full = w.want.maximized,
+        });
         _ = v.windows.orderedRemove(i);
         v.focus.walkWithout(w);
         v.scene.forget(w);
@@ -523,7 +534,9 @@ pub const Server = struct {
         var j = v.loose.items.len;
         while (j > 0) {
             j -= 1;
-            if (v.loose.items[j].shown) if (v.loose.items[j].pick(x, y)) |hit| return .{ .app = hit };
+            const w = v.loose.items[j];
+            if (!w.shown or (w.xwin != null and w.xwin.?.hangs)) continue;
+            if (w.pick(x, y)) |hit| return .{ .app = hit };
         }
         const top = v.topAt();
         var i = v.windows.items.len;
@@ -594,6 +607,9 @@ pub const Server = struct {
             v.changed();
         }
         inline for (@typeInfo(@TypeOf(f.own)).@"struct".field_names) |n| @field(f.own, n) = .read(@field(c.keys, n));
+        // Switched off, its key is the apps'.
+        if (!c.overview.on) f.own.overview = null;
+        f.shows_all = c.overview.all;
         f.setRepeat(v, c.keyboard.rate, c.keyboard.delay);
         v.scene.write(v, &c.text);
         const wants = c.wallpaper(style.look == .day);
@@ -812,10 +828,10 @@ pub const Server = struct {
                 @max(area.y0, @min(spot.y0, area.y1 -| size[1])),
             };
         };
-        if (v.places) |*places| if (places.of(v.gpa, w.app_id, size)) |at| again: {
+        if (v.places) |*places| if (places.of(v.gpa, w.app_id, size)) |last| again: {
             // Where it was, as far as the screen goes; but not exactly over another window.
-            const x = @max(area.x0, @min(at[0], area.x1 -| size[0]));
-            const y = @max(area.y0, @min(at[1], area.y1 -| size[1]));
+            const x = @max(area.x0, @min(last.at[0], area.x1 -| size[0]));
+            const y = @max(area.y0, @min(last.at[1], area.y1 -| size[1]));
             for (v.windows.items) |other| if (other != w and v.visible(other) and @abs(other.x - x) < 24 and @abs(other.y - y) < 24) break :again;
             return .{ x, y };
         };
@@ -823,6 +839,37 @@ pub const Server = struct {
         var others: [12]Rect = undefined;
         const near = others[0..v.placesOf(w, &others)];
         return window_mod.findPlace(area, size[0], size[1], near);
+    }
+
+    /// A new window becomes as large as the last one of its kind was: its app is asked for that. `born`: as large as it
+    /// made it. True: there is something to ask for.
+    pub fn likeLast(v: *Server, w: *Window, born: [2]i32) bool {
+        // What its app wants it to be, what hangs on another window and what can't be another size stays as it is. An
+        // X11 app gets its size before it is asked anything, and has its own ways to remember.
+        if (w.want.mode() != .normal or w.over != null or w.xwin != null or !w.resizable()) return false;
+        const places = if (v.places) |*q| q else return false;
+        const last = places.of(v.gpa, w.app_id, born) orelse return false;
+        const size = last.size orelse return false;
+        const area = v.yard();
+        const fits = w.outerLimits().clamp(.{ @min(size[0], area.width()), @min(size[1], area.height()) });
+        // A second window lies a step further, so from there it may have less room.
+        const at = [2]i32{ @max(area.x0, @min(last.at[0], area.x1 -| fits[0])), @max(area.y0, @min(last.at[1], area.y1 -| fits[1])) };
+        const taken = for (v.windows.items) |other| {
+            if (other != w and v.visible(other) and @abs(other.x - at[0]) < 24 and @abs(other.y - at[1]) < 24) break true;
+        } else false;
+        var others: [12]Rect = undefined;
+        const to = if (taken) window_mod.findPlace(area, fits[0], fits[1], others[0..v.placesOf(w, &others)]) else at;
+        const place: Rect = .of(to[0], to[1], fits[0], fits[1]);
+        if (last.full) {
+            w.want.maximized = true;
+            w.before = place;
+            return true;
+        }
+        w.x = place.x0;
+        w.y = place.y0;
+        if (std.meta.eql(fits, born)) return false;
+        w.pulled = .{ .place = place, .sides = .{ .right = true, .bottom = true } };
+        return true;
     }
 
     /// The places of the highest other windows in sight, the highest last.
@@ -871,6 +918,7 @@ pub const Server = struct {
                 return v.tellAll();
             },
             .walk => |how| return v.focus.walk(v, how.back, how.same_app),
+            .overview => return v.focus.overview(v, null),
             .kill => return v.focus.startKill(v),
             else => {},
         }
@@ -1193,6 +1241,12 @@ pub const Server = struct {
         }
         for (v.windows.items) |w| if (w.pair) |*pair| if (pair.waitsFor(v.time) == .go) w.letPairGo();
         for (v.windows.items) |w| if (w.pair == null) if (w.meetsIn(v.time)) |left| if (left == 0) w.meet();
+        // From the last one on: each goes out of the list.
+        i = v.held.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (i < v.held.items.len and v.held.items[i].heldFor(v.time) == 0) v.held.items[i].letGo();
+        }
     }
 
     /// Adds what the commits in line wait for to `fds`. True: one of them is finished since the last
@@ -1237,6 +1291,10 @@ pub const Server = struct {
         } else if (w.meetsIn(now)) |left| {
             least = @min(least orelse left, left);
         };
+        for (v.held.items) |w| {
+            const left = w.heldFor(now);
+            least = @min(least orelse left, left);
+        }
         return least;
     }
 

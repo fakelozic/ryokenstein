@@ -551,9 +551,9 @@ test "a shortcut of one's own" {
     try t.expectEqualStrings("Already used for “Maximize window”.", s.dialog.?.words.slice());
     try p.press(.enter, .{ .super = true });
     try t.expectEqualStrings("Already used for “Open the terminal”.", s.dialog.?.words.slice());
-    try p.press(.w, .{ .super = true });
+    try p.press(.j, .{ .super = true });
     try p.press(.enter, .{});
-    try t.expectEqualStrings("Super + W", s.choices().keys.close);
+    try t.expectEqualStrings("Super + J", s.choices().keys.close);
     try p.click(.{ .what = .reset_keys });
     try p.click(.{ .what = .yes });
     try t.expectEqualStrings("Super + I", s.choices().keys.settings);

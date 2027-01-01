@@ -263,6 +263,33 @@ test "only with a button that is down, one thing at a time, and what an app keep
     try testing.expectEqualStrings("", t.reason_buf[0..t.reason_len]);
 }
 
+test "a key pressed after the button may start it too, but nothing from before, nor from the future" {
+    var q: Two = undefined;
+    try q.init();
+    defer q.deinit();
+    const d = &q.d;
+    const a = &q.a.hands;
+    button(d, left, true);
+    button(d, left, false);
+    const before = d.server.serial;
+    button(d, left, true);
+    const shift = 42;
+    key(d, shift, true);
+    try q.a.app.sync(d);
+    // What GTK and Qt name: the last thing they heard.
+    const last = d.server.serial;
+    for ([_]u32{ before, last + 1, before -% 0x7fffffff, last }) |serial| {
+        try testing.expect(d.server.focus.haul == null);
+        const source = try p.wl_data_device_manager.create_data_source(&q.a.app.conn, a.manager);
+        try p.wl_data_source.set_actions(&q.a.app.conn, source, 3);
+        try p.wl_data_device.start_drag(&q.a.app.conn, a.device, source, q.a.win.surface, 0, serial);
+        try q.a.app.sync(d);
+    }
+    try testing.expectEqual(@as(u32, 2), d.server.focus.haul.?.keys);
+    button(d, left, false);
+    key(d, shift, false);
+}
+
 test "its picture hangs at the mouse, over everything, and is gone with the drag" {
     var q: Two = undefined;
     try q.init();
@@ -290,4 +317,33 @@ test "its picture hangs at the mouse, over everything, and is gone with the drag
     d.turn();
     try testing.expectEqual(@as(u32, 0x445566), d.at(133, 33) & 0xffffff);
     try d.checkRedraw();
+}
+
+test "what Shift or Ctrl asked for stays after the drop, whatever the app says again" {
+    for ([_]struct { u32, u32, u32 }{ .{ 42, 2, 1 }, .{ 29, 1, 2 } }) |c| {
+        const held, const does, const first = c;
+        var q: Two = undefined;
+        try q.init();
+        defer q.deinit();
+        const d = &q.d;
+        _ = try take(&q.a, d, 3, 0);
+        try q.forget();
+        go(d, 120, 30);
+        try q.forget();
+        try q.wants("text/plain", 3, first);
+        try q.forget();
+        key(d, held, true);
+        try q.b.hands.expect(d, "does{d}", .{does});
+        button(d, left, false);
+        key(d, held, false);
+        try q.forget();
+        // GTK says it at every step, its first choice always the same one. Nothing changes for either.
+        try q.wants("text/plain", 3, first);
+        try q.b.hands.expect(d, "", .{});
+        try q.a.hands.expect(d, "", .{});
+        try p.wl_data_offer.finish(&q.b.app.conn, q.b.hands.dragged);
+        try q.b.hands.expect(d, "", .{});
+        try q.a.hands.expect(d, "finished", .{});
+        try testing.expectEqualStrings("", t.reason_buf[0..t.reason_len]);
+    }
 }

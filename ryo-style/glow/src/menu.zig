@@ -74,6 +74,7 @@ fn signOf(q: *const app_mod.Menu.Item) ?kit.Sign {
         .beside, .folder => .do_folder,
         .pin => if (std.mem.eql(u8, q.words, "Unpin")) .do_unpin else .do_pin,
         .new_window => .do_window,
+        .all_windows => .do_windows,
         .offer, .to, .everywhere => null,
         .close => .do_close,
         .move => .do_move,

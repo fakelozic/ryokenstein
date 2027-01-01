@@ -283,6 +283,38 @@ test "the keys of the desktop go to the panel, and to the app if there is none" 
     try q.expect(&d, "key0", .{});
 }
 
+test "the panel shows the windows it names, and only those" {
+    var d: Desk = try .init(testing.allocator, 800, 600, 120);
+    defer d.deinit();
+    var a: Person = undefined;
+    try a.init(&d, 10, 10, 200, 100, 0xff0000);
+    defer a.deinit();
+    var b: Person = undefined;
+    try b.init(&d, 60, 60, 200, 100, 0x00ff00);
+    defer b.deinit();
+    var q: Panel = undefined;
+    try q.initAs(&d, 11);
+    defer q.deinit();
+    const f = &d.server.focus;
+    const say = struct {
+        fn say(x: *Panel, y: *Desk, numbers: []const u32) !void {
+            try D.choose(&x.app.conn, x.id, .{ .bytes = std.mem.sliceAsBytes(numbers) });
+            try x.app.sync(y);
+        }
+    }.say;
+    // A number that is no window's, and the same one twice.
+    try say(&q, &d, &.{ windowOf(&a).number, 9999, windowOf(&a).number });
+    try testing.expectEqual(@as(usize, 1), f.choosing().?.count);
+    try testing.expect(f.choosing().?.windows[0] == windowOf(&a));
+    wt.press(&d, &.{28});
+    try testing.expect(d.server.in_use == windowOf(&a));
+    // None at all.
+    try say(&q, &d, &.{9999});
+    try testing.expect(f.choosing() == null);
+    try say(&q, &d, &.{});
+    try testing.expect(f.choosing() == null and !q.app.broken);
+}
+
 test "the panel hears of a press on anything else" {
     var d: Desk = try .init(testing.allocator, 400, 300, 120);
     defer d.deinit();

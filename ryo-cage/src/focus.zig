@@ -94,6 +94,8 @@ const Walk = struct {
     at: usize = 0,
     /// Which key holds it open.
     meta: bool,
+    /// No key does: all windows are shown until one is taken.
+    stays: bool = false,
     /// Nothing is shown before then: a quick change of windows needs no picture.
     show_at: u32,
     shown: bool = false,
@@ -104,6 +106,8 @@ const Walk = struct {
     /// A hand that only lies on the mouse moves it less than this.
     const still = 3;
 };
+
+pub const most_shown = Walk.most;
 
 /// The keys for pasting that a window is to get.
 const Pasting = struct {
@@ -199,6 +203,8 @@ pub const Focus = struct {
     snaps: bool = true,
     /// The keys that are ours.
     own: shortcuts.Own = .{},
+    /// All windows side by side are those of all workspaces.
+    shows_all: bool = false,
     /// The window that gets the keys if the mouse is still on it then, in milliseconds.
     follow: ?struct { window: *Window, at: u32, last: u32 } = null,
     /// A window that is pulled is asked for its next size then, if its app stays silent.
@@ -440,9 +446,11 @@ pub const Focus = struct {
         return h;
     }
 
-    /// Which button went down on this app then, if it still is, and nothing else hangs at the mouse.
-    pub fn pressedOn(f: *const Focus, c: *const Client, serial: u32) ?u32 {
-        if (f.haul != null or f.drag != null or f.click.client != c or f.click.serial != serial) return null;
+    /// Which button is down on this app, and nothing else hangs at the mouse. `serial`: what the app heard last when
+    /// it asked. GTK and Qt name the last key or button, and with Shift, for a move, that is a key pressed since.
+    pub fn pressedOn(f: *const Focus, v: *const Server, c: *const Client, serial: u32) ?u32 {
+        if (f.haul != null or f.drag != null or f.click.client != c) return null;
+        if (serial -% f.click.serial > v.serial -% f.click.serial) return null;
         for (f.buttons[0..f.button_count]) |b| if (b.code == f.click.code and b.sent) return b.code;
         return null;
     }
@@ -470,6 +478,14 @@ pub const Focus = struct {
         f.frame();
     }
 
+    /// The app under the mouse hears again where it is: something else lies there for it now.
+    pub fn sayAgain(f: *Focus, time: u32) void {
+        const s = f.under orelse return;
+        f.toPointers(.{ .motion = .{ .time = time, .surface_x = own(s, f.spot[0]), .surface_y = own(s, f.spot[1]) } });
+        f.moved(time, .{ 0, 0 });
+        f.frame();
+    }
+
     fn leave(f: *Focus, v: *Server) void {
         const s = f.under orelse return;
         f.toPointers(.{ .leave = .{ .serial = v.nextSerial(), .surface = s.id } });
@@ -492,6 +508,7 @@ pub const Focus = struct {
             f.buttons[i] = f.buttons[f.button_count];
             if (sent) f.sendButton(v, time, code, p.wl_pointer.ButtonState.released);
             if (f.haul) |h| if (h.button == code) Haul.drop(v);
+            if (v.x11) |m| m.drag.letGo(v, code);
             if (f.button_count == 0) {
                 v.capture.release(v);
                 f.endDrag(v);
@@ -770,10 +787,10 @@ pub const Focus = struct {
         // Shift may still be down from the keys that began it: only a new press counts.
         if (v.capture.on) if (!f.heldMods().shift) v.capture.look(v, false) else if (pressed and (plain == shift_left or plain == shift_right)) v.capture.look(v, true);
         if (f.keys_on) |s| for (s.client.keyboards.items) |id| f.sendMods(v, s.client, id);
-        if (f.walking) |w| {
+        if (f.walking) |w| if (!w.stays) {
             const mods = f.heldMods();
             if (!(if (w.meta) mods.meta else mods.alt)) f.endWalk(v, true);
-        }
+        };
     }
 
     /// Does what a key means for windows. True: the app doesn't hear of it.
@@ -834,7 +851,16 @@ pub const Focus = struct {
         if (f.hasAllKeys() and f.drag == null and f.walking == null and (action == null or action.? != .kill)) return false;
         // A window in the hand, or a choice that is open, wants nothing else.
         if (f.drag != null) return true;
-        if (f.walking != null and (action == null or action.? != .walk)) return true;
+        if (f.walking) |*w| if (action == null or action.? != .walk) {
+            if (w.stays) {
+                if (action != null and action.? == .overview) f.endWalk(v, false) else if (shortcuts.takes(s)) f.endWalk(v, true) else if (shortcuts.wayOf(s)) |way| {
+                    w.at = @min(v.scene.cards.beside(w.at, way), w.count - 1);
+                    w.rest = v.pointerUnits();
+                    v.changed();
+                }
+            }
+            return true;
+        };
         const it = action orelse return false;
         // Without a program that locks it, the key is the app's.
         if (it == .lock) return v.lock.want(v);
@@ -945,6 +971,31 @@ pub const Focus = struct {
         w.rest = v.pointerUnits();
         f.walked(v);
     }
+    /// Shows windows side by side until one is taken: these, or, without any named, those a person wants to see with the
+    /// key for it. The one used last is first. A second time it ends.
+    pub fn overview(f: *Focus, v: *Server, some: ?[]const *Window) void {
+        if (f.walking) |w| return if (w.stays) f.endWalk(v, false);
+        if (v.lock.on or v.capture.on or f.killing or f.drag != null or f.haul != null) return;
+        var new: Walk = .{ .meta = false, .stays = true, .show_at = v.time, .shown = true, .rest = v.pointerUnits() };
+        for (some orelse v.windows.items) |w| {
+            if (new.count == Walk.most) break;
+            // A dialog comes along with its window.
+            if (w.kind != .window or w.over != null) continue;
+            if (some == null and !f.shows_all and w.desk != v.desk) continue;
+            new.windows[new.count] = w;
+            new.count += 1;
+        }
+        if (new.count == 0) return;
+        std.mem.sort(*Window, new.windows[0..new.count], {}, usedLater);
+        f.closeMenus(v);
+        f.walking = new;
+        // Nothing below hears of the mouse from here on.
+        f.setOurs(v, null);
+        f.leave(v);
+        f.setCursor(v, .{ .kind = .arrow });
+        v.changed();
+    }
+
     /// The one under the mouse is the one now, and the keys go on from there.
     fn pointed(v: *Server, w: *Walk) void {
         const at = v.pointerUnits();
@@ -965,6 +1016,7 @@ pub const Focus = struct {
 
     fn walked(f: *Focus, v: *Server) void {
         v.changed();
+        if (f.walking.?.stays) return;
         const mods = f.heldMods();
         // Without a key that holds it open it is over at once.
         if (!mods.alt and !mods.meta) f.endWalk(v, true);
@@ -980,6 +1032,8 @@ pub const Focus = struct {
         if (w.shown) f.setCursor(v, .{ .kind = .arrow });
         v.changed();
         if (take) v.raise(w.windows[w.at]);
+        // Who is under the mouse now hears of it, also if it never moves again.
+        if (w.stays) f.aim(v, v.time);
     }
 
     /// The window ends while there is a choice.
@@ -1328,6 +1382,7 @@ pub const Focus = struct {
         }
         if (f.keys_on == s) f.keys_on = null;
         if (f.haul) |*h| h.forget(v, s);
+        if (v.x11) |m| m.drag.forget(v, s);
         if (f.cursor == .surface and f.cursor.surface.surface == s) f.setCursor(v, .{ .kind = .arrow });
     }
 

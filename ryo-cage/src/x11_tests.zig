@@ -1447,6 +1447,448 @@ test "what a Wayland app copied, X11 apps can paste, but only while they are use
     try testing.expect(!g.cancelled);
 }
 
+/// An X11 window and that of another app, and what the two say to each other about something that is dragged.
+const Pair = struct {
+    d: Desk,
+    f: Fake,
+    x: X,
+    k: Person,
+    /// The names of what is asked for most.
+    dragged: u32,
+    into: u32,
+
+    fn init(q: *Pair) !void {
+        q.d = try .init(testing.allocator, 1000, 600, 120);
+        try q.f.init(&q.d);
+        q.x = try q.f.show(0x400001, 300, 200, 0x00ff0000);
+        q.x.window().x = 50;
+        q.x.window().y = 60;
+        try q.k.init(&q.d, 600, 300, 200, 200, 0x000000ff);
+        q.dragged = try q.f.atomOf("XdndSelection");
+        q.into = try q.f.atomOf("INTO");
+        try q.f.run();
+    }
+    fn deinit(q: *Pair) void {
+        q.k.deinit();
+        q.f.deinit();
+        q.d.deinit();
+    }
+
+    fn run(q: *Pair) !void {
+        try q.k.app.sync(&q.d);
+        try q.f.run();
+        try q.k.app.sync(&q.d);
+        try testing.expectEqualStrings("", t.reason_buf[0..t.reason_len]);
+    }
+    fn button(q: *Pair, down: bool) void {
+        q.d.server.focus.button(&q.d.server, 0, 0x110, down);
+    }
+    /// On the X11 window, so far from its corner.
+    fn overX(q: *Pair, x: f64, y: f64) void {
+        const r = q.x.window().place();
+        go(&q.d, @as(f64, @floatFromInt(r.x0)) + x, @as(f64, @floatFromInt(r.y0)) + bar + y);
+    }
+    /// The last message of this kind to this window.
+    fn last(q: *Pair, window: u32, name: []const u8) !?[]const u32 {
+        const about = try q.f.atomOf(name);
+        var i = q.f.said.items.len;
+        while (i > 0) {
+            i -= 1;
+            const s = q.f.said.items[i];
+            if (s.code != op.send_event or s.words[0] != window or s.words[4] != about) continue;
+            try testing.expectEqual(window, s.words[3]);
+            return s.words[5..10];
+        }
+        return null;
+    }
+    fn heard(q: *Pair, comptime fmt: []const u8, args: anytype) !void {
+        try q.run();
+        try q.k.hands.expect(&q.d, fmt, args);
+    }
+    /// The word is among what it heard since.
+    fn has(q: *Pair, word: []const u8) !void {
+        try q.run();
+        const all = q.k.hands.buf[0..q.k.hands.len];
+        errdefer std.debug.print("heard: {s}\n", .{all});
+        try testing.expect(std.mem.find(u8, all, word) != null);
+        q.k.hands.len = 0;
+    }
+
+    // ── the other app gives ──────────────────────────────────────────────────────────────────
+
+    /// It drags two kinds of text, and has them over the X11 window.
+    fn take(q: *Pair, can: u32) !void {
+        go(&q.d, 620, 320);
+        q.button(true);
+        try q.k.app.sync(&q.d);
+        const c = &q.k.app.conn;
+        const source = try p.wl_data_device_manager.create_data_source(c, q.k.hands.manager);
+        for ([_][]const u8{ "text/plain", "text/html" }) |name| try p.wl_data_source.offer(c, source, name);
+        try p.wl_data_source.set_actions(c, source, can);
+        try p.wl_data_device.start_drag(c, q.k.hands.device, source, q.k.win.surface, 0, q.k.hands.press);
+        try q.run();
+        q.f.clear();
+        q.overX(20, 30);
+        try q.run();
+        q.k.hands.len = 0;
+    }
+    /// The X11 window is one that takes things, or says so and is older.
+    fn aware(q: *Pair, version: u32) !void {
+        try q.f.set(q.x.id, try q.f.atomOf("XdndAware"), atom.atom, u32, &.{version});
+    }
+    fn status(q: *Pair, takes: bool, action: []const u8) !void {
+        try q.f.message(q.f.m.share.window, "XdndStatus", .{ q.x.id, @intFromBool(takes), 0, 0, if (takes) try q.f.atomOf(action) else 0 });
+        try q.run();
+    }
+    /// An X11 app asks for it. Null: it gets nothing.
+    fn ask(q: *Pair, window: u32, kind: []const u8) !?[]const u8 {
+        q.f.clear();
+        try q.f.event(.{ ev.selection_request, 5, q.f.m.share.window, window, q.dragged, try q.f.atomOf(kind), q.into, 0 });
+        for (0..2000) |_| {
+            try q.run();
+            for (q.f.said.items) |s| if (s.code == op.send_event and s.words[0] == window and s.words[2] == ev.selection) {
+                if (s.words[7] == 0) return null;
+                return q.f.props.get(.{ .window = window, .name = q.into }).?.bytes;
+            };
+            _ = linux.nanosleep(&.{ .sec = 0, .nsec = 1_000_000 }, null);
+        }
+        return error.NoAnswer;
+    }
+
+    // ── the X11 app gives ────────────────────────────────────────────────────────────────────
+
+    /// A window of its own that talks for it, as most have.
+    const talks = 0x400009;
+
+    /// It drags something, and has it over the other window.
+    fn pull(q: *Pair) !void {
+        q.overX(20, 30);
+        q.button(true);
+        try q.run();
+        try owns(&q.f, q.dragged, talks);
+        q.f.clear();
+        go(&q.d, 620, 320);
+        try q.run();
+        q.k.hands.len = 0;
+    }
+    fn to(q: *Pair, name: []const u8, data: [4]u32) !void {
+        try q.f.message(q.f.m.drag.catcher, name, .{ talks, data[0], data[1], data[2], data[3] });
+        try q.run();
+    }
+    fn caught(q: *Pair) bool {
+        var i = q.f.said.items.len;
+        while (i > 0) {
+            i -= 1;
+            const s = q.f.said.items[i];
+            if (s.words.len == 1 and s.words[0] == q.f.m.drag.catcher) return s.code == op.map_window;
+        }
+        return false;
+    }
+    fn wants(q: *Pair, kind: ?[]const u8, can: u32, first: u32) !void {
+        const c = &q.k.app.conn;
+        try p.wl_data_offer.accept(c, q.k.hands.dragged, q.k.hands.dragged_at, kind);
+        try p.wl_data_offer.set_actions(c, q.k.hands.dragged, can, first);
+        try q.run();
+    }
+};
+
+test "something is dragged onto an X11 window, which takes it" {
+    var q: Pair = undefined;
+    try q.init();
+    defer q.deinit();
+    const f = &q.f;
+    const us = f.m.share.window;
+    const copy = try f.atomOf("XdndActionCopy");
+    const move = try f.atomOf("XdndActionMove");
+    try q.aware(5);
+    try q.take(3);
+    // It hears all kinds, under the names it knows too.
+    const enter = (try q.last(q.x.id, "XdndEnter")).?;
+    try testing.expectEqualSlices(u32, &.{ us, 5 << 24 | 1 }, enter[0..2]);
+    try f.expectAtoms(us, "XdndTypeList", &.{ "UTF8_STRING", "TEXT", "text/plain", "text/html", "STRING" });
+    try testing.expect(f.find(op.set_selection_owner, &.{ us, q.dragged }) != null);
+    const at = f.m.windows.get(q.x.id).?.at;
+    const first = (try q.last(q.x.id, "XdndPosition")).?;
+    try testing.expectEqualSlices(u32, &.{ us, 0, two(at[1] + 30, at[0] + 20) }, first[0..3]);
+    try testing.expectEqual(copy, first[4]);
+    // Nobody there wants it so far, and it isn't told more until it says something.
+    try testing.expectEqual(.no_drop, q.d.server.focus.cursor.kind);
+    f.clear();
+    q.overX(25, 30);
+    q.overX(40, 50);
+    try q.run();
+    try testing.expectEqual(null, try q.last(q.x.id, "XdndPosition"));
+    try q.status(true, "XdndActionCopy");
+    try testing.expectEqual(two(at[1] + 50, at[0] + 40), (try q.last(q.x.id, "XdndPosition")).?[2]);
+    try q.heard("target-text/plain will1", .{});
+    try testing.expectEqual(.copy, q.d.server.focus.cursor.kind);
+    try q.status(true, "XdndActionCopy");
+    // Shift asks for a move.
+    f.clear();
+    q.d.server.focus.key(&q.d.server, 0, 42, true);
+    try q.run();
+    try testing.expectEqual(move, (try q.last(q.x.id, "XdndPosition")).?[4]);
+    q.k.hands.len = 0;
+    try q.status(true, "XdndActionMove");
+    try q.heard("will2", .{});
+    // Only that app may look at it.
+    try testing.expectEqual(null, try q.ask(0x600001, "text/html"));
+    try testing.expectEqualStrings("hello", (try q.ask(q.x.id, "text/html")).?);
+    q.k.hands.len = 0;
+    f.clear();
+    q.button(false);
+    try q.heard("dropped", .{});
+    try testing.expectEqual(us, (try q.last(q.x.id, "XdndDrop")).?[0]);
+    try testing.expect(q.d.server.focus.haul == null);
+    try testing.expectEqualStrings("hello", (try q.ask(q.x.id, "UTF8_STRING")).?);
+    q.k.hands.len = 0;
+    // "Remove yours" is answered at once and never goes to the app, which hears it as the end of a move.
+    try testing.expectEqualStrings("", (try q.ask(q.x.id, "DELETE")).?);
+    try testing.expectEqual(0, q.k.hands.len);
+    f.clear();
+    try f.message(us, "XdndFinished", .{ q.x.id, 1, move, 0, 0 });
+    try q.heard("finished", .{});
+    try testing.expect(f.find(op.set_selection_owner, &.{ 0, q.dragged }) != null);
+    try testing.expectEqual(null, try q.ask(q.x.id, "text/html"));
+}
+
+test "an X11 window doesn't take it, or ends with it" {
+    const Way = enum { unaware, old, refuses, left, silent, ends, fails, again, server_ends };
+    for (std.enums.values(Way)) |way| {
+        var q: Pair = undefined;
+        try q.init();
+        defer q.deinit();
+        const f = &q.f;
+        if (way != .unaware) try q.aware(if (way == .old) 2 else 4);
+        if (way == .fails) try q.aware(5);
+        try q.take(1);
+        const told = way != .unaware and way != .old;
+        try testing.expectEqual(told, try q.last(q.x.id, "XdndEnter") != null);
+        // What it gets doesn't fit without the list.
+        if (told and way != .silent) try q.status(way != .refuses, "XdndActionCopy");
+        if (way == .left) {
+            go(&q.d, 900, 20);
+            try q.run();
+            try testing.expect(try q.last(q.x.id, "XdndLeave") != null);
+        }
+        q.k.hands.len = 0;
+        q.button(false);
+        switch (way) {
+            .unaware, .old, .refuses, .left, .silent => {
+                try q.has("cancelled");
+                try testing.expectEqual(null, try q.last(q.x.id, "XdndDrop"));
+            },
+            .ends => {
+                try q.has("dropped");
+                try f.event(.{ ev.destroy, root, q.x.id, 0, 0, 0, 0, 0 });
+                try q.has("cancelled");
+            },
+            .fails => {
+                try q.has("dropped");
+                try f.message(f.m.share.window, "XdndFinished", .{ q.x.id, 0, 0, 0, 0 });
+                try q.has("cancelled");
+            },
+            // It never says that it is done, and the next thing comes.
+            .again => {
+                try q.has("dropped");
+                try q.take(1);
+                try testing.expect(try q.last(q.x.id, "XdndEnter") != null);
+                try testing.expect(f.m.drag.out.?.phase == .inside);
+                q.button(false);
+                try q.run();
+            },
+            .server_ends => {
+                try q.has("dropped");
+                f.m.destroy();
+                try q.k.app.sync(&q.d);
+                try testing.expect(std.mem.find(u8, q.k.hands.buf[0..q.k.hands.len], "cancelled") != null);
+            },
+        }
+        try testing.expect(q.d.server.focus.haul == null);
+    }
+}
+
+test "an X11 app drags something onto another app's window" {
+    var q: Pair = undefined;
+    try q.init();
+    defer q.deinit();
+    const f = &q.f;
+    const catcher = f.m.drag.catcher;
+    try testing.expectEqualSlices(u32, &.{5}, try f.property(catcher, "XdndAware"));
+    const copy = try f.atomOf("XdndActionCopy");
+    const uris = try f.atomOf("text/uri-list");
+    try q.pull();
+    // It looks for an X11 window there, and finds ours. Its button is still down for it.
+    try testing.expect(q.caught());
+    try testing.expect(q.d.server.focus.under.?.client.is_x11);
+    try q.to("XdndEnter", .{ 5 << 24, uris, try f.atomOf("UTF8_STRING"), 0 });
+    try q.to("XdndPosition", .{ 0, two(320, 620), 1234, copy });
+    try q.heard("text/plain;charset=utf-8 text/uri-list can1 over{d}:20,20", .{q.k.win.surface});
+    // No yes before that app says so.
+    try testing.expectEqualSlices(u32, &.{ catcher, 2, 0, 0, 0 }, (try q.last(Pair.talks, "XdndStatus")).?);
+    try q.wants("text/uri-list", 3, 1);
+    try testing.expectEqualSlices(u32, &.{ catcher, 3, 0, 0, copy }, (try q.last(Pair.talks, "XdndStatus")).?);
+    q.k.hands.len = 0;
+    go(&q.d, 630, 325);
+    try q.heard("at:30,25", .{});
+    // Over its own windows it goes past us, and back.
+    f.clear();
+    q.overX(20, 30);
+    try q.heard("gone", .{});
+    try testing.expect(!q.caught());
+    try q.to("XdndLeave", .{ 0, 0, 0, 0 });
+    go(&q.d, 630, 325);
+    try q.run();
+    try testing.expect(q.caught());
+    try q.to("XdndEnter", .{ 5 << 24, uris, try f.atomOf("UTF8_STRING"), 0 });
+    try q.to("XdndPosition", .{ 0, two(325, 630), 1300, try f.atomOf("XdndActionMove") });
+    try q.wants("text/uri-list", 3, 1);
+    try testing.expectEqual(try f.atomOf("XdndActionMove"), (try q.last(Pair.talks, "XdndStatus")).?[4]);
+    // The button goes up, and its app says that it lets go.
+    q.button(false);
+    try q.run();
+    q.k.hands.len = 0;
+    try testing.expect(q.caught());
+    try q.to("XdndDrop", .{ 0, 1400, 0, 0 });
+    try q.has("drop");
+    try testing.expect(!q.caught());
+    f.clear();
+    const got = try @import("input_tests.zig").paste(&q.k, q.k.hands.dragged, "text/uri-list");
+    try q.run();
+    const ask = f.find(op.convert_selection, &.{}).?.words;
+    try testing.expectEqualSlices(u32, &.{ q.dragged, uris, try f.atomOf("_RYO_CAGE_COPIED"), 1400 }, ask[1..5]);
+    // That app is done before all has arrived. What it came from may not forget it yet.
+    try p.wl_data_offer.finish(&q.k.app.conn, q.k.hands.dragged);
+    try p.wl_data_offer.destroy(&q.k.app.conn, q.k.hands.dragged);
+    try q.run();
+    try testing.expectEqual(null, try q.last(Pair.talks, "XdndFinished"));
+    f.clear();
+    try f.set(ask[0], ask[3], uris, u8, "file:///a");
+    try f.event(.{ ev.selection, 1400, ask[0], q.dragged, uris, ask[3], 0, 0 });
+    try q.run();
+    try @import("input_tests.zig").expectRead(got, "file:///a");
+    try q.run();
+    try testing.expectEqualSlices(u32, &.{ catcher, 1, try f.atomOf("XdndActionMove"), 0, 0 }, (try q.last(Pair.talks, "XdndFinished")).?);
+    // And it is told to remove its own.
+    try testing.expectEqualSlices(u32, &.{ q.dragged, try f.atomOf("DELETE") }, f.find(op.convert_selection, &.{}).?.words[1..3]);
+    try testing.expect(f.m.drag.in == null);
+}
+
+test "what an X11 app drags comes to nothing, in every way" {
+    const Way = enum { many_kinds, not_wanted, escape, silent, lock, owner_ends, window_ends, never_finished, not_pressed };
+    for (std.enums.values(Way)) |way| {
+        var q: Pair = undefined;
+        try q.init();
+        var ended = false;
+        defer {
+            if (!ended) q.k.deinit();
+            q.f.deinit();
+            q.d.deinit();
+        }
+        const f = &q.f;
+        if (way == .not_pressed) {
+            // Another app than the one that has the mouse, and one without a button down.
+            q.overX(20, 30);
+            try owns(f, q.dragged, Pair.talks);
+            try testing.expect(f.m.drag.in == null);
+            q.button(true);
+            try owns(f, q.dragged, 0x600001);
+            try testing.expect(f.m.drag.in == null);
+            q.button(false);
+            // One that talks all the same gets an answer.
+            try q.to("XdndPosition", .{ 0, 0, 1, 0 });
+            try testing.expectEqual(0, (try q.last(Pair.talks, "XdndStatus")).?[1]);
+            try q.to("XdndDrop", .{ 0, 1, 0, 0 });
+            try testing.expectEqual(0, (try q.last(Pair.talks, "XdndFinished")).?[1]);
+            continue;
+        }
+        try q.pull();
+        try f.setAtoms(Pair.talks, "XdndTypeList", &.{ "text/a", "text/b", "text/c", "text/d" });
+        if (way == .many_kinds) try q.to("XdndEnter", .{ 5 << 24 | 1, 0, 0, 0 }) else try q.to("XdndEnter", .{ 5 << 24, try f.atomOf("text/a"), 0, 0 });
+        try q.to("XdndPosition", .{ 0, two(320, 620), 1234, try f.atomOf("XdndActionCopy") });
+        if (way == .many_kinds) try q.heard("text/a text/b text/c text/d can1 over{d}:20,20", .{q.k.win.surface});
+        if (way != .not_wanted) try q.wants("text/a", 1, 1);
+        q.k.hands.len = 0;
+        switch (way) {
+            .many_kinds, .not_wanted => {
+                q.button(false);
+                try q.to("XdndDrop", .{ 0, 1400, 0, 0 });
+                if (way == .not_wanted) {
+                    try q.has("gone");
+                    try testing.expectEqual(0, (try q.last(Pair.talks, "XdndFinished")).?[1]);
+                } else {
+                    try q.has("drop");
+                    // That app doesn't look at it.
+                    try p.wl_data_offer.destroy(&q.k.app.conn, q.k.hands.dragged);
+                    try q.run();
+                    try testing.expectEqual(0, (try q.last(Pair.talks, "XdndFinished")).?[1]);
+                }
+            },
+            .escape => {
+                try q.to("XdndLeave", .{ 0, 0, 0, 0 });
+                try q.has("gone");
+                go(&q.d, 640, 330);
+                try q.heard("", .{});
+                q.button(false);
+                try q.run();
+                // Nothing may lie over the X11 windows for long.
+                q.d.server.time +%= 1001;
+                try q.run();
+            },
+            .silent => {
+                q.button(false);
+                try q.run();
+                try testing.expect(f.m.drag.due(q.d.server.time) != null);
+                q.d.server.time +%= 1001;
+                try q.has("gone");
+            },
+            .lock => {
+                q.d.server.focus.captureBegan(&q.d.server);
+                try q.run();
+            },
+            .owner_ends => {
+                try owns(f, q.dragged, 0);
+                try q.has("gone");
+            },
+            .window_ends => {
+                q.k.deinit();
+                ended = true;
+                try f.run();
+                q.button(false);
+                try q.f.message(f.m.drag.catcher, "XdndDrop", .{ Pair.talks, 0, 1400, 0, 0 });
+                try f.run();
+                try testing.expectEqual(0, (try q.last(Pair.talks, "XdndFinished")).?[1]);
+            },
+            .never_finished => {
+                q.button(false);
+                try q.to("XdndDrop", .{ 0, 1400, 0, 0 });
+                // The next one begins: the last one's app needn't wait any longer.
+                try q.pull();
+                try testing.expect(f.m.drag.in != null and f.m.drag.in.?.phase == .held);
+                q.button(false);
+                q.d.server.time +%= 1001;
+                try q.run();
+            },
+            .not_pressed => unreachable,
+        }
+        try testing.expect(f.m.drag.in == null and !q.caught());
+    }
+}
+
+test "the picture of something that is dragged doesn't catch the mouse" {
+    var q: Pair = undefined;
+    try q.init();
+    defer q.deinit();
+    const f = &q.f;
+    try q.pull();
+    try f.setAtoms(0x40000a, "_NET_WM_WINDOW_TYPE", &.{"_NET_WM_WINDOW_TYPE_DND"});
+    _ = try f.loose(0x40000a, .of(600, 300, 50, 50), 0x0000ff00);
+    try q.run();
+    try testing.expect(!q.d.server.pick(620, 320).?.surface.client.is_x11);
+    try testing.expect(q.caught());
+    q.button(false);
+}
+
 test "only the X11 server may join surfaces with windows" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();

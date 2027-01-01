@@ -40,8 +40,10 @@ pub const From = union(enum) {
         data: *anyopaque,
         /// Write what is of this kind into the pipe. Takes the descriptor.
         ask: *const fn (data: *anyopaque, kind: []const u8, fd: sys.fd_t) void,
-        /// Something else was copied since.
+        /// Something else was copied since, or nobody took what was dragged.
         cancel: *const fn (data: *anyopaque) void,
+        /// Who got what was dragged has all it wanted.
+        finished: ?*const fn (data: *anyopaque) void = null,
     };
 };
 
@@ -104,6 +106,7 @@ pub const Source = struct {
         s.tellApp(.{ .dnd_drop_performed = .{} });
     }
     pub fn tellFinished(s: *const Source) void {
+        if (s.from == .other) if (s.from.other.finished) |f| f(s.from.other.data);
         s.tellApp(.{ .dnd_finished = .{} });
     }
     fn tellApp(s: *const Source, event: p.wl_data_source.Event) void {

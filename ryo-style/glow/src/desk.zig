@@ -89,7 +89,7 @@ pub const Desk = struct {
     /// Null: it never said. An older window program doesn't.
     bright: ?walls.Bright = null,
     /// What was asked for last, for the tests.
-    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, end, pin, unpin, everywhere, move_to, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
+    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, end, pin, unpin, everywhere, move_to, choose, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
 
     pub fn deinit(d: *Desk) void {
         for (d.windows.items) |*w| d.free(w);
@@ -228,6 +228,18 @@ pub const Desk = struct {
     /// An older window program can't.
     pub fn canPin(d: *const Desk) bool {
         return if (d.conn) |c| c.version(d.id) >= 10 else true;
+    }
+    /// Shows these windows side by side, and the one that is clicked comes to the front. For the tests: how many, and the
+    /// first.
+    pub fn choose(d: *Desk, numbers: []const u32) void {
+        if (numbers.len == 0) return;
+        d.asked = .{ .what = .choose, .value = numbers[0], .all = @intCast(numbers.len) };
+        const c = d.conn orelse return;
+        if (d.canChoose()) line.choose(c, d.id, .{ .bytes = std.mem.sliceAsBytes(numbers) }) catch {};
+    }
+    /// An older window program can't.
+    pub fn canChoose(d: *const Desk) bool {
+        return if (d.conn) |c| c.version(d.id) >= 11 else true;
     }
     /// Keeps a window on every workspace, or only on the one that is shown.
     pub fn everywhere(d: *Desk, number: u32, on: bool) void {

@@ -334,12 +334,42 @@ pub const Cards = struct {
         return null;
     }
 
-    /// `sizes` of the windows. The largest pictures that fit into most of `area`, in rows.
-    pub fn of(sizes: []const [2]i32, area: Rect) Cards {
+    /// The card above, below or beside another one. At the end of a row it goes on with the next.
+    pub fn beside(c: *const Cards, from: usize, way: @import("shortcuts.zig").Way) usize {
+        switch (way) {
+            .left => return if (from == 0) c.count - 1 else from - 1,
+            .right => return if (from + 1 >= c.count) 0 else from + 1,
+            .up, .down => {},
+        }
+        const r = c.at[from];
+        var best = from;
+        var least: i32 = std.math.maxInt(i32);
+        for (c.at[0..c.count], 0..) |o, i| {
+            if (if (way == .up) o.y0 >= r.y0 else o.y0 <= r.y0) continue;
+            // The next row counts most, and in it the card whose middle is nearest.
+            const off = @as(i32, @intCast(@abs(o.x0 + o.x1 - r.x0 - r.x1)));
+            const far = @as(i32, @intCast(@abs(o.y0 - r.y0))) * 64 + off;
+            if (far < least) {
+                least = far;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /// `sizes` of the windows. The largest pictures that fit into most of `area`, in rows. `large`: they may fill it,
+    /// because somebody takes their time to look.
+    pub fn of(sizes: []const [2]i32, area: Rect, large: bool) Cards {
         const wide = @max(200, @divFloor(area.width() * 9, 10)) - 2 * pad;
         const tall = @max(120, @divFloor(area.height() * 9, 10)) - 2 * pad;
         var c: Cards = .{ .count = @min(sizes.len, most) };
-        for ([_]i32{ 200, 150, 120, 96, 72, 52, 36, 24, 12 }, [_]i32{ 40, 36, 32, 32, 28, 24, 20, 0, 0 }) |high, icon| {
+        // A picture is never larger than its window, so the card needn't be either.
+        var highest: i32 = 0;
+        for (sizes[0..c.count]) |s| highest = @max(highest, s[1]);
+        const heights = [_]i32{ 640, 560, 500, 440, 380, 330, 285, 240, 200, 150, 120, 96, 72, 52, 36, 24, 12 };
+        for (heights, [_]i32{ 48, 48, 48, 48, 48, 48, 44, 40, 40, 36, 32, 32, 28, 24, 20, 0, 0 }) |most_high, icon| {
+            if (most_high > 200 and !large) continue;
+            const high = if (most_high > 200) @max(200, @min(most_high, highest)) else most_high;
             c.icon = icon;
             if (c.lay(sizes[0..c.count], high, wide) <= tall) break;
         }
@@ -426,7 +456,7 @@ test "the windows to choose from stay on the screen and apart" {
         const n = rnd.intRangeAtMost(usize, 1, Cards.most);
         for (sizes[0..n]) |*s| s.* = .{ rnd.intRangeAtMost(i32, 0, 5000), rnd.intRangeAtMost(i32, 0, 3000) };
         const area: Rect = .of(0, 0, rnd.intRangeAtMost(i32, 900, 3840), rnd.intRangeAtMost(i32, 600, 2160));
-        const c: Cards = .of(sizes[0..n], area);
+        const c: Cards = .of(sizes[0..n], area, rnd.boolean());
         try std.testing.expect(c.panel.x0 >= area.x0 and c.panel.y0 >= area.y0 and c.panel.x1 <= area.x1 and c.panel.y1 <= area.y1);
         for (c.at[0..n], 0..) |r, i| {
             try std.testing.expect(r.x0 >= Cards.pad and r.y0 >= Cards.pad and r.x1 <= c.panel.width() - Cards.pad and r.y1 <= c.panel.height() - Cards.pad);
@@ -434,4 +464,22 @@ test "the windows to choose from stay on the screen and apart" {
             for (c.at[0..i]) |o| try std.testing.expect(r.x0 >= o.x1 + Cards.between or o.x0 >= r.x1 + Cards.between or r.y0 >= o.y1 + Cards.between or o.y0 >= r.y1 + Cards.between);
         }
     }
+}
+
+test "the arrows go from card to card, and from row to row" {
+    const sizes: [6][2]i32 = @splat(.{ 800, 600 });
+    const c: Cards = .of(&sizes, .of(0, 0, 1920, 1080), true);
+    // Some rows, the last one perhaps shorter.
+    var first: usize = 0;
+    while (first < 6 and c.at[first].y0 == c.at[0].y0) first += 1;
+    try std.testing.expect(first < 6);
+    try std.testing.expectEqual(@as(usize, 1), c.beside(0, .right));
+    try std.testing.expectEqual(@as(usize, 5), c.beside(0, .left));
+    try std.testing.expectEqual(@as(usize, 0), c.beside(5, .right));
+    try std.testing.expectEqual(@as(usize, 0), c.beside(0, .up));
+    try std.testing.expect(c.at[c.beside(0, .down)].y0 == c.at[first].y0);
+    try std.testing.expect(c.at[c.beside(first, .up)].y0 == c.at[0].y0);
+    // Larger than what one sees in passing with Alt+Tab.
+    const small: Cards = .of(&sizes, .of(0, 0, 1920, 1080), false);
+    try std.testing.expect(c.picture(0).height() > small.picture(0).height());
 }

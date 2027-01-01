@@ -240,6 +240,7 @@ const steps = .{
     // Those beside the words of a menu: thin lines, and one colour, so that the words stay what is read.
     .do_open = .{ small, .{ Step{ .how = .line, .d = "M7 3H4.5A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5 -1.5V9", .w = 1.4 }, Step{ .how = .blue_line, .d = "M9.5 3H13v3.5M13 3 7.5 8.5", .w = 1.4 } } },
     .do_window = .{ small, .{ Step{ .how = .line, .d = rect(2, 3, 12, 10, 1.5), .w = 1.4 }, Step{ .how = .blue_line, .d = "M8 5.7v4.6M5.7 8h4.6", .w = 1.4 } } },
+    .do_windows = .{ small, .{ Step{ .how = .line, .d = rect(2, 2.7, 5, 4.4, 1), .w = 1.4 }, Step{ .how = .line, .d = rect(9, 2.7, 5, 4.4, 1), .w = 1.4 }, Step{ .how = .line, .d = rect(2, 9, 5, 4.4, 1), .w = 1.4 }, Step{ .how = .blue_line, .d = rect(9, 9, 5, 4.4, 1), .w = 1.4 } } },
     .do_private = .{ small, .{ Step{ .how = .line, .d = "M2 7.5h12M4.5 7.5l.9 -4h5.2l.9 4M7.2 11.2a.9 .9 0 0 1 1.6 0", .w = 1.4 }, Step{ .how = .blue_line, .d = circle(5.2, 11.2, 2), .w = 1.4 }, Step{ .how = .blue_line, .d = circle(10.8, 11.2, 2), .w = 1.4 } } },
     .do_settings = .{ small, .{ Step{ .how = .line, .d = "M2.5 5.2h5.7M12.3 5.2h1.2M2.5 10.8h1.2M7.8 10.8h5.7", .w = 1.4 }, Step{ .how = .blue_line, .d = circle(10.2, 5.2, 1.9), .w = 1.4 }, Step{ .how = .blue_line, .d = circle(5.8, 10.8, 1.9), .w = 1.4 } } },
     .do_person = .{ small, .{ Step{ .how = .blue_line, .d = circle(8, 5.4, 2.6), .w = 1.4 }, Step{ .how = .line, .d = "M3 13.5a5 5 0 0 1 10 0", .w = 1.4 } } },

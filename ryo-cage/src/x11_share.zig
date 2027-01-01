@@ -5,7 +5,8 @@
 //! too large comes in parts, each when the one before was taken away (`INCR`).
 //!
 //! What a Wayland app copied we own towards the X11 server, and what an X11 app copied is a `Source` like
-//! any other towards the rest. The marked text is the same once more under another name.
+//! any other towards the rest. The marked text is the same once more under another name, and so is what is
+//! dragged: who may have that, and when it is over, is in x11_drag.zig.
 //!
 //! An X11 app can only ask, and only what it copies counts, while an X11 window has the keyboard. So what
 //! is copied in one Wayland app and pasted in another is seen by none of them.
@@ -24,7 +25,9 @@ const Bytes = x11.Bytes;
 const Property = x11.Property;
 const share = @import("share.zig");
 const Source = share.Source;
-const Kind = share.Kind;
+
+/// What a selection is for.
+const Which = enum { copied, marked, dragged };
 const Manager = @import("x11_wm.zig").Manager;
 const Conn = @import("x11_wm.zig").Conn;
 
@@ -94,7 +97,7 @@ const Request = struct { time: u32, window: u32, selection: u32, target: u32, pr
 const In = struct {
     /// A window of ours, only for this.
     window: u32,
-    which: Kind,
+    which: Which,
     fd: sys.fd_t,
     until: u32,
     /// It comes in parts.
@@ -160,7 +163,7 @@ test "letters of long ago" {
 }
 
 pub const Share = struct {
-    halves: [2]Half = .{ .{}, .{} },
+    halves: [3]Half = @splat(.{}),
     ins: std.ArrayList(In) = .empty,
     outs: std.ArrayList(Out) = .empty,
     /// Our window that owns what Wayland apps copied.
@@ -168,10 +171,10 @@ pub const Share = struct {
 
     pub const Ask = union(enum) {
         /// The number of a kind of ours, or the name of a kind of theirs.
-        number: struct { which: Kind, turn: u32, at: u32 },
-        name: struct { which: Kind, turn: u32, atom: u32 },
+        number: struct { which: Which, turn: u32, at: u32 },
+        name: struct { which: Which, turn: u32, atom: u32 },
         /// The list of kinds, and a part of a copy, in the property of this window.
-        kinds: struct { which: Kind, turn: u32, window: u32 },
+        kinds: struct { which: Which, turn: u32, window: u32 },
         data: u32,
     };
 
@@ -198,20 +201,31 @@ pub const Share = struct {
         s.outs.deinit(gpa);
     }
 
-    fn half(s: *Share, which: Kind) *Half {
+    fn half(s: *Share, which: Which) *Half {
         return &s.halves[@backingInt(which)];
     }
 
-    fn board(m: *Manager, which: Kind) *share.Clipboard {
-        return if (which == .copied) &m.server.clipboard else &m.server.marked;
+    /// Null: what is dragged lies nowhere.
+    fn board(m: *Manager, which: Which) ?*share.Clipboard {
+        return switch (which) {
+            .copied => &m.server.clipboard,
+            .marked => &m.server.marked,
+            .dragged => null,
+        };
     }
 
-    fn atomOf(m: *const Manager, which: Kind) u32 {
-        return if (which == .copied) m.a(.CLIPBOARD) else x11.atom.primary;
+    fn atomOf(m: *const Manager, which: Which) u32 {
+        return switch (which) {
+            .copied => m.a(.CLIPBOARD),
+            .marked => x11.atom.primary,
+            .dragged => m.a(.XdndSelection),
+        };
     }
 
-    fn whichOf(m: *const Manager, atom: u32) ?Kind {
-        return if (atom == x11.atom.primary) .marked else if (atom == m.a(.CLIPBOARD)) .copied else null;
+    fn whichOf(m: *const Manager, atom: u32) ?Which {
+        return for (std.enums.values(Which)) |k| {
+            if (atom == atomOf(m, k)) break k;
+        } else null;
     }
 
     pub fn begin(s: *Share, m: *Manager) void {
@@ -219,7 +233,7 @@ pub const Share = struct {
         s.window = c.newId();
         openWindow(m, s.window);
         const fixes = m.has(.XFIXES) orelse return;
-        for (std.enums.values(Kind)) |k| c.request(fixes.code, 2, &.{ s.window, atomOf(m, k), 7 });
+        for (std.enums.values(Which)) |k| c.request(fixes.code, 2, &.{ s.window, atomOf(m, k), 7 });
     }
 
     /// A window that nobody sees, whose properties we hear of.
@@ -229,12 +243,12 @@ pub const Share = struct {
 
     // ── what X11 apps copy ───────────────────────────────────────────────────────────────────
 
-    fn dropTheirs(s: *Share, m: *Manager, which: Kind) void {
+    fn dropTheirs(s: *Share, m: *Manager, which: Which) void {
         const h = s.half(which);
         h.setBefore(null);
         const it = h.theirs orelse return;
         h.theirs = null;
-        board(m, which).gone(m.server, it);
+        board(m, which).?.gone(m.server, it);
         it.unref();
     }
 
@@ -258,10 +272,11 @@ pub const Share = struct {
         h.missing = 0;
         h.clearKinds(m.server.gpa);
         h.setBefore(null);
+        if (which == .dragged) return m.drag.began(m, owner);
         if (owner == 0) return s.dropTheirs(m, which);
         // An app that nobody uses may not change what the person copied.
         if (m.keys_on == null) return s.dropTheirs(m, which);
-        h.setBefore(board(m, which).source);
+        h.setBefore(board(m, which).?.source);
         const c = &m.conn;
         const window = c.newId();
         openWindow(m, window);
@@ -271,11 +286,18 @@ pub const Share = struct {
         s.ins.append(m.server.gpa, .{ .window = window, .which = which, .fd = -1, .until = m.server.time +% patience, .offset = h.turn }) catch return m.outOfMemory();
     }
 
-    fn learnKinds(s: *Share, m: *Manager, which: Kind, q: Property) Allocator.Error!void {
+    fn learnKinds(s: *Share, m: *Manager, which: Which, q: Property) Allocator.Error!void {
+        var list: [most_kinds]u32 = undefined;
+        const n = @min(q.count(), most_kinds);
+        for (list[0..n], 0..) |*to, i| to.* = q.word(i).?;
+        return s.learn(m, which, list[0..n]);
+    }
+
+    /// Finds out what these kinds are called by everybody else.
+    pub fn learn(s: *Share, m: *Manager, which: Which, atoms: []const u32) Allocator.Error!void {
         const h = s.half(which);
         h.missing = 1;
-        for (0..@min(q.count(), most_kinds)) |i| {
-            const atom = q.word(i).?;
+        for (atoms) |atom| {
             if (atom == m.a(.UTF8_STRING)) {
                 try h.add(m.server.gpa, utf8_text, atom);
             } else if (atom == x11.atom.string) {
@@ -290,17 +312,18 @@ pub const Share = struct {
     }
 
     /// One more answer about its kinds is there. With the last one others hear of the copy.
-    fn found(s: *Share, m: *Manager, which: Kind) Allocator.Error!void {
+    fn found(s: *Share, m: *Manager, which: Which) Allocator.Error!void {
         const h = s.half(which);
         h.missing -= 1;
         if (h.missing > 0) return;
+        if (which == .dragged) return m.drag.known(m, h.kinds.items);
         if (h.kinds.items.len == 0) return s.dropTheirs(m, which);
-        const new: *Source = try .create(m.server.gpa, .{ .other = .{ .data = m, .ask = if (which == .copied) &askCopied else &askMarked, .cancel = if (which == .copied) &cancelCopied else &cancelMarked } }, which);
+        const new: *Source = try .create(m.server.gpa, .{ .other = .{ .data = m, .ask = if (which == .copied) &askCopied else &askMarked, .cancel = if (which == .copied) &cancelCopied else &cancelMarked } }, if (which == .copied) .copied else .marked);
         errdefer new.unref();
         for (h.kinds.items) |k| try new.add(k.name);
         const old = h.theirs;
         h.theirs = null;
-        board(m, which).set(m.server, new);
+        board(m, which).?.set(m.server, new);
         if (old) |it| {
             it.from = .nobody;
             it.unref();
@@ -316,7 +339,7 @@ pub const Share = struct {
         cancelled(@ptrCast(@alignCast(data)), .marked);
     }
 
-    fn cancelled(m: *Manager, which: Kind) void {
+    fn cancelled(m: *Manager, which: Which) void {
         const h = m.share.half(which);
         const it = h.theirs orelse return;
         h.theirs = null;
@@ -325,15 +348,26 @@ pub const Share = struct {
     }
 
     fn askCopied(data: *anyopaque, kind: []const u8, fd: sys.fd_t) void {
-        fetch(@ptrCast(@alignCast(data)), .copied, kind, fd);
+        fetch(@ptrCast(@alignCast(data)), .copied, kind, fd, 0);
     }
 
     fn askMarked(data: *anyopaque, kind: []const u8, fd: sys.fd_t) void {
-        fetch(@ptrCast(@alignCast(data)), .marked, kind, fd);
+        fetch(@ptrCast(@alignCast(data)), .marked, kind, fd, 0);
+    }
+
+    /// `time` is when its app said that it may be had: by that some tell one drag from the next.
+    pub fn fetchDragged(_: *Share, m: *Manager, kind: []const u8, fd: sys.fd_t, time: u32) void {
+        fetch(m, .dragged, kind, fd, time);
+    }
+
+    /// Something of this is still on its way from an X11 app.
+    pub fn fetches(s: *const Share, which: Which) bool {
+        for (s.ins.items) |it| if (it.which == which) return true;
+        return false;
     }
 
     /// Asks the X11 app for it, and writes it into the pipe as it comes.
-    fn fetch(m: *Manager, which: Kind, kind: []const u8, fd: sys.fd_t) void {
+    fn fetch(m: *Manager, which: Which, kind: []const u8, fd: sys.fd_t, time: u32) void {
         const s = &m.share;
         const h = s.half(which);
         const c = &m.conn;
@@ -348,7 +382,7 @@ pub const Share = struct {
             return m.outOfMemory();
         };
         openWindow(m, window);
-        c.request(op.convert_selection, 0, &.{ window, atomOf(m, which), atom, m.a(._RYO_CAGE_COPIED), 0 });
+        c.request(op.convert_selection, 0, &.{ window, atomOf(m, which), atom, m.a(._RYO_CAGE_COPIED), time });
         // It is sent at the end of the turn.
         m.server.changed();
     }
@@ -422,9 +456,9 @@ pub const Share = struct {
     // ── what X11 apps paste ──────────────────────────────────────────────────────────────────
 
     /// Owns it for what a Wayland app copied, while somebody may ask.
-    fn claim(s: *Share, m: *Manager, which: Kind) Allocator.Error!void {
+    fn claim(s: *Share, m: *Manager, which: Which) Allocator.Error!void {
         const h = s.half(which);
-        const now = board(m, which).source;
+        const now = board(m, which).?.source;
         const c = &m.conn;
         if (h.before) |it| {
             // An X11 app has just copied something newer.
@@ -439,9 +473,15 @@ pub const Share = struct {
             }
             return;
         }
-        if (h.ours == now) return;
-        if (h.ours) |it| it.unref();
-        const it = now.?;
+        try s.own(m, which, now.?);
+    }
+
+    /// From now on X11 apps get this from us.
+    pub fn own(s: *Share, m: *Manager, which: Which, it: *Source) Allocator.Error!void {
+        const h = s.half(which);
+        const c = &m.conn;
+        if (h.ours == it) return;
+        if (h.ours) |old| old.unref();
         it.refs += 1;
         h.ours = it;
         h.turn +%= 1;
@@ -456,6 +496,36 @@ pub const Share = struct {
             h.unknown += 1;
         }
         c.request(op.set_selection_owner, 0, &.{ s.window, atomOf(m, which), 0 });
+    }
+
+    /// And not any more.
+    pub fn disown(s: *Share, m: *Manager, which: Which) void {
+        const h = s.half(which);
+        const it = h.ours orelse return;
+        h.ours = null;
+        it.unref();
+        m.conn.request(op.set_selection_owner, 0, &.{ 0, atomOf(m, which), 0 });
+    }
+
+    /// Whether X11 has a number for each kind of what we own.
+    pub fn namesKnown(s: *Share, which: Which) bool {
+        const h = s.half(which);
+        return h.ours != null and h.unknown == 0;
+    }
+
+    /// All the kinds of what we own, by their numbers.
+    pub fn names(s: *Share, m: *const Manager, which: Which, into: []u32) []u32 {
+        const h = s.half(which);
+        var n: usize = 0;
+        if (kindFor(h, m, m.a(.UTF8_STRING)) != null) for ([_]u32{ m.a(.UTF8_STRING), m.a(.TEXT), x11.atom.string }) |atom| {
+            into[n] = atom;
+            n += 1;
+        };
+        for (h.offered.items) |atom| if (atom != 0 and n < into.len and std.mem.findScalar(u32, into[0..n], atom) == null) {
+            into[n] = atom;
+            n += 1;
+        };
+        return into[0..n];
     }
 
     /// Which of our kinds an X11 app means.
@@ -480,7 +550,7 @@ pub const Share = struct {
         const which = whichOf(m, r.selection) orelse return say(m, r, 0);
         const h = s.half(which);
         const it = h.ours orelse return say(m, r, 0);
-        if (m.keys_on == null) return say(m, r, 0);
+        if (if (which == .dragged) !m.drag.mayAsk(m, r.window) else m.keys_on == null) return say(m, r, 0);
         if (r.target == m.a(.TIMESTAMP)) {
             c.setProperty(r.window, r.property, 19, &.{h.since});
             return say(m, r, r.property);
@@ -491,20 +561,15 @@ pub const Share = struct {
         }
         if (r.target == m.a(.TARGETS)) {
             var list: [most_kinds + 8]u32 = undefined;
-            var n: usize = 0;
-            for ([_]u32{ m.a(.TARGETS), m.a(.TIMESTAMP) }) |atom| {
-                list[n] = atom;
-                n += 1;
-            }
-            if (kindFor(h, m, m.a(.UTF8_STRING)) != null) for ([_]u32{ m.a(.UTF8_STRING), m.a(.TEXT), x11.atom.string }) |atom| {
-                list[n] = atom;
-                n += 1;
-            };
-            for (h.offered.items) |atom| if (atom != 0 and n < list.len and std.mem.findScalar(u32, list[0..n], atom) == null) {
-                list[n] = atom;
-                n += 1;
-            };
-            c.setProperty(r.window, r.property, x11.atom.atom, list[0..n]);
+            list[0..2].* = .{ m.a(.TARGETS), m.a(.TIMESTAMP) };
+            const n = s.names(m, which, list[2..]).len;
+            c.setProperty(r.window, r.property, x11.atom.atom, list[0 .. 2 + n]);
+            return say(m, r, r.property);
+        }
+        if (which == .dragged and r.target == m.a(.DELETE)) {
+            // No data but an order, and it comes before the word that all went well. A Wayland app hears both as one:
+            // it is finished, and it was a move. Asking it would wait for an answer that GTK never gives.
+            c.setProperty(r.window, r.property, m.a(.NULL), &.{});
             return say(m, r, r.property);
         }
         const kind = kindFor(h, m, r.target) orelse return say(m, r, 0);
@@ -570,7 +635,7 @@ pub const Share = struct {
 
     pub fn settle(s: *Share, m: *Manager) void {
         const gone = m.server.time;
-        if (m.keys_on != null) for (std.enums.values(Kind)) |k| s.claim(m, k) catch return m.outOfMemory();
+        if (m.keys_on != null) for ([_]Which{ .copied, .marked }) |k| s.claim(m, k) catch return m.outOfMemory();
         var i = s.outs.items.len;
         while (i > 0) {
             i -= 1;

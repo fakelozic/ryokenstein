@@ -69,6 +69,9 @@ pub const Prefs = struct {
     focus: enum { click, hover } = .hover,
     /// A window dragged to a side of the screen fills half of it.
     snap: bool = true,
+    /// The key that shows all windows side by side: whether there is such, and whether those of the other workspaces are
+    /// among them.
+    overview: struct { on: bool = true, all: bool = false } = .{},
     mouse: Mouse = .{},
     touchpad: struct {
         tap: bool = true,
@@ -211,6 +214,7 @@ pub const Prefs = struct {
         files: []const u8 = "Super + E",
         browser: []const u8 = "Super + B",
         terminal: []const u8 = "Super + Enter",
+        overview: []const u8 = "Super + W",
     };
 
     /// The locked screen (lock.zig), and when the window program locks by itself.

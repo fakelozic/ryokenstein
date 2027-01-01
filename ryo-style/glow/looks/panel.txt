@@ -974,55 +974,57 @@ dock/start 739,51,769,81 8f6aba3b solid
 dock/start 680,59,725,104 3ad8e8da start-1.25x
 held/held 22,22,66,66 ac8634f7 drag
 held/held 22,22,66,66 2f5e16b6 folder-aim folder-aim-folder
-menu/ground 42,46,343,322 44e9d211 bottom-move-1.25x
+menu/ground 42,46,343,355 d68e3c3b bottom-move-1.25x
 menu/ground 33,36,231,173 d7a85de0 dock-left-menu dock-menu
-menu/ground 33,36,275,258 03aef358 dock-move
-menu/ground 33,36,275,258 f4f489e2 dock-move-light
+menu/ground 33,36,275,284 f9ae74d0 dock-move
+menu/ground 33,36,275,284 327baafe dock-move-light
 menu/ground 33,36,231,173 ee1e58ef glass-dock-menu
 menu/ground 33,36,247,232 84c1c877 more-menu tray-menu
 menu/ground 33,36,275,192 eed2e014 panel-menu
 menu/ground 33,36,239,232 9ee57b35 start-menu
 menu/ground 33,36,253,199 b60d99ec tray-under
-menu/item#0 89,75,295,111 111c05d4 bottom-move-1.25x
+menu/item#0 89,75,224,105 ded4ac8d bottom-move-1.25x
 menu/item#0 71,59,196,85 46643018 dock-left-menu dock-menu glass-dock-menu
-menu/item#0 71,59,236,89 40374dde dock-move
-menu/item#0 71,59,236,89 67109eaa dock-move-light
+menu/item#0 71,59,179,85 11840060 dock-move panel-menu
+menu/item#0 71,59,179,85 88b225c6 dock-move-light
 menu/item#0 67,59,147,85 a65353e4 more-menu
-menu/item#0 71,59,179,85 11840060 panel-menu
 menu/item#0 71,59,134,85 bafb5a5b start-menu
 menu/item#0 60,59,220,85 a737860e tray-menu
 menu/item#0 71,59,218,89 39189865 tray-under
-menu/item#1 89,116,280,147 7453e2a7 bottom-move-1.25x
+menu/item#1 89,107,295,144 93b427e2 bottom-move-1.25x
 menu/item#1 71,85,192,115 471e8a45 dock-left-menu dock-menu glass-dock-menu
-menu/item#1 71,92,225,118 5810b9b8 dock-move
-menu/item#1 71,92,225,118 7ce48541 dock-move-light
+menu/item#1 71,85,236,115 b9cdae81 dock-move
+menu/item#1 71,85,236,115 2f5a6abd dock-move-light
 menu/item#1 67,85,214,115 e9ce14b3 more-menu tray-menu
 menu/item#1 71,85,137,111 068d19af panel-menu
 menu/item#1 71,85,200,115 e65fce4a start-menu
 menu/item#1 60,92,226,118 6dc1ad3a tray-under
-menu/item#2 89,148,295,185 d75f37cd bottom-move-1.25x
+menu/item#2 89,148,280,179 164f106b bottom-move-1.25x
 menu/item#2 71,118,185,144 1a9b6360 dock-left-menu dock-menu glass-dock-menu
-menu/item#2 71,118,236,148 71930569 dock-move
-menu/item#2 71,118,236,148 94158d44 dock-move-light
+menu/item#2 71,118,225,144 3a7b3587 dock-move
+menu/item#2 71,118,225,144 3f84a0c4 dock-move-light
 menu/item#2 64,118,179,144 345e36c0 more-menu tray-menu
 menu/item#2 71,111,242,137 c0fbbbd6 panel-menu
 menu/item#2 60,118,212,144 b340fc80 start-menu
 menu/item#2 64,118,190,144 8da7caab tray-under
-menu/item#3 89,190,170,220 4efc995f bottom-move-1.25x
-menu/item#3 71,151,137,177 66542a33 dock-move
-menu/item#3 71,151,137,177 8854416e dock-move-light
+menu/item#3 89,181,295,217 e35360af bottom-move-1.25x
+menu/item#3 71,144,236,174 d34e0ed2 dock-move
+menu/item#3 71,144,236,174 d94ebd6b dock-move-light
 menu/item#3 67,144,208,174 0a72a5f1 more-menu tray-menu
 menu/item#3 71,137,135,163 f7e18ecc panel-menu
 menu/item#3 71,144,200,174 86771989 start-menu
 menu/item#3 91,144,135,170 088148ed tray-under
-menu/item#4 89,222,303,253 9957f7e7 bottom-move-1.25x
-menu/item#4 71,177,242,203 62074b8c dock-move
-menu/item#4 71,177,242,203 0b734226 dock-move-light
+menu/item#4 89,222,170,253 2f8e006a bottom-move-1.25x
+menu/item#4 71,177,137,203 d3c11625 dock-move
+menu/item#4 71,177,137,203 727824ed dock-move-light
 menu/item#4 67,177,101,203 7b2bbe1d more-menu tray-menu
 menu/item#4 71,177,188,203 1677e06a start-menu
-menu/item#5 75,223,310,285 e1879aad bottom-move-1.25x
-menu/item#5 60,178,248,229 f4b97751 dock-move
-menu/item#5 60,178,248,229 d1e59497 dock-move-light
+menu/item#5 89,255,303,285 7cce34cb bottom-move-1.25x
+menu/item#5 71,203,242,229 635620cf dock-move
+menu/item#5 71,203,242,229 acbfc68c dock-move-light
+menu/item#6 75,255,310,318 80bc4628 bottom-move-1.25x
+menu/item#6 60,204,248,255 5bb061c5 dock-move
+menu/item#6 60,204,248,255 5d182e26 dock-move-light
 pop/address#0 64,249,393,275 6d132d2b net wifi-failed
 pop/address#0 64,249,393,275 b83d7afa net-light
 pop/address#1 64,274,393,300 d6bd35a2 net wifi-failed

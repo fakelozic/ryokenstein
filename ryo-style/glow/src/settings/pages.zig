@@ -114,6 +114,8 @@ pub const What = enum {
     forget,
     focus,
     snap,
+    overview,
+    overview_all,
     spaces_on,
     spaces,
     spaces_as,
@@ -305,6 +307,7 @@ pub const shortcuts = [_]struct { field: []const u8, title: []const u8, words: [
     .{ .field = "files", .title = "Open Files", .words = "folders file manager explorer" },
     .{ .field = "browser", .title = "Open the browser", .words = "web internet" },
     .{ .field = "terminal", .title = "Open the terminal", .words = "console command" },
+    .{ .field = "overview", .title = "Show all windows", .words = "overview expose mission control switch", .of = .window },
     .{ .field = "close", .title = "Close window", .words = "quit exit app", .of = .window },
     .{ .field = "fullscreen", .title = "Full screen", .words = "fullscreen window", .of = .window },
     .{ .field = "maximize", .title = "Maximize window", .words = "large fill", .of = .window },
@@ -565,13 +568,19 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         },
         .wins => {
             try m.group("Open new windows");
-            try m.row(.{ .label = "Window placement", .id = .{ .what = .place }, .kind = .{ .minis = .{ .names = &.{ "Last position", "Centred" }, .now = at(c.place), .of = .place } }, .words = "position placement center remember" });
+            try m.row(.{ .label = "Window placement", .id = .{ .what = .place }, .kind = .{ .minis = .{ .names = &.{ "Last position and size", "Centred" }, .now = at(c.place), .of = .place } }, .words = "position placement center remember size" });
             try m.group("");
             try m.button("Saved window positions", .forget, "Forget all…", try a.print("{d} saved", .{s.places}));
             m.last().kind.button.ready = s.places > 0;
             m.last().words = "size location";
             try m.choice("Focus windows", .focus, &.{ "On click", "On hover" }, at(c.focus), "focus follows mouse pointer");
             try m.toggle("Snap to edges", .snap, c.snap, "Drag a window to the left or right edge to fill half the screen.", "tile tiling");
+            try m.group("");
+            try m.toggle("Show all windows", .overview, c.overview.on, if (c.keys.overview.len == 0) "It has no shortcut. Choose one under Keyboard shortcuts." else try a.print("{s} shows them side by side. Click the one you want.", .{c.keys.overview}), "overview expose mission control switch side by side");
+            if (c.spaces.on) {
+                try m.choice("Windows from", .overview_all, &.{ "This workspace", "All workspaces" }, @intFromBool(c.overview.all), "overview");
+                m.sub(c.overview.on, "Show windows from");
+            }
         },
         .apps => {
             s.starts.look(s.app.env, &s.app.apps);

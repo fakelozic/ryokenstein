@@ -6,7 +6,7 @@
 //! What is done with it is agreed between the two: copy, move, or ask. Ctrl asks for a copy, Shift for a move. The
 //! pointer shows it, and shows when nobody there would take it. Escape calls it off.
 //!
-//! X11 apps don't take part yet.
+//! Between X11 apps and all others it goes the same way: x11_drag.zig is the app towards us, and the other way round.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -44,6 +44,9 @@ pub const Deal = struct {
     first: u32 = 0,
     /// What will be done. 0: nothing.
     does: u32 = 0,
+    /// What the keys asked for as it was dropped: it still counts while the app there says again what it can do, as GTK
+    /// does at every step. 0: they asked for nothing, or for a question, whose answer is that app's.
+    keys: u32 = 0,
 
     const most = 4;
 
@@ -90,6 +93,8 @@ pub const Haul = struct {
     spot: [2]f64 = .{ 0, 0 },
     /// What the keys ask for.
     keys: u32 = 0,
+    /// An X11 app drags it. That one keeps the mouse, draws the pointer, and says when it falls.
+    theirs: bool = false,
 
     pub fn begin(v: *Server, from: *Client, source: ?*Source, icon: ?*Surface, code: u32) void {
         const f = &v.focus;
@@ -115,7 +120,7 @@ pub const Haul = struct {
     pub fn aim(h: *Haul, v: *Server, time: u32) void {
         const at = v.pointerUnits();
         const hit = v.pick(at[0], at[1]);
-        const to = if (hit) |x| if (h.source != null or x.surface.client == h.from) x.surface else null else null;
+        const to = if (hit) |x| if (if (h.theirs) !x.surface.client.is_x11 else h.source != null or x.surface.client == h.from) x.surface else null else null;
         if (to != h.over) {
             h.leave(v);
             if (to) |s| h.enter(v, s, .{ hit.?.x, hit.?.y });
@@ -161,7 +166,7 @@ pub const Haul = struct {
         h.settle(v);
     }
 
-    fn leave(h: *Haul, v: *Server) void {
+    pub fn leave(h: *Haul, v: *Server) void {
         const s = h.over orelse return;
         h.over = null;
         for (s.client.data_devices.items) |id| s.client.conn.send(D, id, .{ .leave = .{} });
@@ -183,6 +188,17 @@ pub const Haul = struct {
         h.point(v);
     }
 
+    /// What an app that keeps the mouse allows now, and what of it it would rather do.
+    pub fn wish(h: *Haul, v: *Server, can: u32, keys: u32) void {
+        const d = h.deal() orelse return;
+        if (d.can != can) {
+            d.can = can;
+            if (d.to) |c| for (d.offers[0..d.count]) |id| c.conn.send(O, id, .{ .source_actions = .{ .source_actions = can } });
+        }
+        h.keys = keys;
+        h.settle(v);
+    }
+
     /// Ctrl and Shift.
     pub fn press(h: *Haul, v: *Server, keys: shortcuts.Mods) void {
         const now: u32 = if (keys.ctrl and !keys.shift) copy else if (keys.shift and !keys.ctrl) move else 0;
@@ -193,6 +209,7 @@ pub const Haul = struct {
 
     /// What the pointer says.
     fn point(h: *Haul, v: *Server) void {
+        if (h.theirs) return;
         const kind: cursor.Kind = if (h.deal()) |d| (if (!d.takes) .no_drop else switch (d.does) {
             0 => .no_drop,
             move => .fist,
@@ -205,19 +222,36 @@ pub const Haul = struct {
     /// The button went up: whoever is there gets it, if it wants it.
     pub fn drop(v: *Server) void {
         var h = v.focus.haul orelse return;
-        const s = h.over;
-        const wanted = if (h.deal()) |d| d.takes and d.does != 0 else s != null;
-        if (!wanted) return end(v);
-        for (s.?.client.data_devices.items) |id| s.?.client.conn.send(D, id, .{ .drop = .{} });
+        if (!h.give(v)) return end(v);
+        h.put(v);
+    }
+
+    /// It falls where it is. False: nobody there wants it.
+    pub fn give(h: *Haul, v: *Server) bool {
+        const s = h.over orelse return false;
+        if (h.deal()) |d| if (!d.takes or d.does == 0) return false;
+        if (s.client.is_x11 and h.source != null) {
+            const m = v.x11 orelse return false;
+            if (!m.drag.drop(m)) return false;
+        } else for (s.client.data_devices.items) |id| s.client.conn.send(D, id, .{ .drop = .{} });
         if (h.deal()) |d| {
             d.phase = .dropped;
+            d.keys = if (h.keys == ask) 0 else h.keys;
             h.source.?.tellDropped();
         }
-        h.put(v);
+        return true;
+    }
+
+    /// The one that this hangs in.
+    fn of(v: *Server, s: *const Source) ?*Haul {
+        if (v.focus.haul) |*h| if (h.source == s) return h;
+        if (v.x11) |m| if (m.drag.in) |*in| if (in.haul) |*h| if (h.source == s) return h;
+        return null;
     }
 
     /// Nobody gets it.
     pub fn end(v: *Server) void {
+        if (v.x11) |m| m.drag.endIn(m);
         const h = &(v.focus.haul orelse return);
         h.leave(v);
         if (h.source) |s| {
@@ -266,7 +300,7 @@ pub fn accept(v: *Server, s: *Source, kind: ?[]const u8) void {
     s.tellTarget(taken);
     if (d.takes == (taken != null)) return;
     d.takes = taken != null;
-    if (v.focus.haul) |*h| if (h.source == s) h.point(v);
+    if (Haul.of(v, s)) |h| h.point(v);
 }
 
 /// Whether these are things that can be done, and `first` at most one of them.
@@ -279,12 +313,9 @@ pub fn actions(v: *Server, s: *Source, wants: u32, first: u32) void {
     if (d.phase == .over) return;
     d.wants = wants;
     d.first = first;
-    if (v.focus.haul) |*h| if (h.source == s) {
-        h.settle(v);
-        return;
-    };
-    // It was asked, and the person chose.
-    const does = d.agree(0);
+    if (Haul.of(v, s)) |h| return h.settle(v);
+    // It is dropped: this is the answer to a question, or the same said once more.
+    const does = d.agree(d.keys);
     if (does != d.does) {
         d.does = does;
         s.tellAction(does);
@@ -310,5 +341,5 @@ pub fn letGo(c: *Client, s: *Source, id: u32) void {
     if (d.count > 0 or d.phase != .dropped) return;
     d.phase = .over;
     // Before version 3 there is no word for being done.
-    if (s.speaks(3)) s.cancel();
+    if (s.speaks(3) or s.from == .other) s.cancel();
 }

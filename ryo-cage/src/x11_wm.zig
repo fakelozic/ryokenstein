@@ -40,6 +40,7 @@ const toPixels = paint.toPixels;
 const arrange = @import("arrange.zig");
 const Edges = arrange.Edges;
 const Share = @import("x11_share.zig").Share;
+const Drag = @import("x11_drag.zig").Drag;
 
 /// The names we use. Those that X11 has from the start are in `x11.atom`.
 pub const Name = enum {
@@ -114,6 +115,22 @@ pub const Name = enum {
     /// Where apps put what they give us.
     _RYO_CAGE_COPIED,
     _RYO_CAGE_MARKED,
+    XdndSelection,
+    XdndAware,
+    XdndTypeList,
+    XdndEnter,
+    XdndPosition,
+    XdndStatus,
+    XdndLeave,
+    XdndDrop,
+    XdndFinished,
+    XdndActionCopy,
+    XdndActionMove,
+    XdndActionAsk,
+    /// "Remove yours": what was moved has arrived (ICCCM, and XDND for a move).
+    DELETE,
+    /// The kind of an answer that is only "done".
+    NULL,
 
     /// What we can do, for apps that ask.
     const supported = [_]Name{
@@ -205,6 +222,7 @@ pub const Ask = union(enum) {
     /// How the server keeps pictures.
     formats,
     share: Share.Ask,
+    drag: @import("x11_drag.zig").Ask,
 };
 
 pub const Conn = x11.Connection(Ask);
@@ -243,6 +261,8 @@ pub const XWin = struct {
     number: u32,
     /// It said that it wants nothing from a window manager.
     free: bool,
+    /// The picture of something that is dragged: it hangs at the mouse, which goes through it.
+    hangs: bool = false,
     /// Where the X11 server has it and how large, in pixels, once it did all we asked.
     at: [2]i32 = .{ 0, 0 },
     size: Size,
@@ -454,7 +474,10 @@ pub const XWin = struct {
                 x.modal = q.has(m.a(._NET_WM_STATE_MODAL));
                 x.starts_small = x.starts_small or q.has(m.a(._NET_WM_STATE_HIDDEN));
             },
-            .kind => x.kind = x.kindOf(q),
+            .kind => {
+                x.kind = x.kindOf(q);
+                x.hangs = q.has(m.a(._NET_WM_WINDOW_TYPE_DND));
+            },
             .ticket => {
                 if (q.text().len == 0 or q.text().len > 64 or !m.server.useTicket(q.text())) return;
                 if (x.window) |w| if (w.shown) return m.server.raise(w);
@@ -513,6 +536,7 @@ pub const XWin = struct {
     fn changed(x: *XWin, what: Prop) void {
         if (what == .opacity) return x.show(!x.unseen) catch x.m.outOfMemory();
         const w = x.window orelse return;
+        if (x.free) return;
         switch (what) {
             .class => w.setText(.app_id, x.app) catch return x.m.outOfMemory(),
             .name, .long_name => w.setText(.title, x.title) catch return x.m.outOfMemory(),
@@ -1239,6 +1263,7 @@ pub const Manager = struct {
     clear_format: u32 = 0,
     arrow: u32 = 0,
     share: Share = .{},
+    drag: Drag = .{},
 
     const Root = struct { desks: u32 = 0, desk: u32 = 0, work: Rect = .{}, screen: Size = .{ 0, 0 } };
 
@@ -1262,6 +1287,7 @@ pub const Manager = struct {
 
     pub fn destroy(m: *Manager) void {
         const v = m.server;
+        m.drag.deinit(m);
         m.share.deinit(m);
         for (m.windows.values()) |x| x.destroy();
         m.windows.deinit(v.gpa);
@@ -1344,11 +1370,13 @@ pub const Manager = struct {
                     if (m.server.end_pid) |end| if (pid > 1) end(pid);
                 },
                 .share => |q| try m.share.answered(m, q, it.bytes),
+                .drag => |q| try m.drag.answered(m, q, it.bytes),
             },
             .refused => |what| switch (what) {
                 .atom, .extension => m.found(),
                 .property => |q| if (m.find(q.window, q.number)) |x| try x.answered(q.what, .{}),
                 .share => |q| try m.share.answered(m, q, null),
+                .drag => |q| try m.drag.answered(m, q, null),
                 .corner => m.going_there = false,
                 else => {},
             },
@@ -1409,6 +1437,7 @@ pub const Manager = struct {
         m.tellRoot();
         m.tellScale();
         m.share.begin(m);
+        m.drag.begin(m);
         c.request(op.set_input_focus, 0, &.{ m.nobody, 0 });
         m.keys_given = c.sent;
         // Apps wait for these: last, when everything they look at is there.
@@ -1432,6 +1461,7 @@ pub const Manager = struct {
                 x.free = b.byte(12) != 0;
                 if (!x.free) return;
                 x.phase = .shown;
+                x.ask(.kind);
                 try m.meet(x);
             },
             ev.unmap => if (m.windows.get(b.word(8))) |x| {
@@ -1451,7 +1481,7 @@ pub const Manager = struct {
                 for (std.enums.values(Prop)) |what| if (what.of(m)[0] == b.word(8)) return x.ask(what);
             },
             ev.focus_in => m.stolen(b),
-            ev.client_message => try m.asks(b),
+            ev.client_message => if (b.byte(1) == 32 and !try m.drag.heard(m, b)) try m.asks(b),
             ev.selection, ev.selection_clear, ev.selection_request => try m.share.heard(m, b),
             else => |kind| {
                 if (m.has(.SYNC)) |sync| if (kind == sync.event +% 1) {
@@ -1482,6 +1512,7 @@ pub const Manager = struct {
     fn drop(m: *Manager, id: u32) void {
         const x = m.windows.get(id) orelse return;
         if (m.keys_on == x) m.keys_on = null;
+        m.drag.gone(m, id);
         if (x.sync.alarm != 0) if (m.has(.SYNC)) |sync| m.conn.request(sync.code, 11, &.{x.sync.alarm});
         m.unlist(id);
         _ = m.windows.swapRemove(id);
@@ -1546,7 +1577,6 @@ pub const Manager = struct {
 
     fn asks(m: *Manager, b: Bytes) Allocator.Error!void {
         const v = m.server;
-        if (b.byte(1) != 32) return;
         const about = b.word(8);
         const first = b.word(12);
         const second = b.word(16);
@@ -1692,6 +1722,7 @@ pub const Manager = struct {
         m.aimKeys();
         m.tellRoot();
         if (m.told_scale != m.server.screen.scale or m.told_cursor.ptr != m.server.cursors.body.theme().ptr) m.tellScale();
+        m.drag.settle(m);
         m.share.settle(m);
         m.conn.flush();
     }
@@ -1699,6 +1730,7 @@ pub const Manager = struct {
     /// How long until something is due that nobody will tell us about, in milliseconds.
     pub fn due(m: *const Manager, now: u32) ?u32 {
         var least: ?u32 = m.share.due(now);
+        if (m.drag.due(now)) |n| least = @min(least orelse n, n);
         for (m.windows.values()) |x| if (x.sync.waits) {
             const n = left(x.sync.until, now);
             least = @min(least orelse n, n);

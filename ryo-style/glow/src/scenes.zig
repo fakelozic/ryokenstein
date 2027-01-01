@@ -1248,7 +1248,7 @@ fn moveMenu(p: *Play) !void {
     try p.move(at[0], at[1]);
     try p.secondary(at[0], at[1]);
     try p.wait(200);
-    const row = try p.whereN(.menu, "item", 4);
+    const row = try p.whereN(.menu, "item", 5);
     try p.move(row[0], row[1]);
     try p.wait(300);
     const other = try p.whereN(.side, "item", 2);
@@ -1723,11 +1723,15 @@ test "the right button on an app: another window only where there can be one, an
     try app.desk.take(20, 0, .{ .dialog = true }, "folio", "Save");
     try t.expectEqualStrings("Close", words(app, "folio", &b)[3]);
     try app.desk.take(21, 0, .{}, "folio", "Notes");
-    try t.expectEqualStrings("Close all", words(app, "folio", &b)[3]);
+    try t.expectEqualDeep(&[_][]const u8{ "New window", "Show all windows", "Unpin", "Move to workspace", "Close all" }, words(app, "folio", &b));
+    // Both of them are shown to choose from, and not the dialog.
+    app.do(.all_windows);
+    try t.expectEqual(.choose, app.desk.asked.what);
+    try t.expectEqual(2, app.desk.asked.all);
     // With a single workspace there is nowhere to move to.
     const had = app.desk.count;
     app.desk.count = 1;
-    try t.expectEqualStrings("Close all", words(app, "folio", &b)[2]);
+    try t.expectEqualStrings("Close all", words(app, "folio", &b)[3]);
     app.desk.count = had;
     try p.frame();
 }
@@ -1751,7 +1755,7 @@ test "an app is moved to another workspace from its menu, or is on all of them a
         const at = try p.onBar("folio");
         try p.secondary(at[0], at[1]);
         // The menu beside it opens as soon as the mouse is there, on the screen and clear of the other.
-        const row = try p.whereN(.menu, "item", 2);
+        const row = try p.whereN(.menu, "item", 3);
         try p.move(row[0], row[1]);
         try p.wait(100);
         try t.expect(app.menu.?.side);
@@ -1765,7 +1769,7 @@ test "an app is moved to another workspace from its menu, or is on all of them a
         const m = app.sideMenu().?;
         try t.expectEqual(1 + app.desk.count, m.len);
         for (m.items[0..m.len], 0..) |*i, k| try t.expectEqual(k == 1 + @as(usize, here), i.on);
-        const below = try p.whereN(.menu, "item", 3);
+        const below = try p.whereN(.menu, "item", 4);
         try p.move(below[0], below[1]);
         try p.wait(100);
         try t.expect(app.menu.?.side);

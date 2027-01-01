@@ -72,7 +72,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="10">
+  <interface name="ryo_desk_v1" version="11">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -241,6 +241,14 @@
       </description>
       <arg name="window" type="uint"/>
       <arg name="on" type="uint" summary="0: it is only on the workspace that is shown"/>
+    </request>
+    <request name="choose" since="11">
+      <description summary="show windows side by side, and take the one that is clicked">
+        Such as all of one app. Those on other workspaces and those out of the way may be among them. They stay until one
+        is clicked, or chosen with the arrows and Enter; Escape or a click beside them ends it. Numbers that are no window's
+        are ignored.
+      </description>
+      <arg name="windows" type="array" summary="their numbers, each an uint"/>
     </request>
     <request name="icon" since="10">
       <description summary="the icon of an app">

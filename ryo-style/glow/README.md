@@ -19,6 +19,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `main.zig`, `app.zig`, `view.zig`, `sheet.zig` | the loop, what is open, which surfaces there are and what each shows |
 | `look.zig`, `kit.zig`, `field.zig`, `signs.zig` | the colours and sizes; buttons, sliders and lists; the field to type in; the small signs |
 | `bar.zig`, `launcher.zig`, `menu.zig`, `hold.zig`, `hands.zig` | the panel; the apps; right-click menus; dragging; the mouse |
+| `links.zig`, `trail.zig` | files and folders kept on the panel or in the dock; following one that gets another name or goes to another folder on the same drive |
 | `power.zig` | the button at the left of the bar: lock, sleep, restart, shut down, log out |
 | `question.zig`, `end.zig` | every question, also those of Settings; restart, shut down and log out |
 | `memory.zig`, `stats.zig`, `gpu.zig` | memory, processor and graphics card |

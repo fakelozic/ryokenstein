@@ -18,6 +18,7 @@ pub const op = struct {
     pub const change_attributes = 2;
     pub const destroy_window = 4;
     pub const map_window = 8;
+    pub const unmap_window = 10;
     pub const configure_window = 12;
     pub const get_geometry = 14;
     pub const intern_atom = 16;

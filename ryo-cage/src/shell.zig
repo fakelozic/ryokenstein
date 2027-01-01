@@ -174,6 +174,20 @@ pub const Shell = struct {
                 s.docks(r, side, 1);
             },
             op(D, "film") => try v.films.invite(v, r.takeFd(0), if (r.uint(1) == 0) .screen else .{ .window = r.uint(1) }),
+            op(D, "choose") => {
+                var some: [@import("focus.zig").most_shown]*Window = undefined;
+                var n: usize = 0;
+                const said = r.array(0);
+                var i: usize = 0;
+                while (i + 4 <= said.len and n < some.len) : (i += 4) {
+                    const w = find(v, std.mem.readInt(u32, said[i..][0..4], .native)) orelse continue;
+                    // Twice the same would be two cards of one window.
+                    if (std.mem.findScalar(*Window, some[0..n], w) != null) continue;
+                    some[n] = w;
+                    n += 1;
+                }
+                v.focus.overview(v, some[0..n]);
+            },
             op(D, "icon") => {
                 const fd = r.takeFd(2);
                 defer zui.os.sys.close(fd);

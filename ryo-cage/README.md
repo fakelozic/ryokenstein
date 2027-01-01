@@ -45,6 +45,7 @@ the settings of a running one: another size and scale, a try that ends by itself
 | Meta+1 to 9 and 0, Ctrl+F1 to F4 | go to a workspace; with Meta+Shift the window goes there |
 | Meta+Ctrl + left or right | the workspace beside this one; with Shift the window comes along |
 | Meta+D | show the desktop, and back |
+| Meta+W | all windows side by side, to click one: of this workspace or of all, or not at all, as the person chose in Settings |
 | Meta alone, Meta+Space | the launcher; the search, if there is a panel |
 | Meta+I | Settings, if there is a panel |
 | Meta+Enter, Meta+E, Meta+B | the terminal, Files, the browser; which programs those are, Settings says |
@@ -54,7 +55,7 @@ the settings of a running one: another size and scale, a try that ends by itself
 | Meta + dragging | move a window from anywhere in it; with the right button, change its size |
 | Meta+Ctrl+Escape | click an app that hangs to end it |
 
-The keys for the search, the desktop, Settings, the three programs, closing a window, the clipboard history and pictures of the screen can be others: a person chooses them in Settings. An app that asks for all keys
+The keys for the search, the desktop, Settings, the three programs, closing a window, all windows side by side, the clipboard history and pictures of the screen can be others: a person chooses them in Settings. An app that asks for all keys
 gets ours too while it is in use, except Ctrl+Alt+Backspace and those of the text screens.
 
 ## The look
@@ -74,8 +75,9 @@ touchpad, keyboard, our own keys, and each display's size, beat and scale.
 - **A display that is only tried out (`trial`) goes back by itself after 17 seconds,** whether Settings is still there or not.
 - How bright a display is isn't in there: it keeps that itself. [`parts/lamp`](parts/lamp) changes its real light.
 - **The wallpaper** is painted beside all else and then fades in, so nothing stops for it. The person's own pictures are PNG files in `~/.local/share/ryo/walls`.
-- **Windows open where the last one of their app and size was.** That is in `~/.local/state/ryo/places.zon`, written only when a window closes
-  somewhere else than before. Empty the file or delete it, and all is forgotten.
+- **Windows open where the last one of their app was, and as large.** A window with another size of its own, such as a small one with details, has
+  its own place. One that can't be made larger or smaller, and those of older apps (X11), stay as their app made them. That is in `~/.local/state/ryo/places.zon`, written only when a window closes
+  somewhere else, or with another size, than before. Empty the file or delete it, and all is forgotten.
 - A smaller screen pushes windows into sight. With room again they go back, unless somebody moved them.
 
 ## How it works
@@ -103,11 +105,11 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `focus.zig` | who gets the mouse and the keys; open menus; dragging windows and their edges; Alt+Tab |
 | `shortcuts.zig`, `arrange.zig` | which keys are ours; halves, quarters, edges that hold |
 | `scene.zig` | everything on the screen in its order, and how it moves |
-| `trim.zig` | draws title bars, shadows and the Alt+Tab panel |
+| `trim.zig` | draws title bars, shadows, the Alt+Tab panel and the cards of all windows side by side |
 | `wallpaper.zig` | the desktop behind it all: our paintings (`parts/walls`, the same as in Settings), or a person's own picture (`parts/pictures`) |
 | `style.zig` | reads the look from its file |
 | `choices.zig`, `wishes.zig`, `file.zig`, `clock.zig` | what a person chose, over the look; both files read again when they change; dark and light by the hour |
-| `places.zig` | where the windows of each app were |
+| `places.zig` | where the windows of each app were, and how large |
 | `act.zig` | `--hands FILE`: pretend hands and a camera, to try real apps unseen |
 | `hold.zig` | a game holds the mouse, or keeps it inside a part of its window |
 | `popup.zig` | where a menu goes |
@@ -118,6 +120,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `x11_host.zig` | starts Xwayland when the first older app comes, and notices its end |
 | `x11.zig`, `x11_wm.zig` | our line to it, in X11's own language; what older windows are and want, joined with ours |
 | `x11_share.zig` | copy and paste between older apps and all others |
+| `haul.zig`, `x11_drag.zig` | dragging things from one app to another; the same between older apps and all others |
 | `share.zig` | copy and paste, and the panel's line to the clipboard |
 | `capture.zig` | pictures of the screen: freezing it, choosing, and handing the picture to the panel |
 | `film.zig` | films of the screen, or of one window, for a program the panel let in |
@@ -212,7 +215,7 @@ Which one an app uses: `XDG_SESSION_TYPE=wayland` is set, so those that can do b
 
 ## Tests
 
-    scripts/x11-check.sh                            # real older apps with a real Xwayland, unseen: 25 lines, all must say "ok"
+    scripts/x11-check.sh                            # real older apps with a real Xwayland, unseen: all lines must say "ok"
     scripts/x11-mutate.sh                           # breaks what is there for them on purpose; every line must say "caught"
     zig build test                                  # all; Mesa's driver draws, with the processor
     zig build test -Doptimize=safe -Dfuzz-rounds=8000 -Dseed=1   # many more random apps
@@ -294,9 +297,9 @@ opens is between it and [`ryo-greet`](parts/greet). How RyOS sets it up: [os/fil
 - If the panel starts anew, it no longer knows which apps wanted the screen to stay on.
 - Screenshots by other apps: only RyOS's own way works. A film they get, if the person says yes.
 - A message that is still on the screen, also that of the last screenshot, is in the next one.
-- All windows at a glance (Meta+W in KDE) and the menu of a title bar (Alt+F3).
+- The menu of a title bar (Alt+F3 in KDE). All windows side by side come at once, without flying there.
 - Touch screens, drawing tablets with a pen, and keyboards for Chinese or Japanese.
-- Of older apps (X11): dragging something between one of them and an app that isn't; windows with a shape of their own are
+- Of older apps (X11): dragging to one that lets another window do it for it (`XdndProxy`), or that knows only versions of XDND before 3; windows with a shape of their own are
   shown whole; one that wants attention isn't marked in the panel; its icon comes from its `.desktop` file only.
 - A window that fills the screen is still drawn once by us; it isn't handed to the monitor directly yet.
 - An app that piles up thousands of see-through windows over the whole screen can still make drawing slow.

@@ -29,6 +29,9 @@ pub const Choices = struct {
     focus: ?enum { click, hover } = null,
     /// A window dragged to a side of the screen fills half of it.
     snap: bool = true,
+    /// The key that shows all windows side by side: whether there is such, and whether those of the other workspaces are
+    /// among them.
+    overview: struct { on: bool = true, all: bool = false } = .{},
     mouse: Mouse = .{},
     touchpad: Touchpad = .{},
     keyboard: Keyboard = .{},
@@ -126,6 +129,7 @@ pub const Choices = struct {
         files: []const u8 = "Super + E",
         browser: []const u8 = "Super + B",
         terminal: []const u8 = "Super + Enter",
+        overview: []const u8 = "Super + W",
     };
 
     /// In minutes that nobody was there. 0: never.

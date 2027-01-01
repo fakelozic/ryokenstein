@@ -76,6 +76,10 @@ pub const Window = struct {
 
     next_limits: arrange.Limits = .{},
     limits: arrange.Limits = .{},
+    /// As large as its app made it, with its title bar, before anybody changed it.
+    born: [2]i32 = .{ 0, 0 },
+    /// Until then it isn't shown: its app was asked to draw it in another size first.
+    held: ?u32 = null,
 
     want: Want = .{},
     /// Pulled to this place, title bar and all, until the app has drawn it. `room`: not by a hand, but because the
@@ -183,6 +187,9 @@ pub const Window = struct {
     const patience = 100;
     /// Let go, a window waits so long until its frame and its page have the same size.
     const patience_to_meet = 300;
+    /// A new window isn't shown for so long, in milliseconds, while its app draws it as large as the last one was. That
+    /// takes one or two pictures; whoever is slower is seen growing.
+    const patience_to_grow = 250;
     /// So far outside of a window its edge can be pulled, in units.
     const reach = 8;
     /// The same for a half or a quarter that has no frame of ours: what the next one has at its edge must stay in reach.
@@ -237,6 +244,7 @@ pub const Window = struct {
         if (w.kind == .layer) server.dropLayer(w);
         if (w.kind == .loose) server.dropLoose(w);
         if (w.kind == .lock) server.lock.drop(server, w);
+        w.unhold();
         w.shown = false;
         w.started = false;
         w.answered = false;
@@ -253,6 +261,7 @@ pub const Window = struct {
         w.goal = .{};
         w.limits = .{};
         w.next_limits = .{};
+        w.born = .{ 0, 0 };
         w.placed = false;
         w.closing = .{};
         w.size = .{ 0, 0 };
@@ -722,10 +731,37 @@ pub const Window = struct {
             return;
         }
         w.fit(c.agreed);
-        if (!w.shown) {
-            server.show(w);
-            if (w.xwin) |x| x.appeared();
+        if (w.shown) return;
+        // Asked for nothing it heard an empty place. So this is the answer, or still what it drew before.
+        if (w.held != null and c.agreed.place.empty()) {
+            // Many apps draw only once the last picture was seen.
+            w.surface.drawn();
+            return server.changed();
         }
+        w.letGo();
+    }
+
+    fn hold(w: *Window) void {
+        const server = w.surface.client.server;
+        server.held.append(server.gpa, w) catch return;
+        w.held = server.time +% patience_to_grow;
+    }
+    fn unhold(w: *Window) void {
+        if (w.held == null) return;
+        w.held = null;
+        const list = &w.surface.client.server.held;
+        if (std.mem.findScalar(*Window, list.items, w)) |i| _ = list.orderedRemove(i);
+    }
+    /// In milliseconds.
+    pub fn heldFor(w: *const Window, now: u32) u32 {
+        const left = (w.held orelse return 0) -% now;
+        return if (left > 1 << 31) 0 else left;
+    }
+    /// It is shown now.
+    pub fn letGo(w: *Window) void {
+        w.unhold();
+        w.surface.client.server.show(w);
+        if (w.xwin) |x| x.appeared();
     }
 
     /// Where it lies as a window of its own, or did before it filled a part of the screen.
@@ -796,9 +832,10 @@ pub const Window = struct {
         if (!w.placed) {
             w.x, w.y = server.placeFor(w, outer);
             w.placed = true;
+            w.born = outer;
             // Told how much room there is, some apps come larger than the screen all the same.
-            w.resettle(server.work(), server.yard());
-            if (w.pulled != null) w.tell();
+            if (server.likeLast(w, outer)) w.hold() else w.resettle(server.work(), server.yard());
+            if (w.pulled != null or w.want.maximized) w.tell();
         }
         if (server.focus.carries(w)) return server.focus.carry(server, if (was.mode != .normal) .{ old[0], outer[0] } else null);
         if (new or w.pulled != null) if (!goal.pulled.none()) {

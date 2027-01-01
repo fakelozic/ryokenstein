@@ -77,6 +77,11 @@ pub const Request = struct {
         return r.args[i].string;
     }
 
+    /// Bytes at no particular address: words are read with `std.mem.readInt`.
+    pub fn array(r: *const Request, i: usize) []const u8 {
+        return r.args[i].array;
+    }
+
     /// The descriptor, now the caller's to close.
     pub fn takeFd(r: *Request, i: usize) sys.fd_t {
         defer r.args[i].fd = @fromBackingInt(-1);
