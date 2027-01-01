@@ -27,7 +27,7 @@ To keep so. A change to one of these needs the same measurement again.
 |---|---|---|
 | **One slow picture makes the whole desktop slower for seconds.** The window program guesses how long the next picture takes, and after one surprise expects 18 to 26 ms where 2 are needed. So it starts too early, and a click waits for the next picture | KDE: 32.3 ms from a click to the picture. GNOME 16.5 | 16.3 ms. ryo-cage forgets one slow picture soon |
 | **Every window costs twice its memory,** because the desktop keeps the app's last picture until the next one comes | KDE: 65 MB for a 4K window instead of 33 | Each picture is given back at once, so an app needs only one |
-| **A window being resized gets a new size for every movement of the mouse,** far more than it can paint | KDE: 1,994 sizes for 2,000 movements | One size for each picture on the screen |
+| **A window being resized gets a new size for every movement of the mouse,** far more than it can paint | KDE: 1,994 sizes for 2,000 movements. On a real KDE desktop at 60 Hz an app painted every 2 to 3 ms while it was resized, and 7 of 8 of those pictures were never shown | One size for each picture on the screen |
 | **Blur sits in the wrong place** when a window draws its own shadow, as it is counted from another corner than the standard says | KDE | Counted as the standard says (read in the code) |
 | **Corners stick out** where a part of the window lies below its own surface | KDE | Round everywhere, tried with zui's `strips` example |
 | **Apps without a title bar of their own have none at all** | GNOME | The desktop draws one, in our look |
