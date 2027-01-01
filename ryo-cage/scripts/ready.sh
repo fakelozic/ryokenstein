@@ -1,9 +1,11 @@
 #!/bin/sh
 # Builds the window program, the parts, the panel, Settings, the lock screen and the desktop, and puts them where try.sh takes them from.
-# They are given away as they lie there (RyOS's os/pack.sh), so they are for any PC since about 2009, not only for this one:
-# Zig alone builds for the processor it runs on, and then a program ends at once on another ("illegal instruction").
+# They are given away as they lie there (RyOS's os/pack.sh), so they are not only for this one: Zig alone builds
+# for the processor it runs on, and then a program ends at once on another ("illegal instruction").
+#   CPU=x86_64_v2 ready.sh      for any PC since about 2009, and a virtual machine that hides what its processor can do.
+# Without a word for PCs since 2013 to 2015 (x86-64-v3): they draw up to a third faster with it.
 set -eu
-cpu=-Dcpu=x86_64_v2
+cpu=-Dcpu=${CPU:-x86_64_v3}
 cd "$(dirname "$0")/.."
 glow=../ryo-style/glow
 zig build -Doptimize=safe $cpu
