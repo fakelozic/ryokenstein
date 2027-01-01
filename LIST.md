@@ -5,13 +5,26 @@ It is written from the list we work with. “You” is the person who decides wh
 
 Last change: 1 January 2027.
 
-## Done lately (10)
+## Done lately (23)
 
+- [x] **One app can keep others from starting** (Windows), 1 January. An app that opened files without end could fill the window program until nothing new could start. Now each app has a share that is large but ends, and while the window program is full, new apps wait a second and try again.
+- [x] **A lost click on the lock screen** (Log in), 1 January. An app could open a menu just after the screen was locked, and it took the first click. While the screen is locked, no menu opens any more.
+- [x] **A wrong line in ryo-cage's README** (Windows), 1 January. The line is gone: dragging between apps and pasting with the middle button work.
+- [x] **The apps and the desktop are built for PCs from 2009** (System), 1 January. Now they are built for PCs since 2013 to 2015, and draw 2 to 29 % faster. On an older one, or in a virtual machine that hides what its processor can do, the screen says so in words instead of staying black, and the installer says it before it erases anything.
+- [x] **The keyboard language chosen at installing** (Log in), 1 January. The login screen and the desktop now have the keyboard that was chosen at installing. A keyboard that doesn’t exist is refused before anything is erased.
 - [x] **Power mode and “Keep awake” in the panel** (Panel), 27 December. A sign at the right of the panel. A slider goes from Power saver over Balanced to Performance; a switch keeps the screen on, without sleep and lock, until it is turned off or you log out.
 - [x] **A large PNG is refused as wallpaper** (Look), 27 December. PNG pictures up to 120 million dots are taken now, like JPEG and WebP.
 - [x] **“Keep these settings?” without a change** (Settings), 27 December. Picking what is already in use asks nothing any more.
 - [x] **“Developer” opens a folder called Projects** (Files), 27 December. Files no longer pins it at the left by itself. A folder can still be pinned by hand.
+- [x] **No message when a USB stick or phone comes or goes** (Desktop), 1 January. “USB drive connected, SanDisk Ultra” with a button that opens Files, and a word when it is gone. Phones and cameras too. It doesn’t stay in the list of messages.
+- [x] **The accent colour doesn’t reach everything** (Look), 1 January. The light in the memory and internet windows has the chosen colour now; it stayed blue before. Text Editor follows the colour since 27 December, as long as its theme is “Same as system”.
+- [x] **The first profile colour is missing on the lock screen** (Log in), 1 January. The coloured circle is on the lock screen now, every colour of it. It is as quiet as the name until you come.
+- [x] **Pictures on the desktop are not in the Desktop folder** (Desktop), 1 January. Each pasted picture is a file in the Desktop folder now, and older ones moved there. Delete or rename it in Files, and the desktop follows. Taken off the desktop, it is in the Trash, and Undo brings it back.
+- [x] **Bold changes the shape of letters and numbers** (Look), 1 January. The workspace numbers in the panel and in its menu, and the places, rows and tabs in Files, keep their shape when they are picked.
+- [x] **Bottom left is hard to read** (Files), 1 January. The light behind the drives is gone. There is always a drive there, so it was always behind words.
+- [x] **The dock makes the notification window narrower** (Desktop), 1 January. The window is as wide as without a dock and lies beside it.
 - [x] **Focus Sounds doesn’t make its folder** (Apps), 27 December. ~/Music/lull is there after the first start.
+- [x] **Search doesn’t find Settings** (Apps), 1 January. The entry for Settings said it was for a desktop with another name than ours. Now it is found, and a check keeps that from happening again with any of our apps.
 - [x] **Show that something was copied** (Text Editor), 27 December. The footer says “Copied”, or “Copied 2 lines”.
 - [x] **How long a message stays: a slider** (Settings), 27 December. From 1 to 10 seconds, in Settings under Notifications.
 - [x] **The real size of the memory** (Panel), 27 December. The panel says 15.6 GB, as the system counts it.
@@ -24,25 +37,18 @@ Not features. What everything we build has to live up to.
 
 - **An app store where nothing has to be feared** (Apps, System). People install, update and remove without the fear that something might break. The design is near-final (ryos/apps/store/design). “App manager” and “A button to roll back an app” belong to it.
 
-## To fix (15)
+## To fix (8)
 
 Something is wrong. The cause is named where it is known.
 
-- **One app can keep others from starting** (Windows). Waits for a go. ryo-cage doesn't count how many files one app makes it hold open. An app that stops just below the limit makes ryo-cage use a whole processor core as soon as another app wants to start, and that one never comes up. It ends when the greedy app ends. Shown in a test. To do: a limit for each app, and a pause when a new app can't be let in.
-- **A lost click on the lock screen** (Log in). Waits for a go. When an app opens a menu just after the screen is locked, the first click there does nothing. Typing the password works, and nothing of the desktop is seen. Shown in a test. To do: no such menus while it is locked.
-- **A wrong line in ryo-cage's README** (Windows). Under “Not there yet” it says that dragging between apps and pasting with the middle button don't work. The code for both is there.
-- **The apps and the desktop are built for PCs from 2009** (System). So they draw slower on every newer PC: 2 to 9 % for everyday things, up to 29 % where much is drawn at once. The oldest PC we support is from 2020 (i5 and i7, 10th generation), so both can be built for newer processors (x86_64_v3 in ryos/os/apps.sh and ryo-cage/scripts/ready.sh).
-- **A click in a long text goes to the wrong letter** (Clock). In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. Read in the code, not tried. The shared text field of zui solves it.
-- **The keyboard language chosen at installing** (Log in). The login screen and the desktop still type American, possibly while one types the password. In the desktop it can be chosen in Settings. Found by reading, in the Omarchy report. To do with the installer.
-- **No message when a USB stick or phone comes or goes** (Desktop). Nothing says that a stick, a drive or a phone was connected or taken out.
-- **The accent colour doesn’t reach everything** (Look). Text Editor, the memory window and the network window keep their own colours while Settings follows the accent. Cause to be found; it should be one place for all.
-- **The first profile colour is missing on the lock screen** (Log in). The coloured circle everybody starts with is not seen there. A picture of one’s own is.
-- **Pictures on the desktop are not in the Desktop folder** (Desktop). A picture pasted on the desktop is kept in a place of its own, so Files → Desktop is empty. Belongs together with “The desktop is a real folder”.
-- **Bold changes the shape of letters and numbers** (Look). What is picked turns bold, and shapes close up: the 3 of the workspaces, Home and Recent in Files. Idea: keep the weight and show it with colour and the line in front.
-- **Bottom left is hard to read** (Files). Drives lie over the moving light, and their names and boxes blend into it.
-- **The dock makes the notification window narrower** (Desktop). With the dock at the right, the window gets less room. It needs a better way to share the edge.
-- **Search doesn’t find Settings** (Apps). Typing “setting” shows only the file settings.zon. Seen in a screenshot. Cause not known yet.
-- **Small faults from the zui review of 27 December** (System). Fixed since: apps in a sandbox may only read what they are handed, a PNG takes less memory, and the missed wake-up when the look changes. Still to check, and waits for a go: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding in the graphics accounting.
+- **Telegram ends when a file is attached or a story is added** (Apps). Seen in the log, four times: Telegram opens GTK’s own file window inside its sandbox instead of RyOS’s, and that one breaks off. To find out: why it doesn’t ask for ours.
+- **Telegram can’t start with the system** (Apps). Telegram says “Could not register for autostart”. Apps from Flatpak ask the desktop for this, and RyOS has nothing yet that answers. All such apps are affected.
+- **Telegram thinks a screen reader is on** (Apps). A blue line at the top says so at every start. Cause to be found: something in RyOS says that help for blind people is switched on.
+- **Chromium asks for a password for a “new keyring”** (Apps). Chromium keeps its passwords in a safe that doesn’t exist yet, so it asks for one. The usual answer: the safe is made when logging in, with the same password, and nobody is asked. Belongs to “A safe that keeps apps logged in”.
+- **The memory window flickers in the bottom panel** (Panel). Only with the panel at the bottom.
+- **A volume slider shows another value than its number** (Settings). In “System sounds” all three say 20 %, but the knob of “Alarms and timers” is at about 10 %.
+- **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
+- **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
 ## Designed (3)
 
@@ -52,10 +58,17 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (72)
+## Wanted (79)
 
 It is wanted. Most of it has no design yet.
 
+- **Text Editor: a double click on the empty left side makes a new file** (Apps)
+- **Text Editor: Alt+1 to Alt+9** (Apps). Goes to the first, second … open file.
+- **Terminal: see through to the window behind it** (Apps). A choice: the wallpaper, or what really lies behind it.
+- **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
+- **Steam looks at home** (Games). It works: two games were installed and one played.
+- **A website as an app** (Web). Give an address, and it is in the dock and the app menu with its own window and picture.
+- **Discord runs better** (Apps). To be measured first: what it costs on RyOS and on KDE, on the same PC.
 - **RyOS is friendly to AI helpers, so they can guide people** (System). Somebody installs an AI helper and has a problem. RyOS tells the helper what it can do and where it is, in little text on the computer and links to our website. When something isn’t there, the helper can say so, and how to suggest it on GitHub. It needs the website first.
 - **A button to roll back an app** (Apps). An app was updated and no longer works well: one button brings its earlier version back. Written down where an AI helper finds it too. Not tested: Flatpak can do it well. Packages of the system are harder, as others may need the new version; there the snapshots help.
 - **A privacy screen for apps** (Windows, Settings). Apps one picks stay blank when the screen is shared or recorded, as banking apps do. Password managers and chats could use it too.
@@ -133,7 +146,7 @@ It is wanted. Most of it has no design yet.
 
 Something has to be decided first.
 
-- **Tell the processor that pictures are due** (Screen, System). An idea, not confirmed. Measured on 1 January 2027: ryo-cage does so little that the processor lowers its clock to a fifth, and then a large window at 120 or 144 Hz gets stuck at half the pictures. zui shares its work between threads since then, which takes most of it away, but 3 to 8 in a hundred still come late. Under KWin and Mutter none did. Linux lets the system ask for a higher lowest clock while something moves, and for a low one right after. To test first what it costs in power. The numbers are in zui-stress/late-2027-01-01.
+- **Tell the processor that pictures are due** (Screen, System). An idea, not confirmed. Measured on 1 January 2027: ryo-cage does so little that the processor lowers its clock to a fifth, and then a large window at 120 or 144 Hz gets stuck at half the pictures. zui shares its work between threads since then, which takes most of it away, but 3 to 8 in a hundred still come late. Under KWin and Mutter none did. Linux lets the system ask for a higher lowest clock while something moves, and for a low one right after. To test first what it costs in power.
 - **Older apps without a title bar of their own beside ours** (Windows). An idea, not confirmed. GTK 3 and Firefox may only know KDE's older way to ask who draws the title bar. ryo-cage could offer it too. To test first with real apps.
 - **A switch for less motion, and one for less glass** (Settings). Not confirmed. Apps made with zui follow the desktop for less motion since 1 January 2027, but RyOS has no such switch and doesn't tell them (reduced-motion, as KDE and GNOME do).
 - **What an app hears after something is dropped on it** (Windows). A test, not confirmed. Another desktop says some apps want one more message then. To try with GTK, Qt and Firefox.
