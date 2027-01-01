@@ -71,10 +71,16 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (75)
+## Wanted (81)
 
 It is wanted. Most of it has no design yet.
 
+- **Shake the mouse to find the pointer** (Desktop). The pointer grows for a moment when the mouse is shaken, so one sees where it is.
+- **Do not disturb by itself while the screen is shared** (Panel). Nobody in a call sees your messages. Apps you choose still get through.
+- **Search finds settings and copied things** (Apps). Today Search finds apps, files and folders by name. It will also find pages of Settings and what was copied.
+- **A wallpaper that changes by itself** (Look). From a folder you choose, after a time you choose.
+- **Restart into another system** (System). The power menu offers the other systems on this computer, for example Fedora or Windows. It gets drawn first, then you choose.
+- **One page for privacy** (Settings). Which apps may use the camera, the microphone and the screen, with a switch for each. Linux can’t block every app this way, so the page says which ones it can’t. It gets drawn first. “Take back Don’t ask again” goes in here.
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
 - **Steam looks at home** (Games). It works: two games were installed and one played.
 - **A short video as wallpaper** (Desktop). The trial is done, on this PC (NVIDIA) on 1 January. On a 1920x1080 screen it takes a fifth of one processor core and about 100 MB of memory, and the graphics card 2 W more; on a 4K screen two thirds of a core, about 270 MB and 4 W. The processor should unpack the video: when the card does it, it speeds up and takes up to 29 W more. You said on 2 January: later. The rules: up to 10 seconds, made as large as the screen once, 30 pictures a second, no sound. It stands still while something covers it, on battery, while the screen is locked or off, and while a game is full screen. GIFs too.
@@ -243,10 +249,12 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (31)
+## Later (33)
 
 After the alpha.
 
+- **Copy text out of a picture** (Apps). Mark a part of the screen and get the words in it. It belongs to the Screenshots app.
+- **Speak instead of typing** (System). Hold a key and talk, and the words appear in any app, without the internet. First its speed on a computer of 2020 gets measured.
 - **Windows in a row, moved to by a click** (Windows). A new window opens beside the others and never changes their size. A click in the dock slides to its window. Floating stays. It needs a page to click through first: eight questions are open.
 - **All workspaces at a glance** (Windows). Super+W shows every workspace with its windows. For the beta. Shares its work with “All windows at a glance”.
 - **True black for OLED screens** (Look). A third choice beside light and dark.
