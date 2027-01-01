@@ -129,10 +129,11 @@ It is wanted. Most of it has no design yet.
 - **A small ISO, under 1 GB** (System). It is 2.7 GB today. Firefox stays for the live start; the installer asks which browser you want. NVIDIA’s driver and the big fonts are fetched only where they are needed. First we look at how other small systems do it. Under 2 GB it can lie on GitHub for free.
 - **Ghost Kitty (ghost-kitty) · Terminal latency** (Apps). Measure three timings in milliseconds. (1) Launch to the first visible frame of the terminal. (2) Launch to a visible shell prompt ready to accept a command. (3) Keystroke to the typed character appearing on screen. Use the same shell, configuration and display for Ghost Kitty, Ghostty and kitty. Record cold and warm launches separately.
 
-## To talk about (38)
+## To talk about (39)
 
 Something has to be decided first.
 
+- **Tell the processor that pictures are due** (Screen, System). An idea, not confirmed. Measured on 1 January 2027: ryo-cage does so little that the processor lowers its clock to a fifth, and then a large window at 120 or 144 Hz gets stuck at half the pictures. zui shares its work between threads since then, which takes most of it away, but 3 to 8 in a hundred still come late. Under KWin and Mutter none did. Linux lets the system ask for a higher lowest clock while something moves, and for a low one right after. To test first what it costs in power. The numbers are in zui-stress/late-2027-01-01.
 - **Older apps without a title bar of their own beside ours** (Windows). An idea, not confirmed. GTK 3 and Firefox may only know KDE's older way to ask who draws the title bar. ryo-cage could offer it too. To test first with real apps.
 - **A switch for less motion, and one for less glass** (Settings). Not confirmed. Apps made with zui follow the desktop for less motion since 1 January 2027, but RyOS has no such switch and doesn't tell them (reduced-motion, as KDE and GNOME do).
 - **What an app hears after something is dropped on it** (Windows). A test, not confirmed. Another desktop says some apps want one more message then. To try with GTK, Qt and Firefox.
