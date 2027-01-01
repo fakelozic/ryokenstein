@@ -5,7 +5,7 @@ It is written from the list we work with. “You” is the person who decides wh
 
 Last change: 2 January 2027.
 
-## Done lately (35)
+## Done lately (36)
 
 - [x] **Telegram ends when a file is attached or a story is added** (Apps), 1 January. Ember, our icon set, pointed to its pictures by their full address, and inside the sandbox of a Flatpak app that address leads nowhere. The file window then ended the whole app. Now the addresses are short ones that hold everywhere. All apps from Flatpak get this.
 - [x] **Telegram can’t start with the system** (Apps), 1 January. Apps from Flatpak ask the desktop for this in the standard way. RyOS answers now, and the app is in Settings, Apps, “Open at login”.
@@ -23,6 +23,7 @@ Last change: 2 January 2027.
 - [x] **A lost click on the lock screen** (Log in), 1 January. An app could open a menu just after the screen was locked, and it took the first click. While the screen is locked, no menu opens any more.
 - [x] **A wrong line in ryo-cage's README** (Windows), 1 January. The line is gone: dragging between apps and pasting with the middle button work.
 - [x] **The apps and the desktop are built for PCs from 2009** (System), 1 January. Now they are built for PCs since 2013 to 2015, and draw 2 to 29 % faster. On an older one, or in a virtual machine that hides what its processor can do, the screen says so in words instead of staying black, and the installer says it before it erases anything.
+- [x] **Draw on a screenshot** (Apps), 2 January. Arrows, boxes, a pen, a marker, words, numbers, and hiding something, right on the frozen screen. “Draw” in the message opens the saved picture, and the first one stays as it is. The best of Flameshot and of Spectacle from KDE. Screenshots is an app of its own now: the window program only keeps the moment of the key press, and the panel has nothing to do with it. With an area chosen, P is the pen and A the arrow; the mouse pointer has its switch in the bar.
 - [x] **The keyboard language chosen at installing** (Log in), 1 January. The login screen and the desktop now have the keyboard that was chosen at installing. A keyboard that doesn’t exist is refused before anything is erased.
 - [x] **Power mode and “Keep awake” in the panel** (Panel), 27 December. A sign at the right of the panel. A slider goes from Power saver over Balanced to Performance; a switch keeps the screen on, without sleep and lock, until it is turned off or you log out.
 - [x] **A large PNG is refused as wallpaper** (Look), 27 December. PNG pictures up to 120 million dots are taken now, like JPEG and WebP.
@@ -56,11 +57,10 @@ Something is wrong. The cause is named where it is known.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
-## Being built (2)
+## Being built (1)
 
 Somebody works on it now.
 
-- **Draw on a screenshot** (Apps). Arrows, boxes, a pen, a marker, words, numbers, and hiding something, right on the frozen screen. The best of Flameshot and of Spectacle from KDE. You liked the proposal on 2 January. The screenshot tool becomes an app of its own for it, so neither the window program nor the panel has to know how it works.
 - **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
 
 ## Designed (3)
@@ -92,7 +92,7 @@ It is wanted. Most of it has no design yet.
 - **Apps follow 12 or 24 hours** (Clock, Settings). Settings has the choice for the panel’s clock, but Clock goes by the language of the PC. With US English the panel can say 23:01 and Clock 11:01 PM. One choice should hold for both. Found while trying the timer.
 - **Menus joined or apart** (Settings). A choice: a menu and the one that opens beside it as one shape with curves, or as two that touch. zui has both since 1 January. The choice comes to Settings when all apps move to zui 0.5.0: before that it would change nothing in them.
 - **The menus and tips of zui in the apps** (Apps). In zui since 1 January 2027: they go past the edge of the window, open menus in menus and work with the keyboard. Files, Text Editor and the others draw their own inside the window today, and swap them when they move to the newest zui. Buzz grows its menus open in a tenth of a second, zui’s are there at once.
-- **All our apps onto zui 0.5.0** (System). When it is out. Then: Files, Search and System Monitor let zui paint their icons and no longer need two large libraries for it. Small symbols that mean the same look the same in every app. The desktop tells its apps that it draws the window edges itself (ZUI_EDGES=desktop), before they move. The apps take RyOS's colours from ryo-style/look. The lock screen and Settings can use zui's own password field.
+- **All our apps onto zui 0.5.0** (System). When it is out. Then: Files, Search and System Monitor let zui paint their icons and no longer need two large libraries for it. Small symbols that mean the same look the same in every app. The desktop tells its apps that it draws the window edges itself (ZUI_EDGES=desktop), before they move. The apps take RyOS's colours from ryo-style/look. The lock screen and Settings can use zui's own password field. Screenshots lets the graphics card paint (on a 4K screen the edge of an area follows the mouse 85 times a second today, 143 before), and the window program reads the pictures of apps without a copy.
 - **Hardware acceleration** (System). The window program, videos, animations, blur and the apps: where the graphics card helps, and where the processor is better. zui’s side is on zui’s own list. Measured on 1 January: a 4K window that an app paints with the processor costs the window program 8 ms of processor time for each picture, most of it for copying it to the card. A small window costs 1.
 - **Our website** (System). The place to get RyOS, a page for each update that explains it in detail, and help pages that people and AI helpers can read. Still open: its address, and where it lives.
 - **RyOS starts with Secure Boot on** (System). A PC checks at the start whether it may run a system. Today this has to be switched off for RyOS. The tool to sign RyOS is in Arch. Some games ask for Secure Boot too.
