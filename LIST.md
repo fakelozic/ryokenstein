@@ -71,10 +71,11 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (89)
+## Wanted (90)
 
 It is wanted. Most of it has no design yet.
 
+- **Reminders app** (Apps). Write down what to do and when, and a message comes at that time, also when the app is closed. Lists, repeats, done. Drawn together with the calendar: what has a date shows in both. Drawn first, then you choose.
 - **Calendar app** (Apps). Its own app: months, weeks, days, and entries with reminders. Everything stays on this computer first; syncing with Google comes later. The dates also show in the clock window and as messages. Drawn first, then you choose.
 - **Disk utility** (Apps). Every drive and stick: how full, how healthy, erase and format, check and repair, write an image onto a stick. What erases something always names the drive and asks. Drawn first, then you choose.
 - **In-depth system information** (Apps, System). Like System Information on the Mac: every part of this computer with all its details, which driver runs it, and a report to copy or save. Drawn first, then you choose.
