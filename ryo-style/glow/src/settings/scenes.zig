@@ -662,17 +662,20 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
         }
     }.f },
     // Nothing plays, the dock is off, and there is only a cable: what these pages say then.
-    .{ "mixer-none", struct {
-        fn f(p: *Play) !void {
-            for (p.s.app.sound.now.slice()) |*o| if (o.kind == .app or o.kind == .rec) {
-                // One more microphone: its number is one nobody has.
-                o.key += if (o.kind == .rec) 100 else 0;
-                o.kind = .in;
-                o.chosen = false;
-            };
-            p.s.go(.mixer);
-        }
-    }.f },
+    .{
+        "mixer-none",
+        struct {
+            fn f(p: *Play) !void {
+                for (p.s.app.sound.now.slice()) |*o| if (o.kind == .app or o.kind == .rec) {
+                    // One more microphone: its number is one nobody has.
+                    o.key += if (o.kind == .rec) 100 else 0;
+                    o.kind = .in;
+                    o.chosen = false;
+                };
+                p.s.go(.mixer);
+            }
+        }.f,
+    },
     .{ "wifi", struct {
         fn f(p: *Play) !void {
             radio(&p.s);

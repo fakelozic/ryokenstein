@@ -72,7 +72,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="11">
+  <interface name="ryo_desk_v1" version="12">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -161,6 +161,7 @@
       <entry name="area" value="1"/>
       <entry name="window" value="2"/>
       <entry name="screen" value="3"/>
+      <entry name="colour" value="4" since="12" summary="of one pixel: the picture is one wide and one high"/>
     </enum>
     <request name="capture" since="3">
       <description summary="take a picture of the screen">

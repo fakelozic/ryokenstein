@@ -51,6 +51,7 @@ the settings of a running one: another size and scale, a try that ends by itself
 | Meta+Enter, Meta+E, Meta+B | the terminal, Files, the browser; which programs those are, Settings says |
 | Meta+Shift+S, or Print | freezes the screen to take a picture of an area, a window or all of it ([more](#pictures-of-the-screen)) |
 | Shift+Print; Meta+Print or Alt+Print | the whole screen at once; the window in use at once |
+| Meta+Shift+C | freezes the screen to take a colour from it ([more](#a-colour-from-the-screen)) |
 | the volume keys | louder, quieter, silent, microphone off; the panel does it |
 | Meta + dragging | move a window from anywhere in it; with the right button, change its size |
 | Meta+Ctrl+Escape | click an app that hangs to end it |
@@ -168,7 +169,7 @@ The key freezes everything as it is, a playing video too, and nothing is lost by
 | | |
 | --- | --- |
 | drag | choose an area; pull its edges, move it from the inside; the arrows move it by a step, with Shift by one dot, with Alt they change its size |
-| `A`, `W`, `S` | an area, a window, the whole screen; the bar at the bottom does the same |
+| `A`, `W`, `S`, `C` | an area, a window, the whole screen, a colour; the bar at the bottom does the same |
 | hold Shift | shows closely what the mouse is on |
 | `P` | the mouse pointer is in the picture, or not |
 | Enter, Space, Ctrl+C, a double click inside the area | take it |
@@ -176,7 +177,16 @@ The key freezes everything as it is, a playing video too, and nothing is lost by
 | the right button, Escape | begin again; away |
 
 ryo-cage freezes and cuts; the bar, the file, the clipboard and the message are the panel's work. Without a panel that knows how, the keys do nothing.
-Only the panel gets a picture. No other app can take one, and none can put anything over the frozen screen.
+Only the panel gets a picture. No other app can take one by itself, and none can put anything over the frozen screen. An app may ask the
+desktop portal; then the person chooses here, as for themselves, and the panel hands the app what they chose.
+
+### A colour from the screen
+
+What is under the mouse is shown closely, and its colour below as `#E07A3F`. A click takes it; the arrows go a few pixels further, with Shift by
+exactly one, and the right button or Escape ends it. Nothing is darkened, the bar is out of the way, and the mouse pointer never counts: the colour is the one
+that lies there. ryo-cage reads one pixel from its frozen picture, in the 8 bits per channel it draws with, and only when the mouse is on another one.
+
+The panel needs version 12 of `ryo-desk-v1` for it. With an older one the key does nothing.
 
 ## Sharing the screen
 
@@ -295,7 +305,7 @@ opens is between it and [`ryo-greet`](parts/greet). How RyOS sets it up: [os/fil
 - Two people logged in at once, and going from one to the other.
 - Sleep that is written to the disk (hibernation).
 - If the panel starts anew, it no longer knows which apps wanted the screen to stay on.
-- Screenshots by other apps: only RyOS's own way works. A film they get, if the person says yes.
+- Screenshots by other apps go through the desktop portal only, and the person chooses each time. Tools that take the screen by themselves (`grim`) don't work.
 - A message that is still on the screen, also that of the last screenshot, is in the next one.
 - The menu of a title bar (Alt+F3 in KDE). All windows side by side come at once, without flying there.
 - Touch screens, drawing tablets with a pen, and keyboards for Chinese or Japanese.

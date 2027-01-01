@@ -140,6 +140,7 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
             .sound => sound.view(ui, app, r),
             .internet => @import("internet.zig").view(ui, app, r),
             .energy => @import("energy.zig").view(ui, app, r),
+            .timer => @import("timer.zig").view(ui, app, r),
             .bell => notify_view.list(ui, app, r),
             .more => @import("tray.zig").view(ui, app, r),
             .sharing => @import("share_view.zig").view(ui, app, r),

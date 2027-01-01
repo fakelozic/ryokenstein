@@ -172,6 +172,10 @@ pub const scenes = [_]Scene{
     .{ .name = "energy", .run = energySeen },
     .{ .name = "energy-light", .choices = .{ .mode = .light, .accent = .green }, .run = energyAwake },
     .{ .name = "energy-none", .run = energyNone },
+    .{ .name = "timer", .run = timerSeen },
+    .{ .name = "timer-light", .choices = .{ .mode = .light, .accent = .green, .panel = .{ .twelve = true, .clock = .text } }, .run = timerPaused },
+    .{ .name = "timer-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = timerLong },
+    .{ .name = "timer-last", .choices = .{ .mode = .light }, .run = timerLast },
     .{ .name = "net", .run = netSeen },
     .{ .name = "net-light", .choices = .{ .mode = .light, .accent = .green }, .run = netSeen },
     .{ .name = "net-off", .run = netOff },
@@ -233,6 +237,8 @@ pub const scenes = [_]Scene{
     .{ .name = "shot-2x", .scale = double, .screen = .{ 960, 540 }, .run = shotWindow },
     .{ .name = "shot-taken", .run = shotTaken },
     .{ .name = "shot-taken-light", .choices = .{ .mode = .light }, .run = shotTaken },
+    .{ .name = "shot-colour", .run = shotColour },
+    .{ .name = "shot-colour-light", .choices = .{ .mode = .light }, .run = shotColour },
     .{ .name = "clip-low", .screen = .{ 1280, 420 }, .run = clip },
 };
 
@@ -620,6 +626,10 @@ fn shotWindow(p: *Play) !void {
     const c = try p.where(.capture, "close");
     try p.move(c[0], c[1]);
 }
+fn shotColour(p: *Play) !void {
+    p.app.shots.take(p.app, try shot_mod.dot(0xe07a3f));
+    try p.wait(400);
+}
 fn shotTaken(p: *Play) !void {
     const dir = try zui.os.private_file.testing_dir.make("shot-scene");
     defer zui.os.private_file.testing_dir.removeTree(dir.slice()) catch {};
@@ -904,6 +914,34 @@ fn energyAwake(p: *Play) !void {
 fn energyNone(p: *Play) !void {
     p.power.mode = null;
     try energySeen(p);
+}
+/// The Clock app says so much is left.
+fn timerOf(p: *Play, what: []const u8, n: i64) !void {
+    var b: [64]u8 = undefined;
+    p.app.calendar.heard(try std.fmt.bufPrint(&b, "{s}\t{d}\n", .{ what, if (std.mem.eql(u8, what, "timer")) p.app.wall + n else n }));
+    // To the full second, however late it is in this one.
+    if (p.app.calendar.timer) |*end| end.* = p.app.wall_ms + n * 1000;
+    p.app.stir();
+    try p.wait(100);
+}
+fn timerSeen(p: *Play) !void {
+    try timerOf(p, "timer", 4 * 60 + 32);
+    try p.click(try p.where(.bar, "timer"));
+    try p.wait(300);
+}
+fn timerPaused(p: *Play) !void {
+    try timerSeen(p);
+    try p.click(try p.whereN(.pop, "do", 0));
+    try p.move(900, 600);
+    try p.wait(300);
+}
+fn timerLong(p: *Play) !void {
+    try timerOf(p, "timer", 100 * 60);
+    try p.click(try p.where(.bar, "timer"));
+    try p.wait(300);
+}
+fn timerLast(p: *Play) !void {
+    try timerOf(p, "timer", 42);
 }
 fn netSeen(p: *Play) !void {
     try p.click(try p.where(.bar, "net"));
@@ -1399,6 +1437,7 @@ pub fn begin(p: *Play, app: *App, gpa: std.mem.Allocator, scene: Scene, fonts: *
     const noon: i64 = clock.number(.{ .year = 2026, .month = 12, .day = 24 }) * 86400 + 12 * 3600;
     const here = clock.local(noon);
     app.wall = noon + (14 - @as(i64, here.hour)) * 3600 + (32 - @as(i64, here.minute)) * 60 + 7;
+    app.wall_ms = app.wall * 1000;
     app.settings_at = try .from("/usr/bin/ryo-settings");
     app.store.set(scene.choices);
     app.dress();
@@ -1551,7 +1590,7 @@ const Players = struct {
     }
 };
 test "every scene draws the same in pieces as whole, and looks as it did" {
-    if (@import("options").skip_scenes) return error.SkipZigTest;
+    if (@import("options").skip_scenes or !@import("options").panel) return error.SkipZigTest;
     var all: Players = .{ .looks = .init(t.allocator) };
     defer all.looks.deinit();
     var threads: [4]std.Thread = undefined;
@@ -3141,15 +3180,21 @@ test "a picture of the screen: the bar asks the window program, and nothing in i
     try t.expectEqual(p.app.screen[1] - p.app.dock.shape.top() - 16, bar.y + bar.h);
     const ways = try p.where(.capture, "way");
     try t.expectError(error.NotFound, p.sheets.get(.capture).?.h.handle("take"));
-    try p.click(.{ ways[0] + 70, ways[1] });
+    // Four of them, and that is the middle of all.
+    try p.click(.{ ways[0] + 35, ways[1] });
     try q.asked(.capture, 3);
     s.told(p.app, .{ .way = .screen, .ready = true });
     try p.wait(300);
     try t.expectError(error.NotFound, p.sheets.get(.capture).?.h.handle("take"));
-    try p.click(ways);
+    try p.click(.{ ways[0] - 35, ways[1] });
     try q.asked(.capture, 2);
     try p.click(try p.where(.capture, "pointer"));
     try q.asked(.pointer, 1);
+    try p.click(.{ ways[0] + 105, ways[1] });
+    try q.asked(.capture, 4);
+    s.told(p.app, .{ .way = .colour, .ready = true });
+    try p.wait(300);
+    try t.expectError(error.NotFound, p.sheets.get(.capture).?.h.handle("take"));
     s.told(p.app, .{ .way = .area, .ready = true, .pointer = true });
     try p.wait(300);
     // The words do the same as the switch.
@@ -3193,7 +3238,7 @@ test "what opens hangs at the panel it came from, so it grows away from it and n
         try q.init(.{ .panel = panel });
         defer q.deinit();
         const edge: @FieldType(view_mod.Place, "edge") = if (panel.side == .bottom) .bottom else .top;
-        for ([_]app_mod.Open{ .power, .memory, .calendar, .sound, .internet, .energy, .bell, .clipboard }) |what| {
+        for ([_]app_mod.Open{ .power, .memory, .calendar, .sound, .internet, .energy, .bell, .clipboard, .timer }) |what| {
             q.app.close();
             q.app.toggle(what, 900);
             try t.expectEqual(edge, view_mod.wanted(&q.app, &q.fonts, .pop).?.place.edge);
@@ -3801,4 +3846,140 @@ test "a speaker and a microphone with numbers next to each other" {
     try q.p.click(try q.p.where(.bar, "sound"));
     try q.p.wait(200);
     try t.expectEqual(.sound, q.app.open);
+}
+
+test "a timer stands in the bar: paused, going on, a minute more, stopped, and nothing else moves for it" {
+    const Timer = @import("timer.zig").Timer;
+    for ([_]prefs.Side{ .dock, .bottom }) |side| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = side } });
+        defer q.deinit();
+        const p = &q.p;
+        const c = &q.app.calendar;
+        try t.expectError(error.NotFound, p.where(.bar, "timer"));
+        const pin = try p.where(.bar, "pin");
+        try timerSeen(p);
+        try t.expectEqual(.timer, q.app.open);
+        try t.expectEqual(pin, try p.where(.bar, "pin"));
+        const first = try p.where(.bar, "timer");
+        try t.expect(first[0] < pin[0]);
+        try t.expectEqual(4 * 60 + 32, Timer.left(&q.app).?);
+        const until = Timer.next(&q.app).?;
+        try t.expect(until > 0 and until <= 1001);
+        try p.click(try p.whereN(.pop, "do", 0));
+        try q.did("timer pause");
+        try t.expect(c.paused.? == 4 * 60 + 32 and c.timer == null and Timer.next(&q.app) == null);
+        try p.click(try p.whereN(.pop, "do", 1));
+        try q.did("timer more");
+        try p.click(try p.whereN(.pop, "do", 0));
+        try q.did("timer go");
+        try t.expect(c.timer.? == q.app.wall_ms + (5 * 60 + 32) * 1000 and c.paused == null);
+        try p.click(try p.whereN(.pop, "do", 1));
+        try t.expect(c.timer.? == q.app.wall_ms + (6 * 60 + 32) * 1000);
+        try p.click(try p.whereN(.pop, "do", 2));
+        try q.did("timer stop");
+        try t.expect(q.app.open == .none and Timer.left(&q.app) == null);
+        try p.wait(300);
+        try t.expectError(error.NotFound, p.where(.bar, "timer"));
+        try t.expectEqual(pin, try p.where(.bar, "pin"));
+        // One that ends while its window is open: that goes with it.
+        try timerSeen(p);
+        q.app.wall_ms += (4 * 60 + 32) * 1000;
+        q.app.timer.over(&q.app);
+        try t.expect(q.app.open == .none and Timer.left(&q.app) == null);
+        // The button opens the app.
+        q.app.wall_ms -= (4 * 60 + 32) * 1000;
+        try timerSeen(p);
+        try p.click(try p.where(.pop, "open"));
+        try t.expect(q.app.open == .none);
+        try t.expect(std.mem.endsWith(u8, q.app.did.slice(), "noon"));
+    }
+}
+
+test "the Clock app is told one word after the other, and has the last word itself" {
+    const Timer = @import("timer.zig").Timer;
+    const pf = zui.os.private_file;
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const dir = try pf.testing_dir.make("glow-timer-app");
+    defer pf.testing_dir.removeTree(dir.slice()) catch {};
+    const folder = try sys.Path.join(&.{ dir.slice(), "noon.d", "noon" });
+    try sys.makePath(folder.slice(), 0o700);
+    // An app that says what it was told last, and is slow.
+    const program = try sys.Path.join(&.{ dir.slice(), "noon" });
+    try pf.replace(program.slice(),
+        \\#!/bin/sh
+        \\d=$XDG_DATA_HOME/noon
+        \\if [ "$1" = --next ]; then sleep 0.02; cat "$d/say"; exit; fi
+        \\sleep 0.02
+        \\echo "$2" >> "$d/log"
+        \\case $2 in pause) printf 'paused\t200\n';; more) printf 'paused\t260\n';; go) printf 'timer\t4000000000\n';; stop) echo;; esac > "$d/new"
+        \\mv "$d/new" "$d/say"
+        \\
+    );
+    try t.expectEqual(0, std.os.linux.chmod(program.z(), 0o700));
+    var b: [2][5000]u8 = undefined;
+    const was = .{ q.app.env, q.app.live };
+    defer q.app.env, q.app.live = was;
+    q.app.env = .{ .block = &[_:null]?[*:0]const u8{ try std.fmt.bufPrintSentinel(&b[0], "PATH={s}:/usr/bin:/bin", .{dir.slice()}, 0), try std.fmt.bufPrintSentinel(&b[1], "XDG_DATA_HOME={s}/noon.d", .{dir.slice()}, 0) } };
+    q.app.live = true;
+    const s = &q.app.timer;
+    const c = &q.app.calendar;
+    c.asked = true;
+    s.news = .init(q.app.env);
+    const Turn = struct {
+        fn until(a: *App, paused: ?i64, timer: ?i64) !void {
+            for (0..3000) |_| {
+                _ = a.calendar.step(a.gpa, a.env, a.live, a.timer.busy());
+                _ = a.timer.step(a);
+                if (!a.timer.busy() and !a.calendar.job.runs() and !a.calendar.stale and std.meta.eql(a.calendar.paused, paused) and std.meta.eql(a.calendar.timer, timer)) return;
+                // What the person pressed stays seen until the app has heard all of it.
+                if (a.timer.busy()) try t.expect(a.calendar.paused != 200);
+                sys.sleepNs(std.time.ns_per_ms);
+            }
+            return error.NeverSaid;
+        }
+    };
+    c.timer = q.app.wall_ms + 300_000;
+    s.press(&q.app, .pause);
+    s.press(&q.app, .more);
+    try t.expectEqual(360, c.paused.?);
+    try Turn.until(&q.app, 260, null);
+    s.press(&q.app, .go);
+    try t.expectEqual(q.app.wall_ms + 260_000, c.timer.?);
+    try Turn.until(&q.app, null, 4000000000_000);
+    s.press(&q.app, .stop);
+    try t.expectEqual(null, Timer.left(&q.app));
+    try Turn.until(&q.app, null, null);
+    const log = try sys.Path.join(&.{ folder.slice(), "log" });
+    const said = try pf.readAlloc(t.allocator, log.z(), 1000, null);
+    defer t.allocator.free(said);
+    try t.expectEqualStrings("pause\nmore\ngo\nstop\n", said);
+    // The app's own window did it: that is heard too.
+    const its = try sys.Path.join(&.{ folder.slice(), "say" });
+    try pf.replace(its.slice(), "timer\t4000000060\n");
+    try Turn.until(&q.app, null, 4000000060_000);
+}
+
+test "a timer changes when its own second is over, and its minutes when they are" {
+    const Timer = @import("timer.zig").Timer;
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const a = &q.app;
+    const from = 1_798_113_600_400;
+    a.calendar.timer = from + 3 * 60_000;
+    for ([_][3]i64{ .{ 0, 180, 60_001 }, .{ 1, 180, 60_000 }, .{ 60_000, 120, 60_001 }, .{ 60_500, 120, 59_501 }, .{ 120_000, 60, 1001 }, .{ 120_001, 60, 1000 }, .{ 121_000, 59, 1001 }, .{ 179_999, 1, 2 } }) |s| {
+        a.wall_ms = from + s[0];
+        try t.expectEqual(s[1], Timer.left(a).?);
+        try t.expectEqual(s[2], Timer.next(a).?);
+    }
+    a.wall_ms = from + 180_000;
+    try t.expect(Timer.left(a) == null and Timer.next(a) == null);
+    // Opened, every second of it is seen.
+    a.wall_ms = from + 100;
+    a.open = .timer;
+    try t.expectEqual(901, Timer.next(a).?);
+    a.open = .none;
 }

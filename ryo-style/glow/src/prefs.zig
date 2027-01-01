@@ -215,6 +215,7 @@ pub const Prefs = struct {
         browser: []const u8 = "Super + B",
         terminal: []const u8 = "Super + Enter",
         overview: []const u8 = "Super + W",
+        colour: []const u8 = "Super + Shift + C",
     };
 
     /// The locked screen (lock.zig), and when the window program locks by itself.

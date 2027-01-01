@@ -17,8 +17,8 @@ const high = 48;
 const pad = 9;
 /// Beside the lines between its parts.
 const gap = 12;
-const names = [_][]const u8{ "Area", "Window", "Screen" };
-const hints = [_][]const u8{ "Drag to choose an area", "Click a window", "Click anywhere" };
+const names = [_][]const u8{ "Area", "Window", "Screen", "Colour" };
+const hints = [_][]const u8{ "Drag to choose an area", "Click a window", "Click anywhere", "Click a colour" };
 const pointer = "Show pointer";
 
 const Sizes = struct { ways: f32, pointer: f32, slot: f32, all: f32 };
@@ -56,8 +56,9 @@ pub fn view(ui: *Ui, app: *App) void {
         .none, .area => 0,
         .window => 1,
         .screen => 2,
+        .colour => 3,
     };
-    if (kit.segmented(ui, app, "way", x + q.ways, mid, &names, .{ .pad = gap }, now, &s.slide)) |i| app.desk.capture(([_]Way{ .area, .window, .screen })[i]);
+    if (kit.segmented(ui, app, "way", x + q.ways, mid, &names, .{ .pad = gap }, now, &s.slide)) |i| app.desk.capture(([_]Way{ .area, .window, .screen, .colour })[i]);
     x += q.ways + gap;
     line(ui, app, x, mid);
     x += gap;

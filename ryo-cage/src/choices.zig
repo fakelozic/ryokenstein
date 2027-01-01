@@ -130,6 +130,7 @@ pub const Choices = struct {
         browser: []const u8 = "Super + B",
         terminal: []const u8 = "Super + Enter",
         overview: []const u8 = "Super + W",
+        colour: []const u8 = "Super + Shift + C",
     };
 
     /// In minutes that nobody was there. 0: never.

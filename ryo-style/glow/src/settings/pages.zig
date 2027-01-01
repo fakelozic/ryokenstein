@@ -301,6 +301,7 @@ pub const shortcuts = [_]struct { field: []const u8, title: []const u8, words: [
     .{ .field = "search", .title = "Open search" },
     .{ .field = "clipboard", .title = "Clipboard history" },
     .{ .field = "capture", .title = "Take a screenshot", .words = "capture grab screengrab" },
+    .{ .field = "colour", .title = "Copy a colour from the screen", .words = "color picker pipette eyedropper hex" },
     .{ .field = "desktop", .title = "Show desktop" },
     .{ .field = "lock", .title = "Lock the screen" },
     .{ .field = "settings", .title = "Open Settings" },

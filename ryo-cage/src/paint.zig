@@ -138,7 +138,7 @@ pub const Element = struct {
     units: [2]i32,
     /// Its pixels are the screen's pixels: nothing to stretch or turn.
     exact: bool,
-    /// Made larger, each of its pixels is a square and not a blur. Only the card does that.
+    /// Made larger, each of its pixels is a square and not a blur.
     crisp: bool = false,
     /// Where the picture's first pixel would be, if exact.
     at: [2]i32,
@@ -557,7 +557,7 @@ pub const Painter = struct {
             for (t.row(r, y), 0..) |*d, i| {
                 const px = @as(f64, @floatFromInt(r.x0 + @as(i32, @intCast(i)))) + 0.5;
                 const py = @as(f64, @floatFromInt(y)) + 0.5;
-                var s = if (fine > 1) map.average(pic.pixels, pic.width, px, py, fine) else sample(pic.pixels, pic.width, map.toPicture(px, py), map.low, map.high);
+                var s = if (fine > 1) map.average(pic.pixels, pic.width, px, py, fine) else sample(pic.pixels, pic.width, if (e.crisp) middle(map.toPicture(px, py)) else map.toPicture(px, py), map.low, map.high);
                 if (pic.solid) {
                     s |= 0xff000000;
                 } else if (clip) |*c| if (c.inwards(e.look.rect, @floatCast(px), @floatCast(py))) |way| {
@@ -571,6 +571,11 @@ pub const Painter = struct {
         }
     }
 };
+
+/// The middle of the picture's pixel this is in.
+fn middle(p: [2]f64) [2]f64 {
+    return .{ @floor(p[0]) + 0.5, @floor(p[1]) + 0.5 };
+}
 
 /// `s`, or what lies beside it towards the middle of the window if the app cut its corner there: the nearest of it
 /// that is as solid as the window is beside its corner. The app's own shadow, or half a pixel of its round edge,

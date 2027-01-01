@@ -286,6 +286,10 @@ pub const Shell = struct {
     pub fn captures(s: *const Shell) bool {
         return s.version() >= 3;
     }
+    /// And with a picture of one pixel, for its colour.
+    pub fn colours(s: *const Shell) bool {
+        return s.version() >= 12;
+    }
     fn version(s: *const Shell) u32 {
         return if (s.client.conn.get(s.id)) |o| o.version else 0;
     }

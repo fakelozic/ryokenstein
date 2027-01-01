@@ -2,6 +2,8 @@
 //! bar says and does meanwhile (shot_view.zig draws it), and what becomes of the picture: it goes onto the
 //! clipboard, into the folder for screenshots, and a message tells of it. A thread of its own does what takes
 //! long, and is gone again afterwards.
+//!
+//! A colour is a picture of one dot. It is copied as it is written on the web: #1E1F20.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -19,7 +21,7 @@ const sys = zui.os.sys;
 const linux = std.os.linux;
 const Allocator = std.mem.Allocator;
 
-pub const Way = enum(u32) { none, area, window, screen };
+pub const Way = enum(u32) { none, area, window, screen, colour };
 
 /// How far the choosing is, as the window program says it.
 pub const Told = struct {
@@ -33,7 +35,7 @@ pub const Told = struct {
 };
 
 /// The picture itself. The file is the receiver's.
-pub const Taken = struct { fd: sys.fd_t, width: u32, height: u32 };
+pub const Taken = struct { fd: sys.fd_t, width: u32, height: u32, way: Way = .screen };
 
 /// The window program never sends a larger one.
 const most_dots = 256 << 20;
@@ -80,17 +82,52 @@ pub const Shots = struct {
             s.knob.jump(if (new.pointer) 1 else 0) catch {};
         }
         s.now = new;
+        app.grabs.told(app, new);
         app.stir();
     }
 
     /// Here is the picture.
     pub fn take(s: *Shots, app: *App, p: Taken) void {
-        s.accept(app, p) catch {
+        const theirs = app.grabs.takes(p.way);
+        if (p.way == .colour) {
+            defer sys.close(p.fd);
+            const c = dotOf(p) catch return app.grabs.give(theirs, .failed);
+            if (theirs != 0) app.grabs.give(theirs, .{ .colour = c }) else s.copyColour(app, c) catch s.tell(app, "Colour not copied", "There was not enough memory for it.", null) catch {};
+            return;
+        }
+        s.accept(app, p, theirs) catch {
             sys.close(p.fd);
+            if (theirs != 0) return app.grabs.give(theirs, .failed);
             s.tell(app, "Screenshot failed", "There was not enough memory for it.", null) catch {};
         };
     }
-    fn accept(s: *Shots, app: *App, p: Taken) !void {
+    fn dotOf(p: Taken) !u24 {
+        var b: [4]u8 = undefined;
+        if (p.width != 1 or p.height != 1 or try sys.check(linux.pread(p.fd, &b, 4, 0)) != 4) return error.Refused;
+        return @as(u24, b[2]) << 16 | @as(u24, b[1]) << 8 | b[0];
+    }
+    fn copyColour(s: *Shots, app: *App, c: u24) !void {
+        var b: [7]u8 = undefined;
+        const words = try std.fmt.bufPrint(&b, "#{X:0>6}", .{c});
+        const made = try clip_work.assemble(s.gpa, .text, .{ 0, 0 }, &.{.{ .kind = .text, .bytes = words }});
+        const copied = app.clip.given(app, app.clip.reserve(), made);
+        const n = try app.notes.ours(app, "Screenshots", .shot, if (copied) "Colour copied" else "Colour not copied", words);
+        errdefer n.destroy(s.gpa);
+        n.transient = true;
+        // The next one takes its place: a person who looks for a colour takes some.
+        n.answers = true;
+        for (app.notes.all.items) |q| if (q.answers and std.mem.eql(u8, q.app, n.app)) {
+            app.notes.remove(app, q, .expired);
+            break;
+        };
+        const px = app.pixels(notify.picture_size);
+        const dots = try n.arena.allocator().alloc(u32, @as(usize, px) * px);
+        @memset(dots, 0xff000000 | @as(u32, c));
+        n.picture = .{ .pixels = dots, .width = px, .height = px, .id = newId() };
+        app.notes.take(app, n);
+    }
+
+    fn accept(s: *Shots, app: *App, p: Taken, theirs: u32) !void {
         if (p.width == 0 or p.height == 0 or @as(u64, p.width) * p.height > most_dots or s.jobs.items.len >= most_jobs) return error.Refused;
         try s.jobs.ensureUnusedCapacity(s.gpa, 1);
         const j = try s.gpa.create(Job);
@@ -103,7 +140,8 @@ pub const Shots = struct {
             .when = clock.local(@intCast(sys.wallNs() / std.time.ns_per_s)),
             .small_px = app.pixels(notify.picture_size),
             // Whatever is copied after this moment is newer.
-            .turn = app.clip.reserve(),
+            .turn = if (theirs != 0) 0 else app.clip.reserve(),
+            .theirs = theirs,
         };
         j.thread = try std.Thread.spawn(.{ .stack_size = 4 << 20 }, Job.run, .{j});
         s.jobs.appendAssumeCapacity(j);
@@ -116,7 +154,7 @@ pub const Shots = struct {
         while (i < s.jobs.items.len) {
             const j = s.jobs.items[i];
             const state = j.state.load(.acquire);
-            if (state != .works and !j.given) {
+            if (state != .works and !j.given and j.theirs == 0) {
                 j.given = true;
                 if (j.made) |m| {
                     j.made = null;
@@ -128,7 +166,7 @@ pub const Shots = struct {
                 continue;
             }
             _ = s.jobs.orderedRemove(i);
-            s.report(app, j) catch {};
+            if (j.theirs != 0) app.grabs.give(j.theirs, if (j.saved) |path| .{ .file = path } else .failed) else s.report(app, j) catch {};
             s.finish(j);
         }
     }
@@ -172,6 +210,8 @@ const Job = struct {
     when: clock.Local,
     small_px: u32,
     turn: u64,
+    /// The question of another app that this answers (grabs.zig): only that app gets it. 0: nobody's.
+    theirs: u32,
     thread: ?std.Thread = null,
     /// Of what follows, `made` and `small` can be looked at when it is `ready`, all of it when it is `over`.
     state: std.atomic.Value(enum(u8) { works, ready, over }) = .init(.works),
@@ -447,3 +487,40 @@ test "a full disk leaves no half of a picture" {
     try t.expect(std.mem.endsWith(u8, q.slice(), "-2.png"));
 }
 
+/// One dot, as the window program sends it.
+pub fn dot(c: u24) !Taken {
+    const p = try sent(1, 1, false);
+    errdefer sys.close(p.fd);
+    const b = [4]u8{ @truncate(c), @truncate(c >> 8), @truncate(c >> 16), 255 };
+    _ = try sys.check(linux.pwrite(p.fd, &b, 4, 0));
+    return .{ .fd = p.fd, .width = 1, .height = 1, .way = .colour };
+}
+
+test "a colour is copied as the web writes it, and the message shows it" {
+    var d: Desk = undefined;
+    try d.init("shot-colour");
+    defer d.deinit();
+    const app = &d.app;
+    for ([_]u24{ 0x1e1f20, 0x00000a, 0xffffff }, [_][]const u8{ "#1E1F20", "#00000A", "#FFFFFF" }) |c, words| {
+        app.shots.take(app, try dot(c));
+        try t.expect(app.shots.jobs.items.len == 0);
+        const i = app.clip.offered.?;
+        try t.expect(i.facts.what == .text);
+        try t.expectEqualStrings(words, i.words);
+        const f = i.facts.form(.text).?;
+        try t.expectEqualStrings(words, i.blob.?.bytes[@intCast(f.at)..][0..@intCast(f.len)]);
+        // Only the newest is told of.
+        try t.expectEqual(1, app.notes.all.items.len);
+        const n = app.notes.all.items[0];
+        try t.expectEqualStrings("Colour copied", n.title.text);
+        try t.expectEqualStrings(words, n.body.text);
+        try t.expectEqual(0xff000000 | @as(u32, c), n.picture.?.pixels[0]);
+    }
+    try t.expectEqual(3, app.clip.items.items.len);
+    // Nothing is saved for it, and what isn't one dot is no colour.
+    try t.expectError(error.NotFound, private_file.readAlloc(t.allocator, app.shots.folder.?.z(), 10, null));
+    var wrong = try sent(2, 1, false);
+    wrong.way = .colour;
+    app.shots.take(app, wrong);
+    try t.expectEqual(3, app.clip.items.items.len);
+}

@@ -683,11 +683,11 @@ group 285,590,349,618 22b13ac4 info@dark info@two typing@dark typing@two
 group 285,254,344,282 d5cec3c9 info@green info@light typing@green typing@light
 group 285,590,349,618 59312116 info@green info@light typing@green typing@light
 group 285,102,354,130 5344716b keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-group 285,658,362,686 fb8ba1ed keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-group 285,994,384,1022 36eac714 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+group 285,713,362,741 371550c9 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+group 285,1049,384,1077 a3307408 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
 group 285,102,354,130 2946305f keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-group 285,658,362,686 15276ea3 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-group 285,994,384,1022 53c499aa keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+group 285,713,362,741 90620766 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+group 285,1049,384,1077 8d2c3065 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 group 285,227,372,255 7556f973 keys@dark keys@two
 group 285,227,372,255 7bc2445e keys@green keys@light
 group 285,102,429,130 048e5d80 lock-own@dark lock-own@two lock@dark lock@two
@@ -954,30 +954,32 @@ keys#0 926,155,1037,180 900432a0 keys-pressed@dark keys-pressed@two new-keys@dar
 keys#0 926,155,1037,180 5ab7c67e keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 keys#1 956,210,1037,235 e2135012 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
 keys#1 956,210,1037,235 d851ed6c keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#10 955,766,1037,791 def11076 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#10 955,766,1037,791 9c6f49d8 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#11 909,821,1037,846 2ee2b2b6 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#11 909,821,1037,846 bed146cf keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#12 957,876,1037,901 eec5082b keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#12 957,876,1037,901 316d166a keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#13 895,931,1037,956 6d74811c keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#13 895,931,1037,956 003a63a6 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#10 952,766,1037,791 dfdf47a8 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#10 952,766,1037,791 9d0ece43 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#11 955,821,1037,846 14414d92 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#11 955,821,1037,846 6a2e36ac keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#12 909,876,1037,901 22ebc3cc keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#12 909,876,1037,901 5b9ba31d keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#13 957,931,1037,956 67995654 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#13 957,931,1037,956 b68f6b65 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#14 895,986,1037,1011 14856b37 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#14 895,986,1037,1011 ceeb26af keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 keys#2 909,265,1037,290 67478eac keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
 keys#2 909,265,1037,290 aff285f0 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#3 955,320,1037,345 cf12fba6 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#3 955,320,1037,345 01b20187 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#4 957,375,1037,400 c5ca3bcb keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#4 957,375,1037,400 436ebf85 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#5 961,430,1037,455 afd79b4b keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#5 961,430,1037,455 59254402 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#6 957,485,1037,510 eb54e03e keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#6 957,485,1037,510 ee17c406 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#7 956,540,1037,565 e0b07a4e keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#7 956,540,1037,565 64d08678 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#8 933,595,1037,620 0078564c keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#8 933,595,1037,620 cbac1035 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-keys#9 952,711,1037,736 5826c784 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-keys#9 952,711,1037,736 4b3f5a35 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#3 907,320,1037,345 3e1b3895 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#3 907,320,1037,345 b6bb657b keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#4 955,375,1037,400 ba2235c6 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#4 955,375,1037,400 904bc7b3 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#5 957,430,1037,455 3f5bb2b0 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#5 957,430,1037,455 4a01d600 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#6 961,485,1037,510 807902c4 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#6 961,485,1037,510 b7a60b9b keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#7 957,540,1037,565 32bcc4f3 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#7 957,540,1037,565 bff9d207 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#8 956,595,1037,620 d2b7e71f keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#8 956,595,1037,620 9f39f274 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+keys#9 933,650,1037,675 6c71b925 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+keys#9 933,650,1037,675 b005c111 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 known#0 1005,244,1041,264 d2c88359 net@dark
 known#0 1005,244,1041,264 b7f86af6 net@green
 known#0 1005,244,1041,264 197f95ba net@light
@@ -1780,8 +1782,8 @@ page-bar 1071,40,1076,770 edf387c8 bell@dark bell@two snack@dark snack@two
 page-bar 1071,40,1076,770 1ce9e267 bell@green bell@light snack@green snack@light
 page-bar 1071,40,1076,721 6e45292d info@dark info@two typing@dark typing@two
 page-bar 1071,40,1076,721 889cb8d9 info@green info@light typing@green typing@light
-page-bar 1071,40,1076,503 e960dcaa keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-page-bar 1071,40,1076,503 44b2d7cd keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+page-bar 1071,40,1076,485 b7fb6b7f keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+page-bar 1071,40,1076,485 af48e613 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 page-bar 1071,40,1076,582 f7fc1c62 lock-own@dark lock-own@two
 page-bar 1071,40,1076,582 f02314a6 lock-own@green lock-own@light
 page-bar 1071,40,1076,703 4946b6ca lock@dark lock@two
@@ -1896,8 +1898,8 @@ repeat#0 731,338,971,356 172e6467 keys@dark
 repeat#0 731,338,971,356 ce7e98c2 keys@green
 repeat#0 731,338,971,356 f704f93d keys@light
 repeat#0 731,338,971,356 7fe3d806 keys@two
-reset_keys#0 959,1278,1041,1310 ceda0f71 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-reset_keys#0 959,1278,1041,1310 b3a98b3c keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+reset_keys#0 959,1333,1041,1365 459d9079 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+reset_keys#0 959,1333,1041,1365 064881ea keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 result#0 280,102,1051,158 ffd9d6d9 found@dark
 result#0 280,102,1051,158 2d752a4b found@green
 result#0 280,102,1051,158 b1a49e12 found@light
@@ -2101,41 +2103,43 @@ row 285,847,1046,889 1f007c9f info@green info@light typing@green typing@light
 row 285,154,379,181 27058569 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
 row 285,194,1041,236 729231af keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
 row 285,249,1041,291 51a0a1e0 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,304,1041,346 9d73847c keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,359,1041,401 d418f6b8 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,414,1041,456 021c88d9 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,469,1041,511 f21621a7 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,524,1041,566 315ef7ac keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,579,1041,621 261523cf keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,710,412,737 0926cf4a keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,750,1041,792 55c536b6 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,805,1041,847 efe53951 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,860,1041,902 192b756e keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,915,1041,957 f462ac55 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-row 285,1046,1037,1073 16de89be keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
-row 285,1086,1041,1128 a82568d3 keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
-row 285,1141,1041,1183 746b1145 keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
-row 285,1196,1041,1238 56f9e39a keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
-row 285,1281,461,1308 6db13468 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,304,1041,346 9d2f87f3 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,359,1041,401 3de71c9f keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,414,1041,456 6d7c5953 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,469,1041,511 d7e9e54d keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,524,1041,566 990e35e6 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,579,1041,621 1a34bd10 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,634,1041,676 a30e16e3 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,765,412,792 766bce0f keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,805,1041,847 6393db7b keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,860,1041,902 7f72fd04 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,915,1041,957 c28a8880 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,970,1041,1012 51c698c4 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+row 285,1101,1037,1128 e7960591 keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
+row 285,1141,1041,1183 bb1d6215 keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
+row 285,1196,1041,1238 1d11f4f3 keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
+row 285,1251,1041,1293 38387236 keys-pressed@dark keys-pressed@two no-spaces@dark no-spaces@two
+row 285,1336,461,1363 86c4af52 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
 row 285,154,379,181 8d25bb15 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 row 285,194,1041,236 2621df23 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 row 285,249,1041,291 ddc89dd4 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,304,1041,346 aafb9623 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,359,1041,401 dc6a7dea keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,414,1041,456 337ed775 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,469,1041,511 85870122 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,524,1041,566 95ff4efc keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,579,1041,621 19ca7d93 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,710,412,737 8eb6ac69 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,750,1041,792 d895b530 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,805,1041,847 92ae1cb6 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,860,1041,902 d90e26bc keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,915,1041,957 8746b356 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
-row 285,1046,1037,1073 c4b9fd51 keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
-row 285,1086,1041,1128 e3f3cd4a keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
-row 285,1141,1041,1183 12a53b03 keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
-row 285,1196,1041,1238 bd5ab067 keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
-row 285,1281,461,1308 a06bb7a5 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,304,1041,346 447f98fc keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,359,1041,401 f41f00eb keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,414,1041,456 08027aa0 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,469,1041,511 514d2f5c keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,524,1041,566 ae7ec3aa keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,579,1041,621 759dcb32 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,634,1041,676 3fb91861 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,765,412,792 d8c3852f keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,805,1041,847 3ab4c99a keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,860,1041,902 daea74b5 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,915,1041,957 368e903a keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,970,1041,1012 3b6bebee keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+row 285,1101,1037,1128 e76567b4 keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
+row 285,1141,1041,1183 a1a4fd90 keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
+row 285,1196,1041,1238 1cd26784 keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
+row 285,1251,1041,1293 0d92cef9 keys-pressed@green keys-pressed@light no-spaces@green no-spaces@light
+row 285,1336,461,1363 0f230b37 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 row 285,108,402,135 0dc32d79 keys@dark keys@two
 row 285,279,1046,306 df6f10a5 keys@dark keys@two
 row 285,319,1046,361 50b4f86d keys@dark keys@two
@@ -2280,14 +2284,14 @@ row 285,184,330,211 25d74ed6 net@dark net@two password-wrong@dark password-wrong
 row 295,192,496,278 f201a2bd net@dark net@two
 row 285,184,330,211 58496ac4 net@green net@light password-wrong@green password-wrong@light password@green password@light wifi-on@green wifi-on@light wifi@green wifi@light
 row 295,192,496,278 c2a52acb net@green net@light
-row 285,1046,1037,1073 1c42aa08 new-keys@dark new-keys@two shortcuts@dark shortcuts@two
-row 285,1086,1041,1128 83fc4c58 new-keys@dark new-keys@two shortcuts@dark shortcuts@two
-row 285,1141,1041,1183 6aee765d new-keys@dark new-keys@two shortcuts@dark shortcuts@two
-row 285,1196,1041,1238 0f9492f9 new-keys@dark new-keys@two shortcuts@dark shortcuts@two
-row 285,1046,1037,1073 871abc5c new-keys@green new-keys@light shortcuts@green shortcuts@light
-row 285,1086,1041,1128 166567fd new-keys@green new-keys@light shortcuts@green shortcuts@light
-row 285,1141,1041,1183 d95644ec new-keys@green new-keys@light shortcuts@green shortcuts@light
-row 285,1196,1041,1238 afaf89ec new-keys@green new-keys@light shortcuts@green shortcuts@light
+row 285,1101,1037,1128 621d4648 new-keys@dark new-keys@two shortcuts@dark shortcuts@two
+row 285,1141,1041,1183 a239f066 new-keys@dark new-keys@two shortcuts@dark shortcuts@two
+row 285,1196,1041,1238 6739c427 new-keys@dark new-keys@two shortcuts@dark shortcuts@two
+row 285,1251,1041,1293 f64f43c2 new-keys@dark new-keys@two shortcuts@dark shortcuts@two
+row 285,1101,1037,1128 8e8eb07d new-keys@green new-keys@light shortcuts@green shortcuts@light
+row 285,1141,1041,1183 c46c6165 new-keys@green new-keys@light shortcuts@green shortcuts@light
+row 285,1196,1041,1238 485eb97f new-keys@green new-keys@light shortcuts@green shortcuts@light
+row 285,1251,1041,1293 971a2f55 new-keys@green new-keys@light shortcuts@green shortcuts@light
 row 285,400,426,448 a82efe79 off@dark off@two panel-over@dark panel-over@two panel@dark panel@two
 row 285,530,382,557 3c9139ca off@dark off@two panel-over@dark panel-over@two panel@dark panel@two
 row 285,698,405,725 24f5619a off@dark off@two panel-over@dark panel-over@two panel@dark panel@two
@@ -2544,8 +2548,8 @@ section#0 274,94,1057,246 747bec9d effects@dark effects@two fonts@dark fonts@two
 section#0 274,94,1057,246 d4af2a3c effects@green effects@light fonts@green fonts@light panel-icons@green panel-icons@light type@green type@light
 section#0 274,94,1057,230 23576076 info@dark info@two typing@dark typing@two
 section#0 274,94,1057,230 22d6c67f info@green info@light typing@green typing@light
-section#0 274,94,1057,634 d314127a keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-section#0 274,94,1057,634 9fec8027 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+section#0 274,94,1057,689 4b3bc47e keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+section#0 274,94,1057,689 2345b861 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 section#0 274,94,1057,203 cfdec3c6 keys@dark keys@two long-list@dark long-list@two time@dark time@two touchpad@dark touchpad@two
 section#0 274,94,1057,203 de580510 keys@green keys@light long-list@green long-list@light time@green time@light touchpad@green touchpad@light
 section#0 274,94,1057,249 db8d2d68 lock-own@dark lock-own@two lock@dark lock@two
@@ -2604,8 +2608,8 @@ section#1 274,262,1057,432 e0ddea55 fonts@dark fonts@two panel-icons@dark panel-
 section#1 274,262,1057,432 b48388a0 fonts@green fonts@light panel-icons@green panel-icons@light type@green type@light
 section#1 274,246,1057,566 b5de7a38 info@dark info@two typing@dark typing@two
 section#1 274,246,1057,566 71956833 info@green info@light typing@green typing@light
-section#1 274,650,1057,970 e8614a9d keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-section#1 274,650,1057,970 13ab34fb keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+section#1 274,705,1057,1025 b3beecd6 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+section#1 274,705,1057,1025 6855967d keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 section#1 274,219,1057,429 0037009b keys@dark keys@two
 section#1 274,219,1057,429 2d93bdf1 keys@green keys@light
 section#1 274,265,1057,493 c4959925 lock-own@dark lock-own@two lock@dark lock@two
@@ -2658,8 +2662,8 @@ section#2 274,577,1057,689 e7f29756 displays@dark displays@two keep@dark keep@tw
 section#2 274,577,1057,689 816fbd76 displays@green displays@light keep@green keep@light screen@green screen@light
 section#2 274,582,1057,902 f3ca56a9 info@dark info@two typing@dark typing@two
 section#2 274,582,1057,902 e081fa37 info@green info@light typing@green typing@light
-section#2 274,986,1057,1251 d6b36e36 keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-section#2 274,986,1057,1251 560f866f keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+section#2 274,1041,1057,1306 cf26ef6e keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+section#2 274,1041,1057,1306 a9985b10 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 section#2 274,509,1057,563 6aa00cc9 lock-own@dark lock-own@two lock@dark lock@two
 section#2 274,509,1057,563 e3b77f2c lock-own@green lock-own@light lock@green lock@light
 section#2 274,530,1057,718 4a0a62fd look@dark look@two plain@dark plain@two ring-choice@dark ring-choice@two ring@dark ring@two set-over@dark set-over@two
@@ -2692,8 +2696,8 @@ section#2 65,513,730,682 b830f8fd w740@dark w740@two
 section#2 65,513,730,682 dbf443bb w740@green w740@light
 section#2 263,489,768,632 73efeffb w780@dark w780@two
 section#2 263,489,768,632 9400dfb4 w780@green w780@light
-section#3 274,1267,1057,1321 585021fb keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
-section#3 274,1267,1057,1321 4fa4e900 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
+section#3 274,1322,1057,1376 9058f4ca keys-pressed@dark keys-pressed@two new-keys@dark new-keys@two no-spaces@dark no-spaces@two shortcuts@dark shortcuts@two
+section#3 274,1322,1057,1376 972c1a69 keys-pressed@green keys-pressed@light new-keys@green new-keys@light no-spaces@green no-spaces@light shortcuts@green shortcuts@light
 section#3 274,579,1057,767 aefc0e35 lock-own@dark lock-own@two
 section#3 274,579,1057,767 8982afac lock-own@green lock-own@light
 section#3 274,579,1057,855 0569d536 lock@dark lock@two

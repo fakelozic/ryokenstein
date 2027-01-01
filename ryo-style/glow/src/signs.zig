@@ -201,6 +201,13 @@ const steps = .{
         Step{ .how = .cut_line, .d = "M10 5.5V10l3 2", .w = 4 },
         Step{ .how = .blue_line, .d = "M10 5.5V10l3 2" },
     } },
+    // A stopwatch: one that counts down, and not the time of day.
+    .timer = .{ usual, .{
+        Step{ .how = .ink, .d = circle(10, 11.5, 6.5) },
+        Step{ .how = .ink, .d = rect(8, 1.5, 4, 2, 1) },
+        Step{ .how = .cut_line, .d = "M10 8v3.5", .w = 4 },
+        Step{ .how = .blue_line, .d = "M10 8v3.5" },
+    } },
     .info = .{ usual, .{ Step{ .how = .ink, .d = circle(10, 10, 8) }, Step{ .how = .cut_line, .d = "M10 9.5V14" }, Step{ .how = .cut_line, .d = circle(10, 6, 0.4) } } },
     .words = .{ usual, .{ Step{ .how = .line, .d = "M3 5h14M3 10h14" }, Step{ .how = .blue_line, .d = "M3 15h8" } } },
     .picture = .{ usual, .{

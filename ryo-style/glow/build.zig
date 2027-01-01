@@ -74,18 +74,18 @@ pub fn build(b: *std.Build) void {
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this") orelse &.{};
     // They take the longest: a run of their own, beside the others.
     const skip = b.option(bool, "skip-scenes", "Leave out the tests that play every scene") orelse false;
-    const options = b.addOptions();
-    options.addOption(bool, "skip_scenes", skip);
     // How everything looks (src/looks.zig), and what may be different from now on.
-    options.addOption([]const u8, "looks", b.root.joinString(b.allocator, "looks") catch @panic("OOM"));
     const meant = b.option([]const u8, "meant", "Parts that were meant to look different: names from the tests' list, @scene, or all") orelse "";
-    module.addOptions("options", options);
-    shots.root_module.addOptions("options", options);
-    settings.addOptions("options", options);
-    settings_shots.root_module.addOptions("options", options);
-    lock.addOptions("options", options);
-    board.addOptions("options", options);
-    lock_shots.root_module.addOptions("options", options);
+    // The panel's pictures are drawn by the panel's tests. The other three programs are built from the same files, and would
+    // each draw all of them again.
+    const own, const others = .{ b.addOptions(), b.addOptions() };
+    for ([_]*std.Build.Step.Options{ own, others }) |o| {
+        o.addOption(bool, "skip_scenes", skip);
+        o.addOption(bool, "panel", o == own);
+        o.addOption([]const u8, "looks", b.root.joinString(b.allocator, "looks") catch @panic("OOM"));
+    }
+    module.addOptions("options", own);
+    for ([_]*std.Build.Module{ shots.root_module, settings, settings_shots.root_module, lock, board, lock_shots.root_module }) |m| m.addOptions("options", others);
     const step = b.step("test", "Run every test, and build the program");
     step.dependOn(&looked(b, b.addRunArtifact(b.addTest(.{ .root_module = module, .filters = filters })), "looks/panel.txt", meant).step);
     step.dependOn(&exe.step);

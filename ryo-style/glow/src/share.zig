@@ -446,14 +446,14 @@ fn property(_: *anyopaque, index: usize, w: *wire.Writer) void {
 fn of(ctx: *anyopaque) *Bus {
     return @ptrCast(@alignCast(ctx));
 }
-fn say(call: *bus.Call, what: Answer) void {
+pub fn say(call: *bus.Call, what: Answer) void {
     var w = call.reply("ua{sv}");
     w.uint32(@backingInt(what));
     w.endArray(w.beginArray(8));
     _ = call.send(&w);
 }
 /// Null: it was told no.
-fn known(s: *Bus, call: *bus.Call) bool {
+pub fn known(s: *Bus, call: *bus.Call) bool {
     if (s.front.len > 0 and eql(u8, call.message.sender, s.front.slice())) return true;
     call.fail("org.freedesktop.DBus.Error.AccessDenied", "only the desktop portal may ask");
     return false;

@@ -10,6 +10,7 @@ const clock = @import("clock.zig");
 const app_mod = @import("app.zig");
 const Job = @import("job.zig").Job;
 const App = app_mod.App;
+const Timer = @import("timer.zig").Timer;
 const Name = app_mod.Name;
 const Rect = zui.draw.Rect;
 const sys = zui.os.sys;
@@ -47,8 +48,12 @@ pub const Calendar = struct {
     count: usize = 0,
     /// Seconds since 1970, and what it is called.
     alarm: ?struct { at: i64, name: Name } = null,
+    /// When it ends, in milliseconds since 1970, or how many seconds one that stands still has left.
     timer: ?i64 = null,
+    paused: ?i64 = null,
     asked: bool = false,
+    /// What is being said may be old by now.
+    stale: bool = false,
     job: Job = .{},
 
     pub fn deinit(c: *Calendar, gpa: std.mem.Allocator) void {
@@ -67,12 +72,21 @@ pub const Calendar = struct {
         c.asked = true;
         if (live and !c.job.runs()) _ = c.job.start(env, &.{ "noon", "--next" }, "");
     }
-    /// True: it is another now.
-    pub fn step(c: *Calendar, gpa: std.mem.Allocator, env: sys.Environ, live: bool) bool {
+    /// Something changed there.
+    pub fn again(c: *Calendar, env: sys.Environ, live: bool) void {
+        if (c.job.runs()) c.stale = true else c.ask(env, live);
+    }
+    /// True: it is another now. `busy`: the app is being told something, and is asked again after that.
+    pub fn step(c: *Calendar, gpa: std.mem.Allocator, env: sys.Environ, live: bool, busy: bool) bool {
         // Once before anybody looks: then it is there when it opens the first time.
         if (!c.asked) c.ask(env, live);
         const good = c.job.step(gpa) orelse return false;
-        if (!good) return false;
+        if (c.stale) {
+            c.stale = false;
+            c.ask(env, live);
+            return false;
+        }
+        if (!good or busy) return false;
         c.heard(c.job.said.items);
         return true;
     }
@@ -80,6 +94,7 @@ pub const Calendar = struct {
         c.count = 0;
         c.alarm = null;
         c.timer = null;
+        c.paused = null;
         var lines = std.mem.tokenizeScalar(u8, said, '\n');
         while (lines.next()) |line| {
             var parts = std.mem.splitScalar(u8, line, '\t');
@@ -92,7 +107,8 @@ pub const Calendar = struct {
                 c.count += 1;
             } else if (n > 0 and n < 100_000_000_000) {
                 if (std.mem.eql(u8, what, "alarm")) c.alarm = .{ .at = n, .name = .of(name) };
-                if (std.mem.eql(u8, what, "timer")) c.timer = n;
+                if (std.mem.eql(u8, what, "timer")) c.timer = n * 1000 - std.math.clamp(std.fmt.parseInt(i64, name, 10) catch 0, 0, 999);
+                if (std.mem.eql(u8, what, "paused")) c.paused = n;
             }
         }
     }
@@ -114,7 +130,7 @@ pub const Calendar = struct {
     }
 
     fn rows(c: *const Calendar, app: *const App) usize {
-        return c.count + @intFromBool(c.alarm != null and c.alarm.?.at > app.wall) + @intFromBool(c.timer != null and c.timer.? > app.wall);
+        return c.count + @intFromBool(c.alarm != null and c.alarm.?.at > app.wall) + @intFromBool(Timer.left(app) != null);
     }
 };
 
@@ -233,11 +249,7 @@ pub fn view(ui: *zui.Ui, app: *App, r: Rect) void {
         if (one(ui, app, 10, line, if (a.name.len > 0) a.name.slice() else "Alarm", more, clock.time(l.hour, l.minute, twelve, &words))) return;
         line.y += row;
     };
-    if (c.timer) |end| if (end > app.wall) {
-        const left: u64 = @intCast(end - app.wall);
-        const when = if (left >= 3600) std.fmt.bufPrint(&words, "{d}:{d:0>2}:{d:0>2}", .{ left / 3600, left / 60 % 60, left % 60 }) catch "" else std.fmt.bufPrint(&words, "{d}:{d:0>2}", .{ left / 60, left % 60 }) catch "";
-        _ = one(ui, app, 11, line, "Timer", "left", when);
-    };
+    if (Timer.left(app)) |left| _ = one(ui, app, 11, line, "Timer", if (Timer.stands(app)) "paused" else "left", @import("timer.zig").exact(left, &words));
 }
 
 /// One line of what the Clock app knows. Pressed, it opens that app.
@@ -319,10 +331,18 @@ test "what the Clock app says is taken, and what can't be right is left out" {
     c.heard("city\t32400\tTokyo\ncity\t-18000\tNew York\nalarm\t1798126200\t\ntimer\t1798113631\n");
     try t.expectEqual(2, c.count);
     try t.expectEqualStrings("New York", c.cities[1].name.slice());
-    try t.expect(c.alarm.?.at == 1798126200 and c.alarm.?.name.slice().len == 0 and c.timer.? == 1798113631);
+    try t.expect(c.alarm.?.at == 1798126200 and c.alarm.?.name.slice().len == 0 and c.timer.? == 1798113631000);
+    c.heard("timer\t1798113631\t250\n");
+    try t.expectEqual(1798113630750, c.timer.?);
+    c.heard("timer\t1798113631\t-7\n");
+    try t.expectEqual(1798113631000, c.timer.?);
     // Another answer takes the place of all of the last one.
     c.heard("city\t999999999\tNowhere\ncity\t0\t\ncity\nalarm\t-5\tx\ntimer\tsoon\ncity\t0\t\xff\nweather\t1\tRain");
     try t.expect(c.count == 0 and c.alarm == null and c.timer == null);
+    c.heard("paused\t240\n");
+    try t.expect(c.paused.? == 240 and c.timer == null);
+    c.heard("timer\t1798113631\n");
+    try t.expect(c.paused == null and c.timer != null);
     c.heard("city\t0\ta\ncity\t0\tb\ncity\t0\tc\ncity\t0\td\ncity\t0\te");
     try t.expectEqual(most_cities, c.count);
 }

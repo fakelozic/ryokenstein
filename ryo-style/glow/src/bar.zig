@@ -10,6 +10,7 @@ const clock = @import("clock.zig");
 const hold = @import("hold.zig");
 const memory = @import("memory.zig");
 const energy = @import("energy.zig");
+const timer = @import("timer.zig");
 const internet = @import("internet.zig");
 const tray = @import("tray.zig");
 const app_mod = @import("app.zig");
@@ -532,7 +533,7 @@ fn time(ui: *Ui, app: *App, buf: *[64]u8) Time {
 fn rightWidth(ui: *Ui, app: *App) f32 {
     var buf: [64]u8 = undefined;
     const w = if (timeLeft(app)) 0 else 18 + time(ui, app, &buf).w;
-    return w + 4 + signs(app) * app.barSize().step;
+    return w + 4 + signs(app) * app.barSize().step + timer.room(ui, app);
 }
 /// So many of the signs beside the clock are there. Without a microphone there is nothing to turn off.
 fn signs(app: *App) f32 {
@@ -611,7 +612,9 @@ fn right(ui: *Ui, app: *App, wide: f32) void {
     const x = wide - d.end - if (timeLeft(app)) 0 else 18 + time(ui, app, &buf).w;
     {
         const s = &app.sound;
-        var at = pins(ui, app, x - 4 - signs(app) * d.step);
+        var at = x - 4 - signs(app) * d.step;
+        timer.inBar(ui, app, at - timer.room(ui, app));
+        at = pins(ui, app, at);
         // Somebody sees the screen: nothing else in the panel is as loud.
         if (app.shares.running() > 0) {
             const r = d.place(at);

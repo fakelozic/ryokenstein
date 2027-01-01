@@ -86,10 +86,10 @@ pub const Combo = struct {
     sym: u32,
 
     const names = .{
-        .{ "Space", ' ' },     .{ "Tab", sym.tab },             .{ "Enter", sym.enter }, .{ "Return", sym.enter },       .{ "Escape", sym.escape },   .{ "Esc", sym.escape },
-        .{ "Left", sym.left }, .{ "Right", sym.right },         .{ "Up", sym.up },     .{ "Down", sym.down },       .{ "Page Up", sym.page_up }, .{ "Page Down", sym.page_down },
-        .{ "Home", 0xff50 },   .{ "End", 0xff57 },              .{ "Insert", 0xff63 }, .{ "Delete", 0xffff },       .{ "Print", 0xff61 },        .{ "Pause", 0xff13 },
-        .{ "Menu", 0xff67 },   .{ "Backspace", sym.backspace }, .{ "Plus", '+' },      .{ "Keypad Enter", 0xff8d },
+        .{ "Space", ' ' },     .{ "Tab", sym.tab },             .{ "Enter", sym.enter }, .{ "Return", sym.enter },    .{ "Escape", sym.escape },   .{ "Esc", sym.escape },
+        .{ "Left", sym.left }, .{ "Right", sym.right },         .{ "Up", sym.up },       .{ "Down", sym.down },       .{ "Page Up", sym.page_up }, .{ "Page Down", sym.page_down },
+        .{ "Home", 0xff50 },   .{ "End", 0xff57 },              .{ "Insert", 0xff63 },   .{ "Delete", 0xffff },       .{ "Print", 0xff61 },        .{ "Pause", 0xff13 },
+        .{ "Menu", 0xff67 },   .{ "Backspace", sym.backspace }, .{ "Plus", '+' },        .{ "Keypad Enter", 0xff8d },
     };
 
     /// Null: empty, or nothing that a keyboard has.
@@ -146,11 +146,12 @@ pub const Own = struct {
     browser: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'b' },
     terminal: ?Combo = .{ .mods = .{ .meta = true }, .sym = sym.enter },
     overview: ?Combo = .{ .mods = .{ .meta = true }, .sym = 'w' },
+    colour: ?Combo = .{ .mods = .{ .meta = true, .shift = true }, .sym = 'c' },
 
     /// They go before all others. The newest are last here: where somebody had given these keys to something else
     /// before there were such, it stays that way.
     pub fn find(o: *const Own, m: Mods, s: u32, count: u8) ?Action {
-        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } }, .{ "close", Action.close }, .{ "fullscreen", Action.fullscreen }, .{ "maximize", Action.maximize }, .{ "minimize", Action.minimize }, .{ "files", Action{ .panel = .files } }, .{ "browser", Action{ .panel = .browser } }, .{ "terminal", Action{ .panel = .terminal } }, .{ "overview", Action.overview } }) |x| {
+        inline for (.{ .{ "search", Action{ .panel = .search } }, .{ "desktop", Action.bare }, .{ "settings", Action{ .panel = .settings } }, .{ "clipboard", Action{ .panel = .clipboard } }, .{ "lock", Action.lock }, .{ "capture", Action{ .capture = .{ .way = .area } } }, .{ "close", Action.close }, .{ "fullscreen", Action.fullscreen }, .{ "maximize", Action.maximize }, .{ "minimize", Action.minimize }, .{ "files", Action{ .panel = .files } }, .{ "browser", Action{ .panel = .browser } }, .{ "terminal", Action{ .panel = .terminal } }, .{ "overview", Action.overview }, .{ "colour", Action{ .capture = .{ .way = .colour } } } }) |x| {
             if (@field(o, x[0])) |c| if (c.sym == s and c.mods == m) return x[1];
         }
         return builtIn(m, s, count);

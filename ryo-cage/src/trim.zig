@@ -163,16 +163,19 @@ pub const Pen = struct {
     }
 
     /// A few words on a small plate of their own.
-    pub fn tag(q: *Pen, at: *?Plate, text: []const u8, s: *const Style, scale: u32) Allocator.Error!void {
+    /// `dab`: a spot of that colour stands before the words.
+    pub fn tag(q: *Pen, at: *?Plate, text: []const u8, dab: ?u24, s: *const Style, scale: u32) Allocator.Error!void {
         const style: zui.text.Style = q.sized(13);
         const px: zui.draw.Scale = .{ .per120 = scale };
-        const wide = zui.text.measure(&q.faces.fonts, style, text) + 2 * 10;
+        const before: f32 = if (dab != null) 14 + 8 else 0;
+        const wide = before + zui.text.measure(&q.faces.fonts, style, text) + 2 * 10;
         const to = try q.renew(at, @intFromFloat(@ceil(px.device(wide))), @intFromFloat(@round(px.device(26))), false);
         var c = canvas(to, scale);
         const colors = s.colors();
         const box: Area = .{ .x = 0, .y = 0, .w = c.scale.fromDevice(@intCast(to.picture.width)), .h = c.scale.fromDevice(@intCast(to.picture.height)) };
         c.box(box, .{ .radius = @min(6, s.corner.radius), .exponent = s.corner.exponent, .fill = .hex(colors.panel), .border = .{ .width = c.scale.fromDevice(1), .color = Color.hex(colors.panel).mix(.hex(colors.hair), 0.13) } });
-        q.words(&c, style, 10, (box.h - lineHeight(q, style)) / 2, .hex(colors.ink), text, box.w);
+        if (dab) |x| c.box(.{ .x = 10, .y = 6, .w = 14, .h = 14 }, .{ .radius = 4, .exponent = s.corner.exponent, .fill = .hex(x), .border = .{ .width = c.scale.fromDevice(1), .color = Color.hex(colors.ink).withAlpha(0.3) } });
+        q.words(&c, style, 10 + before, (box.h - lineHeight(q, style)) / 2, .hex(colors.ink), text, box.w);
     }
 
     /// A heading and some lines below it, bright on whatever dark is behind them.

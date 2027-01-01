@@ -118,7 +118,7 @@ pub const Desk = struct {
             .emptied => return .emptied,
             .woke => return .woke,
             .capture => |e| return .{ .capture = .{ .way = std.enums.fromInt(shot.Way, e.way) orelse .none, .ready = e.ready != 0, .busy = e.busy != 0, .pointer = e.pointer != 0 } },
-            .captured => |e| return .{ .captured = .{ .fd = @backingInt(e.picture), .width = e.width, .height = e.height } },
+            .captured => |e| return .{ .captured = .{ .fd = @backingInt(e.picture), .width = e.width, .height = e.height, .way = std.enums.fromInt(shot.Way, e.way) orelse .none } },
         }
         return null;
     }
@@ -271,7 +271,8 @@ pub const Desk = struct {
     /// Freezes the screen for a picture of it, goes over to another way, or, with none, ends that.
     pub fn capture(d: *Desk, way: shot.Way) void {
         d.asked = .{ .what = .capture, .value = @backingInt(way) };
-        if (d.captures()) |c| line.capture(c, d.id, @backingInt(way)) catch {};
+        // An older window program knows no colours.
+        if (d.captures()) |c| if (way != .colour or c.version(d.id) >= 12) line.capture(c, d.id, @backingInt(way)) catch {};
     }
     pub fn capturePointer(d: *Desk, on: bool) void {
         d.asked = .{ .what = .pointer, .value = @intFromBool(on) };

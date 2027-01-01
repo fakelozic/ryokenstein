@@ -5,6 +5,7 @@ const std = @import("std");
 const zui = @import("zui");
 const look = @import("look.zig");
 const clock = @import("clock.zig");
+const Timer = @import("timer.zig").Timer;
 const wire = @import("desk");
 const desk = @import("desk.zig");
 const lamp = @import("lamp");
@@ -384,8 +385,13 @@ const Main = struct {
             if (app.open == .memory) app.stir();
         }
         app.memory.card.step(app, counted);
-        if (app.calendar.step(app.gpa, app.env, app.live)) app.stir();
+        if (app.calendar.step(app.gpa, app.env, app.live, app.timer.busy())) {
+            app.timer.fresh = true;
+            app.stir();
+        }
+        if (app.timer.step(app)) m.tick = now;
         app.calendar.job.wait(loop);
+        app.timer.job.wait(loop);
         if (came(loop, m.slots.clipboard)) m.clipboard.step(now);
         try m.admin.step(app, loop, &m.slots.admin);
         m.agent.step(app, loop, &m.slots.agent);
@@ -513,7 +519,7 @@ const Main = struct {
     fn beat(app: *const App) u64 {
         const c = &app.choices().panel;
         const watch = c.memory_when;
-        if (c.seconds or watch == .always or app.memory.low and watch == .low or app.open == .memory or app.open == .internet or app.open == .calendar) return second;
+        if (c.seconds or watch == .always or app.memory.low and watch == .low or app.open == .memory or app.open == .internet or app.open == .calendar or app.open == .timer) return second;
         return if (watch == .low) 10 * second else 60 * second;
     }
 
@@ -528,6 +534,7 @@ const Main = struct {
         m.tick = now + step - w % step;
         app.now = clock.local(@intCast(w / second));
         app.wall = @intCast(w / second);
+        app.wall_ms = @intCast(w / std.time.ns_per_ms);
         const other = app.now.minute != m.minute;
         if (other) {
             m.minute = app.now.minute;
@@ -535,6 +542,10 @@ const Main = struct {
             app.now = clock.local(@intCast(w / second));
             if (app.choices().mode == .auto) app.dress();
         }
+        // Its minutes aren't those of the clock.
+        if (Timer.next(app)) |ms| m.tick = @min(m.tick, now + @as(u64, @intCast(ms)) * std.time.ns_per_ms);
+        const timer = app.timer.other(app);
+        app.timer.over(app);
         const was = app.memory.low;
         if (watch != .never or app.open == .memory) {
             var buf: [4096]u8 = undefined;
@@ -550,7 +561,7 @@ const Main = struct {
             app.internet.ping.ask(now);
         }
         // Whether it runs low is asked in between, and mostly there is nothing new to see.
-        if (step != 10 * second or other or app.memory.low != was) app.stir();
+        if (step != 10 * second or other or timer or app.memory.low != was) app.stir();
     }
 
     // ── the surfaces ─────────────────────────────────────────────────────────────────────────
@@ -701,7 +712,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     };
     m.carry = .{ .clipboard = &m.clipboard, .display = &display, .share = .{ .gpa = gpa, .env = env } };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 11)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 12)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -729,6 +740,8 @@ pub fn main(init: std.process.Init.Minimal) !void {
     app.shares.helpers = m.helpers;
     m.moved = .init("/etc");
     if (m.moved.fd >= 0) try m.hear(m.moved.fd);
+    app.timer.news = .init(app.env);
+    if (app.timer.news.fd >= 0) try m.hear(app.timer.news.fd);
     if (app.trail.fd >= 0) try m.hear(app.trail.fd);
     try app.shots.start();
     try m.hear(app.shots.done.fd);
@@ -769,6 +782,7 @@ test {
     _ = @import("notify_bus.zig");
     _ = @import("notify_tests.zig");
     _ = @import("share_tests.zig");
+    _ = @import("grabs_tests.zig");
     _ = @import("clip.zig");
     _ = @import("clip_file.zig");
     _ = @import("clip_picture.zig");
@@ -791,6 +805,7 @@ test {
     _ = @import("calendar.zig");
     _ = @import("memory.zig");
     _ = @import("energy.zig");
+    _ = @import("timer.zig");
     _ = @import("pins.zig");
     _ = @import("stats.zig");
     _ = @import("sound.zig");

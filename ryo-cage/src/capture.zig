@@ -2,7 +2,8 @@
 //! person chooses in that. A film goes on behind it, unseen, and nothing is lost by taking one's time.
 //!
 //! Three ways, as in GNOME: an area, one window, or all of the screen. How an area is drawn, pulled, moved
-//! and looked at closely is KDE's. The bar with the choices belongs to the panel; so does what happens with
+//! and looked at closely is KDE's. The fourth takes the colour of one pixel: there everything is seen closely all the time, and the
+//! bar is out of the way, because the colour may lie behind it. The bar with the choices belongs to the panel; so does what happens with
 //! the picture. Here is only what has to follow the hand at once.
 //!
 //! All places are in pixels of the screen: a picture is cut between them.
@@ -28,7 +29,7 @@ const cursor_mod = @import("cursor.zig");
 const shortcuts = @import("shortcuts.zig");
 
 pub const Error = card_mod.Error;
-pub const Way = enum(u32) { none = D.Way.none, area = D.Way.area, window = D.Way.window, screen = D.Way.screen };
+pub const Way = enum(u32) { none = D.Way.none, area = D.Way.area, window = D.Way.window, screen = D.Way.screen, colour = D.Way.colour };
 
 /// The name of the panel's layer that is seen beside the frozen picture.
 const bar_name = "capture";
@@ -44,6 +45,8 @@ const Face = struct {
     key: u64,
     round: bool,
 };
+
+const Arrow = struct { plate: Plate, at: [2]i32 };
 
 const Drag = struct {
     /// None: a new area. All: the whole area moves.
@@ -79,7 +82,7 @@ pub const Capture = struct {
     plate: ?Plate = null,
     fresh: Region = .{},
     faces: std.ArrayList(Face) = .empty,
-    arrow: ?struct { plate: Plate, at: [2]i32 } = null,
+    arrow: ?Arrow = null,
     size: [2]i32 = .{ 0, 0 },
     per: f32 = 1,
 
@@ -89,6 +92,9 @@ pub const Capture = struct {
     face: ?usize = null,
     clicked: ?struct { at: u32, spot: [2]i32 } = null,
     close: bool = false,
+    /// The pixel that the mouse is on, and its colour. Null: not read yet.
+    spot: [2]i32 = .{ 0, 0 },
+    tint: ?u24 = null,
     /// An arrow key that is held.
     again: ?struct { sym: u32, code: u32, at: u32 } = null,
 
@@ -97,7 +103,7 @@ pub const Capture = struct {
     cool: ?Plate = null,
     dots_are: u32 = 0,
     label: ?Plate = null,
-    label_is: [2]i32 = .{ 0, 0 },
+    label_is: union(enum) { nothing, size: [2]i32, tint: u24 } = .nothing,
     /// How dark it is around what is chosen, whether the bar is there, and the end of it all.
     shade: Track = .{},
     bar: Track = .{ .target = 1, .from = 1 },
@@ -148,7 +154,7 @@ pub const Capture = struct {
     /// False: nobody is there to take the picture. `at_once`: nothing is asked, it is taken as it is.
     pub fn begin(c: *Capture, v: *Server, way: Way, at_once: bool) bool {
         const shell = if (v.shell) |*s| s else return false;
-        if (!shell.captures()) return false;
+        if (!shell.captures() or way == .colour and !shell.colours()) return false;
         if (v.lock.on) return true;
         if (way == .none) {
             c.end(v);
@@ -171,7 +177,10 @@ pub const Capture = struct {
         if (c.way == way or c.drag != null) return;
         c.way = way;
         c.again = null;
+        c.find(at(v));
         if (way == .window) c.face = c.faceAt(at(v)) orelse if (c.faces.items.len > 0) c.faces.items.len - 1 else null;
+        // The bar is gone for the mouse too, or there again.
+        v.focus.aim(v, v.time);
         v.changed();
     }
 
@@ -233,6 +242,7 @@ pub const Capture = struct {
             if (v.in_use == w) c.face = c.faces.items.len - 1;
         };
         c.way = want.way;
+        c.find(at(v));
         if (want.at_once) {
             // Without a window it is the whole screen.
             if (c.way == .window and c.face == null) c.way = .screen;
@@ -269,7 +279,22 @@ pub const Capture = struct {
             .area => c.area,
             .window => if (c.face) |i| c.faces.items[i].place else null,
             .screen => .of(0, 0, c.size[0], c.size[1]),
+            .colour => .of(c.spot[0], c.spot[1], 1, 1),
         };
+    }
+
+    /// The mouse is on that pixel.
+    fn find(c: *Capture, p: [2]i32) void {
+        if (std.meta.eql(c.spot, p)) return;
+        c.spot = p;
+        c.tint = null;
+    }
+    fn tintOf(c: *Capture, v: *Server) Error!u24 {
+        if (c.tint) |x| return x;
+        var one: [1]u32 = undefined;
+        try c.draw(v, .of(c.spot[0], c.spot[1], 1, 1), &one);
+        c.tint = @truncate(one[0]);
+        return c.tint.?;
     }
 
     /// What is chosen goes to the panel, and it is over.
@@ -305,7 +330,7 @@ pub const Capture = struct {
             if (solid) {
                 try list.addShot(&c.shot.?, .{ .key = 1, .rect = .of(0, 0, c.size[0], c.size[1]), .solid = true });
             } else try list.addShot(&c.faces.items[c.face.?].shot.?, .{ .key = 1, .rect = r });
-            if (c.pointer) if (c.arrow) |*a| try list.addPlate(&a.plate, .{ .key = 2, .rect = arrowAt(a) });
+            if (c.withArrow()) |a| try list.addPlate(&a.plate, .{ .key = 2, .rect = arrowAt(a) });
             var part = try card.makeShot(@intCast(r.width()), @intCast(r.height()), false);
             defer part.deinit();
             try card.shoot(&part, &list, r, false);
@@ -320,7 +345,7 @@ pub const Capture = struct {
                 const row = from.pixels[@as(usize, @intCast(y)) * from.width ..][0..from.width][@intCast(seen.x0)..@intCast(seen.x1)];
                 @memcpy(out[@as(usize, @intCast(y - r.y0)) * wide + @as(usize, @intCast(seen.x0 - r.x0)) ..][0..row.len], row);
             }
-            if (c.pointer) if (c.arrow) |*a| over(out, r, &a.plate, a.at);
+            if (c.withArrow()) |a| over(out, r, &a.plate, a.at);
         }
         if (solid) for (out) |*pixel| {
             pixel.* |= 0xff000000;
@@ -346,7 +371,12 @@ pub const Capture = struct {
         }
     }
 
-    fn arrowAt(a: anytype) Rect {
+    /// The mouse pointer, if it is in the picture. A colour is the one below it.
+    fn withArrow(c: *Capture) ?*Arrow {
+        if (!c.pointer or c.way == .colour) return null;
+        return if (c.arrow) |*a| a else null;
+    }
+    fn arrowAt(a: *const Arrow) Rect {
         return .of(a.at[0], a.at[1], @intCast(a.plate.picture.width), @intCast(a.plate.picture.height));
     }
 
@@ -398,6 +428,7 @@ pub const Capture = struct {
 
     /// What the mouse looks like where nothing of the panel is.
     pub fn cursor(c: *const Capture, v: *const Server) cursor_mod.Kind {
+        if (c.way == .colour) return .cross;
         if (c.way != .area) return .hand;
         const sides = if (c.drag) |d| d.sides else c.gripAt(at(v));
         if (sides.none()) return .cross;
@@ -408,7 +439,8 @@ pub const Capture = struct {
     /// The mouse went somewhere.
     pub fn moved(c: *Capture, v: *Server, beside: bool) void {
         const p = at(v);
-        if (c.close) v.changed();
+        c.find(p);
+        if (c.close or c.way == .colour) v.changed();
         const d = if (c.drag) |*d| d else {
             if (c.way == .window and beside) if (c.faceAt(p)) |i| if (c.face != i) {
                 c.face = i;
@@ -456,7 +488,8 @@ pub const Capture = struct {
         c.clicked = null;
         switch (which) {
             .other => {},
-            .right => if (c.way == .area and c.drag == null and c.area != null) {
+            // There is no bar with a cross to end it.
+            .right => if (c.way == .colour) c.end(v) else if (c.way == .area and c.drag == null and c.area != null) {
                 c.area = null;
                 v.changed();
             },
@@ -476,7 +509,7 @@ pub const Capture = struct {
                     c.face = i;
                     c.take(v);
                 },
-                .screen => c.take(v),
+                .screen, .colour => c.take(v),
                 .none => {},
             },
         }
@@ -514,7 +547,7 @@ pub const Capture = struct {
         if (c.drag != null) return;
         switch (s) {
             sym.enter, sym.pad_enter, ' ' => return c.take(v),
-            'c' => if (m.ctrl) return c.take(v),
+            'c' => if (m.ctrl) return c.take(v) else if (!m.alt and !m.meta and v.shell != null and v.shell.?.colours()) return c.choose(v, .colour),
             sym.left, sym.right, sym.up, sym.down => {
                 c.arrowed(v, s, m);
                 c.again = .{ .sym = s, .code = code, .at = v.time +% @as(u32, @intCast(@max(0, v.focus.repeat.delay))) };
@@ -560,7 +593,6 @@ pub const Capture = struct {
 
     fn arrowed(c: *Capture, v: *Server, s: u32, m: shortcuts.Mods) void {
         if (c.way == .window) return c.nextFace(v, s == sym.left or s == sym.up);
-        if (c.way != .area) return;
         const far = if (m.shift) 1 else c.px(step);
         const by: [2]i32 = switch (s) {
             sym.left => .{ -far, 0 },
@@ -568,6 +600,8 @@ pub const Capture = struct {
             sym.up => .{ 0, -far },
             else => .{ 0, far },
         };
+        if (c.way == .colour) return v.setPointer(v.time, .{ v.pointer[0] + @as(f64, @floatFromInt(by[0])), v.pointer[1] + @as(f64, @floatFromInt(by[1])) });
+        if (c.way != .area) return;
         const r = c.area orelse {
             // For those without a mouse: something to begin with.
             const w = @divFloor(c.size[0], 4);
@@ -600,6 +634,7 @@ pub const Capture = struct {
         return null;
     }
     pub fn pick(v: *const Server, x: f64, y: f64) ?Hit {
+        if (v.capture.way == .colour) return null;
         return (barOf(v) orelse return null).pick(x, y);
     }
     pub fn state(c: *const Capture) Told {
@@ -621,17 +656,17 @@ pub const Capture = struct {
             try pen.dot(&c.dark, 0);
             try pen.dot(&c.light, 0xffffff);
             try pen.dot(&c.cool, s.style.colors().cool);
-            c.label_is = .{ 0, 0 };
+            c.label_is = .nothing;
             c.dots_are = s.version;
         }
         const all: Rect = .of(0, 0, c.size[0], c.size[1]);
         if (c.shot) |*shot| {
             try list.addShot(shot, .{ .key = c.id(.still), .rect = all, .solid = true, .fresh = &c.fresh });
         } else try list.addPlate(&c.plate.?, .{ .key = c.id(.still), .rect = all });
-        if (c.pointer) if (c.arrow) |*a| try list.addPlate(&a.plate, .{ .key = c.id(.arrow), .rect = arrowAt(a) });
+        if (c.withArrow()) |a| try list.addPlate(&a.plate, .{ .key = c.id(.arrow), .rect = arrowAt(a) });
 
         const dark: f32 = switch (c.way) {
-            .none, .screen => 0,
+            .none, .screen, .colour => 0,
             .area => if (c.area == null) 0.28 else 0.5,
             .window => if (c.face == null) 0.28 else 0.5,
         };
@@ -645,10 +680,10 @@ pub const Capture = struct {
             .area => if (c.area) |r| try c.addArea(v, list, all, r),
             .window => if (c.face) |i| try c.addFace(v, list, &c.faces.items[i]),
             .screen => try c.addEdge(list, .{ .x0 = all.x0 + c.px(3), .y0 = all.y0 + c.px(3), .x1 = all.x1 - c.px(3), .y1 = all.y1 - c.px(3) }, c.px(3)),
-            .none => {},
+            .none, .colour => {},
         }
         try c.addBar(v, list);
-        if (c.close and c.way == .area) try c.addClose(v, list, all);
+        if (c.close and c.way == .area or c.way == .colour) try c.addClose(v, list, all);
     }
 
     /// Dark over all but the hole.
@@ -697,10 +732,10 @@ pub const Capture = struct {
             };
         }
         const size = [2]i32{ r.width(), r.height() };
-        if (c.label == null or !std.meta.eql(c.label_is, size)) {
+        if (c.label == null or !std.meta.eql(c.label_is, @TypeOf(c.label_is){ .size = size })) {
             var buf: [48]u8 = undefined;
-            try v.scene.pen.tag(&c.label, std.fmt.bufPrint(&buf, "{d} \u{d7} {d}", .{ size[0], size[1] }) catch unreachable, &v.scene.style, list.scale);
-            c.label_is = size;
+            try v.scene.pen.tag(&c.label, std.fmt.bufPrint(&buf, "{d} \u{d7} {d}", .{ size[0], size[1] }) catch unreachable, null, &v.scene.style, list.scale);
+            c.label_is = .{ .size = size };
         }
         const pic = &c.label.?.picture;
         const w: i32 = @intCast(pic.width);
@@ -737,12 +772,12 @@ pub const Capture = struct {
         });
     }
 
-    /// The panel's bar goes while something is pulled: it may be in the way.
+    /// The panel's bar goes while something is pulled, or a colour is looked for: it may be in the way.
     fn addBar(c: *Capture, v: *Server, list: *paint.List) Error!void {
         const s = &v.scene;
         const w = barOf(v) orelse return;
         c.bar.spring = spring(130);
-        c.bar.to(if (c.drag != null and c.drag.?.moved) 0 else 1, s.now) catch {};
+        c.bar.to(if (c.way == .colour or c.drag != null and c.drag.?.moved) 0 else 1, s.now) catch {};
         if (!s.style.motion.on) c.bar.finish();
         const seen = std.math.clamp(c.bar.value(s.now), 0, 1);
         if (c.bar.sample(s.now).next != .rest) s.moving = true;
@@ -760,7 +795,7 @@ pub const Capture = struct {
         try list.addShot(&c.bar_shot.?, .{ .key = c.id(.bar), .rect = c.bar_shot.?.area, .opacity = seen, .fresh = &c.fresh });
     }
 
-    /// What is under the mouse, much larger, with one pixel marked.
+    /// What is under the mouse, much larger, with one pixel marked. Its colour stands below.
     fn addClose(c: *Capture, v: *Server, list: *paint.List, all: Rect) Error!void {
         const p = at(v);
         const by = c.px(close_by);
@@ -768,7 +803,21 @@ pub const Capture = struct {
         const half = close_count / 2;
         const gap = c.px(22);
         const x = if (p[0] + gap + side <= all.x1) p[0] + gap else p[0] - gap - side;
-        const y = if (p[1] + gap + side <= all.y1) p[1] + gap else p[1] - gap - side;
+        if (c.way == .colour) {
+            const tint = try c.tintOf(v);
+            if (c.label == null or !std.meta.eql(c.label_is, @TypeOf(c.label_is){ .tint = tint })) {
+                var buf: [7]u8 = undefined;
+                try v.scene.pen.tag(&c.label, std.fmt.bufPrint(&buf, "#{X:0>6}", .{tint}) catch unreachable, tint, &v.scene.style, list.scale);
+                c.label_is = .{ .tint = tint };
+            }
+        }
+        const below = if (c.way == .colour) c.px(8) + @as(i32, @intCast(c.label.?.picture.height)) else 0;
+        const y = if (p[1] + gap + side + below <= all.y1) p[1] + gap else p[1] - gap - side - below;
+        if (c.way == .colour) {
+            const pic = &c.label.?.picture;
+            const w: i32 = @intCast(pic.width);
+            try list.addPlate(&c.label.?, .{ .key = c.id(.label), .rect = .of(x + @divFloor(side - w, 2), y + side + c.px(8), w, @intCast(pic.height)) });
+        }
         const box: Rect = .of(x, y, side, side);
         const corner = &v.scene.style.corner;
         const clip: paint.Clip = .of(box, corner.radius * c.per, corner.exponent);

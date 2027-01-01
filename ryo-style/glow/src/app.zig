@@ -30,6 +30,7 @@ const Clip = @import("clip.zig").Clip;
 const Shots = @import("shot.zig").Shots;
 const End = @import("end.zig").End;
 const Shares = @import("share.zig").Shares;
+const Grabs = @import("grabs.zig").Grabs;
 const Choose = @import("share_view.zig").Choose;
 const starts = @import("starts.zig");
 const defaults = @import("settings/files.zig");
@@ -44,7 +45,7 @@ const sys = zui.os.sys;
 const Allocator = std.mem.Allocator;
 
 /// What hangs at the panel. One at a time.
-pub const Open = enum { none, launcher, power, memory, calendar, sound, internet, energy, bell, more, clipboard, sharing };
+pub const Open = enum { none, launcher, power, memory, calendar, sound, internet, energy, bell, more, clipboard, sharing, timer };
 
 /// Names that are kept for a moment: of an app, mostly.
 pub const Name = @import("line").Name;
@@ -319,6 +320,8 @@ pub const App = struct {
     now: clock.Local,
     /// Seconds since 1970, as of the last time the clock was looked at.
     wall: i64 = 0,
+    /// The same in milliseconds, for what counts down.
+    wall_ms: i64 = 0,
     /// Goes up with everything that may look different now.
     version: u64 = 0,
     /// The clock that only goes on, as of this turn of the loop.
@@ -358,6 +361,8 @@ pub const App = struct {
     tray: tray_mod.Tray,
     clip: Clip,
     shots: Shots,
+    /// What another app wants from the screen.
+    grabs: Grabs = .{},
     shares: Shares = .{},
     /// How far apps are with what they load.
     loads: @import("loads.zig").Loads = .{},
@@ -380,6 +385,7 @@ pub const App = struct {
     /// In a list that moves: the part that is seen (kit.zig).
     seen: ?Rect = null,
     calendar: @import("calendar.zig").Calendar = .{},
+    timer: @import("timer.zig").Timer = .{},
 
     pub fn init(gpa: Allocator, env: sys.Environ) !App {
         var s: App = .{
@@ -401,7 +407,8 @@ pub const App = struct {
             .now = clock.local(@intCast(sys.wallNs() / std.time.ns_per_s)),
         };
         s.clip = .init(gpa, s.choices());
-        s.wall = @intCast(@divFloor(sys.wallNs(), std.time.ns_per_s));
+        s.wall_ms = @intCast(@divFloor(sys.wallNs(), std.time.ns_per_ms));
+        s.wall = @divFloor(s.wall_ms, 1000);
         s.dress();
         return s;
     }
@@ -416,6 +423,7 @@ pub const App = struct {
         s.launcher.deinit(s.gpa);
         s.memory.deinit(s.gpa);
         s.calendar.deinit(s.gpa);
+        s.timer.deinit(s.gpa);
         s.internet.deinit(s.gpa);
         s.end.deinit(s.gpa);
         s.shots.deinit();
@@ -876,7 +884,7 @@ pub const App = struct {
             },
             .internet => s.internet.opened(s.live),
             .bell => s.notes.opened(s),
-            .energy => {},
+            .energy, .timer => {},
             .more => s.tray.scroll = .{},
             .sharing => s.shares.scroll = .{},
             .clipboard => s.clip.opened(s),
@@ -915,6 +923,7 @@ pub const App = struct {
             .sound => @import("sound.zig").sizeOf(s),
             .internet => @import("internet.zig").sizeOf(s),
             .energy => @import("energy.zig").sizeOf(s),
+            .timer => @import("timer.zig").sizeOf(),
             .bell => @import("notify_view.zig").sizeOf(s),
             .more => tray_mod.sizeOf(s),
             .sharing => @import("share_view.zig").sizeOf(s),

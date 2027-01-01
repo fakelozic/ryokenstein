@@ -32,6 +32,7 @@ const key = struct {
     const ctrl = 29;
     const a = 30;
     const s = 31;
+    const c = 46;
     const shift = 42;
     const alt = 56;
     const space = 57;
@@ -39,6 +40,7 @@ const key = struct {
     const arrow_up = 103;
     const arrow_left = 105;
     const arrow_right = 106;
+    const arrow_down = 108;
     const meta = 125;
 };
 const red = 0xffff0000;
@@ -726,4 +728,119 @@ fn lookClosely(card: ?*Card) !void {
 test "with Shift it shows closely what the mouse is on" {
     try lookClosely(null);
     try lookClosely(try Shop.card());
+}
+
+fn takeColour(card: ?*Card) !void {
+    var d: Desk = try .initWith(testing.allocator, 1000, 600, 120, card);
+    defer d.deinit();
+    const v = &d.server;
+    var a: Person = undefined;
+    try a.init(&d, 100, 100, 200, 200, red & 0xffffff);
+    defer a.deinit();
+    a.paper.fill(.of(60, 50, 1, 1), 0xff1e1f20);
+    a.paper.fill(.of(61, 50, 1, 1), green);
+    a.paper.fill(.of(60, 60, 1, 1), blue);
+    try t.present(&a.app, a.win.surface, &a.paper);
+    try a.app.sync(&d);
+    var q: Panel = undefined;
+    try q.initAs(&d, 12);
+    defer q.deinit();
+    const shell = try q.app.bind(p.zwlr_layer_shell_v1, 3);
+    try q.app.sync(&d);
+    go(&d, 160, 150);
+    // The arrow is wanted in pictures, and lies over that pixel. It isn't in the colour.
+    v.capture.setPointer(v, true);
+    try q.app.sync(&d);
+    q.len = 0;
+    press(&d, &.{ key.meta, key.shift, key.c });
+    d.turn();
+    d.turn();
+    try q.expect(&d, "way4+arrow", .{});
+    // It is seen closely at once, without anything held, and nothing is darker.
+    d.rest();
+    try testing.expectEqual(@as(u32, 0xff1e1f20), d.at(160 + 22 + 63, 150 + 22 + 63));
+    try testing.expectEqual(@as(u32, green), d.at(160 + 22 + 69, 150 + 22 + 63));
+    try testing.expectEqual(@as(u32, red), d.at(110, 110));
+    try testing.expectEqual(@as(?u24, 0x1e1f20), v.capture.tint);
+
+    // The bar is out of the way, also for the mouse.
+    var bar: Plate = try .askAs(&q.app, shell, "capture", .{ .level = 3, .size = .{ 200, 40 }, .on = p.zwlr_layer_surface_v1.Anchor.bottom, .color = 0xff112233 });
+    try bar.draw(&q.app, &d);
+    defer bar.deinit();
+    go(&d, 500, 580);
+    d.rest();
+    try testing.expectEqual(@as(u32, t.background), d.at(500, 580));
+    try testing.expect(v.focus.under == null);
+    // Over to another way the bar is there again, and back.
+    press(&d, &.{key.a});
+    d.rest();
+    try testing.expectEqual(@as(u32, 0xff112233), d.at(500, 580));
+    try testing.expect(v.focus.under != null);
+    press(&d, &.{key.c});
+    d.rest();
+    try testing.expectEqual(@as(u32, t.background), d.at(500, 580));
+    try testing.expect(v.focus.under == null);
+
+    // The arrows go there exactly with Shift.
+    go(&d, 161, 150);
+    wt.hold(&d, key.shift);
+    press(&d, &.{key.arrow_left});
+    wt.let(&d, key.shift);
+    d.turn();
+    try testing.expectEqual(@as(?u24, 0x1e1f20), v.capture.tint);
+    press(&d, &.{key.arrow_down});
+    d.turn();
+    try testing.expectEqual(@as(?u24, 0x0000ff), v.capture.tint);
+    go(&d, 160, 150);
+    try q.app.sync(&d);
+    q.len = 0;
+    click(&d);
+    try q.expect(&d, "taken4:1x1 way0arrow", .{});
+    const got = try given(&q);
+    defer testing.allocator.free(got);
+    try expectAll(got, 0xff1e1f20);
+    try testing.expect(!v.capture.on);
+    d.rest();
+    // The right button and Escape end it, and nothing is taken.
+    for (0..2) |i| {
+        press(&d, &.{ key.meta, key.shift, key.c });
+        d.turn();
+        d.turn();
+        try testing.expect(v.capture.on and v.capture.way == .colour);
+        try q.app.sync(&d);
+        q.len = 0;
+        if (i == 0) {
+            button(&d, right, true);
+            button(&d, right, false);
+        } else press(&d, &.{key.escape});
+        try q.expect(&d, "way0arrow", .{});
+        d.rest();
+    }
+    // In the last corner all of it is still on the screen.
+    press(&d, &.{ key.meta, key.shift, key.c });
+    d.turn();
+    go(&d, 999, 599);
+    d.rest();
+    try testing.expectEqual(@as(?u24, t.background & 0xffffff), v.capture.tint);
+}
+
+test "the colour of one pixel is taken, also of one behind the bar" {
+    try takeColour(null);
+}
+test "the colour of one pixel, with the card" {
+    try takeColour(try Shop.card());
+}
+test "a panel that knows no colours isn't asked for one" {
+    var d: Desk = try .init(testing.allocator, 400, 300, 120);
+    defer d.deinit();
+    var q: Panel = undefined;
+    try q.initAs(&d, 11);
+    defer q.deinit();
+    press(&d, &.{ key.meta, key.shift, key.c });
+    d.turn();
+    d.turn();
+    try testing.expect(!d.server.capture.on);
+    try freeze(&d);
+    press(&d, &.{key.c});
+    try testing.expect(d.server.capture.way == .area);
 }

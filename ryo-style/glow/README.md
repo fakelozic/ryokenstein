@@ -26,6 +26,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `clock.zig` | the clock and the calendar |
 | `sound.zig` | sound and microphone; asks the part [`sound`](../../ryo-cage/parts/README.md) |
 | `energy.zig` | the power mode, and the switch that keeps the screen on; the sign for both on the panel |
+| `timer.zig` | a timer of the Clock app in the bar: what is left, and Pause, a minute more and Stop. It hears from the app's folder that something changed, asks `noon --next`, and says `noon --timer WORD` |
 | `chimes.zig` | when the desktop makes a sound: a new message, the volume after a change, the start of the computer; the part [`chime`](../../ryo-cage/parts/README.md) plays it |
 | `tray.zig` | apps in the background, on the panel or behind its arrow, and their menus; asks the part [`tray`](../../ryo-cage/parts/README.md) |
 | `plugged.zig` | the message when a stick, a phone or a camera comes or goes; the kernel tells it |
@@ -37,7 +38,8 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `notify.zig`, `notify_view.zig` | messages from apps: which are shown, which are kept; drawing them |
 | `behind.zig` | apps from Flatpak that want to start with the computer or go on without a window: they ask the portal (`org.freedesktop.impl.portal.Background`), and this answers |
 | `waiting.zig` | the line on which the panel tells the lock screen which messages wait: with previews off never their words |
-| `shot.zig`, `shot_view.zig` | pictures of the screen: onto the clipboard, into `Pictures/Screenshots`, and the message; the bar on the frozen screen |
+| `shot.zig`, `shot_view.zig` | pictures of the screen: onto the clipboard, into `Pictures/Screenshots`, and the message; the bar on the frozen screen. A colour goes onto the clipboard as `#E07A3F` |
+| `grabs.zig` | apps that want a picture of the screen or a colour from it: they ask the portal (`org.freedesktop.impl.portal.Screenshot`), the person chooses, and only the app gets it |
 | `fonts.zig`, `outside.zig` | the chosen fonts for our own words; the same choice for programs that aren't ours |
 | `qt.zig` | the colours, words and icons for Qt's and KDE's programs, which are Breeze inside |
 | `looks_portal.zig` | tells all programs, through the portal, when any of that changes |
