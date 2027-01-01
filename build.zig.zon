@@ -1,0 +1,14 @@
+.{
+    .name = .ryokenstein,
+    .version = "0.0.1",
+    .fingerprint = 0x28b833d226ec4f19,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .zui = .{
+            .url = "git+https://github.com/fakelozic/zui#4f0689ab5053dd35697036717a8c6a07a7b5e9c3a73a5c6e193ff719a56a2efd",
+            .hash = "zui-0.2.0-dev-AKvLmI1YbwDm5Rb_FsTGA3jImIyFEZ3Sgo83wTAVlrTZ",
+            .lazy = true,
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "LICENSE", "ryo-style/look" },
+}

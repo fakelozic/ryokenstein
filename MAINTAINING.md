@@ -26,6 +26,7 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | --- | --- |
 | Accent colours and colour sets | `ryo-cage/parts/accent/accent.zig`: one table; the wallpapers, the compositor, Settings and Qt's programs all read it |
 | Greys, and what lies on them | `ryo-style/glow/src/look.zig` (`Pal`); the bars over windows: `ryo-cage/src/style.zig` |
+| The colours our apps share, and their light | `ryo-style/look`. It was in zui until 1 January 2027 |
 | Sizes of menus and of the heads of what opens | `look.zig` (`Menu`, `Head`). A place says which kind it is. A wish about one place changes its kind, never the others |
 | Corners | `look.zig` (`round`, `inner`, `exponent`), `ryo-cage/src/style.zig` for windows |
 | What a person can choose, and what it is without a choice | `ryo-style/glow/src/prefs.zig` |

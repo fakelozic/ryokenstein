@@ -8,6 +8,9 @@ system that comes with it. It is written in Zig, and has two sides: the machiner
 | [ryo-cage](ryo-cage/README.md) | The machinery. The Wayland compositor: windows, snapping, workspaces, motion, the mouse and the keys, screenshots, older X11 apps. What KWin and Mutter are elsewhere. And beside it [the parts](ryo-cage/parts/README.md): small programs with one job each, such as sound. |
 | [ryo-style](ryo-style/glow/README.md) | The shell, what Plasma is elsewhere: panel, dock, app launcher, notifications, clipboard history, questions, Settings, the lock and the login screen. It draws, and asks the machinery. The first design is called Glow; another can take its place. |
 
+The colours our apps share, and the light some of them have, are in [ryo-style/look](ryo-style/look/README.md): apps take them from
+here, beside zui. [AGENTS.md](AGENTS.md) shows how this repo, zui, the apps and RyOS hang together.
+
 The split is new. Sound and the apps in the background are parts already; messages, the clipboard, the network and the rest are
 still inside Glow and move out one by one.
 
