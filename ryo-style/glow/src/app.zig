@@ -345,6 +345,7 @@ pub const App = struct {
     memory: Memory = .{},
     sound: Sound = .{},
     internet: Internet = .{},
+    plugged: @import("plugged.zig").Plugged = .{},
     energy: @import("energy.zig").Energy = .{},
     end: End = .{},
     notes: Notes,

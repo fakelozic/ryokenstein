@@ -80,13 +80,15 @@ const Main = struct {
     waiting: *Teller,
     shared: shared.Teller = .{},
     tickets: *Tickets,
-    slots: struct { store: ?usize = null, apps: ?usize = null, icons: ?usize = null, clipboard: usize = 0, stats: usize = 0, admin: ?usize = null, agent: [2]?usize = .{ null, null }, bus: ?usize = null, net: ?usize = null, ping: ?usize = null, messages: ?usize = null, helpers: ?usize = null, end: ?usize = null } = .{},
+    slots: struct { store: ?usize = null, apps: ?usize = null, icons: ?usize = null, clipboard: usize = 0, stats: usize = 0, admin: ?usize = null, agent: [2]?usize = .{ null, null }, bus: ?usize = null, net: ?usize = null, usb: ?usize = null, ping: ?usize = null, messages: ?usize = null, helpers: ?usize = null, end: ?usize = null } = .{},
     /// The threads for pictures and for the clipboard, and the parts, in one place: the loop has only so many.
     /// -1: none.
     helpers: sys.fd_t = -1,
     pictures: bool = false,
     /// Where the kernel says that the connection changed, or -1.
     links: sys.fd_t = -1,
+    /// The kernel's news of what is plugged in.
+    usb: sys.fd_t = -1,
     /// A key for sound or light that is held: which one, and when it counts again.
     held: ?struct { key: desk.Press, at: u64 } = null,
     /// How bright the displays are. Only while somebody uses the keys for that.
@@ -341,6 +343,8 @@ const Main = struct {
         app.tray.take(app);
         loop.wakeAt(app.tray.deadline());
         m.connected(loop, now);
+        if (came(loop, m.slots.usb)) app.plugged.heard(m.usb, now);
+        if (app.plugged.step(app)) |at| loop.wakeAt(at);
         if (came(loop, m.slots.store) and app.store.again()) m.chosen();
         if (came(loop, m.slots.apps) and app.apps.stirred()) m.apps_at = now + 300 * std.time.ns_per_ms;
         if (m.apps_at) |at| if (now >= at) {
@@ -601,6 +605,7 @@ const Main = struct {
         if (m.lamps) |*c| c.deinit();
         m.clipboard.deinit();
         if (m.links >= 0) sys.close(m.links);
+        if (m.usb >= 0) sys.close(m.usb);
         if (m.helpers >= 0) sys.close(m.helpers);
         m.moved.deinit();
         m.shared.deinit();
@@ -710,6 +715,11 @@ pub fn main(init: std.process.Init.Minimal) !void {
         m.links = fd;
         m.slots.net = try loop.add(fd, POLL.IN);
     } else |_| {}
+    app.plugged.start();
+    if (@import("plugged.zig").watch()) |fd| {
+        m.usb = fd;
+        m.slots.usb = try loop.add(fd, POLL.IN);
+    } else |_| {}
     m.helpers = @intCast(try sys.check(std.os.linux.epoll_create1(std.os.linux.EPOLL.CLOEXEC)));
     m.slots.helpers = try loop.add(m.helpers, POLL.IN);
     app.shares.helpers = m.helpers;
@@ -779,6 +789,7 @@ test {
     _ = @import("sound.zig");
     _ = @import("chimes.zig");
     _ = @import("net.zig");
+    _ = @import("plugged.zig");
     _ = @import("job.zig");
     _ = @import("internet.zig");
     _ = @import("gpu.zig");

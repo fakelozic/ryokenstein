@@ -43,7 +43,8 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 ## The desktop
 
 - It is a place to put things, not only a picture: what is copied is pasted there with Ctrl+V, and stays (`ryo-board`). Pictures
-  there have small round corners, a fine line and a small shadow; the picked one has a ring in the accent colour.
+  there have small round corners, a fine line and a small shadow; the picked one has a ring in the accent colour. Each is a file in
+  the Desktop folder, so Files shows it too.
 - A right click there opens a small menu of what one does with a desktop, and no more.
 
 ## The bar, the dock and the bottom panel

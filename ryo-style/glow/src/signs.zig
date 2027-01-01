@@ -150,6 +150,9 @@ const steps = .{
         Step{ .how = .ink, .d = rect(11, 11, 7, 7, 2) },
         Step{ .how = .blue_line, .d = circle(14.5, 5.5, 2.6) },
     } },
+    // What is plugged in: a stick with its end, and a phone.
+    .stick = .{ usual, .{ Step{ .how = .ink, .d = rect(5.5, 8, 9, 10, 2) }, Step{ .how = .blue_line, .d = "M7.5 7V3h5v4" } } },
+    .phone = .{ usual, .{ Step{ .how = .line, .d = rect(5.5, 2.5, 9, 15, 2.2) }, Step{ .how = .blue_line, .d = "M9 14.5h2" } } },
     .bluetooth = .{ usual, .{ Step{ .how = .line, .d = "m5.5 6.5 9 7L10 18V2l4.5 4.5-9 7" }, Step{ .how = .blue_line, .d = "M3 10h0M17 10h0", .w = 2.5 } } },
     .screen = .{ usual, .{ Step{ .how = .ink, .d = rect(2, 3, 16, 11, 2.5) }, Step{ .how = .blue_line, .d = "M6 17h8" } } },
     // How fast the computer runs: the needle says it. And a cup for one that stays awake.

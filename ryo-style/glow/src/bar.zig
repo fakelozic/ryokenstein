@@ -413,7 +413,7 @@ fn numbers(ui: *Ui, app: *App) void {
         }
         var buf: [4]u8 = undefined;
         const words = std.fmt.bufPrint(&buf, "{d}", .{i + 1}) catch unreachable;
-        _ = put(ui, style(if (now) .bold else .text, d.text), words, x + d.space / 2, mid, .middle, null, if (now) p.mark else p.ink);
+        _ = put(ui, style(.text, d.text), words, x + d.space / 2, mid, .middle, null, if (now) p.mark else p.ink);
     }
 }
 

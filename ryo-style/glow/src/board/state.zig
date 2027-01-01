@@ -1,12 +1,12 @@
 //! The pictures that lie on the desktop: which they are, where, and what the mouse does to them. Nothing here knows a
 //! screen or a window; board.zig brings what happens, view.zig draws it.
 //!
-//! All of it is kept in one folder: each picture as the file it came as, and `board`, a line of words for each one from
-//! the lowest to the highest: number, kind, x, y, width, height; then a line "end". A picture that is taken away stays in
-//! the folder until the next start, so that it can come back.
+//! Each picture is a file in the person's Desktop folder (files.zig). Which they are is in `board`, in a folder of our own:
+//! a line of words for each one from the lowest to the highest: number, kind, x, y, width, height, the file's name; then a
+//! line "end". Until 2027 the pictures were in that folder too, and had no names: those move when they are found.
 //!
-//! The files are what counts, not the list: only a list that is there from its first line to "end" may say that a file
-//! isn't wanted any more. Otherwise every picture in the folder comes back onto the desktop.
+//! The files are what counts, not the list: only a list that is there from its first line to "end" may say that one of the
+//! old ones isn't wanted any more. Otherwise every picture comes back onto the desktop.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -14,6 +14,8 @@ const Rect = zui.draw.Rect;
 const sys = zui.os.sys;
 const private_file = zui.os.private_file;
 const photo = @import("../photo.zig");
+const files_mod = @import("files.zig");
+const Files = files_mod.Files;
 const linux = std.os.linux;
 
 /// What its file is.
@@ -32,14 +34,15 @@ pub const Note = struct {
     pub fn rect(n: *const Note) Rect {
         return .{ .x = n.x, .y = n.y, .w = n.w, .h = n.h };
     }
-    /// Its file in the folder.
-    pub fn file(n: *const Note, buf: *[32]u8) []const u8 {
-        return std.fmt.bufPrint(buf, "{x}.{t}", .{ n.number, n.kind }) catch unreachable;
-    }
     fn holds(n: *const Note, x: f32, y: f32) bool {
         return x >= n.x and y >= n.y and x < n.x + n.w and y < n.y + n.h;
     }
 };
+
+/// What a picture without a name is called in the folder of the list.
+pub fn fileName(buf: *[32]u8, number: u64, kind: Kind) []const u8 {
+    return std.fmt.bufPrint(buf, "{x}.{t}", .{ number, kind }) catch unreachable;
+}
 
 /// A corner to pull at: bit 0 is the right side, bit 1 the lower one.
 pub const Corner = u2;
@@ -282,21 +285,33 @@ pub const Board = struct {
     // ── on the disk ──────────────────────────────────────────────────────────────────────────
 
     /// Writes it down if it changed.
-    pub fn save(b: *Board, folder: sys.Path) !void {
+    pub fn save(b: *Board, folder: sys.Path, files: *const Files) !void {
         if (!b.changed) return;
         var out: std.Io.Writer.Allocating = .init(b.gpa);
         defer out.deinit();
-        for (b.notes.items) |*n| try out.writer.print("{x} {t} {d:.1} {d:.1} {d:.1} {d:.1}\n", .{ n.number, n.kind, n.x, n.y, n.w, n.h });
+        for (b.notes.items) |*n| {
+            try out.writer.print("{x} {t} {d:.1} {d:.1} {d:.1} {d:.1}", .{ n.number, n.kind, n.x, n.y, n.w, n.h });
+            if (files.all.getPtr(n.number)) |f| if (f.at == .desktop) {
+                try out.writer.writeByte(' ');
+                try std.Uri.Component.percentEncode(&out.writer, f.name.slice(), oneWord);
+            };
+            try out.writer.writeByte('\n');
+        }
         if (b.whole) try out.writer.writeAll(list_end ++ "\n");
         const at = try sys.Path.join(&.{ folder.slice(), list_name });
+        try sys.makePath(folder.slice(), 0o700);
         try private_file.replace(at.slice(), out.written());
         b.changed = false;
     }
 
-    /// Reads what was written down, and puts the folder in order: with a whole list the pictures that aren't in it go,
+    fn oneWord(c: u8) bool {
+        return c > ' ' and c != '%' and c != 0x7f;
+    }
+
+    /// Reads what was written down, and puts the folder in order: with a whole list the old pictures that aren't in it go,
     /// otherwise they come back. `dots`: so many of the screen are one unit.
-    pub fn load(b: *Board, folder: sys.Path, dots: f32) void {
-        b.whole = b.read(folder) catch false;
+    pub fn load(b: *Board, folder: sys.Path, files: *Files, dots: f32) void {
+        b.whole = b.read(folder, files) catch false;
         b.version += 1;
         var others: std.ArrayList(Note) = .empty;
         defer others.deinit(b.gpa);
@@ -314,13 +329,37 @@ pub const Board = struct {
             }
         }.before);
         b.whole = true;
-        for (others.items, 0..) |*n, i| b.bringBack(folder, n, i, dots) catch {
+        for (others.items, 0..) |*n, i| b.bringBack(files, n, i, dots) catch {
+            b.whole = false;
+        };
+        b.strays(files, others.items.len, dots) catch {
             b.whole = false;
         };
         b.changed = true;
     }
+    /// Those that were in the Desktop folder already.
+    fn strays(b: *Board, files: *Files, from: usize, dots: f32) !void {
+        var names: std.ArrayList(files_mod.Name) = .empty;
+        defer names.deinit(b.gpa);
+        try files.strays(&names);
+        std.mem.sort(files_mod.Name, names.items, {}, struct {
+            fn before(_: void, x: files_mod.Name, y: files_mod.Name) bool {
+                return std.mem.lessThan(u8, x.slice(), y.slice());
+            }
+        }.before);
+        for (names.items, from..) |*name, i| {
+            const kind = std.meta.stringToEnum(Kind, std.mem.trimStart(u8, std.fs.path.extension(name.slice()), ".")) orelse continue;
+            var number: u64 = 1;
+            for (files.all.keys()) |k| number = @max(number, k + 1);
+            if (!try files.know(number, kind, name.slice())) continue;
+            b.show(files, number, kind, i, dots) catch |e| {
+                files.leave(number);
+                if (e == error.Full or e == error.OutOfMemory) return e;
+            };
+        }
+    }
     /// True: all of the list is there. A line that makes no sense is left out.
-    fn read(b: *Board, folder: sys.Path) !bool {
+    fn read(b: *Board, folder: sys.Path, files: *Files) !bool {
         const at = try sys.Path.join(&.{ folder.slice(), list_name });
         const text = try private_file.readAlloc(b.gpa, at.z(), 1 << 18, null);
         defer b.gpa.free(text);
@@ -328,31 +367,57 @@ pub const Board = struct {
         var good = true;
         while (lines.next()) |line| {
             if (std.mem.eql(u8, line, list_end)) return good and lines.next() == null;
-            const n = parse(line) orelse {
+            const n, const name = parse(line) orelse {
                 good = false;
                 continue;
             };
             if (b.find(n.number) != null) continue;
             if (b.full()) return false;
-            try b.notes.append(b.gpa, n);
+            try b.notes.ensureUnusedCapacity(b.gpa, 1);
+            if (name.len > 0) {
+                var buf: [3 * 255]u8 = undefined;
+                if (name.len > buf.len) continue;
+                @memcpy(buf[0..name.len], name);
+                // Thrown away while nobody looked: it is gone from here, too.
+                if (!try files.know(n.number, n.kind, std.Uri.percentDecodeInPlace(buf[0..name.len]))) {
+                    b.changed = true;
+                    continue;
+                }
+            } else {
+                const there = try files.bring(n.number, n.kind);
+                if (!there or files.all.get(n.number).?.at == .desktop) b.changed = true;
+                if (!there) continue;
+            }
+            b.notes.appendAssumeCapacity(n);
         }
         return false;
     }
     /// One whose place is lost: they are laid out in rows.
-    fn bringBack(b: *Board, folder: sys.Path, n: *const Note, i: usize, dots: f32) !void {
+    fn bringBack(b: *Board, files: *Files, n: *const Note, i: usize, dots: f32) !void {
+        if (b.full()) return error.Full;
+        if (!try files.bring(n.number, n.kind)) return;
+        b.show(files, n.number, n.kind, i, dots) catch |e| {
+            if (e != error.OutOfMemory) return files.leave(n.number);
+            // It isn't on the desktop, but nobody took it away.
+            _ = files.all.orderedRemove(n.number);
+            return e;
+        };
+    }
+    fn show(b: *Board, files: *const Files, number: u64, kind: Kind, i: usize, dots: f32) !void {
         if (b.full()) return error.Full;
         try b.notes.ensureUnusedCapacity(b.gpa, 1);
-        const p = path(folder, n) orelse return error.NameTooLong;
+        const p = files.path(number) orelse return error.NoFile;
         const data = try private_file.readAlloc(b.gpa, p.z(), photo.most_file, null);
         defer b.gpa.free(data);
-        const raw = photo.decode(b.gpa, data) catch |e| return if (e == error.OutOfMemory) e else aside(folder, n);
+        const raw = try photo.decode(b.gpa, data);
         defer b.gpa.free(raw.rgba);
         // Three beside each other, and two rows of them.
         const column: f32 = @floatFromInt(i % 3);
         const row: f32 = @floatFromInt(i / 3 % 2);
-        b.place(n.number, n.kind, .{ @as(f32, @floatFromInt(raw.width)) / dots, @as(f32, @floatFromInt(raw.height)) / dots }, .{ b.screen[0] * (column + 0.5) / 3, b.screen[1] * (row + 0.5) / 2 });
+        b.place(number, kind, .{ @as(f32, @floatFromInt(raw.width)) / dots, @as(f32, @floatFromInt(raw.height)) / dots }, .{ b.screen[0] * (column + 0.5) / 3, b.screen[1] * (row + 0.5) / 2 });
     }
-    fn parse(line: []const u8) ?Note {
+    /// And the rest of the line: the file's name, or nothing.
+    fn parse(line: []const u8) ?struct { Note, []const u8 } {
         var it = std.mem.tokenizeScalar(u8, line, ' ');
         const number = std.fmt.parseInt(u64, it.next() orelse return null, 16) catch return null;
         const kind = std.meta.stringToEnum(Kind, it.next() orelse return null) orelse return null;
@@ -362,7 +427,7 @@ pub const Board = struct {
             if (!(@abs(f.*) < 100_000)) return null;
         }
         if (v[2] < 1 or v[3] < 1) return null;
-        return .{ .number = number, .kind = kind, .x = v[0], .y = v[1], .w = v[2], .h = v[3] };
+        return .{ .{ .number = number, .kind = kind, .x = v[0], .y = v[1], .w = v[2], .h = v[3] }, it.next() orelse "" };
     }
 
     /// The pictures in the folder that aren't in the list. Only files called as ours are.
@@ -389,18 +454,18 @@ pub const Board = struct {
 
 fn path(folder: sys.Path, n: *const Note) ?sys.Path {
     var name: [32]u8 = undefined;
-    return sys.Path.join(&.{ folder.slice(), n.file(&name) }) catch null;
+    return sys.Path.join(&.{ folder.slice(), fileName(&name, n.number, n.kind) }) catch null;
 }
 /// A picture that can't be read may still be all there is of it: it stays in the folder, under a name that isn't one of
 /// ours.
-pub fn aside(folder: sys.Path, n: *const Note) void {
-    const from = path(folder, n) orelse return;
+pub fn aside(folder: sys.Path, number: u64, kind: Kind) void {
+    const from = path(folder, &.{ .number = number, .kind = kind, .x = 0, .y = 0, .w = 1, .h = 1 }) orelse return;
     var buf: [4096 + 8]u8 = undefined;
     const to = std.fmt.bufPrintSentinel(&buf, "{s}.broken", .{from.slice()}, 0) catch return;
     sys.rename(from.z(), to.ptr) catch {};
 }
 
-/// Where all of it is kept.
+/// Where the list is kept.
 pub fn folderOf(env: sys.Environ) ?sys.Path {
     if (env.folder("XDG_DATA_HOME")) |d| return sys.Path.join(&.{ d, "ryo/board" }) catch null;
     return sys.Path.join(&.{ env.folder("HOME") orelse return null, ".local/share/ryo/board" }) catch null;

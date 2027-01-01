@@ -7,7 +7,8 @@
 //! all of them (`paper`), which lets the mouse through. Everything lies under the windows. Without this program the
 //! desktop is empty, and nothing else changes.
 //!
-//! board/state.zig knows where everything lies, board/shelf.zig has the dots, board/view.zig draws them. The menu is the
+//! board/state.zig knows where everything lies, board/files.zig has the files (in the person's Desktop folder),
+//! board/shelf.zig has the dots, board/view.zig draws them. The menu is the
 //! panel's own (menu.zig in sheet.zig).
 
 const std = @import("std");
@@ -19,6 +20,7 @@ const fonts_mod = @import("fonts.zig");
 const photo = @import("photo.zig");
 const state = @import("board/state.zig");
 const shelf_mod = @import("board/shelf.zig");
+const Files = @import("board/files.zig").Files;
 const view = @import("board/view.zig");
 const Sheet = @import("sheet.zig").Sheet;
 const view_mod = @import("view.zig");
@@ -40,6 +42,8 @@ const left_button = 0x110;
 const right_button = 0x111;
 /// So long a program is waited for that is to come to the front, before it is started without that.
 const patience = 200 * std.time.ns_per_ms;
+/// So long after something happened in the Desktop folder it is looked at.
+const moment = 300 * std.time.ns_per_ms;
 
 /// The surface with the pictures.
 const Paper = struct {
@@ -90,7 +94,10 @@ const Paper = struct {
         if (m.shelf.step()) |what| {
             switch (what) {
                 .came => m.board.version += 1,
-                .broken => |number| m.board.forget(number),
+                .broken => |number| {
+                    m.files.leave(number);
+                    m.board.forget(number);
+                },
             }
             loop.wakeAt(now);
         }
@@ -107,6 +114,9 @@ const Main = struct {
     clipboard: input.Clipboard,
     folder: ?sys.Path,
     board: state.Board,
+    files: Files,
+    /// When to look at the files: whoever changes one of them has a moment to finish.
+    look_at: ?u64 = null,
     loaded: bool = false,
     shelf: shelf_mod.Shelf,
     ground: surface.layer.Catcher = undefined,
@@ -126,7 +136,7 @@ const Main = struct {
     /// The mouse, while it is on the desktop.
     mouse: ?[2]f32 = null,
     cursor: ?input.cursor.Shape = null,
-    slots: struct { clipboard: usize = 0, paste: ?usize = null, store: ?usize = null, end: ?usize = null } = .{},
+    slots: struct { clipboard: usize = 0, paste: ?usize = null, store: ?usize = null, files: ?usize = null, end: ?usize = null } = .{},
 
     pub fn handle(m: *Main, msg: zui.wl.Message) !void {
         if (m.frosts != 0 and msg.id == m.frosts) {
@@ -220,7 +230,7 @@ const Main = struct {
             b.pick(b.notes.items[h.at].number);
             menu.add(.{ .deed = .show, .words = "Open" });
             menu.add(.{ .deed = .copy, .words = "Copy" });
-            menu.add(.{ .deed = .remove, .words = "Remove", .line = true });
+            menu.add(.{ .deed = .remove, .words = "Move to Trash", .line = true });
         } else {
             b.pick(null);
             menu.add(.{ .deed = .paste, .words = "Paste", .off = m.given() == null });
@@ -243,8 +253,7 @@ const Main = struct {
             .copy => _ = m.copy(),
             .show => {
                 const n = b.note() orelse return;
-                var name: [32]u8 = undefined;
-                m.path = sys.Path.join(&.{ (m.folder orelse return).slice(), n.file(&name) }) catch return;
+                m.path = m.files.path(n.number) orelse return;
                 m.run(&.{ "glance", m.path.z() });
             },
             .wallpaper => m.settings("walls"),
@@ -313,7 +322,7 @@ const Main = struct {
     }
 
     fn came(m: *Main, bytes: []const u8, kind: Kind) void {
-        if (kind != .uris) return m.put(bytes) catch {};
+        if (kind != .uris) return m.put(bytes, null) catch {};
         // Files: those of them that are pictures.
         var lines = std.mem.tokenizeAny(u8, bytes, "\r\n");
         while (lines.next()) |line| {
@@ -325,15 +334,19 @@ const Main = struct {
             const path = sys.Path.from(std.Uri.percentDecodeInPlace(buf[0..rest.len])) catch continue;
             const data = zui.os.private_file.readAlloc(m.gpa, path.z(), photo.most_file, null) catch continue;
             defer m.gpa.free(data);
-            m.put(data) catch {};
+            m.put(data, path) catch {};
         }
     }
 
-    /// A picture comes onto the desktop.
-    fn put(m: *Main, bytes: []const u8) !void {
+    /// A picture comes onto the desktop. `from`: the file it was.
+    fn put(m: *Main, bytes: []const u8, from: ?sys.Path) !void {
         const b = &m.board;
-        const folder = m.folder orelse return error.NoFolder;
+        if (m.folder == null) return error.NoFolder;
         if (b.full()) return error.Full;
+        const called: ?[]const u8 = if (from) |*p| std.fs.path.basename(p.slice()) else null;
+        // One that is in the Desktop folder isn't copied into it once more.
+        const here = if (from) |*p| if (m.files.desktop) |*d| std.mem.eql(u8, std.fs.path.dirname(p.slice()) orelse "/", d.slice()) else false else false;
+        if (here) if (m.files.numberOf(called.?)) |number| return b.pick(number);
         const kind = photo.kindOf(bytes) orelse return error.Unknown;
         const raw = try photo.decode(m.gpa, bytes);
         defer m.gpa.free(raw.rgba);
@@ -343,10 +356,7 @@ const Main = struct {
         for (b.past.items) |p| for (p) |*n| {
             number = @max(number, n.number + 1);
         };
-        const n: state.Note = .{ .number = number, .kind = kind, .x = 0, .y = 0, .w = 1, .h = 1 };
-        var name: [32]u8 = undefined;
-        try sys.makePath(folder.slice(), 0o700);
-        try zui.os.private_file.replace((try sys.Path.join(&.{ folder.slice(), n.file(&name) })).slice(), bytes);
+        if (!here or !try m.files.know(number, kind, called.?)) try m.files.put(number, kind, called, bytes);
         // One dot of it is one dot of the screen, if there is room for it.
         const k = m.scale();
         try b.add(number, kind, .{ @as(f32, @floatFromInt(raw.width)) / k, @as(f32, @floatFromInt(raw.height)) / k }, m.spot);
@@ -364,30 +374,40 @@ const Main = struct {
         return true;
     }
     fn copied(m: *Main, n: *const state.Note) !void {
-        var name: [32]u8 = undefined;
-        const path = try sys.Path.join(&.{ (m.folder orelse return error.NoFolder).slice(), n.file(&name) });
+        const path = m.files.path(n.number) orelse return error.NoFile;
         const data = try zui.os.private_file.readAlloc(m.gpa, path.z(), photo.most_file, null);
         defer m.gpa.free(data);
-        if (n.kind == .png) return m.clipboard.copy(.{ .png = data }, m.seat.lastSerial());
+        // Whoever worked on the file may have made another kind of it.
+        const kind = photo.kindOf(data) orelse return error.Unknown;
+        if (kind == .png) return m.clipboard.copy(.{ .png = data }, m.seat.lastSerial());
         const raw = try photo.decode(m.gpa, data);
         defer m.gpa.free(raw.rgba);
         const png = try zui.draw.png.encode(m.gpa, raw.width, raw.height, raw.rgba);
         defer m.gpa.free(png);
-        try m.clipboard.copy(.{ .png = png, .jpeg = if (n.kind == .jpg) data else null }, m.seat.lastSerial());
+        try m.clipboard.copy(.{ .png = png, .jpeg = if (kind == .jpg) data else null }, m.seat.lastSerial());
     }
 
     // ── the surfaces ─────────────────────────────────────────────────────────────────────────
 
+    fn stirred(loop: *const surface.Loop, slot: ?usize) bool {
+        return if (slot) |i| loop.ready(i) != 0 else false;
+    }
     pub fn update(m: *Main, loop: *surface.Loop) !void {
         const app = m.app;
         const now = sys.monoNs();
         app.time = now;
-        if (loop.ready(m.slots.end orelse loop.sources.len) != 0) return loop.stop();
+        if (stirred(loop, m.slots.end)) return loop.stop();
         if (loop.ready(m.slots.clipboard) != 0) m.clipboard.step(now);
-        if (loop.ready(m.slots.store orelse loop.sources.len) != 0 and app.store.again()) app.dress();
+        if (stirred(loop, m.slots.store) and app.store.again()) app.dress();
         while (m.seat.repeat(now)) |event| try m.take(event);
         loop.wakeAt(m.seat.deadline());
         app.reap();
+        if (stirred(loop, m.slots.files) and m.files.heard()) m.look_at = now + moment;
+        // Not while a hand moves one of them.
+        if (m.board.grip == null) if (m.look_at) |at| if (now >= at) {
+            m.look_at = null;
+            m.files.look(&m.board, &m.shelf);
+        } else loop.wakeAt(at);
         // What is on the clipboard is only told to whoever has the keys, and those may come after the click.
         if (app.menu) |*q| if (q.len > 0 and q.items[0].deed == .paste and q.items[0].off != (m.given() == null)) {
             q.items[0].off = !q.items[0].off;
@@ -415,7 +435,7 @@ const Main = struct {
         // Once it is known how large the screen is: pictures that lost their place are laid out on it.
         if (!m.loaded and known and m.ground.layer.surface.configured) {
             m.loaded = true;
-            if (m.folder) |f| m.board.load(f, m.scale());
+            if (m.folder) |f| m.board.load(f, &m.files, m.scale());
         }
         try m.arrange();
         if (m.around) |s| try s.present();
@@ -427,7 +447,10 @@ const Main = struct {
             if (s.version != m.board.version +% app.version and !s.layer.surface.waiting()) loop.wakeAt(now);
         }
         // Not while a hand moves something: the end of it is written down, once.
-        if (m.board.grip == null) if (m.folder) |f| m.board.save(f) catch {};
+        if (m.loaded and m.board.changed and m.board.grip == null) if (m.folder) |f| {
+            m.files.settle(&m.board);
+            m.board.save(f, &m.files) catch {};
+        };
     }
 
     fn arrange(m: *Main) !void {
@@ -484,6 +507,7 @@ const Main = struct {
         m.dropPaste();
         m.clipboard.deinit();
         m.shelf.deinit();
+        m.files.deinit();
         m.board.deinit();
     }
 };
@@ -518,14 +542,17 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .clipboard = try .init(gpa, &display.conn, &display.globals, seat.id),
         .folder = folder,
         .board = .{ .gpa = gpa },
-        .shelf = .{ .gpa = gpa, .folder = folder orelse sys.Path.from("/") catch unreachable },
+        .files = .init(gpa, env, folder orelse sys.Path.from("/") catch unreachable),
+        .shelf = .{ .gpa = gpa, .files = undefined },
         .tickets = .{ .display = &display, .seat = &seat },
     };
+    m.shelf.files = &m.files;
     try m.ground.init(&display, .{ .layer = .bottom, .namespace = "desktop", .keyboard = .on_demand, .region = null });
     defer m.deinit();
     var loop: surface.Loop = .init(&display.conn);
     m.slots.clipboard = try loop.add(m.clipboard.fd, POLL.IN);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
+    if (m.files.fd >= 0) m.slots.files = try loop.add(m.files.fd, POLL.IN);
     if (app.store.fd >= 0) m.slots.store = try loop.add(app.store.fd, POLL.IN);
     try loop.run(&m);
 }

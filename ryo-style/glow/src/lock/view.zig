@@ -92,16 +92,8 @@ fn drawMan(ui: *Ui, l: *Lock, at: *const Places) void {
     const seen = app.slideIn(ui, &l.moves.man, if (l.open or h.over) 1 else if (l.awake) 0.8 else Lock.rest_seen, 2.3);
     if (h.over) kit.box(ui, r, .{ .radius = look.round, .exponent = look.exponent, .fill = p.over });
     const ink = p.ink.withAlpha(seen);
-    // Before somebody is in, it is the face they chose in the Settings, as in the list of all of them. Whoever is in already
-    // knows whose screen it is: there a letter does, as quiet as the rest.
-    if (l.people != null) {
-        faces.draw(ui, app, &app.choices().me, name, x + 8 + 13, at.man, 26, seen);
-    } else if (!faces.picture(ui, app, &app.choices().me, x + 8 + 13, at.man, 26, seen)) {
-        kit.circle(ui, x + 8 + 13, at.man, 13, p.ink.withAlpha(0.17 * seen));
-        var b: [4]u8 = undefined;
-        // Ten pixels high, so as much lies over it as under it.
-        kit.letter(ui, style(.bold, 14), faces.first(name, &b), x + 8 + 13, at.man, ink);
-    }
+    // The face they chose in the Settings, as everywhere else. It is as quiet as the rest until somebody comes.
+    faces.draw(ui, app, &app.choices().me, name, x + 8 + 13, at.man, 26, seen);
     putName(ui, face, name, x + 8 + 26 + 9, at.man, long, ink);
     if (h.hit) l.asks();
 }

@@ -40,9 +40,10 @@ const card_in = 12 + 28 + 11;
 /// The list at least. It begins where one so wide would, under the middle of its bell.
 const list_least = 300;
 const list_most = 420;
-/// From there it reaches as near to the side of the screen as it is to the bar.
+/// From there it reaches as near to the side of the screen as it is to the bar. A dock at that side moves it, and
+/// takes nothing from its width: messages would be cut shorter, and the window be another one, for where the dock is.
 fn listWide(app: *const App) f32 {
-    const right = app.screen[0] - app.sides()[1] - look.gap;
+    const right = app.screen[0] - look.gap;
     return std.math.clamp(right - listLeft(app), list_least, list_most);
 }
 /// Where it begins, if there is room.

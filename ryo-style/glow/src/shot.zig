@@ -290,34 +290,8 @@ fn nameOf(b: []u8, w: clock.Local, n: usize) ![]const u8 {
 
 /// "Screenshots" in the person's folder for pictures.
 fn folderOf(gpa: Allocator, env: sys.Environ) ?sys.Path {
-    const home = env.folder("HOME") orelse return null;
-    const said: ?sys.Path = blk: {
-        const file = (sys.appFolder(env, "XDG_CONFIG_HOME", ".config", "user-dirs.dirs") catch break :blk null) orelse break :blk null;
-        const bytes = zui.os.private_file.readAlloc(gpa, file.z(), 64 << 10, null) catch break :blk null;
-        defer gpa.free(bytes);
-        break :blk picturesIn(bytes, home);
-    };
-    if (said) |*p| return sys.Path.join(&.{ p.slice(), "Screenshots" }) catch null;
-    return sys.Path.join(&.{ home, "Pictures", "Screenshots" }) catch null;
-}
-/// What the file with the person's folders says of pictures. Null: nothing, or the home folder, which means
-/// that there is none.
-fn picturesIn(bytes: []const u8, home: []const u8) ?sys.Path {
-    var lines = std.mem.splitScalar(u8, bytes, '\n');
-    var got: ?sys.Path = null;
-    while (lines.next()) |l| {
-        const line = std.mem.trim(u8, l, " \t\r");
-        const key = "XDG_PICTURES_DIR=\"";
-        if (!std.mem.startsWith(u8, line, key) or line.len < key.len + 1 or line[line.len - 1] != '"') continue;
-        const said = std.mem.trimEnd(u8, line[key.len .. line.len - 1], "/");
-        got = if (std.mem.startsWith(u8, said, "$HOME/"))
-            sys.Path.join(&.{ home, said[6..] }) catch null
-        else if (std.mem.startsWith(u8, said, "/") and !std.mem.eql(u8, said, std.mem.trimEnd(u8, home, "/")))
-            sys.Path.from(said) catch null
-        else
-            null;
-    }
-    return got;
+    const pictures = @import("dirs.zig").of(gpa, env, .pictures) orelse return null;
+    return sys.Path.join(&.{ pictures.slice(), "Screenshots" }) catch null;
 }
 
 // ── tests ────────────────────────────────────────────────────────────────────────────────────
@@ -473,19 +447,3 @@ test "a full disk leaves no half of a picture" {
     try t.expect(std.mem.endsWith(u8, q.slice(), "-2.png"));
 }
 
-test "the person's folder for pictures" {
-    const Case = struct { []const u8, ?[]const u8 };
-    for ([_]Case{
-        .{ "XDG_PICTURES_DIR=\"$HOME/Pictures\"", "/home/a/Pictures" },
-        .{ "# x\nXDG_MUSIC_DIR=\"$HOME/Music\"\n XDG_PICTURES_DIR=\"$HOME/Bilder/\"\n", "/home/a/Bilder" },
-        .{ "XDG_PICTURES_DIR=\"/data/pictures\"", "/data/pictures" },
-        .{ "XDG_PICTURES_DIR=\"$HOME/\"", null },
-        .{ "XDG_PICTURES_DIR=\"/home/a\"", null },
-        .{ "XDG_PICTURES_DIR=\"", null },
-        .{ "XDG_PICTURES_DIR=\"relative\"", null },
-        .{ "", null },
-    }) |c| {
-        const got = picturesIn(c[0], "/home/a");
-        if (c[1]) |want| try t.expectEqualStrings(want, got.?.slice()) else try t.expect(got == null);
-    }
-}

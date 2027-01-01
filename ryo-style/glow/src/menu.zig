@@ -238,7 +238,7 @@ pub fn viewSide(ui: *Ui, app: *App, r: Rect) void {
         if (i.on or h.over) kit.plate(ui, q, if (i.on) p.mark_ground else p.over);
         const ink = if (i.on) p.mark else p.ink;
         const at = [2]f32{ q.x + cell / 2, q.y + cell / 2 };
-        if (i.deed == .everywhere) kit.signWith(ui, app, .all_spaces, at[0], at[1], if (i.on) ink else p.sub, if (i.on) ink else p.cool) else _ = put(ui, style(if (i.on) .bold else .text, look.Menu.ours.words), i.words, at[0], at[1], .middle, null, ink);
+        if (i.deed == .everywhere) kit.signWith(ui, app, .all_spaces, at[0], at[1], if (i.on) ink else p.sub, if (i.on) ink else p.cool) else _ = put(ui, style(.text, look.Menu.ours.words), i.words, at[0], at[1], .middle, null, ink);
         if (h.hit) hit = i;
     }
     const i = hit orelse return;

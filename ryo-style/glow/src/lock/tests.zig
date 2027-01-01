@@ -665,11 +665,14 @@ test "a password has a caret behind it, and the mouse over it is one too" {
     try t.expectEqual(null, try Look.caret(&p));
 }
 
-test "before somebody is in, their name has the face they chose" {
+test "a name has the face they chose, before somebody is in and when the screen is locked" {
+    for ([_]bool{ true, false }) |before| try chosenFace(before);
+}
+fn chosenFace(before: bool) !void {
     var p: Play = undefined;
     try play(&p);
     defer p.deinit();
-    p.login(1);
+    if (before) p.login(1);
     p.l.wake(p.h.now);
     var seen: [2]u32 = undefined;
     for (&seen, [_]u8{ 1, 3 }) |*s, hue| {

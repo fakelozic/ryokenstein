@@ -39,23 +39,23 @@ layout 1731,1037,1769,1073 1ba4c5f9 1.25x
 layout 2258,1373,2317,1427 756eeae5 2x
 layout 1768,1046,1799,1074 4207538e ask awake caps face locked login login-list login-list-large login-list-light login-many login-open login-open-large login-sessions login-sessions-large login-sessions-light menu off photo shown small song-awake song-large song-previews-awake spark typed typed-light wrong wrong-light
 layout 872,386,903,414 e1802ef9 low
-man 173,586,263,623 cac68559 1.25x
-man 230,814,373,871 9f9f81dd 2x
-man 173,563,245,593 4c9c6516 ask caps photo shown spark typed typed-light wrong wrong-light
-man 173,563,245,593 827ac35e awake menu off song-awake song-previews-awake
+man 173,586,263,623 02183181 1.25x
+man 230,814,373,871 3e0d7375 2x
+man 173,563,245,593 a9da6340 ask caps photo shown spark typed typed-light wrong wrong-light
+man 173,563,245,593 eecf530d awake menu off song-awake song-previews-awake
 man 173,563,245,593 3e681643 face
-man 173,563,245,593 58a018cb horizon messages messages-light photo-light previews previews-light rest rest-green rest-light rest-two song song-previews
-man 924,853,996,883 04c565be large messages-large messages-small previews-large previews-photo
-man 924,853,996,883 b9f3c9f8 locked small
+man 173,563,245,593 d122d091 horizon messages messages-light photo-light previews previews-light rest rest-green rest-light rest-two song song-previews
+man 924,853,996,883 5591e7f8 large messages-large messages-small previews-large previews-photo
+man 924,853,996,883 f5bf58b8 locked small
 man 173,563,274,593 16f46d1d login
 man 173,563,274,593 fe19b2f6 login-open
 man 910,853,1011,883 7598b410 login-open-large
 man 173,563,274,593 d987d946 login-sessions login-sessions-light
 man 910,853,1011,883 3f7e65df login-sessions-large
-man 92,277,164,307 c089b026 low
-man 173,586,263,623 37c52bd0 previews-1.25x
-man 92,316,164,346 0229ca74 previews-low
-man 924,853,996,883 c63641ad song-large
+man 92,277,164,307 b9699c8b low
+man 173,586,263,623 b68e4963 previews-1.25x
+man 92,316,164,346 fe0e0223 previews-low
+man 924,853,996,883 4fa2dd43 song-large
 message#0 1349,291,1752,342 5b851799 previews previews-light song-previews song-previews-awake
 message#0 1250,292,1753,354 5c0f9e5e previews-1.25x
 message#0 762,545,1165,595 a1d8046f previews-large

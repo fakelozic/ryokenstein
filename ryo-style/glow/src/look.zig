@@ -297,6 +297,12 @@ pub const Pal = struct {
             p.light_blue = .hex(s.light[0]);
             p.light_deep = Color.hex(s.still[0]).mix(.black, if (light) 0 else 0.35);
             p.light_warm = .hex(s.light[1]);
+        } else if (accent != .pond) {
+            // Of one colour it is all made from that: in the dark it glows, and on a pale window it is like ink in water.
+            const c = p.cool;
+            p.light_blue = if (light) c.mix(.white, 0.38) else c.mix(.black, 0.16);
+            p.light_deep = if (light) c.mix(.white, 0.68) else c.mix(.black, 0.6);
+            p.light_warm = if (light) c else c.mix(.white, 0.55);
         }
         p.seat = p.ink.withAlpha(0.5);
         p.sheets = if (light) .{ p.pop.mix(p.ink, 0.09), p.pop.mix(p.ink, 0.15) } else .{ p.pop, p.pop };
@@ -397,18 +403,9 @@ fn slope(t: f64) f64 {
 /// The colours our own apps hear of (looks_portal.zig): what is chosen, and the light many of them have at their foot.
 pub fn told(light: bool, accent: Accent) zui.dbus.portal.Colors {
     const p: Pal = .of(light, accent);
-    const c = p.cool;
-    // The light's body, its depth, and the colour low in it. Of one colour it is all made from that: in the dark it
-    // glows, and on a pale window it is like ink in water.
-    const parts: [3]Color = if (accent == .pond)
-        .{ p.light_blue, p.light_deep, .hex(accent.shown(light)[1]) }
-    else if (!std.meta.eql(p.hot, c))
-        .{ p.light_blue, p.light_deep, p.light_warm }
-    else if (light)
-        .{ c.mix(.white, 0.38), c.mix(.white, 0.68), c }
-    else
-        .{ c.mix(.black, 0.16), c.mix(.black, 0.6), c.mix(.white, 0.55) };
-    return .{ .hot = rgb(p.hot), .hot_ink = rgb(p.hot_ink), .cool = rgb(c), .blue = rgb(parts[0]), .deep = rgb(parts[1]), .warm = rgb(parts[2]) };
+    // The light's body, its depth, and the colour low in it: as in our own windows, but for Pond's yellow, which is pale there.
+    const warm: Color = if (accent == .pond) .hex(accent.shown(light)[1]) else p.light_warm;
+    return .{ .hot = rgb(p.hot), .hot_ink = rgb(p.hot_ink), .cool = rgb(p.cool), .blue = rgb(p.light_blue), .deep = rgb(p.light_deep), .warm = rgb(warm) };
 }
 
 fn rgb(c: Color) u24 {
@@ -426,6 +423,18 @@ test "every colour our apps hear can be read on their windows" {
         // The light has a colour low in it that is not its own.
         try std.testing.expect(c.warm != c.blue and c.deep != c.blue);
     };
+}
+
+test "the light in our windows has the colour that was chosen" {
+    for (Accent.ones) |accent| for ([_]bool{ false, true }) |light| {
+        const p: Pal = .of(light, accent);
+        errdefer std.debug.print("{s}, light {}\n", .{ accent.title(), light });
+        // Whichever of red, green and blue is the most in the colour is the most in its light.
+        for ([_]Color{ p.light_blue, p.light_deep, p.light_warm }) |c| try std.testing.expectEqual(strongest(p.cool), strongest(c));
+    };
+}
+fn strongest(c: Color) usize {
+    return std.mem.findMax(f32, &.{ c.r, c.g, c.b });
 }
 
 test "the curve is the design's" {

@@ -5,6 +5,7 @@ const std = @import("std");
 const zui = @import("zui");
 const photo = @import("../photo.zig");
 const state = @import("state.zig");
+const Files = @import("files.zig").Files;
 const Image = zui.draw.canvas.Image;
 const Allocator = std.mem.Allocator;
 const sys = zui.os.sys;
@@ -20,11 +21,11 @@ pub const Shown = struct {
     asked: bool = true,
 };
 
-const Want = struct { number: u64, kind: state.Kind, size: [2]u32 };
+const Want = struct { number: u64, size: [2]u32 };
 
 pub const Shelf = struct {
     gpa: Allocator,
-    folder: sys.Path,
+    files: *const Files,
     have: std.ArrayList(Shown) = .empty,
     /// Those to be read, at most one for each.
     wants: std.ArrayList(Want) = .empty,
@@ -48,7 +49,7 @@ pub const Shelf = struct {
             if (h.number == n.number) break h;
         } else null;
         const right = if (h) |q| q.image.width == size[0] and q.image.height == size[1] else false;
-        if (!right and (settled or h == null)) s.wants.append(s.gpa, .{ .number = n.number, .kind = n.kind, .size = size }) catch {};
+        if (!right and (settled or h == null)) s.wants.append(s.gpa, .{ .number = n.number, .size = size }) catch {};
         if (h) |q| q.asked = true;
         return h;
     }
@@ -61,23 +62,21 @@ pub const Shelf = struct {
     }
 
     /// Reads one of those that are wanted, a few hundredths of a second for a large one. Gives back what came of it, or
-    /// null when there is nothing left to do. A `broken` one is put aside.
+    /// null when there is nothing left to do.
     pub fn step(s: *Shelf) ?union(enum) { came, broken: u64 } {
         const w = s.wants.pop() orelse return null;
         s.read(w) catch |e| {
             if (e == error.OutOfMemory) return .came;
-            state.aside(s.folder, &note(w));
             return .{ .broken = w.number };
         };
         return .came;
     }
-    fn note(w: Want) state.Note {
-        return .{ .number = w.number, .kind = w.kind, .x = 0, .y = 0, .w = 1, .h = 1 };
+    /// Its file has something else in it now.
+    pub fn again(s: *Shelf, number: u64) void {
+        for (s.have.items, 0..) |*h, i| if (h.number == number) return s.gpa.free(s.have.swapRemove(i).image.pixels);
     }
     fn read(s: *Shelf, w: Want) !void {
-        const n = note(w);
-        var b: [32]u8 = undefined;
-        const at = try sys.Path.join(&.{ s.folder.slice(), n.file(&b) });
+        const at = s.files.path(w.number) orelse return error.NoFile;
         const data = try zui.os.private_file.readAlloc(s.gpa, at.z(), most_file, null);
         defer s.gpa.free(data);
         const raw = try photo.decode(s.gpa, data);

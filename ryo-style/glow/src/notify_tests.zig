@@ -1303,3 +1303,21 @@ test "a new picture is looked for however many there were before" {
 fn again(comptime n: usize, comptime what: []const u8) []const u8 {
     return std.mem.asBytes(comptime &@as([n][what.len]u8, @splat(what[0..what.len].*)));
 }
+
+test "the list of messages is as wide with a dock at the side as without one, and lies beside it" {
+    var wide: [3]f32 = undefined;
+    for ([_]prefs.Prefs{ .{}, .{ .panel = .{ .dock = .{ .edge = .right, .show = .always } } }, .{ .panel = .{ .dock = .{ .edge = .left, .show = .always } } } }, &wide) |choices, *w| {
+        const s = try Stage.init(choices);
+        defer s.deinit();
+        _ = try s.send(.{ .title = "Maya", .body = "The new icons are in the folder." });
+        try s.wait(400);
+        s.app.toggle(.bell, s.app.bar.bell);
+        try s.wait(400);
+        const r = s.app.popRect();
+        w.* = r.w;
+        const left, const right = s.app.sides();
+        try t.expect(r.x >= left + look.gap and r.right() <= s.app.screen[0] - right - look.gap);
+    }
+    try t.expectEqual(wide[0], wide[1]);
+    try t.expectEqual(wide[0], wide[2]);
+}

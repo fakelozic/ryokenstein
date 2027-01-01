@@ -3,11 +3,17 @@ const zui = @import("zui");
 const state = @import("state.zig");
 const view = @import("view.zig");
 const Shelf = @import("shelf.zig").Shelf;
+const Files = @import("files.zig").Files;
 const App = @import("../app.zig").App;
 const Board = state.Board;
 const t = std.testing;
 const sys = zui.os.sys;
 const private_file = zui.os.private_file;
+
+/// Without a Desktop folder: all stays where the list is.
+fn bare(dir: sys.Path) Files {
+    return .{ .gpa = t.allocator, .own = dir, .desktop = null, .trash = null };
+}
 
 fn board() !Board {
     var b: Board = .{ .gpa = t.allocator, .screen = .{ 1000, 600 } };
@@ -134,23 +140,26 @@ test "it is there again after a restart, and what nobody can bring back is gone"
     var b = try board();
     defer b.deinit();
     var name: [32]u8 = undefined;
-    for (b.notes.items) |*n| try private_file.replace((try sys.Path.join(&.{ dir.slice(), n.file(&name) })).slice(), "x");
+    for (b.notes.items) |*n| try private_file.replace((try sys.Path.join(&.{ dir.slice(), state.fileName(&name, n.number, n.kind) })).slice(), "x");
     for ([_][]const u8{ "3.png", "ff.webp", "notes.txt", "7.txt", "me.png" }) |f| try private_file.replace((try sys.Path.join(&.{ dir.slice(), f })).slice(), "x");
-    try b.save(dir);
+    var files = bare(dir);
+    defer files.deinit();
+    try b.save(dir, &files);
     try t.expect(!b.changed);
     var c: Board = .{ .gpa = t.allocator };
     defer c.deinit();
-    c.load(dir, 1);
+    c.load(dir, &files, 1);
     try t.expectEqualSlices(state.Note, b.notes.items, c.notes.items);
     try t.expect(!c.changed);
     for ([_]struct { []const u8, bool }{ .{ "1.png", true }, .{ "2.jpg", true }, .{ "3.png", false }, .{ "ff.webp", false }, .{ "notes.txt", true }, .{ "7.txt", true }, .{ "me.png", true }, .{ "board", true } }) |f| {
         try t.expectEqual(f[1], there(dir, f[0]));
     }
     // Lines that make no sense, and one that comes twice.
-    try private_file.replace((try sys.Path.join(&.{ dir.slice(), "board" })).slice(), "a png 1 2 30 40\n\nhello\nb gif 1 2 3 4\nc png nan 2 3 4\nd png 1 2 0 4\ne png 1 2 3\na png 9 9 9 9\nf webp -5 2e3 30 40 more\n");
+    for ([_][]const u8{ "a.png", "f.webp" }) |f| try private_file.replace((try sys.Path.join(&.{ dir.slice(), f })).slice(), "x");
+    try private_file.replace((try sys.Path.join(&.{ dir.slice(), "board" })).slice(), "a png 1 2 30 40\n\nhello\nb gif 1 2 3 4\nc png nan 2 3 4\nd png 1 2 0 4\ne png 1 2 3\na png 9 9 9 9\nf webp -5 2e3 30 40\n");
     var d: Board = .{ .gpa = t.allocator, .screen = .{ 800, 600 } };
     defer d.deinit();
-    d.load(dir, 1);
+    d.load(dir, &files, 1);
     try t.expectEqual(2, d.notes.items.len);
     // From a larger screen: a part of it is in reach, and its place isn't forgotten.
     try t.expectEqual(568, d.shown(&d.notes.items[1]).y);
@@ -179,7 +188,9 @@ test "a list that is damaged or gone costs no picture: they come back" {
         if (l[0]) |words| try private_file.replace(list.slice(), words) else sys.removeIfThere(list.z()) catch {};
         var b: Board = .{ .gpa = t.allocator };
         defer b.deinit();
-        b.load(dir, 1);
+        var files = bare(dir);
+        defer files.deinit();
+        b.load(dir, &files, 1);
         try t.expectEqual(3, b.notes.items.len);
         try t.expect(b.whole and b.changed);
         // The one that is still in the list lies where it lay, the others follow, and none hides another.
@@ -188,11 +199,11 @@ test "a list that is damaged or gone costs no picture: they come back" {
         for ([_]u64{ 1, 2, 10 }, b.notes.items) |number, *n| try t.expectEqual(number, n.number);
         // What can't be read is no picture, but nothing throws it away.
         try t.expect(there(dir, "b.jpg.broken") and !there(dir, "b.jpg"));
-        try b.save(dir);
+        try b.save(dir, &files);
         // Now the list is whole again, and the next start changes nothing.
         var c: Board = .{ .gpa = t.allocator };
         defer c.deinit();
-        c.load(dir, 1);
+        c.load(dir, &files, 1);
         try t.expectEqual(3, c.notes.items.len);
         try t.expect(c.whole and !c.changed);
         try t.expect(there(dir, "2.png") and there(dir, "b.jpg.broken"));
@@ -209,10 +220,12 @@ test "more pictures than there is room for: those that don't come back stay in t
     for (0..2) |_| {
         var b: Board = .{ .gpa = t.allocator };
         defer b.deinit();
-        b.load(dir, 1);
+        var files = bare(dir);
+        defer files.deinit();
+        b.load(dir, &files, 1);
         try t.expectEqual(200, b.notes.items.len);
         try t.expect(!b.whole);
-        try b.save(dir);
+        try b.save(dir, &files);
         try t.expect(there(dir, "ca.png") and there(dir, "1.png"));
     }
 }
@@ -237,9 +250,12 @@ test "drawn: each once in its own size, with a ring around the picked one" {
         defer gpa.free(file);
         var name: [32]u8 = undefined;
         try b.add(i, .png, .{ 80, 40 }, .{ 100 * @as(f32, @floatFromInt(i)), 100 });
-        try private_file.replace((try sys.Path.join(&.{ dir.slice(), b.notes.items[i - 1].file(&name) })).slice(), file);
+        try private_file.replace((try sys.Path.join(&.{ dir.slice(), state.fileName(&name, i, .png) })).slice(), file);
     }
-    var shelf: Shelf = .{ .gpa = gpa, .folder = dir };
+    var files = bare(dir);
+    defer files.deinit();
+    for ([_]u64{ 1, 2 }) |n| try t.expect(try files.bring(n, .png));
+    var shelf: Shelf = .{ .gpa = gpa, .files = &files };
     defer shelf.deinit();
     var fonts = @import("../lock/fonts.zig").own();
     var ui: zui.Ui = .init(gpa, .{ .fonts = &fonts, .theme = &zui.ui.Theme.dark });
@@ -284,4 +300,150 @@ test "drawn: each once in its own size, with a ring around the picked one" {
     view.view(&ui, &app, &b, &shelf);
     _ = try ui.endFrame();
     try t.expectEqual(9, shelf.step().?.broken);
+}
+
+/// A home with a Desktop folder, and what is in it.
+const Home = struct {
+    root: sys.Path,
+    desktop: sys.Path,
+    own: sys.Path,
+    env: sys.Environ = undefined,
+    home: [4200:0]u8 = undefined,
+    all: [2:null]?[*:0]const u8 = undefined,
+    png: []const u8,
+
+    fn init(h: *Home) !void {
+        h.root = try private_file.testing_dir.make("ryo-home");
+        h.desktop = try .join(&.{ h.root.slice(), "Desktop" });
+        h.own = try .join(&.{ h.root.slice(), ".local/share/ryo/board" });
+        h.all = .{ (try std.fmt.bufPrintSentinel(&h.home, "HOME={s}", .{h.root.slice()}, 0)).ptr, null };
+        h.env = .{ .block = h.all[0..1 :null] };
+        h.png = try zui.draw.png.encode(t.allocator, 2, 1, &.{ 1, 2, 3, 255, 4, 5, 6, 255 });
+        try sys.makePath(h.desktop.slice(), 0o755);
+        try sys.makePath(h.own.slice(), 0o700);
+    }
+    fn deinit(h: *Home) void {
+        t.allocator.free(h.png);
+        private_file.testing_dir.removeTree(h.root.slice()) catch {};
+    }
+    fn put(h: *Home, folder: sys.Path, name: []const u8) !void {
+        try private_file.replace((try sys.Path.join(&.{ folder.slice(), name })).slice(), h.png);
+    }
+    fn at(h: *const Home, name: []const u8) !sys.Path {
+        return .join(&.{ h.desktop.slice(), name });
+    }
+};
+const Dots = struct {
+    seen: u64 = 0,
+    pub fn again(d: *Dots, number: u64) void {
+        d.seen = number;
+    }
+};
+
+test "a picture on the desktop is a file in the Desktop folder; taken away it is in the trash, and comes back from there" {
+    var h: Home = undefined;
+    try h.init();
+    defer h.deinit();
+    var files: Files = .init(t.allocator, h.env, h.own);
+    defer files.deinit();
+    var b = try board();
+    defer b.deinit();
+    try h.put(h.desktop, "a cat.png");
+    try files.put(1, .png, null, h.png);
+    // Two of the same name: neither is written over.
+    try files.put(2, .jpg, "a cat.png", h.png);
+    try t.expect(std.mem.startsWith(u8, files.all.get(1).?.name.slice(), "Picture 1970-01-0"));
+    try t.expect(there(h.desktop, "a cat.png") and there(h.desktop, "a cat-2.png"));
+    b.pick(2);
+    b.remove();
+    files.settle(&b);
+    try t.expect(there(h.desktop, "a cat.png") and !there(h.desktop, "a cat-2.png"));
+    try t.expect(there(h.root, ".local/share/Trash/files/a cat-2.png"));
+    const note = try private_file.readAlloc(t.allocator, (try sys.Path.join(&.{ h.root.slice(), ".local/share/Trash/info/a cat-2.png.trashinfo" })).z(), 4096, null);
+    defer t.allocator.free(note);
+    try t.expect(std.mem.startsWith(u8, note, "[Trash Info]\nPath=/") and std.mem.find(u8, note, "/Desktop/a%20cat-2.png\nDeletionDate=") != null);
+    b.undo();
+    files.settle(&b);
+    try t.expect(there(h.desktop, "a cat-2.png") and !there(h.root, ".local/share/Trash/info/a cat-2.png.trashinfo"));
+    try t.expectEqual(2, b.notes.items.len);
+    // Somebody empties the trash before the "Undo": there is nothing left to show.
+    b.pick(2);
+    b.remove();
+    files.settle(&b);
+    try sys.unlink((try sys.Path.join(&.{ h.root.slice(), ".local/share/Trash/files/a cat-2.png" })).z());
+    b.undo();
+    files.settle(&b);
+    try t.expectEqual(1, b.notes.items.len);
+}
+
+test "what others do in the Desktop folder is seen: thrown away, another name, something else in it" {
+    var h: Home = undefined;
+    try h.init();
+    defer h.deinit();
+    var files: Files = .init(t.allocator, h.env, h.own);
+    defer files.deinit();
+    var b = try board();
+    defer b.deinit();
+    try files.put(1, .png, "one.png", h.png);
+    try files.put(2, .jpg, "two.jpg", h.png);
+    try t.expect(files.heard());
+    var dots: Dots = .{};
+    files.look(&b, &dots);
+    try t.expect(b.notes.items.len == 2 and dots.seen == 0);
+    try sys.rename((try h.at("one.png")).z(), (try h.at("50% one.png")).z());
+    try private_file.replace((try h.at("two.jpg")).slice(), "another one");
+    try t.expect(files.heard());
+    files.look(&b, &dots);
+    try t.expect(b.notes.items.len == 2 and dots.seen == 2);
+    try t.expectEqualStrings("50% one.png", files.all.get(1).?.name.slice());
+    try t.expect(!files.heard());
+    // The names are in the list, whatever is in them.
+    try b.save(h.own, &files);
+    var other: Files = .init(t.allocator, h.env, h.own);
+    defer other.deinit();
+    try sys.unlink((try h.at("two.jpg")).z());
+    try t.expect(files.heard());
+    files.look(&b, &dots);
+    try t.expectEqual(1, b.notes.items.len);
+    // And while nobody looked: the next start doesn't show it, and throws nothing else away.
+    var c: Board = .{ .gpa = t.allocator };
+    defer c.deinit();
+    c.load(h.own, &other, 1);
+    try t.expect(c.notes.items.len == 1 and c.changed and c.whole);
+    other.settle(&c);
+    try t.expect(there(h.desktop, "50% one.png"));
+}
+
+test "the pictures of before 2027 move to the Desktop folder, and lie where they lay" {
+    var h: Home = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][]const u8{ "1.png", "2.png", "3.png" }) |n| try h.put(h.own, n);
+    try private_file.replace((try sys.Path.join(&.{ h.own.slice(), "board" })).slice(), "1 png 5 6 70 80\n2 png 7 8 70 80\nend\n");
+    for (0..2) |round| {
+        var files: Files = .init(t.allocator, h.env, h.own);
+        defer files.deinit();
+        var b: Board = .{ .gpa = t.allocator };
+        defer b.deinit();
+        b.load(h.own, &files, 1);
+        try t.expect(b.notes.items.len == 2 and b.notes.items[0].x == 5 and b.notes.items[1].y == 8);
+        try t.expectEqual(round == 0, b.changed);
+        for ([_]u64{ 1, 2 }) |n| try t.expect(files.all.get(n).?.at == .desktop and files.path(n) != null);
+        files.settle(&b);
+        try t.expectEqual(2, b.notes.items.len);
+        // The third had been taken away.
+        for ([_][]const u8{ "1.png", "2.png", "3.png" }) |n| try t.expect(!there(h.own, n));
+        try b.save(h.own, &files);
+    }
+    // The list is lost: what came from here comes back, and no other file of the person's is touched.
+    try sys.unlink((try sys.Path.join(&.{ h.own.slice(), "board" })).z());
+    try h.put(h.desktop, "holiday.png");
+    var files: Files = .init(t.allocator, h.env, h.own);
+    defer files.deinit();
+    var b: Board = .{ .gpa = t.allocator };
+    defer b.deinit();
+    b.load(h.own, &files, 1);
+    try t.expectEqual(2, b.notes.items.len);
+    files.settle(&b);
+    try t.expect(there(h.desktop, "holiday.png"));
 }

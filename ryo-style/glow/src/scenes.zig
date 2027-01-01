@@ -187,6 +187,8 @@ pub const scenes = [_]Scene{
     .{ .name = "messages-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = messagesOpen },
     .{ .name = "messages-low", .screen = .{ 1280, 420 }, .run = messagesOpen },
     .{ .name = "messages-beside", .run = messagesBeside },
+    .{ .name = "plugged", .run = plugged },
+    .{ .name = "plugged-light", .choices = .{ .mode = .light }, .run = plugged },
     .{ .name = "messages-secret", .choices = .{ .notify = .{ .words = false } }, .run = messages },
     .{ .name = "message-rich", .run = messageRich },
     .{ .name = "message-answer", .run = messageAnswer },
@@ -195,6 +197,7 @@ pub const scenes = [_]Scene{
     .{ .name = "bell-green", .choices = .{ .accent = .green }, .run = bell },
     .{ .name = "bell-open", .run = bellOpen },
     .{ .name = "bell-flat", .choices = .{ .notify = .{ .group = false, .quiet = true }, .panel = .{ .twelve = true } }, .run = bell },
+    .{ .name = "bell-dock-right", .choices = .{ .panel = .{ .dock = .{ .edge = .right, .show = .always } } }, .run = bell },
     .{ .name = "bell-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = bellOpen },
     .{ .name = "bell-full", .screen = .{ 1280, 720 }, .run = bellFull },
     .{ .name = "bell-none", .run = bellNone },
@@ -648,6 +651,14 @@ fn messagesBeside(p: *Play) !void {
     try p.click(try p.where(.bar, "clock"));
     try p.wait(200);
     try messages(p);
+}
+/// A stick, and a phone.
+fn plugged(p: *Play) !void {
+    p.app.store.now.notify.group = false;
+    try p.app.plugged.tell(p.app, &.{ .at = .of("1-4"), .name = .of("SanDisk Ultra"), .what = .drive }, true);
+    try p.wait(100);
+    try p.app.plugged.tell(p.app, &.{ .at = .of("1-5"), .name = .of("Pixel 8"), .what = .phone }, true);
+    try p.wait(400);
 }
 fn messageRich(p: *Play) !void {
     _ = try say(p, .{ .app = "tape", .title = "Saved", .body = "A film with a <b>long name</b> is in <i>Videos</i>.\nSee <a href=\"https://ziglang.org/download/\">where it is from</a> &amp; <u>more</u>.", .reply = false, .actions = &.{ "Open", "Show in folder" }, .face = true, .urgency = .critical });
