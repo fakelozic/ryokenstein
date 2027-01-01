@@ -233,7 +233,7 @@ pub const Bus = struct {
         s.behind = .{};
         if (s.app.ask) |a| if (a.what == .share) s.app.answer(false);
         s.app.shares.clear(s.gpa);
-        s.app.grabs.clear(s.app);
+        s.app.grabs.clear();
         s.app.loads.clear(s.app);
         s.front = .{};
         s.empty();
@@ -656,7 +656,7 @@ pub const Bus = struct {
         };
         notes.out.clearRetainingCapacity();
         const shares = app.shares.due(s);
-        const grab = app.grabs.due(s);
+        app.grabs.due(s);
         s.awake.due(s);
         s.behind.due(s);
         const quiet = notes.hushed(app);
@@ -667,7 +667,7 @@ pub const Bus = struct {
         const look: looks.Look = .of(app);
         if (s.looked) |old| if (s.works) looks.changed(s, old, look);
         s.looked = look;
-        var next: ?u64 = if (shares != null and grab != null) @min(shares.?, grab.?) else shares orelse grab;
+        var next: ?u64 = shares;
         var i = s.jobs.items.len;
         while (i > 0) {
             i -= 1;

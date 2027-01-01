@@ -24,6 +24,18 @@ const hangs = 5 * std.time.ns_per_s;
 /// one is tried all the same.
 const too_often = 3;
 
+/// What a program of ours is told about where windows go: `line` is its own to us.
+pub fn toUs(own: *[5]spawn.Var, buf: *[16]u8, display: []const u8, line: sys.fd_t, older: ?[]const u8) []const spawn.Var {
+    own[0..3].* = .{
+        session,
+        .{ .name = "WAYLAND_DISPLAY", .value = display },
+        .{ .name = "WAYLAND_SOCKET", .value = std.fmt.bufPrint(buf, "{d}", .{line}) catch unreachable },
+    };
+    const x = older orelse return own[0..3];
+    own[3..5].* = .{ .{ .name = "DISPLAY", .value = x }, no_parent };
+    return own;
+}
+
 pub const Panel = struct {
     /// What it is for.
     is: enum { panel, lock, parts } = .panel,
@@ -86,28 +98,19 @@ pub const Panel = struct {
     fn launch(q: *Panel, now: u64, line: ?sys.fd_t) !void {
         var buf: [16]u8 = undefined;
         var own: [7]spawn.Var = undefined;
-        own[0..3].* = .{
-            session,
+        own[0..2].* = .{
             .{ .name = "RYO_JUST_BEGAN", .value = if (q.first) "1" else "0" },
             // The lock then does without all that isn't needed to get in.
             .{ .name = "RYO_BROKE", .value = if (q.fails > 0) "1" else "0" },
         };
-        var n: usize = 3;
+        var n: usize = 2;
         // The parts aren't told where windows go: libpulse would look for the older apps' server, and so start it.
         if (line) |fd| {
-            own[n..][0..2].* = .{
-                .{ .name = "WAYLAND_DISPLAY", .value = q.display },
-                .{ .name = "WAYLAND_SOCKET", .value = std.fmt.bufPrint(&buf, "{d}", .{fd}) catch unreachable },
-            };
-            n += 2;
-            if (q.older) |x| {
-                own[n..][0..2].* = .{ .{ .name = "DISPLAY", .value = x }, no_parent };
-                n += 2;
-            }
+            n += toUs(own[2..], &buf, q.display, fd, q.older).len;
         } else {
             // ryo-start ends with us, however we end: the next one of us starts one of its own.
-            own[n] = .{ .name = "RYO_STARTER", .value = std.fmt.bufPrint(&buf, "{d}", .{std.os.linux.getpid()}) catch unreachable };
-            n += 1;
+            own[2..4].* = .{ session, .{ .name = "RYO_STARTER", .value = std.fmt.bufPrint(&buf, "{d}", .{std.os.linux.getpid()}) catch unreachable } };
+            n += 2;
         }
         const pid = try spawn.spawn(q.path, &.{q.path}, .{
             .environ = q.environ,

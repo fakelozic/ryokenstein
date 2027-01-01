@@ -38,8 +38,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `notify.zig`, `notify_view.zig` | messages from apps: which are shown, which are kept; drawing them |
 | `behind.zig` | apps from Flatpak that want to start with the computer or go on without a window: they ask the portal (`org.freedesktop.impl.portal.Background`), and this answers |
 | `waiting.zig` | the line on which the panel tells the lock screen which messages wait: with previews off never their words |
-| `shot.zig`, `shot_view.zig` | pictures of the screen: onto the clipboard, into `Pictures/Screenshots`, and the message; the bar on the frozen screen. A colour goes onto the clipboard as `#E07A3F` |
-| `grabs.zig` | apps that want a picture of the screen or a colour from it: they ask the portal (`org.freedesktop.impl.portal.Screenshot`), the person chooses, and only the app gets it |
+| `grabs.zig` | apps that want a picture of the screen or a colour from it: they ask the portal (`org.freedesktop.impl.portal.Screenshot`). The panel has the program for screenshots started, and hands on what it answers |
 | `fonts.zig`, `outside.zig` | the chosen fonts for our own words; the same choice for programs that aren't ours |
 | `qt.zig` | the colours, words and icons for Qt's and KDE's programs, which are Breeze inside |
 | `looks_portal.zig` | tells all programs, through the portal, when any of that changes |

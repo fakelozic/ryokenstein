@@ -254,7 +254,6 @@ pub const Focus = struct {
             if (f.choosing() != null) f.setCursor(v, .{ .kind = if (v.scene.cards.pick(at[0], at[1]) != null) .hand else .arrow });
             return;
         }
-        if (v.capture.dragging()) return v.capture.moved(v, false);
         if (f.pressing != null) return f.setOurs(v, f.oursAt(v, at));
         if (f.button_count > 0) {
             // It stays with the surface it was pressed on, also outside of it.
@@ -265,11 +264,9 @@ pub const Focus = struct {
         const hit = f.allowed(v.pick(at[0], at[1]));
         f.setOurs(v, if (hit == null) f.oursAt(v, at) else null);
         const to = if (hit) |h| h.surface else null;
-        if (v.capture.on) v.capture.moved(v, hit == null);
         if (to == f.under and hit != null) return f.stay(hit.?.x, hit.?.y, time);
         f.leave(v);
         const h = hit orelse {
-            if (v.capture.on) return f.setCursor(v, .{ .kind = v.capture.cursor(v) });
             const o = f.ours orelse return f.setCursor(v, .{ .kind = .arrow });
             return f.setCursor(v, .{ .kind = if (o.part == .side) shapeOf(o.part.side) else .arrow });
         };
@@ -285,7 +282,7 @@ pub const Focus = struct {
 
     fn oursAt(f: *const Focus, v: *Server, at: [2]f64) ?Ours {
         // While a menu is open the rest is out of reach.
-        if (f.menus.items.len > 0) return null;
+        if (f.menus.items.len > 0 or v.still.holds()) return null;
         return switch (v.under(at[0], at[1]) orelse return null) {
             .ours => |o| o,
             .app => null,
@@ -510,7 +507,6 @@ pub const Focus = struct {
             if (f.haul) |h| if (h.button == code) Haul.drop(v);
             if (v.x11) |m| m.drag.letGo(v, code);
             if (f.button_count == 0) {
-                v.capture.release(v);
                 f.endDrag(v);
                 f.letGoOurs(v);
                 f.aim(v, time);
@@ -534,15 +530,8 @@ pub const Focus = struct {
                 if (card) |i| w.at = @min(i, w.count - 1);
                 return f.endWalk(v, card != null);
             }
-            if (v.capture.on and f.under == null) {
-                f.buttons[0] = .{ .code = code, .sent = false };
-                f.button_count = 1;
-                return v.capture.press(v, switch (code) {
-                    left_button => .left,
-                    right_button => .right,
-                    else => .other,
-                });
-            }
+            // The screen is kept already, and nothing is shown yet that could be pressed.
+            if (v.still.holds() and f.under == null) return;
             if (v.shell) |*shell| shell.pressed(if (f.under) |s| s.client else null);
             if (f.menus.items.len > 0 and f.under == null) {
                 f.closeMenus(v);
@@ -747,7 +736,6 @@ pub const Focus = struct {
         var ours = false;
         if (at) |i| {
             ours = f.down[i].ours;
-            v.capture.keyUp(code);
             if (ours) if (v.shell) |*shell| if (f.own.find(.{}, f.keyboard.plain(code), v.desks)) |it| {
                 if (it == .panel) shell.key(it.panel, false);
             };
@@ -768,7 +756,7 @@ pub const Focus = struct {
         const plain = f.keyboard.plain(code);
         if (plain == super_left or plain == super_right) {
             if (pressed) {
-                if (f.down_count == 1 and f.button_count == 0 and f.drag == null and f.walking == null and !f.killing and !v.capture.on and !v.lock.on) f.tap = v.time;
+                if (f.down_count == 1 and f.button_count == 0 and f.drag == null and f.walking == null and !f.killing and !v.still.holds() and !v.lock.on) f.tap = v.time;
             } else if (tapped) |at_| if (!f.hasAllKeys()) if (v.time -% at_ < tap_within) if (v.shell) |*shell| {
                 f.closeMenus(v);
                 shell.key(.launcher, true);
@@ -784,8 +772,6 @@ pub const Focus = struct {
         if (!changed) return;
         f.mods = f.keyboard.mods();
         if (f.haul) |*h| h.press(v, f.heldMods());
-        // Shift may still be down from the keys that began it: only a new press counts.
-        if (v.capture.on) if (!f.heldMods().shift) v.capture.look(v, false) else if (pressed and (plain == shift_left or plain == shift_right)) v.capture.look(v, true);
         if (f.keys_on) |s| for (s.client.keyboards.items) |id| f.sendMods(v, s.client, id);
         if (f.walking) |w| if (!w.stays) {
             const mods = f.heldMods();
@@ -841,11 +827,20 @@ pub const Focus = struct {
             }
         }
         const action = f.own.find(f.heldMods(), s, v.desks);
-        if (v.capture.on) {
-            // The keys for sound and light go on.
-            if (action) |it| if (it == .panel and it.panel.always()) if (v.shell) |*shell| shell.key(it.panel, true);
-            if (action == null) v.capture.key(v, s, code, f.heldMods());
-            return true;
+        if (v.still.holds()) {
+            // The keys for sound and light go on, and those for pictures go over to another way.
+            if (action) |it| switch (it) {
+                .panel => |which| if (which.always()) {
+                    if (v.shell) |*shell| shell.key(which, true);
+                    return true;
+                },
+                .capture => |how| return v.still.begin(v, how.way, how.at_once, null),
+                else => {},
+            };
+            const there = v.still.window(v) != null;
+            if (s == shortcuts.escape) if (there) v.still.ask(v) else v.still.end(v);
+            // Until it shows something the keys are nobody's.
+            return !there;
         }
         // All but the way to end an app that hangs.
         if (f.hasAllKeys() and f.drag == null and f.walking == null and (action == null or action.? != .kill)) return false;
@@ -864,7 +859,7 @@ pub const Focus = struct {
         const it = action orelse return false;
         // Without a program that locks it, the key is the app's.
         if (it == .lock) return v.lock.want(v);
-        if (it == .capture) return v.capture.begin(v, it.capture.way, it.capture.at_once);
+        if (it == .capture) return v.still.begin(v, it.capture.way, it.capture.at_once, null);
         if (it == .panel) {
             const shell = if (v.shell) |*shell| shell else return false;
             f.closeMenus(v);
@@ -975,7 +970,7 @@ pub const Focus = struct {
     /// key for it. The one used last is first. A second time it ends.
     pub fn overview(f: *Focus, v: *Server, some: ?[]const *Window) void {
         if (f.walking) |w| return if (w.stays) f.endWalk(v, false);
-        if (v.lock.on or v.capture.on or f.killing or f.drag != null or f.haul != null) return;
+        if (v.lock.on or v.still.holds() or f.killing or f.drag != null or f.haul != null) return;
         var new: Walk = .{ .meta = false, .stays = true, .show_at = v.time, .shown = true, .rest = v.pointerUnits() };
         for (some orelse v.windows.items) |w| {
             if (new.count == Walk.most) break;
@@ -1131,7 +1126,7 @@ pub const Focus = struct {
     /// Gives the keys to the newest menu, the layer that wants them, or the window in use.
     fn aimKeys(f: *Focus, v: *Server) void {
         const menus = f.menus.items;
-        const to: ?*Surface = if (v.lock.on) (if (v.lock.window) |w| w.surface else null) else if (v.capture.on) null else if (menus.len > 0) menus[menus.len - 1].surface else if (v.keyTaker()) |w| w.surface else null;
+        const to: ?*Surface = if (v.lock.on) (if (v.lock.window) |w| w.surface else null) else if (v.still.holds()) (if (v.still.window(v)) |w| w.surface else null) else if (menus.len > 0) menus[menus.len - 1].surface else if (v.keyTaker()) |w| w.surface else null;
         if (to == f.keys_on) return;
         const before = f.keyClient();
         if (f.keys_on) |s| {
@@ -1150,8 +1145,7 @@ pub const Focus = struct {
 
     /// The screen is locked: whatever was going on here is over, and nobody has the mouse or the keys.
     pub fn lockBegan(f: *Focus, v: *Server) void {
-        v.capture.end(v);
-        v.capture.drop();
+        v.still.end(v);
         f.cancelDrag(v);
         Haul.end(v);
         f.endWalk(v, false);
@@ -1365,7 +1359,6 @@ pub const Focus = struct {
 
     /// The end of a turn: whatever changed, the right surfaces have the mouse and the keys.
     pub fn settle(f: *Focus, v: *Server) void {
-        if (v.capture.on) v.capture.repeat(v, f.heldMods());
         f.followNow(v);
         f.aimKeys(v);
         f.aim(v, v.time);

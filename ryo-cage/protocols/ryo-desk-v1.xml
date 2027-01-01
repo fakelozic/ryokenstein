@@ -72,7 +72,7 @@
       <arg name="most" type="fixed"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="12">
+  <interface name="ryo_desk_v1" version="13">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -157,26 +157,22 @@
       </description>
     </request>
     <enum name="way" since="3">
-      <entry name="none" value="0"/>
+      <entry name="none" value="0" summary="only before 13"/>
       <entry name="area" value="1"/>
       <entry name="window" value="2"/>
       <entry name="screen" value="3"/>
       <entry name="colour" value="4" since="12" summary="of one pixel: the picture is one wide and one high"/>
     </enum>
     <request name="capture" since="3">
-      <description summary="take a picture of the screen">
-        Everything is frozen, and the person chooses this way. Said again it goes over to another way; "none"
-        ends it. While it is on, only the panel's layer with the namespace "capture" is seen beside the
-        frozen picture and can be pressed. A panel that knows this version is offered the keys for it.
-      </description>
+      <description summary="gone since 13: nothing happens. See shoot"/>
       <arg name="way" type="uint" enum="way"/>
     </request>
     <request name="capture_pointer" since="3">
-      <description summary="whether the mouse pointer is in the picture"/>
+      <description summary="gone since 13: nothing happens"/>
       <arg name="on" type="uint"/>
     </request>
     <request name="take" since="3">
-      <description summary="what is chosen is taken">If nothing is, nothing happens.</description>
+      <description summary="gone since 13: nothing happens"/>
     </request>
     <enum name="awake" bitfield="true" since="4">
       <entry name="screen" value="1" summary="the monitor stays on, and with it the computer"/>
@@ -289,17 +285,14 @@
       </description>
     </event>
     <event name="capture" since="3">
-      <description summary="how far the picture of the screen is">Sent at first, and with each change.</description>
+      <description summary="gone since 13: never sent"/>
       <arg name="way" type="uint" enum="way" summary="none: it isn't on"/>
       <arg name="ready" type="uint" summary="1: something is chosen"/>
       <arg name="busy" type="uint" summary="1: something is being pulled"/>
       <arg name="pointer" type="uint"/>
     </event>
     <event name="captured" since="3">
-      <description summary="the picture">
-        A file in memory with rows of pixels without gaps, the first one at the top: blue, green, red and
-        alpha, the colours multiplied by it. Only a window's corners are see-through.
-      </description>
+      <description summary="gone since 13: never sent"/>
       <arg name="picture" type="fd"/>
       <arg name="width" type="uint"/>
       <arg name="height" type="uint"/>
@@ -334,5 +327,16 @@
         Not because it ended: it wants nothing to be there. Said right before the clipboard is told.
       </description>
     </event>
+    <request name="shoot" since="13">
+      <description summary="another app wants a picture of the screen, or a colour from it">
+        The program for screenshots is started as with a key, and the person chooses. What comes of it is written to
+        "answer", one line (`snip --answer`): "file PATH", "colour RRGGBB", "cancelled" or "failed". It is closed without a
+        line if the screen is locked, something is in the hand, or there is no such program. Whoever closes the other end
+        doesn't want it any more.
+      </description>
+      <arg name="way" type="uint" enum="way"/>
+      <arg name="at_once" type="uint" summary="1: nobody is asked, it is taken as it is"/>
+      <arg name="answer" type="fd"/>
+    </request>
   </interface>
 </protocol>

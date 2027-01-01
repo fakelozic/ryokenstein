@@ -179,11 +179,6 @@ const steps = .{
         Step{ .how = .cut_line, .d = "M7 10h6M7 14h3" },
         Step{ .how = .blue, .d = rect(7, 2, 6, 3, 1) },
     } },
-    // The corners of what is chosen, and the eye of a camera.
-    .shot = .{ usual, .{
-        Step{ .how = .line, .d = "M3 7V5.5A2.5 2.5 0 0 1 5.5 3H7M13 3h1.5A2.5 2.5 0 0 1 17 5.5V7M17 13v1.5a2.5 2.5 0 0 1-2.5 2.5H13M7 17H5.5A2.5 2.5 0 0 1 3 14.5V13" },
-        Step{ .how = .blue, .d = circle(10, 10, 3) },
-    } },
     .keyboard = .{ usual, .{ Step{ .how = .ink, .d = rect(2, 5, 16, 11, 2.5) }, Step{ .how = .cut_line, .d = "M6 8.5h0M10 8.5h0M14 8.5h0M7 12.5h6" } } },
     .mouse = .{ usual, .{
         Step{ .how = .ink, .d = rect(4, 2, 12, 16, 6) },

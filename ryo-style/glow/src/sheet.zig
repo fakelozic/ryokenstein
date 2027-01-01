@@ -50,15 +50,13 @@ pub const Sheet = struct {
         const inside = whole(Place.body(place.size));
         try s.layer.init(display, .{
             // Over a film it has to be higher.
-            .layer = if (band or !covered and kind != .capture) .top else .overlay,
+            .layer = if (band or !covered) .top else .overlay,
             .namespace = switch (kind) {
                 .bar => "panel",
                 .dock => "dock",
                 .held => "drag",
                 .deck_a, .deck_b, .deck_c => "message",
                 .quick => "quick",
-                // The window program looks for it by this name.
-                .capture => "capture",
                 else => "popup",
             },
             .size = place.size,
@@ -69,7 +67,7 @@ pub const Sheet = struct {
                 .dock => app.dock.zone(app),
                 else => -1,
             },
-            .keyboard = if (band or kind == .held or kind == .quick or kind == .side or kind == .capture or kind == .ask and app.waits() or view_mod.deckOf(kind) != null) .none else .exclusive,
+            .keyboard = if (band or kind == .held or kind == .quick or kind == .side or kind == .ask and app.waits() or view_mod.deckOf(kind) != null) .none else .exclusive,
             .input = switch (kind) {
                 .bar => null,
                 // Nothing of them is there before they are drawn.
@@ -79,7 +77,7 @@ pub const Sheet = struct {
             .surface = .{ .format = .argb8888 },
         });
         errdefer s.layer.deinit();
-        if (frosts != 0 and kind != .held and kind != .capture) s.frost = try wire.ryo_frost_manager_v1.get_frost(&display.conn, frosts, s.layer.surface.id);
+        if (frosts != 0 and kind != .held) s.frost = try wire.ryo_frost_manager_v1.get_frost(&display.conn, frosts, s.layer.surface.id);
     }
 
     pub fn deinit(s: *Sheet, display: *surface.Display) void {

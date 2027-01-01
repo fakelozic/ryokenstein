@@ -23,6 +23,8 @@ pub const usage =
     \\  --panel FILE     the program for the panel; started again whenever it ends
     \\  --parts FILE     the program that starts the parts (parts/); started again whenever it ends
     \\  --lock FILE      the program that locks the screen; started again while it is locked
+    \\  --screenshots FILE
+    \\                   the program that takes pictures of the screen; started by the keys for it
     \\  --login FILE     the program for the login screen, instead of a desktop: this begins locked with it, and
     \\                   ends when it lets somebody in. greetd starts it, and then what they asked for
     \\  --hands FILE     in memory: pretend hands do what the file says (src/act.zig)
@@ -50,6 +52,7 @@ pub const Options = struct {
     panel: ?[]const u8 = null,
     parts: ?[]const u8 = null,
     lock: ?[]const u8 = null,
+    screenshots: ?[]const u8 = null,
     /// `lock` is the login screen.
     login: bool = false,
     /// Take the real screen.
@@ -123,6 +126,8 @@ pub fn parse(args: []const [:0]const u8, store: [][*:0]const u8) error{ Help, Ba
             o.parts = value;
         } else if (is(arg, "--lock")) {
             o.lock = value;
+        } else if (is(arg, "--screenshots")) {
+            o.screenshots = value;
         } else if (is(arg, "--login")) {
             o.lock = value;
             o.login = true;

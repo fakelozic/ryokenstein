@@ -237,6 +237,8 @@ pub const App = struct {
     hands: ?*Hands = null,
     /// Its line as the panel (shell_tests.zig).
     panel: ?*@import("shell_tests.zig").Panel = null,
+    /// Its line to the moment, as the program for pictures of the screen (still_tests.zig).
+    taker: ?*@import("still_tests.zig").Taker = null,
     /// Its line to the clipboard as the panel (share_tests.zig).
     keeper: ?*@import("share_tests.zig").Keeper = null,
 
@@ -286,6 +288,7 @@ pub const App = struct {
             }) orelse break;
             if (a.hands) |h| try h.hear(m);
             if (a.panel) |q| try q.hear(m);
+            if (a.taker) |k| try k.hear(m);
             if (a.keeper) |k| try k.hear(m);
             if (try m.as(p.xdg_surface)) |e| try a.serial.put(testing.allocator, m.id, e.configure.serial);
             if (try m.as(p.zwlr_layer_surface_v1)) |e| switch (e) {
@@ -1535,8 +1538,7 @@ pub fn anyMessage(card: ?*Card, rounds: usize, full: bool) !void {
     // Wherever the hand left it: back into sight, at its old place.
     d.server.focus.letGo(&d.server, 0);
     // Nor a frozen screen, nor a dark one.
-    d.server.capture.end(&d.server);
-    d.server.capture.drop();
+    d.server.still.end(&d.server);
     d.server.rest.wants.dark = 0;
     d.server.rest.wakes(&d.server);
     const window = good.client.server.windows.items[0];

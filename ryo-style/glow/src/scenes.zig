@@ -24,7 +24,6 @@ const clip_tests = @import("clip_tests.zig");
 const clip_picture = @import("clip_picture.zig");
 const clip_file = @import("clip_file.zig");
 const clock = @import("clock.zig");
-const shot_mod = @import("shot.zig");
 const dock_mod = @import("dock.zig");
 
 const App = app_mod.App;
@@ -228,17 +227,6 @@ pub const scenes = [_]Scene{
     .{ .name = "clip-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = clip },
     .{ .name = "clip-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = clip },
     .{ .name = "clip-2x", .scale = double, .screen = .{ 1200, 700 }, .run = clip },
-    .{ .name = "shot", .run = shotBar },
-    .{ .name = "shot-light", .choices = .{ .mode = .light }, .run = shotReady },
-    .{ .name = "shot-green", .choices = .{ .accent = .green }, .run = shotReady },
-    .{ .name = "shot-window", .run = shotWindow },
-    .{ .name = "shot-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = shotBar },
-    .{ .name = "shot-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = shotReady },
-    .{ .name = "shot-2x", .scale = double, .screen = .{ 960, 540 }, .run = shotWindow },
-    .{ .name = "shot-taken", .run = shotTaken },
-    .{ .name = "shot-taken-light", .choices = .{ .mode = .light }, .run = shotTaken },
-    .{ .name = "shot-colour", .run = shotColour },
-    .{ .name = "shot-colour-light", .choices = .{ .mode = .light }, .run = shotColour },
     .{ .name = "clip-low", .screen = .{ 1280, 420 }, .run = clip },
 };
 
@@ -428,7 +416,7 @@ pub const Play = struct {
 
     /// The surface at a place of the screen, the uppermost, and where in it that is.
     fn at(p: *Play, x: f32, y: f32) ?*One {
-        for ([_]Kind{ .capture, .ask, .side, .menu, .pop, .deck_a, .deck_b, .deck_c, .dock, .bar }) |k| if (p.sheets.get(k)) |s| {
+        for ([_]Kind{ .ask, .side, .menu, .pop, .deck_a, .deck_b, .deck_c, .dock, .bar }) |k| if (p.sheets.get(k)) |s| {
             const m: f32 = if (k == .bar) 0 else look.margin;
             if (view_mod.seen(p.app, k)) |part| {
                 const q = in(s, x, y);
@@ -609,36 +597,6 @@ pub fn say(p: *Play, s: Said) !u32 {
     app.notes.take(app, n);
     try p.frame();
     return id;
-}
-fn shotBar(p: *Play) !void {
-    p.app.shots.told(p.app, .{ .way = .area });
-    try p.wait(300);
-}
-fn shotReady(p: *Play) !void {
-    try shotBar(p);
-    p.app.shots.told(p.app, .{ .way = .area, .ready = true, .pointer = true });
-    try p.wait(300);
-}
-fn shotWindow(p: *Play) !void {
-    try shotBar(p);
-    p.app.shots.told(p.app, .{ .way = .window, .ready = true });
-    try p.wait(300);
-    const c = try p.where(.capture, "close");
-    try p.move(c[0], c[1]);
-}
-fn shotColour(p: *Play) !void {
-    p.app.shots.take(p.app, try shot_mod.dot(0xe07a3f));
-    try p.wait(400);
-}
-fn shotTaken(p: *Play) !void {
-    const dir = try zui.os.private_file.testing_dir.make("shot-scene");
-    defer zui.os.private_file.testing_dir.removeTree(dir.slice()) catch {};
-    const s = &p.app.shots;
-    s.folder = try .join(&.{ dir.slice(), "Pictures", "Screenshots" });
-    if (s.done.fd < 0) try s.start();
-    s.take(p.app, try shot_mod.sent(1280, 720, false));
-    try shot_mod.settle(p.app);
-    try p.wait(400);
 }
 fn message(p: *Play) !void {
     _ = try say(p, .{ .title = "Maya in #design", .body = "The new icons are in the folder. Can you have a look before four?" });
@@ -1544,7 +1502,7 @@ fn together(gpa: std.mem.Allocator, p: *Play) ![]u8 {
     defer gpa.free(pixels);
     var c: zui.draw.Canvas = .init(pixels, whole[0], whole[1], .argb8888, p.scale);
     behind(p.app, pixels, whole[0], whole[1]);
-    for ([_]Kind{ .bar, .dock, .deck_a, .deck_b, .deck_c, .pop, .menu, .side, .ask, .held, .quick, .capture }) |k| if (p.sheets.get(k)) |s| {
+    for ([_]Kind{ .bar, .dock, .deck_a, .deck_b, .deck_c, .pop, .menu, .side, .ask, .held, .quick }) |k| if (p.sheets.get(k)) |s| {
         // Pixel for pixel.
         const f = p.scale.factor();
         c.image(.{ .x = @floatFromInt(s.place.at[0]), .y = @floatFromInt(s.place.at[1]), .w = @as(f32, @floatFromInt(s.h.width)) / f, .h = @as(f32, @floatFromInt(s.h.height)) / f }, 0, 2, .{ .pixels = s.h.pixels, .width = @intCast(s.h.width), .height = @intCast(s.h.height), .id = 0 }, 1);
@@ -3129,107 +3087,6 @@ test "a folder with the keys, its menu, and what may not happen to it" {
     q.app.stir();
     try p.wait(300);
     try t.expectError(error.NotFound, p.inList(.favourites, "folder:9"));
-}
-
-test "the bar for a picture of the screen stays where it is, though the mouse calls the dock behind it" {
-    for ([_]bool{ true, false }) |hidden| {
-        var q: Tried = undefined;
-        try q.init(.{ .panel = .{ .dock = .{ .show = .adaptive } } });
-        defer q.deinit();
-        const p = &q.p;
-        const rectOf = @import("shot_view.zig").rectOf;
-        p.covered = hidden;
-        try p.move(960, 500);
-        try p.wait(900);
-        try t.expectEqual(!hidden, q.app.dock.here);
-        q.app.shots.told(p.app, .{ .way = .area });
-        try p.wait(300);
-        const at = rectOf(p.app);
-        try t.expect((at.bottom() == p.app.screen[1] - 24) == hidden);
-        // Down to the edge, and off it again.
-        for ([_]f32{ 1079, 300 }) |y| {
-            try p.move(960, y);
-            try p.wait(900);
-            try t.expectEqual(at, rectOf(p.app));
-        }
-        // The next one looks anew.
-        q.app.shots.told(p.app, .{});
-        p.covered = !hidden;
-        try p.move(960, 400);
-        try p.wait(900);
-        q.app.shots.told(p.app, .{ .way = .area });
-        try p.wait(300);
-        try t.expect(!std.meta.eql(at, rectOf(p.app)));
-    }
-}
-
-test "a picture of the screen: the bar asks the window program, and nothing in it moves" {
-    var q: Tried = undefined;
-    try q.init(.{});
-    defer q.deinit();
-    const p = &q.p;
-    const s = &q.app.shots;
-    // What was open is in the picture, and gone afterwards.
-    try launcher(p);
-    s.told(p.app, .{ .way = .area });
-    try p.wait(300);
-    try t.expect(q.app.open == .none and p.sheets.get(.capture) != null);
-    const close = try p.where(.capture, "close");
-    // Over the panel, not on it.
-    const bar = @import("shot_view.zig").rectOf(p.app);
-    try t.expectEqual(p.app.screen[1] - p.app.dock.shape.top() - 16, bar.y + bar.h);
-    const ways = try p.where(.capture, "way");
-    try t.expectError(error.NotFound, p.sheets.get(.capture).?.h.handle("take"));
-    // Four of them, and that is the middle of all.
-    try p.click(.{ ways[0] + 35, ways[1] });
-    try q.asked(.capture, 3);
-    s.told(p.app, .{ .way = .screen, .ready = true });
-    try p.wait(300);
-    try t.expectError(error.NotFound, p.sheets.get(.capture).?.h.handle("take"));
-    try p.click(.{ ways[0] - 35, ways[1] });
-    try q.asked(.capture, 2);
-    try p.click(try p.where(.capture, "pointer"));
-    try q.asked(.pointer, 1);
-    try p.click(.{ ways[0] + 105, ways[1] });
-    try q.asked(.capture, 4);
-    s.told(p.app, .{ .way = .colour, .ready = true });
-    try p.wait(300);
-    try t.expectError(error.NotFound, p.sheets.get(.capture).?.h.handle("take"));
-    s.told(p.app, .{ .way = .area, .ready = true, .pointer = true });
-    try p.wait(300);
-    // The words do the same as the switch.
-    try p.click(try p.where(.capture, "words"));
-    try q.asked(.pointer, 0);
-    try p.click(try p.where(.capture, "take"));
-    try q.asked(.take, 0);
-    try t.expectEqual(close, try p.where(.capture, "close"));
-    try t.expectEqual(ways, try p.where(.capture, "way"));
-    try p.click(close);
-    try q.asked(.capture, 0);
-    s.told(p.app, .{ .pointer = true });
-    try p.wait(100);
-    try t.expect(p.sheets.get(.capture) == null);
-}
-
-test "the message of a picture: a click opens it, the button shows where it is" {
-    var q: Tried = undefined;
-    try q.init(.{});
-    defer q.deinit();
-    const p = &q.p;
-    try shotTaken(p);
-    const id = q.app.notes.all.items[0].id;
-    try p.click(try p.whereN(.deck_a, "card", id));
-    try t.expect(std.mem.startsWith(u8, q.app.did.slice(), "open /") and std.mem.endsWith(u8, q.app.did.slice(), ".png"));
-    try t.expectEqual(0, q.app.notes.all.items.len);
-    try shotTaken(p);
-    q.app.notes.press(p.app, q.app.notes.all.items[0], 0);
-    try t.expect(std.mem.startsWith(u8, q.app.did.slice(), "show /"));
-    try p.wait(200);
-    try t.expect(q.app.notes.all.items.len == 0 and q.app.notes.shown == 0);
-    // While nothing is to disturb there is none, and nothing is left of it.
-    q.app.notes.setQuiet(p.app, true);
-    try shotTaken(p);
-    try t.expect(q.app.notes.all.items.len == 0);
 }
 
 test "what opens hangs at the panel it came from, so it grows away from it and nothing jumps" {

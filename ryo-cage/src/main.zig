@@ -154,13 +154,7 @@ fn run(init: std.process.Init) !void {
     var running: usize = 0;
     defer endApps(apps[0..running]);
     for (o.apps[0..o.app_count]) |argv| {
-        const path = if (std.mem.findScalar(u8, std.mem.span(argv[0]), '/') != null)
-            try sys.Path.from(std.mem.span(argv[0]))
-        else
-            spawn.onPath(env, std.mem.span(argv[0])) orelse {
-                say("there is no program {s}", .{argv[0]});
-                return error.Told;
-            };
+        const path = try pathOf(env, std.mem.span(argv[0]));
         const pid = try spawn.spawn(path.z(), argv, .{
             .environ = env,
             .stdout = 1,
@@ -181,15 +175,17 @@ fn run(init: std.process.Init) !void {
     var own: [3]?Panel = .{ null, null, null };
     for (&own, &own_paths, [_]?[]const u8{ o.parts, o.panel, o.lock }, 0..) |*q, *path, maybe, i| {
         const name = maybe orelse continue;
-        path.* = if (std.mem.findScalar(u8, name, '/') != null) try sys.Path.from(name) else spawn.onPath(env, name) orelse {
-            say("there is no program {s}", .{name});
-            return error.Told;
-        };
+        path.* = try pathOf(env, name);
         q.* = .{ .is = switch (i) {
             0 => .parts,
             1 => .panel,
             else => .lock,
         }, .path = path.z(), .environ = env, .display = socket.name(), .older = display };
+    }
+    var still_path: sys.Path = undefined;
+    if (o.screenshots) |name| {
+        still_path = try pathOf(env, name);
+        server.still.program = .{ .path = still_path.z(), .environ = env, .display = socket.name(), .older = display };
     }
     server.lock.own_program = own[2] != null;
     server.lock.way = .of(env);
@@ -289,6 +285,8 @@ fn run(init: std.process.Init) !void {
         try fds.append(gpa, .{ .fd = server.scene.pen.faces.bell(), .events = linux.POLL.IN, .revents = 0 });
         const own_at = fds.items.len;
         for (own) |maybe| try fds.append(gpa, .{ .fd = if (maybe) |q| (if (q.running) |r| r.fd else -1) else -1, .events = linux.POLL.IN, .revents = 0 });
+        const still_at = fds.items.len;
+        try server.still.polls(gpa, &fds);
         const doors_at = fds.items.len;
         try server.doors.polls(gpa, &server.pause, now, &fds);
         const older_at = fds.items.len;
@@ -378,6 +376,7 @@ fn run(init: std.process.Init) !void {
             _ = server.connect(fd) catch |err| say("an app couldn't connect: {s}", .{sys.describe(err)});
         };
         server.doors.work(&server, fds.items[doors_at..older_at]);
+        if (server.still.heard(fds.items[still_at..doors_at])) say("the program for pictures of the screen ended badly", .{});
         for (&own, fds.items[own_at..][0..own.len]) |*maybe, fd| if (fd.revents != 0) {
             const q = &maybe.*.?;
             if (q.ended(sys.monoNs())) |exit| if (q.is != .lock or !exit.success()) say("the {t} ended: {f}", .{ q.is, exit });
@@ -415,6 +414,15 @@ fn run(init: std.process.Init) !void {
             say("window \"{s}\" ({s}): {d}x{d} at {d}, {d}", .{ w.title, w.app_id, at.width(), at.height(), at.x0, at.y0 });
         }
     }
+}
+
+/// A program by its file or its name.
+fn pathOf(env: sys.Environ, name: []const u8) !sys.Path {
+    if (std.mem.findScalar(u8, name, '/') != null) return .from(name);
+    return spawn.onPath(env, name) orelse {
+        say("there is no program {s}", .{name});
+        return error.Told;
+    };
 }
 
 fn writePicture(gpa: std.mem.Allocator, server: *Server, path: [*:0]const u8) !void {
@@ -626,7 +634,7 @@ test {
     _ = @import("panel.zig");
     _ = @import("shell_tests.zig");
     _ = @import("warmth.zig");
-    _ = @import("capture_tests.zig");
+    _ = @import("still_tests.zig");
     _ = @import("rest_tests.zig");
     _ = @import("lock_tests.zig");
     _ = @import("share_tests.zig");

@@ -8,12 +8,11 @@ const kit = @import("kit.zig");
 const look = @import("look.zig");
 const sound = @import("sound.zig");
 const notify_view = @import("notify_view.zig");
-const shot_view = @import("shot_view.zig");
 const bar = @import("bar.zig");
 const App = @import("app.zig").App;
 const Rect = zui.draw.Rect;
 
-pub const Kind = enum { bar, dock, pop, menu, side, ask, held, quick, deck_a, deck_b, deck_c, capture };
+pub const Kind = enum { bar, dock, pop, menu, side, ask, held, quick, deck_a, deck_b, deck_c };
 
 /// Which deck of messages a surface shows.
 pub fn deckOf(kind: Kind) ?u8 {
@@ -96,10 +95,6 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
             const y = if (app.low()) app.screen[1] - app.high() - look.gap - s[1] else app.high() + look.gap;
             return .{ .what = @backingInt(app.quick.what), .place = .around(.{ .x = @round(@min(app.screen[0] - s[0] - look.gap, at - s[0] / 2)), .y = y, .w = s[0], .h = s[1] }) };
         },
-        .capture => {
-            if (app.shots.now.way == .none) return null;
-            return .{ .what = 0, .place = .around(shot_view.rectOf(app)) };
-        },
         .held => {
             const h = &(app.held orelse return null);
             // The desktop carries its picture.
@@ -115,7 +110,6 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
         .bar => return bar.view(ui, app),
         .dock => return @import("dock.zig").view(ui, app),
         .held => return hold.view(ui, app),
-        .capture => return shot_view.view(ui, app),
         else => {},
     }
     const all: [2]f32 = .{ @floatFromInt(ui.info.size[0]), @floatFromInt(ui.info.size[1]) };
@@ -147,7 +141,7 @@ pub fn view(ui: *zui.Ui, app: *App, kind: Kind) void {
             .clipboard => @import("clip_view.zig").view(ui, app, r),
             .none => {},
         },
-        .bar, .dock, .held, .deck_a, .deck_b, .deck_c, .capture => unreachable,
+        .bar, .dock, .held, .deck_a, .deck_b, .deck_c => unreachable,
     }
 }
 

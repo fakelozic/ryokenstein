@@ -443,7 +443,9 @@ pub const Scene = struct {
         if (d.gone or (w.kind != .layer and !s.style.motion.appear)) return;
         const whole = d.kept and d.old != null and s.now -| d.old_at < 100 * ms;
         if (!whole and w.surface.picture == null) return;
-        if (w.kind == .layer and !opens(w)) return;
+        // The frozen screen fades into the one that went on behind it.
+        const frozen = w.surface.client.is_still;
+        if (w.kind == .layer and !opens(w) and !frozen) return;
         const shot = if (whole) d.old.? else s.take(v, w, card, null, false, true) catch return;
         if (whole) d.old = null;
         var g: Ghost = .{
@@ -458,7 +460,7 @@ pub const Scene = struct {
         if (w.kind == .layer) {
             g.layer = w.layer.state.level;
             g.left.spring = spring(s.style.motion.pop);
-            g.to = aside(w, floats(w.place()), pop_by);
+            g.to = if (frozen) floats(w.place()) else aside(w, floats(w.place()), pop_by);
         }
         g.left.jump(w.dress.seen.value(s.now)) catch {};
         g.left.to(0, s.now) catch {};
@@ -618,10 +620,11 @@ pub const Scene = struct {
             try v.lock.collect(v, list);
             return v.rest.collect(v, list);
         }
-        if (v.capture.on) {
-            try v.capture.collect(v, list);
+        if (v.still.holds()) if (v.still.window(v)) |w| {
+            // It shows the whole screen as it was. What lies below it goes on unseen, and costs nothing.
+            try s.addWindow(v, w, list);
             return v.rest.collect(v, list);
-        }
+        };
         try s.addWall(v, list);
         s.tidy();
         const drag = v.focus.drag;
@@ -659,11 +662,10 @@ pub const Scene = struct {
         for (&s.panes) |*u| if (!u.used) u.deinit(s.gpa);
         try s.addChooser(v, list);
         if (v.focus.haul) |*h| try h.collect(v, list);
-        if (v.capture.going != null or v.capture.flash != null) try v.capture.collectRest(v, list);
         try v.rest.collect(v, list);
     }
 
-    // ── for a picture of the screen (capture.zig) ────────────────────────────────────────────
+    // ── for a picture of the screen (still.zig) ──────────────────────────────────────────────
 
     pub const Portrait = struct { place: Rect, shot: ?Shot, round: bool };
 
@@ -729,6 +731,8 @@ pub const Scene = struct {
     /// The desktop's own parts of one level, and those that just closed.
     fn addLayers(s: *Scene, v: *Server, level: layer_mod.Level, list: *paint.List) Error!void {
         for (v.layers.items) |w| if (w.shown and w.layer.state.level == level) {
+            // The light of the last picture isn't in the next one.
+            if (v.still.wanted and w.surface.client.is_still) continue;
             try s.addWindow(v, w, list);
             try s.addMenus(v, w, list);
         };
@@ -866,7 +870,6 @@ pub const Scene = struct {
     /// The picture was drawn, so nothing in it is new any more.
     pub fn drawn(s: *Scene, v: *Server) void {
         if (s.moving) v.changed();
-        v.capture.drawn();
         for ([_]*?Plate{ &s.wall.plate, &s.wall.old, &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.shades[0], &s.shades[1] }) |at| {
             if (at.*) |*plate| plate.fresh.clear();
         }
@@ -1407,6 +1410,7 @@ pub const Scene = struct {
 };
 
 /// A rectangle of units in pixels, each edge on its nearest one.
+pub const toScreen = pixels;
 fn pixels(r: Rect, scale: u32) Rect {
     return .{ .x0 = toPixels(r.x0, scale), .y0 = toPixels(r.y0, scale), .x1 = toPixels(r.x1, scale), .y1 = toPixels(r.y1, scale) };
 }

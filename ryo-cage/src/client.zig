@@ -35,6 +35,7 @@ const door = @import("door.zig");
 const film = @import("film.zig");
 const layer_mod = @import("layer.zig");
 const Shell = @import("shell.zig").Shell;
+const Still = @import("still.zig").Still;
 const X11 = @import("x11_wm.zig").Manager;
 
 /// The most surfaces one app may have.
@@ -81,8 +82,10 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &p.ext_session_lock_manager_v1.interface, 1 },
     .{ &more.wp_security_context_manager_v1.interface, 1 },
     // Only for the panel.
-    .{ &more.ryo_desk_v1.interface, 12 },
+    .{ &more.ryo_desk_v1.interface, 13 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
+    // Only for the one that takes screenshots.
+    .{ &more.ryo_still_v1.interface, 1 },
     // Only while the card draws.
     .{ &more.zwp_linux_dmabuf_v1.interface, 5 },
     .{ &more.wp_linux_drm_syncobj_manager_v1.interface, 1 },
@@ -99,6 +102,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
 pub fn offeredTo(c: *const Client, interface: *const wl.Interface) bool {
     if (film.offers(c.sees, interface)) |yes| return yes and offered(c.server, interface);
     if (interface == &more.ryo_desk_v1.interface or interface == &more.ext_data_control_manager_v1.interface) return c.is_panel;
+    if (interface == &more.ryo_still_v1.interface) return c.is_still;
     if (interface == &more.xwayland_shell_v1.interface) return c.is_x11;
     if (c.boxed and door.kept(interface)) return false;
     return offered(c.server, interface);
@@ -142,6 +146,8 @@ pub const Client = struct {
     is_panel: bool = false,
     /// We started it to lock the screen.
     is_lock: bool = false,
+    /// We started it to take a picture of the screen.
+    is_still: bool = false,
     /// When it came, as `Server.time`.
     since: u32 = 0,
     /// It runs in a sandbox, and doesn't get all that others do.
@@ -175,6 +181,7 @@ pub const Client = struct {
         c.server.focus.forgetClient(c.server, c);
         c.server.rest.forget(c, null);
         c.server.lock.gone(c);
+        c.server.still.gone(c);
         if (c.server.shell) |s| if (s.client == c) {
             c.server.shell = null;
             // What it kept awake for other apps went with it.
@@ -299,6 +306,7 @@ pub const Client = struct {
             .{ p.wp_fractional_scale_v1, onFractional },
             .{ p.zxdg_output_manager_v1, onXdgOutputs },
             .{ more.ryo_desk_v1, Shell.onDesk },
+            .{ more.ryo_still_v1, Still.onStill },
             .{ more.xwayland_shell_v1, onX11Shell },
             .{ more.xwayland_surface_v1, onX11Surface },
             .{ more.ryo_frost_v1, onFrost },
@@ -401,6 +409,7 @@ pub const Client = struct {
             c.conn.send(p.wl_seat, id, .{ .name = .{ .name = "seat0" } });
         }
         if (interface == &more.ryo_desk_v1.interface) Shell.begin(c, id);
+        if (interface == &more.ryo_still_v1.interface) Still.bound(c, id);
         if (interface == &more.ext_foreign_toplevel_list_v1.interface) film.tellWindow(c, id);
         if (interface == &more.ryo_frost_manager_v1.interface) {
             c.conn.send(more.ryo_frost_manager_v1, id, .{ .can = .{ .on = @intFromBool(c.server.screen.card != null) } });
@@ -1396,8 +1405,9 @@ pub const Client = struct {
         if (r.opcode == op(I, "release")) return unnote(&c.data_devices, r.id);
         const source: ?*Source = if (c.conn.get(r.object(0))) |o| o.data.source else null;
         // Copying the same thing twice breaks a rule, but Firefox does it, and nobody forbids it.
-        // Only the app in use may copy.
-        if (r.opcode == op(I, "set_selection") and c.server.focus.keyClient() == c) return c.server.clipboard.set(c.server, source);
+        // Only the app in use may copy. What was taken of the screen is copied when it is ready, and then the person is in
+        // an app again.
+        if (r.opcode == op(I, "set_selection") and (c.is_still or c.server.focus.keyClient() == c)) return c.server.clipboard.set(c.server, source);
         if (r.opcode == op(I, "start_drag")) {
             const icon = c.surfaceOf(r.object(2));
             if (icon) |s| {

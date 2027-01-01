@@ -4,7 +4,6 @@
 const std = @import("std");
 const zui = @import("zui");
 const line = @import("desk").ryo_desk_v1;
-const shot = @import("shot.zig");
 const walls = @import("walls");
 const wl = zui.wl;
 
@@ -47,9 +46,6 @@ pub const News = union(enum) {
     emptied,
     /// The computer slept: the clock and the network are not what they were.
     woke,
-    /// How far the choosing of a picture of the screen is, and the picture.
-    capture: shot.Told,
-    captured: shot.Taken,
 };
 
 pub const Press = enum(u32) {
@@ -70,6 +66,9 @@ pub const Press = enum(u32) {
     _,
 };
 
+/// What a picture of the screen is of.
+pub const Way = enum(u32) { area = line.Way.area, window = line.Way.window, screen = line.Way.screen, colour = line.Way.colour };
+
 pub const Desk = struct {
     gpa: std.mem.Allocator,
     /// Null in tests: nobody is asked.
@@ -89,9 +88,12 @@ pub const Desk = struct {
     /// Null: it never said. An older window program doesn't.
     bright: ?walls.Bright = null,
     /// What was asked for last, for the tests.
-    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, end, pin, unpin, everywhere, move_to, choose, leave, paste, paste_terminal, capture, pointer, take, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
+    asked: struct { what: enum { none, go, set_count, show_desktop, raise, minimize, close, end, pin, unpin, everywhere, move_to, choose, leave, paste, paste_terminal, shoot, keep_awake, film } = .none, value: u32 = 0, all: u32 = 0 } = .{},
+    /// In tests: the other end of the last question for a picture.
+    answer: zui.os.sys.fd_t = -1,
 
     pub fn deinit(d: *Desk) void {
+        if (d.answer >= 0) zui.os.sys.close(d.answer);
         for (d.windows.items) |*w| d.free(w);
         d.windows.deinit(d.gpa);
     }
@@ -117,8 +119,9 @@ pub const Desk = struct {
             .wall => |e| d.bright = @bitCast(@as(u8, @truncate(e.bright))),
             .emptied => return .emptied,
             .woke => return .woke,
-            .capture => |e| return .{ .capture = .{ .way = std.enums.fromInt(shot.Way, e.way) orelse .none, .ready = e.ready != 0, .busy = e.busy != 0, .pointer = e.pointer != 0 } },
-            .captured => |e| return .{ .captured = .{ .fd = @backingInt(e.picture), .width = e.width, .height = e.height, .way = std.enums.fromInt(shot.Way, e.way) orelse .none } },
+            // Only from a window program before 13.
+            .capture => {},
+            .captured => |e| zui.os.sys.close(@backingInt(e.picture)),
         }
         return null;
     }
@@ -268,25 +271,18 @@ pub const Desk = struct {
         // An older window program can't.
         if (c.version(d.id) >= 2) line.paste(c, d.id, number, if (terminal) line.How.terminal else line.How.usual) catch {};
     }
-    /// Freezes the screen for a picture of it, goes over to another way, or, with none, ends that.
-    pub fn capture(d: *Desk, way: shot.Way) void {
-        d.asked = .{ .what = .capture, .value = @backingInt(way) };
-        // An older window program knows no colours.
-        if (d.captures()) |c| if (way != .colour or c.version(d.id) >= 12) line.capture(c, d.id, @backingInt(way)) catch {};
-    }
-    pub fn capturePointer(d: *Desk, on: bool) void {
-        d.asked = .{ .what = .pointer, .value = @intFromBool(on) };
-        if (d.captures()) |c| line.capture_pointer(c, d.id, @intFromBool(on)) catch {};
-    }
-    /// What is chosen is taken.
-    pub fn takePicture(d: *Desk) void {
-        d.asked = .{ .what = .take };
-        if (d.captures()) |c| line.take(c, d.id) catch {};
-    }
-    /// An older window program can't.
-    fn captures(d: *const Desk) ?*wl.Conn {
-        const c = d.conn orelse return null;
-        return if (c.version(d.id) >= 3) c else null;
+    /// Another app wants a picture of the screen, or a colour from it: the program for that is started, and answers into `fd`
+    /// (ryo-desk-v1.xml says how). False: an older window program can't, and it is still ours.
+    pub fn shoot(d: *Desk, way: Way, at_once: bool, fd: zui.os.sys.fd_t) bool {
+        d.asked = .{ .what = .shoot, .value = @backingInt(way), .all = @intFromBool(at_once) };
+        const c = d.conn orelse {
+            if (d.answer >= 0) zui.os.sys.close(d.answer);
+            d.answer = fd;
+            return true;
+        };
+        if (c.version(d.id) < 13) return false;
+        line.shoot(c, d.id, @backingInt(way), @intFromBool(at_once), @fromBackingInt(fd)) catch return false;
+        return true;
     }
     /// Where the dock stands (ryo-desk-v1.xml says what each number is). Sent when it is news.
     pub fn tellDock(d: *Desk, dock: Dock) void {

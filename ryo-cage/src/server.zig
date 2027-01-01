@@ -28,7 +28,7 @@ const trim = @import("trim.zig");
 const layer_mod = @import("layer.zig");
 const Shell = @import("shell.zig").Shell;
 const Track = @import("zui").motion.Track;
-const Capture = @import("capture.zig").Capture;
+const Still = @import("still.zig").Still;
 const Rest = @import("rest.zig").Rest;
 const Lock = @import("lock.zig").Lock;
 const Style = @import("style.zig").Style;
@@ -102,8 +102,8 @@ pub const Server = struct {
     numbers: u32 = 0,
     /// What is on the screen, and how it moves and looks.
     scene: Scene,
-    /// The picture of the screen that is being taken.
-    capture: Capture,
+    /// The screen as it was, for whoever takes a picture of it.
+    still: Still,
     /// Nobody is there, and sleep.
     rest: Rest = .{},
     /// The locked screen.
@@ -164,7 +164,7 @@ pub const Server = struct {
         return .{
             .gpa = gpa,
             .scene = scene,
-            .capture = .{ .gpa = gpa },
+            .still = .{ .gpa = gpa },
             .screen = screen,
             .free = screen.logical(),
             .formats = formats,
@@ -195,7 +195,7 @@ pub const Server = struct {
         v.focus.deinit(v.gpa);
         v.cursors.deinit(v.gpa);
         if (v.app_cursor) |*image| image.deinit(v.gpa);
-        v.capture.deinit();
+        v.still.deinit();
         v.rest.deinit(v.gpa);
         v.lock.deinit(v.gpa);
         v.doors.deinit(v.gpa);
@@ -529,7 +529,7 @@ pub const Server = struct {
     pub fn under(v: *Server, x: f64, y: f64) ?Under {
         if (v.lock.on) return if (v.lock.window) |w| if (w.pick(x, y)) |hit| .{ .app = hit } else null else null;
         // The screen is only a picture then.
-        if (v.capture.on) return if (Capture.pick(v, x, y)) |hit| .{ .app = hit } else null;
+        if (v.still.holds()) return if (v.still.window(v)) |w| if (w.pick(x, y)) |hit| .{ .app = hit } else null else null;
         if (v.layerUnder(.overlay, x, y)) |hit| return .{ .app = hit };
         var j = v.loose.items.len;
         while (j > 0) {
@@ -624,8 +624,7 @@ pub const Server = struct {
         const old = v.screen.shape();
         if (std.meta.eql(old, to)) return;
         v.focus.dropDrag(v);
-        v.capture.end(v);
-        v.capture.drop();
+        v.still.end(v);
         try v.screen.become(to);
         v.scene.resized(v);
         v.cursors.become(v.gpa, to.scale, v.cursors.body);
@@ -1200,6 +1199,7 @@ pub const Server = struct {
         v.advance();
         v.lock.work(v);
         v.rest.work(v);
+        v.still.work(v);
         // Before the picture, so an app that ended isn't in it.
         v.reap();
         v.focus.settle(v);
@@ -1271,7 +1271,7 @@ pub const Server = struct {
     /// How long until something is due that nobody will tell us about, in milliseconds.
     pub fn due(v: *Server, now: u32) ?u32 {
         var least = v.focus.due(now);
-        if (v.capture.due(now)) |left| least = @min(least orelse left, left);
+        if (v.still.due(now)) |left| least = @min(least orelse left, left);
         for (v.windows.items) |w| if (w.closing.due(now)) |left| {
             least = @min(least orelse left, left);
         };
@@ -1334,8 +1334,7 @@ pub const Server = struct {
                 // It crashed, most likely under an app. Once more from the start; then it is over.
                 if (v.log) |log| log("the graphics card crashed and was started again");
                 try card.restart();
-                v.capture.end(v);
-                v.capture.drop();
+                v.still.end(v);
                 v.scene.crashed(v);
                 v.films.crashed(v);
                 try v.drawWith(card);
@@ -1357,7 +1356,7 @@ pub const Server = struct {
         }
         if (v.focus.cursor == .surface) v.focus.cursor.surface.surface.drawn();
         if (v.focus.haul) |h| if (h.icon) |s| s.drawn();
-        v.capture.drew(v) catch |err| if (v.log) |log| log(if (err == error.OutOfMemory) "no memory for a picture of the screen" else "the graphics card gave no picture of the screen");
+        v.still.drew(v);
         v.scene.drawn(v);
         if (v.can_warm and v.warm.sample(v.scene.now).next != .rest) v.changed();
     }

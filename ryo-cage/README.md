@@ -123,7 +123,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `x11_share.zig` | copy and paste between older apps and all others |
 | `haul.zig`, `x11_drag.zig` | dragging things from one app to another; the same between older apps and all others |
 | `share.zig` | copy and paste, and the panel's line to the clipboard |
-| `capture.zig` | pictures of the screen: freezing it, choosing, and handing the picture to the panel |
+| `still.zig` | the screen as it was at the press of a key, for the program that takes screenshots |
 | `film.zig` | films of the screen, or of one window, for a program the panel let in |
 | `cursor.zig` | Flick, our mouse pointer, painted at the size the screen needs |
 | `cursor_shapes.zig` | its pictures: the arrow, the hand and the others, as plain shapes |
@@ -164,29 +164,17 @@ Rules it keeps:
 
 ## Pictures of the screen
 
-The key freezes everything as it is, a playing video too, and nothing is lost by it: the apps go on behind the frozen picture. Then:
+ryo-cage knows nothing of areas, arrows or files. At the press of the key it starts the program after `--screenshots` (in RyOS
+[Snip](https://github.com/fakelozic/ryos/blob/main/apps/snip/README.md)) and keeps the next picture of the screen for it: everything as it is,
+a playing video too. The apps go on behind it, and nothing of them is lost. Without such a program the keys are the apps' own.
 
-| | |
-| --- | --- |
-| drag | choose an area; pull its edges, move it from the inside; the arrows move it by a step, with Shift by one dot, with Alt they change its size |
-| `A`, `W`, `S`, `C` | an area, a window, the whole screen, a colour; the bar at the bottom does the same |
-| hold Shift | shows closely what the mouse is on |
-| `P` | the mouse pointer is in the picture, or not |
-| Enter, Space, Ctrl+C, a double click inside the area | take it |
-| a click on a window, or Tab and Enter | that window alone, whole, also where another one covers it |
-| the right button, Escape | begin again; away |
-
-ryo-cage freezes and cuts; the bar, the file, the clipboard and the message are the panel's work. Without a panel that knows how, the keys do nothing.
-Only the panel gets a picture. No other app can take one by itself, and none can put anything over the frozen screen. An app may ask the
-desktop portal; then the person chooses here, as for themselves, and the panel hands the app what they chose.
-
-### A colour from the screen
-
-What is under the mouse is shown closely, and its colour below as `#E07A3F`. A click takes it; the arrows go a few pixels further, with Shift by
-exactly one, and the right button or Escape ends it. Nothing is darkened, the bar is out of the way, and the mouse pointer never counts: the colour is the one
-that lies there. ryo-cage reads one pixel from its frozen picture, in the 8 bits per channel it draws with, and only when the mouse is on another one.
-
-The panel needs version 12 of `ryo-desk-v1` for it. With an older one the key does nothing.
+- **Only that program can ask.** It gets a line of its own when it is started, and `ryo-still-v1` is offered on that line alone. No other app can take the
+  screen by itself, or lie over the frozen one.
+- **It gets what was there, once:** the picture, the mouse pointer beside it, where each window was, and a window alone if it asks for that
+  one, also where others covered it ([`protocols/ryo-still-v1.xml`](protocols/ryo-still-v1.xml)).
+- **It can't lock anybody out.** While the person chooses it has the mouse and the keys. It must begin within five seconds, and answer Escape
+  within two. If it doesn't, it is ended, and the desktop is there again. The lock screen always comes first.
+- **An app asks the desktop portal.** The panel passes that on (`shoot` in `ryo-desk-v1`), and the program answers the panel over a pipe.
 
 ## Sharing the screen
 

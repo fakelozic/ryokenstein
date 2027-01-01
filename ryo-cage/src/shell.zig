@@ -15,7 +15,7 @@ const Window = @import("window.zig").Window;
 const Server = @import("server.zig").Server;
 const Rect = @import("region.zig").Rect;
 const server_mod = @import("server.zig");
-const capture_mod = @import("capture.zig");
+const Way = @import("still.zig").Way;
 const Icons = @import("icons.zig").Icons;
 
 /// The keys for the panel.
@@ -119,7 +119,6 @@ pub const Shell = struct {
     desks: ?struct { count: u8, current: u8, bare: bool } = null,
     /// Something was said that no `done` has ended yet.
     said: bool = false,
-    capture: ?capture_mod.Told = null,
     /// What it puts on the clipboard next may only fill an empty one.
     filling: bool = false,
     dock: Dock = .{},
@@ -156,12 +155,14 @@ pub const Shell = struct {
                 v.leaving = true;
             },
             op(D, "paste") => if (find(v, r.uint(0))) |w| v.focus.pasteInto(v, w, r.uint(1) == D.How.terminal),
-            op(D, "capture") => {
-                const way = std.enums.fromInt(capture_mod.Way, r.uint(0)) orelse return c.conn.fail(r.id, D.Error.bad_value, "way {d}", .{r.uint(0)});
-                _ = v.capture.begin(v, way, false);
+            op(D, "shoot") => {
+                const fd = r.takeFd(2);
+                const way = std.enums.fromInt(Way, r.uint(0)) orelse {
+                    zui.os.sys.close(fd);
+                    return c.conn.fail(r.id, D.Error.bad_value, "way {d}", .{r.uint(0)});
+                };
+                _ = v.still.begin(v, way, r.uint(1) != 0, fd);
             },
-            op(D, "capture_pointer") => v.capture.setPointer(v, r.uint(0) != 0),
-            op(D, "take") => v.capture.take(v),
             op(D, "keep_awake") => {
                 v.rest.kept = .{ .screen = r.uint(0) & D.Awake.screen != 0, .computer = r.uint(0) & D.Awake.computer != 0 };
                 // Even if it is taken back in the same breath: somebody was there just now.
@@ -237,11 +238,6 @@ pub const Shell = struct {
             s.desks = now;
             s.say(.{ .desks = .{ .count = now.count, .current = now.current, .bare = @intFromBool(now.bare) } });
         }
-        const capture = v.capture.state();
-        if (s.captures() and !std.meta.eql(s.capture, capture)) {
-            s.capture = capture;
-            s.client.conn.send(D, s.id, .{ .capture = .{ .way = @backingInt(capture.way), .ready = @intFromBool(capture.ready), .busy = @intFromBool(capture.busy), .pointer = @intFromBool(capture.pointer) } });
-        }
         for (v.windows.items) |w| {
             // A dialog belongs to the app of its window, whichever program shows it.
             const app = w.root().app_id;
@@ -282,21 +278,8 @@ pub const Shell = struct {
         s.client.conn.send(D, s.id, .{ .key = .{ .press = @backingInt(which), .down = @intFromBool(down) } });
     }
 
-    /// Whether it knows what to do with a picture of the screen.
-    pub fn captures(s: *const Shell) bool {
-        return s.version() >= 3;
-    }
-    /// And with a picture of one pixel, for its colour.
-    pub fn colours(s: *const Shell) bool {
-        return s.version() >= 12;
-    }
     fn version(s: *const Shell) u32 {
         return if (s.client.conn.get(s.id)) |o| o.version else 0;
-    }
-
-    /// Takes the descriptor.
-    pub fn captured(s: *Shell, fd: zui.os.sys.fd_t, width: u32, height: u32, way: capture_mod.Way) void {
-        s.client.conn.send(D, s.id, .{ .captured = .{ .picture = @fromBackingInt(fd), .width = width, .height = height, .way = @backingInt(way) } });
     }
 
     /// The computer slept, or nearly.

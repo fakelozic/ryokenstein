@@ -27,7 +27,6 @@ const Notes = @import("notify.zig").Notes;
 const Pictures = @import("pictures").named.Pictures;
 const tray_mod = @import("tray.zig");
 const Clip = @import("clip.zig").Clip;
-const Shots = @import("shot.zig").Shots;
 const End = @import("end.zig").End;
 const Shares = @import("share.zig").Shares;
 const Grabs = @import("grabs.zig").Grabs;
@@ -360,7 +359,6 @@ pub const App = struct {
     notes: Notes,
     tray: tray_mod.Tray,
     clip: Clip,
-    shots: Shots,
     /// What another app wants from the screen.
     grabs: Grabs = .{},
     shares: Shares = .{},
@@ -401,7 +399,6 @@ pub const App = struct {
             .notes = .{ .gpa = gpa },
             .tray = .{ .gpa = gpa },
             .clip = undefined,
-            .shots = .{ .gpa = gpa },
             .pictures = .{ .gpa = gpa, .env = env },
             .trail = .init(gpa, env),
             .now = clock.local(@intCast(sys.wallNs() / std.time.ns_per_s)),
@@ -426,7 +423,6 @@ pub const App = struct {
         s.timer.deinit(s.gpa);
         s.internet.deinit(s.gpa);
         s.end.deinit(s.gpa);
-        s.shots.deinit();
         s.shares.deinit(s.gpa);
         s.notes.deinit();
         s.tray.deinit();

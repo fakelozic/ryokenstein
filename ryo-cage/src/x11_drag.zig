@@ -289,7 +289,7 @@ pub const Drag = struct {
             },
             .let_go => if (!in.caught or left(in.until, v.time) == 0) return g.endIn(m),
             .held => {
-                if (v.lock.on or v.capture.on) return g.endIn(m);
+                if (v.lock.on or v.still.holds()) return g.endIn(m);
                 const at = v.pointerUnits();
                 const on_x11 = if (v.pick(at[0], at[1])) |hit| hit.surface.client.is_x11 else false;
                 g.cover(m, !on_x11);

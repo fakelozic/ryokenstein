@@ -28,8 +28,6 @@ pub const Panel = struct {
     buf: [1024]u8 = undefined,
     len: usize = 0,
     bright: ?u32 = null,
-    /// The picture of the screen it was given.
-    picture: ?struct { fd: zui.os.sys.fd_t, size: [2]u32 } = null,
 
     fn init(q: *Panel, d: *Desk) !void {
         return q.initAs(d, 1);
@@ -44,7 +42,6 @@ pub const Panel = struct {
     }
 
     pub fn deinit(q: *Panel) void {
-        if (q.picture) |x| zui.os.sys.close(x.fd);
         q.app.deinit();
     }
 
@@ -65,12 +62,8 @@ pub const Panel = struct {
             },
             .dock => |x| try std.fmt.bufPrint(q.buf[q.len..], "dock{s}{s} ", .{ if (x.covered != 0) "+" else "-", if (x.near != 0) "near" else "" }),
             .emptied => try std.fmt.bufPrint(q.buf[q.len..], "emptied ", .{}),
-            .capture => |x| try std.fmt.bufPrint(q.buf[q.len..], "way{d}{s}{s}{s} ", .{ x.way, if (x.ready != 0) "+" else "", if (x.busy != 0) "busy" else "", if (x.pointer != 0) "arrow" else "" }),
-            .captured => |x| taken: {
-                if (q.picture) |old| zui.os.sys.close(old.fd);
-                q.picture = .{ .fd = @backingInt(x.picture), .size = .{ x.width, x.height } };
-                break :taken try std.fmt.bufPrint(q.buf[q.len..], "taken{d}:{d}x{d} ", .{ x.way, x.width, x.height });
-            },
+            // Gone since 13.
+            .capture, .captured => return error.Gone,
         }).len;
     }
 
@@ -175,7 +168,7 @@ test "an app that doesn't answer when it is asked to close is stuck, until it an
     defer q.deinit();
     const na = windowOf(&a).number;
     const nb = windowOf(&b).number;
-    try q.expect(&d, "desks:0/6 way0 {d}@0:0:: {d}@0:1:: .", .{ na, nb });
+    try q.expect(&d, "desks:0/6 {d}@0:0:: {d}@0:1:: .", .{ na, nb });
     const s = &q.app.conn;
     // This one answers. That it stays open is its own business.
     try D.close(s, q.id, nb);
@@ -575,7 +568,7 @@ test "two windows can be pinned: they stay in front whichever is in use, and onl
     try q.initAs(&d, 10);
     defer q.deinit();
     const line = &q.app.conn;
-    try q.expect(&d, "desks:0/6 way0 {d}@0:0:: {d}@0:0:: {d}@0:1:: .", .{ a.number, b.number, c.number });
+    try q.expect(&d, "desks:0/6 {d}@0:0:: {d}@0:0:: {d}@0:1:: .", .{ a.number, b.number, c.number });
     const top = struct {
         fn top(s: anytype) @TypeOf(s.windows.items[0]) {
             return s.windows.items[s.windows.items.len - 1];

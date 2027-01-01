@@ -246,16 +246,15 @@ test "around sleep: keys are let go, nothing is heard, and the panel learns of t
     const r = &v.rest;
     r.wants = .{ .dark = 1, .sleep = 0 };
     // Keys held, and a screenshot half done.
-    for ([_]u32{ 125, 42, 31 }) |code| v.focus.key(v, v.time, code, true);
-    for ([_]u32{ 31, 42, 125 }) |code| v.focus.key(v, v.time, code, false);
-    d.turn();
-    d.turn();
-    try testing.expect(v.capture.on);
+    var k: @import("still_tests.zig").Taker = undefined;
+    try k.init(&d);
+    defer k.deinit(&d);
+    try k.freeze(&d);
     v.focus.key(v, v.time, letter, true);
     try a.hands.forget(&d);
     r.sleeps(v);
     d.turn();
-    try testing.expect(r.dark() and !v.capture.on and v.focus.down_count == 0);
+    try testing.expect(r.dark() and !v.still.holds() and v.focus.down_count == 0);
     // The key that wakes the computer, and a mouse that was pushed.
     v.focus.key(v, v.time, letter, false);
     tap(&d, letter);
@@ -268,7 +267,7 @@ test "around sleep: keys are let go, nothing is heard, and the panel learns of t
     try testing.expect(r.state == .awake and r.quiet == 0);
     d.turn();
     try testing.expect(r.state == .awake and !r.sleep);
-    try q.expect(&d, "way1 way0 woke", .{});
+    try q.expect(&d, "elsewhere woke", .{});
     v.focus.button(v, v.time, left, false);
     try a.app.sync(&d);
     const heard = a.hands.buf[0..a.hands.len];

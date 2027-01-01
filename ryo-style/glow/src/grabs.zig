@@ -1,133 +1,132 @@
 //! An app that wants a colour from the screen, or a picture of it (`org.freedesktop.impl.portal.Screenshot`): a drawing program with
-//! its pipette, a mail program with "Insert screenshot". The person chooses on the frozen screen, as with our own keys
-//! (shot.zig), and only the app gets it: nothing is copied, and no message comes.
+//! its pipette, a mail program with "Insert screenshot". The person chooses on the frozen screen, as with our own keys, and only
+//! the app gets it: nothing is copied, and no message comes.
+//!
+//! The screen and its pictures aren't the panel's. The window program starts the program for screenshots, and that one answers
+//! with one line into a pipe (ryo-desk-v1.xml, `shoot`). Whatever goes wrong there, the pipe ends, and the app hears so.
 //!
 //! All of the screen without choosing goes only to an app that the portal has asked the person about.
 
 const std = @import("std");
 const zui = @import("zui");
-const App = @import("app.zig").App;
 const Bus = @import("notify_bus.zig").Bus;
 const Name = @import("app.zig").Name;
-const shot = @import("shot.zig");
 const share = @import("share.zig");
 const links = @import("links.zig");
 const dbus = zui.dbus;
 const wire = dbus.wire;
 const bus = dbus.bus;
 const sys = zui.os.sys;
+const linux = std.os.linux;
 const eql = std.mem.eql;
 
 const its = "org.freedesktop.impl.portal.Screenshot";
 const request = "org.freedesktop.impl.portal.Request";
-/// So long the screen has to freeze. It doesn't while it is locked, or something is in the hand.
-const patience = 3 * std.time.ns_per_s;
 
-pub const Wants = enum { colour, picture, all };
+/// What Linux takes.
+const most_path = 4096;
+
+const Wants = enum { colour, picture };
 const Answer = enum(u32) { yes = 0, cancelled = 1, failed = 2 };
 
 /// One at a time: there is one screen.
 pub const Grabs = struct {
-    /// Each question is another one: a picture that comes too late is for nobody.
-    count: u32 = 0,
+    /// The panel's loop waits for what is in here too. -1: there is no loop.
+    helpers: sys.fd_t = -1,
     now: ?struct {
         wants: Wants,
         caller: bus.Caller,
         question: Name,
-        until: u64,
-        /// The screen is frozen, or was.
-        begun: bool = false,
-        /// It was taken, and is on its way into a file.
-        taken: bool = false,
+        /// The answer comes here. Who closes it doesn't want it any more.
+        pipe: sys.fd_t,
+        line: [most_path + 16]u8 = undefined,
+        len: usize = 0,
     } = null,
-    /// What came of it, until the bus tells it.
-    got: union(enum) { nothing, colour: u24, file: sys.Path, cancelled, failed } = .nothing,
-
-    /// The window program says how far the choosing is.
-    pub fn told(k: *Grabs, app: *App, new: shot.Told) void {
-        const q = if (k.now) |*q| q else return;
-        if (new.way != .none) {
-            const first = !q.begun;
-            q.begun = true;
-            if (q.wants == .all and first) app.desk.takePicture();
-        } else if (q.begun and !q.taken and k.got == .nothing) k.got = .cancelled;
-    }
-
-    /// Something was taken, in that way. The number of the question it answers, or 0: it is for the person.
-    pub fn takes(k: *Grabs, way: shot.Way) u32 {
-        const q = if (k.now) |*q| q else return 0;
-        if (q.taken or k.got != .nothing) return 0;
-        // The person went over to something else with a key: that is theirs, and the app gets nothing.
-        if ((q.wants == .colour) != (way == .colour)) {
-            k.got = .cancelled;
-            return 0;
-        }
-        q.taken = true;
-        return k.count;
-    }
-    pub fn give(k: *Grabs, number: u32, what: @FieldType(Grabs, "got")) void {
-        if (k.now != null and number == k.count) k.got = what;
-    }
 
     /// The portal doesn't want it any more. True: it was this.
     pub fn closes(k: *Grabs, s: *Bus, m: *const wire.Message) bool {
         const q = if (k.now) |*q| q else return false;
         if (!m.is(request, "Close") or !eql(u8, m.sender, s.front.slice()) or !eql(u8, q.question.slice(), m.path)) return false;
-        if (!q.taken) s.app.desk.capture(.none);
-        k.got = .cancelled;
+        k.tell(s, .cancelled);
         if (m.wantsReply()) s.conn.replyEmpty(m);
         return true;
     }
 
     /// Nobody is there any more to tell.
-    pub fn clear(k: *Grabs, app: *App) void {
+    pub fn clear(k: *Grabs) void {
         const q = k.now orelse return;
-        if (!q.taken) app.desk.capture(.none);
-        k.over();
-    }
-    fn over(k: *Grabs) void {
+        sys.close(q.pipe);
         k.now = null;
-        k.got = .nothing;
     }
 
-    /// Tells what came of it. When to come again.
-    pub fn due(k: *Grabs, s: *Bus) ?u64 {
-        const q = &(k.now orelse return null);
-        if (k.got == .nothing and !q.begun and s.app.time >= q.until) {
-            s.app.desk.capture(.none);
-            k.got = .failed;
+    /// Reads what has come of the answer.
+    pub fn due(k: *Grabs, s: *Bus) void {
+        const q = if (k.now) |*q| q else return;
+        while (q.len < q.line.len) {
+            const n = sys.read(q.pipe, q.line[q.len..]) catch |err| switch (err) {
+                error.WouldBlock, error.Interrupted => return,
+                else => return k.tell(s, .failed),
+            };
+            if (n == 0) return k.tell(s, .failed);
+            const at = q.len;
+            q.len += n;
+            if (std.mem.findScalar(u8, q.line[at..q.len], '\n')) |end| return k.tell(s, .read(q.line[0 .. at + end], q.wants));
         }
-        if (k.got == .nothing) return if (q.begun) null else q.until;
-        if (s.works) {
-            var w = q.caller.reply(&s.conn, "ua{sv}");
-            w.uint32(@backingInt(@as(Answer, switch (k.got) {
-                .nothing => unreachable,
-                .colour, .file => .yes,
-                .cancelled => .cancelled,
-                .failed => .failed,
-            })));
-            const all = w.beginArray(8);
-            switch (k.got) {
-                .colour => |c| {
-                    w.beginStruct();
-                    w.string("color");
-                    w.variant("(ddd)");
-                    w.beginStruct();
-                    for ([_]u5{ 16, 8, 0 }) |by| w.double(@as(f64, @floatFromInt(c >> by & 0xff)) / 255);
-                },
-                .file => |*path| {
-                    var b: [3 * 4096 + 16]u8 = undefined;
-                    var out: std.Io.Writer = .fixed(&b);
-                    links.address(&out, path.slice()) catch unreachable;
-                    w.entry("uri", "s", out.buffered());
-                },
-                else => {},
-            }
-            w.endArray(all);
-            _ = s.conn.send(&w);
+        k.tell(s, .failed);
+    }
+
+    fn tell(k: *Grabs, s: *Bus, got: Got) void {
+        const q = &k.now.?;
+        defer k.clear();
+        if (!s.works) return;
+        var w = q.caller.reply(&s.conn, "ua{sv}");
+        w.uint32(@backingInt(@as(Answer, switch (got) {
+            .colour, .file => .yes,
+            .cancelled => .cancelled,
+            .failed => .failed,
+        })));
+        const all = w.beginArray(8);
+        switch (got) {
+            .colour => |c| {
+                w.beginStruct();
+                w.string("color");
+                w.variant("(ddd)");
+                w.beginStruct();
+                for ([_]u5{ 16, 8, 0 }) |by| w.double(@as(f64, @floatFromInt(c >> by & 0xff)) / 255);
+            },
+            .file => |path| {
+                var b: [3 * most_path + 16]u8 = undefined;
+                var out: std.Io.Writer = .fixed(&b);
+                links.address(&out, path) catch unreachable;
+                w.entry("uri", "s", out.buffered());
+            },
+            .cancelled, .failed => {},
         }
-        k.over();
-        return null;
+        w.endArray(all);
+        _ = s.conn.send(&w);
+    }
+};
+
+/// What came of it.
+const Got = union(enum) {
+    colour: u24,
+    file: []const u8,
+    cancelled,
+    failed,
+
+    fn read(line: []const u8, wants: Wants) Got {
+        if (eql(u8, line, "cancelled")) return .cancelled;
+        // The person went over to something else with a key: the app didn't ask for that, and doesn't get it.
+        if (std.mem.cutPrefix(u8, line, "file ")) |path| {
+            if (path.len < 2 or path[0] != '/' or path.len > most_path) return .failed;
+            return if (wants == .picture) .{ .file = path } else .cancelled;
+        }
+        if (std.mem.cutPrefix(u8, line, "colour ")) |c| {
+            if (c.len != 6) return .failed;
+            const number = std.fmt.parseInt(u24, c, 16) catch return .failed;
+            return if (wants == .colour) .{ .colour = number } else .cancelled;
+        }
+        return .failed;
     }
 };
 
@@ -145,7 +144,7 @@ fn property(_: *anyopaque, _: usize, w: *wire.Writer) void {
 }
 
 fn picture(ctx: *anyopaque, call: *bus.Call) wire.Error!void {
-    return begin(ctx, call, .all);
+    return begin(ctx, call, .picture);
 }
 fn colour(ctx: *anyopaque, call: *bus.Call) wire.Error!void {
     return begin(ctx, call, .colour);
@@ -170,17 +169,17 @@ fn begin(ctx: *anyopaque, call: *bus.Call, what: Wants) wire.Error!void {
         const v = try call.args.boolean();
         if (eql(u8, key, "interactive")) chooses = v else if (eql(u8, key, "permission_store_checked")) asked = v;
     }
-    const app = s.app;
-    const k = &app.grabs;
-    if (k.now != null or app.shots.now.way != .none or handle.len > 256) return share.say(call, .failed);
-    const wants: Wants = if (what == .colour) .colour else if (chooses or !asked) .picture else .all;
-    k.over();
-    k.count +%= 1;
-    if (k.count == 0) k.count = 1;
-    k.now = .{ .wants = wants, .caller = call.later(), .question = .of(handle), .until = app.time + patience };
-    app.desk.capture(switch (wants) {
-        .colour => .colour,
-        .picture => .area,
-        .all => .screen,
-    });
+    const k = &s.app.grabs;
+    if (k.now != null or handle.len > 256) return share.say(call, .failed);
+    var ends: [2]sys.fd_t = undefined;
+    _ = sys.check(linux.pipe2(&ends, .{ .CLOEXEC = true, .NONBLOCK = true })) catch return share.say(call, .failed);
+    const at_once = what == .picture and !chooses and asked;
+    if (!s.app.desk.shoot(if (what == .colour) .colour else if (at_once) .screen else .area, at_once, ends[1])) {
+        for (ends) |fd| sys.close(fd);
+        return share.say(call, .failed);
+    }
+    k.now = .{ .wants = what, .caller = call.later(), .question = .of(handle), .pipe = ends[0] };
+    if (k.helpers < 0) return;
+    var event: linux.epoll_event = .{ .events = linux.EPOLL.IN, .data = .{ .fd = ends[0] } };
+    _ = sys.check(linux.epoll_ctl(k.helpers, linux.EPOLL.CTL_ADD, ends[0], &event)) catch return k.tell(s, .failed);
 }

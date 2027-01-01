@@ -4,7 +4,7 @@
 const std = @import("std");
 const Edges = @import("arrange.zig").Edges;
 const Press = @import("shell.zig").Press;
-const Capture = @import("capture.zig");
+const Still = @import("still.zig");
 
 pub const Mods = packed struct(u4) { shift: bool = false, ctrl: bool = false, alt: bool = false, meta: bool = false };
 
@@ -37,8 +37,8 @@ pub const Action = union(enum) {
     lock,
     /// Something of the panel's, if there is one.
     panel: Press,
-    /// A picture of the screen, also only with a panel. `at_once`: without choosing.
-    capture: struct { way: Capture.Way, at_once: bool = false },
+    /// A picture of the screen, if there is a program that takes it. `at_once`: without choosing.
+    capture: struct { way: Still.Way, at_once: bool = false },
 };
 
 const sym = struct {

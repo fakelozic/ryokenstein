@@ -124,8 +124,6 @@ const Main = struct {
                     m.minute = 99;
                     m.ticked(app.time);
                 },
-                .capture => |c| app.shots.told(app, c),
-                .captured => |c| app.shots.take(app, c),
                 .key => |k| if (!k.down) {
                     if (m.held) |h| if (h.key == .louder or h.key == .quieter) app.sound.tap.end();
                     m.held = null;
@@ -366,7 +364,6 @@ const Main = struct {
             }
             if (app.pictures.take()) app.stir();
             if (app.clip.take(app)) app.stir();
-            app.shots.step(app);
             app.trail.heard(now);
         }
         if (app.trail.at) |at| if (now >= at) app.follow() else loop.wakeAt(at);
@@ -712,7 +709,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     };
     m.carry = .{ .clipboard = &m.clipboard, .display = &display, .share = .{ .gpa = gpa, .env = env } };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 12)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 13)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -738,13 +735,12 @@ pub fn main(init: std.process.Init.Minimal) !void {
     m.helpers = @intCast(try sys.check(std.os.linux.epoll_create1(std.os.linux.EPOLL.CLOEXEC)));
     m.slots.helpers = try loop.add(m.helpers, POLL.IN);
     app.shares.helpers = m.helpers;
+    app.grabs.helpers = m.helpers;
     m.moved = .init("/etc");
     if (m.moved.fd >= 0) try m.hear(m.moved.fd);
     app.timer.news = .init(app.env);
     if (app.timer.news.fd >= 0) try m.hear(app.timer.news.fd);
     if (app.trail.fd >= 0) try m.hear(app.trail.fd);
-    try app.shots.start();
-    try m.hear(app.shots.done.fd);
     // Only the window program that started us has this line.
     const line: ClipLine = try .init(&display, seat.id, app.desk.id);
     if (line.conn != null) {
@@ -788,8 +784,6 @@ test {
     _ = @import("clip_picture.zig");
     _ = @import("clip_work.zig");
     _ = @import("clip_view.zig");
-    _ = @import("shot.zig");
-    _ = @import("shot_view.zig");
     _ = @import("tray.zig");
     _ = @import("tray_tests.zig");
     _ = @import("awake.zig");

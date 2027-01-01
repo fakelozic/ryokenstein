@@ -75,22 +75,34 @@ const Strip = struct {
     }
 };
 
+/// So many bytes at a time. Zig 0.17 doesn't do that to a plain loop by itself.
+const many_at_once = std.simd.suggestVectorLength(u8) orelse 16;
+const Bytes = @Vector(many_at_once, u8);
+
 /// Each byte without the one before it.
 fn left(row: []const u8, out: []u8, by: usize) void {
     @memcpy(out[0..by], row[0..by]);
-    for (out[by..], row[by..], row[0 .. row.len - by]) |*o, x, a| o.* = x -% a;
+    up(row[by..], row[0 .. row.len - by], out[by..]);
 }
 /// Each byte without the one above it.
 fn up(row: []const u8, above: []const u8, out: []u8) void {
-    for (out, row, above) |*o, x, b| o.* = x -% b;
+    var i: usize = 0;
+    while (i + many_at_once <= row.len) : (i += many_at_once) out[i..][0..many_at_once].* = @as(Bytes, row[i..][0..many_at_once].*) -% @as(Bytes, above[i..][0..many_at_once].*);
+    for (out[i..], row[i..], above[i..]) |*o, x, b| o.* = x -% b;
 }
 /// The one with the smallest numbers, the first of several.
 fn best(lines: []const []const u8) []const u8 {
     var least_sum: u64 = std.math.maxInt(u64);
     var at: usize = 0;
     for (lines, 0..) |line, i| {
+        const row = line[1..];
         var sum: u64 = 0;
-        for (line[1..]) |b| sum += @abs(@as(i8, @bitCast(b)));
+        var k: usize = 0;
+        while (k + many_at_once <= row.len) : (k += many_at_once) {
+            const v: @Vector(many_at_once, i8) = @bitCast(row[k..][0..many_at_once].*);
+            sum += @reduce(.Add, @as(@Vector(many_at_once, u16), @abs(v)));
+        }
+        for (row[k..]) |b| sum += @abs(@as(i8, @bitCast(b)));
         if (sum < least_sum) {
             least_sum = sum;
             at = i;

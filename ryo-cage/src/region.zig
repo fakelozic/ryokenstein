@@ -123,12 +123,43 @@ pub const Region = struct {
         return all;
     }
 
-    /// Many small parts cost more than one larger one. Only for "what must be drawn again", where
-    /// too much is safe.
+    /// Many small parts cost more than one larger one, so only `most` are kept: again and again the two whose join takes in
+    /// the least that neither covers become one. Only for "what must be drawn again", where too much is safe. (One box around
+    /// all of them, as it was until 2027, is nearly the whole screen for a frame that grows at two sides.)
     pub fn roughen(g: *Region, most: usize) void {
-        if (g.list.items.len <= most) return;
-        g.list.items[0] = g.bounds();
-        g.list.items.len = 1;
+        // Every pair is looked at for each join. So many at once no usual app has, and none may make us slow with it.
+        if (g.list.items.len > 128) {
+            g.list.items[0] = g.bounds();
+            g.list.items.len = 1;
+        }
+        while (g.list.items.len > most) {
+            const a, const b = g.closest();
+            // `b` comes after `a`: what takes its place is never `a`.
+            var all = g.list.items[a].around(g.list.swapRemove(b));
+            _ = g.list.swapRemove(a);
+            // Larger now, it may lie over others: those are in it too, since no two may overlap.
+            var i: usize = 0;
+            while (i < g.list.items.len) if (g.list.items[i].intersect(all).empty()) {
+                i += 1;
+            } else {
+                all = all.around(g.list.swapRemove(i));
+                i = 0;
+            };
+            g.list.appendAssumeCapacity(all);
+        }
+    }
+    fn closest(g: *const Region) struct { usize, usize } {
+        var least: u64 = std.math.maxInt(u64);
+        var best: struct { usize, usize } = .{ 0, 1 };
+        const list = g.list.items;
+        for (list, 0..) |a, i| for (list[i + 1 ..], i + 1..) |b, k| {
+            const waste = a.around(b).area() - a.area() - b.area();
+            if (waste >= least) continue;
+            least = waste;
+            best = .{ i, k };
+            if (waste == 0) return best;
+        };
+        return best;
     }
 
     /// The same where too much is wrong: only the largest parts are kept.
@@ -171,6 +202,40 @@ test "a region matches a plain grid of dots, whatever is added and taken" {
         }
         for (g.rects(), 0..) |a, i| for (g.rects()[i + 1 ..]) |b| try std.testing.expect(a.intersect(b).empty());
         for (grid, 0..) |row, y| for (row, 0..) |dot, x| try std.testing.expectEqual(dot, g.has(@intCast(x), @intCast(y)));
+    }
+}
+
+test "with too many parts those join that waste least, and nothing is left out" {
+    const gpa = std.testing.allocator;
+    // The edge of something that grows at two sides, in tiles of 64: an eighth of the screen at most, not all of it.
+    var g: Region = .{};
+    defer g.deinit(gpa);
+    for (0..20) |i| try g.add(gpa, .of(@intCast(i * 64), 1280, 64, 64));
+    for (0..20) |i| try g.add(gpa, .of(1280, @intCast(i * 64), 64, 64));
+    for (0..8) |i| try g.add(gpa, .of(@intCast(i * 160 + 30), 1270, 11, 11));
+    g.roughen(16);
+    var sum: u64 = 0;
+    for (g.rects()) |r| sum += r.area();
+    try std.testing.expect(g.rects().len <= 16 and sum < 1344 * 1344 / 8);
+
+    var random = std.Random.DefaultPrng.init(11);
+    const rnd = random.random();
+    for (0..300) |n| {
+        var all: Region = .{};
+        defer all.deinit(gpa);
+        for (0..rnd.intRangeAtMost(usize, 1, 90)) |_| try all.add(gpa, .of(rnd.intRangeAtMost(i32, -9, 200), rnd.intRangeAtMost(i32, -9, 200), rnd.intRangeAtMost(i32, 1, 30), rnd.intRangeAtMost(i32, 1, 30)));
+        var few: Region = .{};
+        defer few.deinit(gpa);
+        try few.copyFrom(gpa, &all);
+        const most = n % 20 + 1;
+        few.roughen(most);
+        try std.testing.expect(few.rects().len <= most);
+        for (few.rects(), 0..) |a, i| {
+            try std.testing.expect(all.bounds().covers(a));
+            for (few.rects()[i + 1 ..]) |b| try std.testing.expect(a.intersect(b).empty());
+        }
+        for (few.rects()) |r| try all.subtract(gpa, r);
+        try std.testing.expect(all.empty());
     }
 }
 

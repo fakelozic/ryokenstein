@@ -383,7 +383,7 @@ test "our own keys do nothing while it is locked, but for the volume" {
     d.rest();
     try q.expect(&d, "", .{});
     try testing.expect(v.activeWindow().? == top and v.desk == desk and v.focus.walking == null and !v.focus.killing);
-    try testing.expect(!v.capture.on and v.lock.on);
+    try testing.expect(!v.still.holds() and v.lock.on);
     try testing.expectEqual(places[0], wt.windowOf(&a).place());
     try testing.expectEqual(places[1], wt.windowOf(&b).place());
     try testing.expectEqual(@as(usize, 0), a.app.closes + b.app.closes);
@@ -471,23 +471,11 @@ test "no picture of the desktop is taken while it is locked" {
     try a.init(&d, 0, 0, 200, 100, red);
     defer a.deinit();
     const D = more.ryo_desk_v1;
-    // One is being taken when it locks.
-    try D.capture(&q.app.conn, q.id, D.Way.area);
-    try q.app.sync(&d);
-    try testing.expect(v.capture.on);
     var g: Guard = undefined;
     try g.init(&d, false);
     defer g.deinit();
     try g.lock(&d, blue);
-    try testing.expect(!v.capture.on);
     q.len = 0;
-    for ([_]u32{ D.Way.area, D.Way.window, D.Way.screen }) |way| {
-        try D.capture(&q.app.conn, q.id, way);
-        try D.take(&q.app.conn, q.id);
-        try q.app.sync(&d);
-        d.rest();
-        try testing.expect(!v.capture.on and q.picture == null);
-    }
     try expectAll(&d, blue);
     // Nor does the panel end the desktop: what comes after it may be open.
     try D.leave(&q.app.conn, q.id);

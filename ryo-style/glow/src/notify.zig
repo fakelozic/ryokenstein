@@ -80,9 +80,8 @@ pub const Note = struct {
     sender: []const u8 = "",
     /// It came through the portal: the app, and its own name for this one.
     portal: ?@import("notify_portal.zig").Place = null,
-    /// It is ours: the sign in place of an app's picture, and the file it is about. A click opens that.
+    /// It is ours: the sign in place of an app's picture.
     sign: ?@import("signs.zig").Name = null,
-    file: [:0]const u8 = "",
     /// It was waiting at the edge of the screen when we ended by accident (`comeBack`).
     back: bool = false,
     /// Ours, and more than words: what it does is written there.
@@ -590,7 +589,6 @@ pub const Notes = struct {
         const tells = n.default != null and (n.sender.len > 0 or n.portal != null);
         if (tells) s.tell(.{ .note = n, .what = .{ .action = .{ .act = n.default.?, .go = true } } });
         app.close();
-        const file_: ?sys.Path = if (n.file.len > 0) sys.Path.from(n.file) catch null else null;
         if (with) |i| if (s.deck(i)) |d| {
             const ids = d.ids;
             const len = d.len;
@@ -600,7 +598,6 @@ pub const Notes = struct {
         for (s.all.items) |q| if (std.mem.eql(u8, q.app, id.slice())) {
             q.unread = false;
         };
-        if (file_) |*f| return app.openFile(f);
         // The app brings its window itself. If it doesn't, we do (notify_bus.zig).
         if (!tells and (app.has(id.slice()) or app.apps.find(id.slice()) != null)) app.goTo(id.slice());
         app.note("message", id.slice());
@@ -612,10 +609,6 @@ pub const Notes = struct {
         if (n.kind == .memory) return app.memory.card.press(app, n.actions[i].key);
         if (n.kind == .plugged) {
             app.goTo("buzz");
-            return s.answered(app, n);
-        }
-        if (n.file.len > 0) {
-            app.showFile(n.file);
             return s.answered(app, n);
         }
         s.tell(.{ .note = n, .what = .{ .action = .{ .act = n.actions[i], .go = false } } });

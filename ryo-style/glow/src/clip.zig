@@ -492,22 +492,6 @@ pub const Clip = struct {
         app.note("copy", i.words[0..@min(i.words.len, 200)]);
     }
 
-    /// A copy of our own is on its way (shot.zig). Its number: what is copied from now on is newer.
-    pub fn reserve(c: *Clip) u64 {
-        c.turn += 1;
-        return c.turn;
-    }
-    /// Here it is. It goes onto the clipboard, unless something newer was copied. True: it can be pasted.
-    pub fn given(c: *Clip, app: *App, turn: u64, m: Made) bool {
-        c.made(app, turn, m);
-        const i = c.current orelse return false;
-        if (c.current_turn != turn or c.turn != turn) return false;
-        c.waits = false;
-        c.theirs = false;
-        c.offer(i, true);
-        return c.offered == i and (c.line.conn != null or !app.live);
-    }
-
     /// What is taken out of the list isn't offered by us any more either.
     pub fn remove(c: *Clip, app: *App, i: *Item) void {
         const n = std.mem.findScalar(*Item, c.found.items, i);

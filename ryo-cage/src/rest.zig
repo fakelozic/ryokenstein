@@ -240,7 +240,7 @@ pub const Rest = struct {
     pub fn sleeps(r: *Rest, v: *Server) void {
         if (r.asleep) return;
         v.focus.letGo(v, v.time);
-        v.capture.end(v);
+        v.still.end(v);
         r.asleep = true;
         r.sleep = false;
         r.state = .dark;
