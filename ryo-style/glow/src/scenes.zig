@@ -163,6 +163,9 @@ pub const scenes = [_]Scene{
     .{ .name = "sound-pins-light", .choices = .{ .mode = .light, .sounds = .{ .pins = &.{ "speakers", "monitor", "webcam" } } }, .run = soundSeen },
     .{ .name = "sound-small", .screen = .{ 1280, 420 }, .run = soundSmall },
     .{ .name = "sound-off", .run = soundOff },
+    .{ .name = "sound-apps", .run = soundApps },
+    .{ .name = "sound-apps-light", .choices = .{ .mode = .light }, .run = soundApps },
+    .{ .name = "sound-apps-none", .run = soundSilent },
     .{ .name = "quick", .run = quick },
     .{ .name = "quick-light", .run = quickLight },
     .{ .name = "quick-light-none", .choices = .{ .mode = .light }, .run = quickNoLight },
@@ -336,6 +339,7 @@ pub const Play = struct {
         s.h.deinit();
         p.gpa.destroy(s);
         p.sheets.set(k, null);
+        hold.gone(p.app, k);
     }
 
     fn arrange(p: *Play) !void {
@@ -397,7 +401,10 @@ pub const Play = struct {
                 s.version = p.app.version;
                 s.moved = p.app.dock.version;
                 _ = s.h.frame(draw, s) catch |e| {
-                    std.debug.print("{t}: {t}\n", .{ k, e });
+                    std.debug.print("{t}: {t}", .{ k, e });
+                    if (e == error.DuplicateId) std.debug.print(", \"{s}\"; in the hand: {s}, {t}, {x}", .{ s.h.ui.duplicate(), if (p.app.held) |*h| h.id.slice() else "nothing", p.app.bar.grab.state, p.app.bar.grab.id });
+                    std.debug.print("\n", .{});
+                    if (e == error.DuplicateId) for (p.app.bar.cells.items) |c| std.debug.print("  {s} {x}{s}\n", .{ c.id, kit.hash(c.id), if (c.going) ", going" else "" });
                     return e;
                 };
             };
@@ -809,7 +816,6 @@ fn memorySeen(p: *Play) !void {
     var more: memory.More = .{ .count = 5, .processor = 23, .processor_heat = 54, .card = 61, .card_heat = 67 };
     for ([_]struct { []const u8, f32 }{ .{ "firefox", 2.4 }, .{ "steam", 1.6 }, .{ "folio", 0.31 }, .{ "some-program", 0.2 }, .{ "tape", 0.12 } }, 0..) |q, i| more.tops[i] = .{ .id = .of(q[0]), .bytes = @intFromFloat(q[1] * (1 << 30)) };
     p.app.memory.more = more;
-    p.app.memory.known = true;
     p.app.stir();
     try p.wait(500);
 }
@@ -842,8 +848,22 @@ fn soundSeen(p: *Play) !void {
     p.app.stir();
     try p.wait(300);
 }
-fn soundSmall(p: *Play) !void {
+fn soundApps(p: *Play) !void {
     try soundSeen(p);
+    try otherHalf(p);
+}
+fn soundSilent(p: *Play) !void {
+    p.app.sound.now.count = 5;
+    try soundApps(p);
+}
+/// The two lie beside each other: the right one's middle is right of both.
+fn otherHalf(p: *Play) !void {
+    const c = try p.where(.pop, "half");
+    try p.click(.{ c[0] + 40, c[1] });
+    try p.wait(400);
+}
+fn soundSmall(p: *Play) !void {
+    try soundApps(p);
     try p.wheel(1000, 200, 2);
     try p.wait(300);
 }
@@ -1406,6 +1426,8 @@ pub fn begin(p: *Play, app: *App, gpa: std.mem.Allocator, scene: Scene, fonts: *
         .{ .kind = .in, .key = 5, .name = .of("Webcam"), .id = .of("webcam"), .volume = 40, .muted = true },
         .{ .kind = .app, .key = 6, .name = .of("Tape"), .id = .of("tape"), .volume = 100 },
         .{ .kind = .app, .key = 7, .name = .of("A player with a long name"), .id = .of("nobody-knows"), .volume = 40, .muted = true },
+        .{ .kind = .rec, .key = 7, .name = .of("A player with a long name"), .id = .of("nobody-knows"), .volume = 100 },
+        .{ .kind = .rec, .key = 8, .name = .of("Firefox"), .id = .of("firefox"), .volume = 80 },
     }) |o| app.sound.now.add(o);
     const n = &app.internet.net;
     n.* = .{ .link = .{ .way = .wired, .speed = 2500, .index = 2, .name = .of("enp5s0"), .here = .of("192.168.1.24"), .router = .of("192.168.1.1"), .since = 0 }, .total = .{ 8_400_000_000, 1_200_000_000 }, .rate = .{ 4.2e6, 310e3 } };
@@ -2865,6 +2887,30 @@ fn inTheHand(side: prefs.Side) !void {
     try q.did("start org.kde.ark");
 }
 
+test "the dock goes while an app of it is in the hand: it is let go, and the next one can be taken" {
+    var q: Tried = undefined;
+    try q.init(.{ .panel = .{ .side = .dock } });
+    defer q.deinit();
+    const p = &q.p;
+    const order = try t.allocator.dupe([]const u8, q.app.choices().pins);
+    defer t.allocator.free(order);
+    try p.carry(try p.onBar("tally"), .{ 500, 400 });
+    try t.expect(q.app.held != null);
+    for ([_]bool{ false, true }) |on| {
+        var c = q.app.choices().*;
+        c.panel.dock.on = on;
+        q.app.store.set(c);
+        q.app.stir();
+        try p.wait(600);
+        try t.expect(q.app.held == null);
+    }
+    // Before "tally" in the row: that would be there twice.
+    const at = try p.onBar("buzz");
+    try p.press(at[0], at[1]);
+    try p.release(at[0], at[1]);
+    for (order, q.app.choices().pins) |a, b| try t.expectEqualStrings(a, b);
+}
+
 test "a folder: held over another app, named, opened, filled, and gone when one is left" {
     for ([_]@FieldType(prefs.Prefs, "launcher"){ .grid, .list }) |how| try folderByHand(how);
 }
@@ -3137,6 +3183,26 @@ test "the message of a picture: a click opens it, the button shows where it is" 
     try t.expect(q.app.notes.all.items.len == 0);
 }
 
+test "what opens hangs at the panel it came from, so it grows away from it and nothing jumps" {
+    for ([_]prefs.Prefs.Panel{ .{ .memory_when = .always }, .{ .side = .bottom, .memory_when = .always } }) |panel| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = panel });
+        defer q.deinit();
+        const edge: @FieldType(view_mod.Place, "edge") = if (panel.side == .bottom) .bottom else .top;
+        for ([_]app_mod.Open{ .power, .memory, .calendar, .sound, .internet, .energy, .bell, .clipboard }) |what| {
+            q.app.close();
+            q.app.toggle(what, 900);
+            try t.expectEqual(edge, view_mod.wanted(&q.app, &q.fonts, .pop).?.place.edge);
+        }
+        // The apps that use the most are counted after it opened, and it has room for them from the start.
+        q.app.close();
+        q.app.toggle(.memory, 900);
+        const before = view_mod.wanted(&q.app, &q.fonts, .pop).?.place;
+        q.app.memory.more.count = q.app.memory.more.tops.len;
+        try t.expectEqual(before, view_mod.wanted(&q.app, &q.fonts, .pop).?.place);
+    }
+}
+
 test "memory runs low: one message, once, and the sign in its place when it was put away" {
     var q: Tried = undefined;
     try q.init(.{});
@@ -3320,12 +3386,24 @@ test "sound: the slider, devices, apps, the wheel" {
     q.app.stir();
     try p.frame();
     try t.expect(if (p.whereN(.pop, "device", 1)) |_| false else |_| true);
+    // The apps are in the other half, and what was clicked stays where it is.
+    const at = try p.where(.pop, "half");
+    try otherHalf(p);
+    try t.expectEqual(at, try p.where(.pop, "half"));
+    try t.expect(if (p.whereN(.pop, "volume", 8)) |_| false else |_| true);
     // An app that is off and gets louder is on.
     const app = @as(u64, 7) * 8 + @backingInt(@import("sound.zig").Kind.app);
     try p.click(try p.whereN(.pop, "volume", app));
     try t.expect(!s.now.find(.app, 7).?.muted and s.now.find(.app, 7).?.volume == 50);
     try p.click(try p.whereN(.pop, "mute", app));
     try t.expect(s.now.find(.app, 7).?.muted);
+    // The same app records, too: that is another slider, and still on.
+    const rec = @as(u64, 7) * 8 + @backingInt(@import("sound.zig").Kind.rec);
+    try t.expect(!s.now.find(.rec, 7).?.muted);
+    try p.click(try p.whereN(.pop, "volume", rec));
+    try t.expect(s.now.find(.rec, 7).?.volume == 50 and s.now.find(.app, 7).?.muted);
+    try p.click(try p.whereN(.pop, "mute", rec));
+    try t.expect(s.now.find(.rec, 7).?.muted);
     // All of it goes while the window is open.
     s.now = .{};
     q.app.stir();

@@ -29,7 +29,8 @@ pub const Place = struct {
     /// Of the whole surface, and where it begins on the screen.
     size: [2]u32,
     at: [2]i32,
-    /// Where it hangs. At an edge it can grow away from it, and what was drawn stays where it is.
+    /// Where it hangs. At an edge it can grow away from it, and what was drawn stays where it is. Otherwise it is moved and
+    /// gets its new size one after the other, and is seen in the wrong place in between.
     edge: enum { none, top, bottom } = .none,
 
     /// With room for the shadow around it. `r` is on the screen.
@@ -68,7 +69,7 @@ pub fn wanted(app: *App, fonts: *const zui.text.Fonts, kind: Kind) ?Wanted {
             const r = app.popRect();
             var place: Place = .around(r);
             app.pop = .{ r.x - look.margin, r.y - look.margin };
-            if (app.open == .bell) place.edge = if (app.low()) .bottom else .top;
+            place.edge = if (app.popLow()) .bottom else .top;
             return .{ .what = @backingInt(app.open), .place = place };
         },
         .menu => {

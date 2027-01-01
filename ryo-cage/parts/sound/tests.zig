@@ -25,10 +25,17 @@ const Mixer = struct {
     }
     pub fn turn(m: *Mixer) void {
         for (m.wishes.items) |w| {
+            if (w.what == .way) {
+                for (m.now.waysNow()) |*q| if (q.card == w.key.?) {
+                    q.on = q.key == w.what.way;
+                };
+                continue;
+            }
             const o = (if (w.key) |k| m.now.find(w.kind, k) else m.now.chosen(w.kind)) orelse continue;
             switch (w.what) {
                 .volume => |v| o.volume = v,
                 .muted => |on| o.muted = on,
+                .way => unreachable,
                 .choose => for (m.now.slice()) |*q| if (q.kind == w.kind) {
                     q.chosen = q == o;
                 },
@@ -54,6 +61,8 @@ const Guest = struct {
             .began, .ended => {},
             .said => |s| switch (s) {
                 .one => |o| g.coming.add(o),
+                .card => |c| g.coming.addCard(c),
+                .way => |w| g.coming.addWay(w),
                 .done => |d| {
                     g.now = g.coming;
                     g.coming = .{};
@@ -120,4 +129,29 @@ test "guests hear how loud it is, change it, and know when their wish is in it" 
     b.client.deinit();
     part.serve();
     try t.expect(!m.listening);
+}
+
+test "guests hear in which ways a card can be used, and choose one" {
+    var room: line.place.Room = undefined;
+    try room.init();
+    defer room.deinit();
+    var m: Mixer = .{};
+    defer m.wishes.deinit(t.allocator);
+    m.now.addCard(.{ .key = 46, .name = .of("Headset") });
+    m.now.addWay(.{ .card = 46, .key = 1, .words = .of("Analog Stereo Output"), .on = true });
+    m.now.addWay(.{ .card = 46, .key = 2, .words = .of("Digital Stereo (IEC958) Output") });
+    var part: sound.Part(Mixer) = try .init(t.allocator, room.env(), &m);
+    defer part.deinit();
+    var a: Guest = .{ .client = try .init(t.allocator, room.env(), "sound") };
+    defer a.client.deinit();
+    a.hear();
+    part.serve();
+    a.hear();
+    try t.expect(a.now.card_count == 1 and a.now.way_count == 2 and a.now.waysNow()[0].on);
+    try t.expectEqualStrings("Digital Stereo (IEC958) Output", a.now.waysNow()[1].words.slice());
+    _ = a.client.ask(sound.Asked{ .way = .{ .card = 46, .to = 2, .n = 1 } });
+    part.turn();
+    part.serve();
+    a.hear();
+    try t.expect(a.heard == 1 and a.now.waysNow()[1].on and !a.now.waysNow()[0].on);
 }

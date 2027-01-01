@@ -80,7 +80,11 @@ pub fn key(s: *Settings, k: *const KeyEvent) Wants {
     }
     if (f != null and f.? == &s.field) return find(s, k);
     if (s.editing != null) {
-        if (isEnter(k) and !held) s.leaveField();
+        if (isEnter(k) and !held) {
+            const site = s.editing.?.what == .site;
+            s.leaveField();
+            if (site) s.set(.{ .what = .site_add }, .press);
+        }
         return .nothing;
     }
     page(s, k, held);
@@ -148,7 +152,7 @@ fn page(s: *Settings, k: *const KeyEvent, held: bool) void {
         .space, .enter, .kp_enter => {
             if (held) return;
             s.ringed = true;
-            if (id.what == .name or id.what == .me_name or id.what == .me_login or id.what == .trying) return s.enterField(id);
+            if (id.what == .name or id.what == .me_name or id.what == .me_login or id.what == .trying or id.what == .site) return s.enterField(id);
             s.act = .{ .id = id, .act = .press };
             return;
         },

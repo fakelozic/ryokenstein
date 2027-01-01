@@ -16,6 +16,7 @@ const Play = scenes.Play;
 const Page = pages.Page;
 const Id = state.Id;
 const What = pages.What;
+const sys = zui.os.sys;
 const t = std.testing;
 const ms = std.time.ns_per_ms;
 const second = std.time.ns_per_s;
@@ -227,6 +228,13 @@ test "the search finds what is meant" {
     try p.press(.escape, .{});
     try t.expectEqual(0, s.field.text().len);
     try t.expectEqual(.bell, s.page);
+    // The page goes down to it, also when what was there before was short.
+    try p.press(.f, .{ .ctrl = true });
+    try p.write("behind see-through");
+    try p.press(.enter, .{});
+    for (0..3) |_| try p.draw();
+    try t.expectEqual(What.through, s.found.?.id.what);
+    try t.expect(s.scroll.most > 0 and s.scroll.to > s.scroll.most / 2);
 }
 
 test "the dock grows while its slider is moved, and what it does with the mouse waits until that is let go" {
@@ -550,6 +558,61 @@ test "a shortcut of one's own" {
     try p.click(.{ .what = .yes });
     try t.expectEqualStrings("Super + I", s.choices().keys.settings);
     try t.expectEqualStrings("Super + Q", s.choices().keys.close);
+}
+
+test "an address becomes an app that is pinned, a wrong one stays to be put right, and a removed one leaves its places" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    // What ryo-site would do and say, and what it was asked for.
+    const helper = try sys.Path.join(&.{ p.dir.slice(), "ryo-site" });
+    try zui.os.private_file.replace(helper.slice(),
+        \\#!/bin/sh
+        \\echo "$@" >>"$HOME/asked"
+        \\case $1:$2 in
+        \\  add:paper.com) printf 'made\nryo-site-paper.com\nThe Paper\n' ;;
+        \\  remove:*) rm "$HOME/share/applications/$2.desktop"; echo gone ;;
+        \\  *) echo nowhere; exit 1 ;;
+        \\esac
+    );
+    try t.expectEqual(.SUCCESS, std.os.linux.errno(std.os.linux.chmod(helper.z(), 0o700)));
+    s.sites.program = helper;
+    const Wait = struct {
+        fn ends(q: *Play) !void {
+            for (0..3000) |_| {
+                try q.frame();
+                if (!q.s.sites.job.runs()) return q.draw();
+                sys.sleepNs(std.time.ns_per_ms);
+            }
+            return error.TooSlow;
+        }
+    };
+    s.go(.sites);
+    try p.draw();
+    try p.click(.{ .what = .site });
+    try p.write("papre.com");
+    try p.press(.enter, .{});
+    try Wait.ends(p);
+    try t.expectEqualStrings("No website answers there. Check the address and your internet.", s.snack.words.slice());
+    try t.expectEqualStrings("papre.com", s.sites.words());
+    // Put right, with the button this time.
+    try p.click(.{ .what = .site });
+    try p.press(.a, .{ .ctrl = true });
+    try p.write("paper.com");
+    const before = s.choices().pins.len;
+    try p.click(.{ .what = .site_add });
+    try Wait.ends(p);
+    try t.expectEqual(0, s.sites.words().len);
+    try t.expectEqual(before + 1, s.choices().pins.len);
+    try t.expectEqualStrings("ryo-site-paper.com", s.choices().pins[before]);
+    try p.website("The Paper", "paper.com");
+    try p.draw();
+    try p.click(.{ .what = .site_remove, .n = kit.hash("ryo-site-paper.com") });
+    try Wait.ends(p);
+    try t.expectEqual(before, s.choices().pins.len);
+    const asked = try zui.os.private_file.readAlloc(t.allocator, (try sys.Path.join(&.{ p.dir.slice(), "asked" })).z(), 1000, null);
+    defer t.allocator.free(asked);
+    try t.expectEqualStrings("add papre.com helium\nadd paper.com helium\nremove ryo-site-paper.com\n", asked);
 }
 
 test "a press beside a name that is typed is as good as Enter" {
@@ -1641,6 +1704,31 @@ test "how loud it is can be heard after a slider or a key, for the output only" 
     try t.expect(s.app.sound.now.chosen(.out).?.volume == 100 and s.app.chimes.count == 1);
 }
 
+test "how a sound device is used is chosen on a page of its own, and each app that records has a slider" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.ways);
+    try p.draw();
+    // The second of the three. Each choice belongs to its own device.
+    const card = s.app.sound.now.cardsNow()[1].key;
+    s.set(.{ .what = .way, .n = card }, .{ .pick = 1 });
+    const asked = s.app.sound.last.?.way;
+    try t.expect(asked.card == card and asked.to == 2);
+    for (s.app.sound.now.waysNow()) |*w| {
+        if (w.card == card) try t.expectEqual(w.key == 2, w.on);
+        if (w.card != card and w.on) try t.expectEqual(@as(u64, if (w.card == s.app.sound.now.cardsNow()[0].key) 4 else 2), w.key);
+    }
+    // One that isn't there any more.
+    s.set(.{ .what = .way, .n = 999 }, .{ .pick = 1 });
+    s.set(.{ .what = .way, .n = card }, .{ .pick = 77 });
+    try t.expectEqual(asked, s.app.sound.last.?.way);
+    s.go(.mixer);
+    try p.draw();
+    s.slid(.{ .what = .recording, .n = 7 }, 20, true);
+    try t.expect(s.app.sound.now.find(.rec, 7).?.volume == 20 and s.app.sound.now.find(.app, 7).?.volume == 65);
+}
+
 test "each sound of the desktop has its slider and its speaker, and is heard once as loud as it is now" {
     const p = try play();
     defer done(p);
@@ -1689,6 +1777,21 @@ test "each sound of the desktop has its slider and its speaker, and is heard onc
     s.slid(.{ .what = .alarm_sound }, 0, true);
     try t.expectEqual(10, s.app.choices().sounds.loud.alarm);
     try t.expect(c.count == 2 and c.last.long > 0 and c.last.loud == 10);
+}
+
+test "a volume is as far along its line as its number says, also one that can't go down to nothing" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.sound);
+    try p.draw();
+    const l = &s.app.choices().sounds.loud;
+    for ([_]What{ .message_sound, .alarm_sound }, [_]u8{ 0, 10 }) |what, least| for ([_]f32{ 0.5, 0.25, 0 }, [_]u8{ 50, 25, least }) |part, want| {
+        const r = try p.where(.{ .what = what });
+        try p.clickAt(r.x + 2 + (r.w - 4) * part, r.y + r.h / 2);
+        try p.draw();
+        try t.expectEqual(want, if (what == .alarm_sound) l.alarm else l.messages);
+    };
 }
 
 test "the plate under a choice slides straight along, on every page and at every size of the window" {

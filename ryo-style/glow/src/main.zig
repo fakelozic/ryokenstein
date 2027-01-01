@@ -10,6 +10,7 @@ const desk = @import("desk.zig");
 const lamp = @import("lamp");
 const hands = @import("hands.zig");
 const view_mod = @import("view.zig");
+const hold = @import("hold.zig");
 const app_mod = @import("app.zig");
 const fonts_mod = @import("fonts.zig");
 const outside = @import("outside.zig");
@@ -579,6 +580,7 @@ const Main = struct {
                 s.deinit(m.display);
                 m.gpa.destroy(s);
                 m.sheets.set(k, null);
+                hold.gone(app, k);
                 any = true;
             };
             const q = w orelse continue;
@@ -773,6 +775,7 @@ test {
     _ = @import("tray.zig");
     _ = @import("tray_tests.zig");
     _ = @import("awake.zig");
+    _ = @import("behind.zig");
     _ = @import("signs.zig");
     _ = @import("look.zig");
     _ = @import("face.zig");

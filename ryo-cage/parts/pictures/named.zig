@@ -5,6 +5,7 @@
 const std = @import("std");
 const zui = @import("zui");
 const png = @import("png.zig");
+pub const ico = @import("ico.zig");
 const icons = @import("icons.zig");
 const theme = @import("icon_theme.zig");
 const sys = zui.os.sys;
@@ -278,6 +279,19 @@ fn read(gpa: Allocator, path: sys.Path, px: u32, out: []u32) bool {
     return decode(gpa, data, px, out, 4096);
 }
 
+/// The same for one that is in memory already, as it came from the web. False: it isn't a picture, or none we read.
+pub fn decodeAny(gpa: Allocator, data: []const u8, px: u32, out: []u32) bool {
+    return decode(gpa, data, px, out, 4096);
+}
+
+/// How wide and high it says it is, or null where that takes more than a look: a drawing has every size.
+pub fn sizeOf(gpa: Allocator, data: []const u8) ?[2]u32 {
+    if (png.sizeOf(data)) |size| return size;
+    const p = ico.decode(gpa, data, 4096) catch return null;
+    defer gpa.free(p.rgba);
+    return .{ p.width, p.height };
+}
+
 fn decode(gpa: Allocator, data: []const u8, px: u32, out: []u32, side: u32) bool {
     if (std.mem.startsWith(u8, data, "\x89PNG")) {
         var p = png.decodeUpTo(gpa, data, side) catch return false;
@@ -286,6 +300,12 @@ fn decode(gpa: Allocator, data: []const u8, px: u32, out: []u32, side: u32) bool
         return true;
     }
     if (std.mem.startsWith(u8, data, "\xff\xd8\xff")) return photo(gpa, data, px, out, side);
+    if (std.mem.startsWith(u8, data, ico.head)) {
+        const p = ico.decode(gpa, data, side) catch return false;
+        defer gpa.free(p.rgba);
+        icons.shrink(gpa, p.rgba, p.width, p.height, px, out) catch return false;
+        return true;
+    }
     if (data.len > most_svg) return false;
     if (std.mem.find(u8, data[0..@min(data.len, 4096)], "<svg") == null) return false;
     return icons.renderSvg(data, px, out);

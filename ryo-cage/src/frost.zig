@@ -34,7 +34,9 @@ pub const Glass = struct {
     /// How dark and how bright what lies below may be, before `brightness`.
     least: f32 = 0,
     most: f32 = 1,
-    from: enum { below, desktop } = .below,
+    from: From = .below,
+
+    pub const From = enum { below, desktop };
 };
 
 /// So many sigmas away nothing counts any more.

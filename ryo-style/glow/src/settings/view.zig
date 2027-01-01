@@ -360,12 +360,14 @@ fn page(v: *View) void {
     const high = @ceil(y - top) + 28;
     v.app.seen = null;
     kit.unclip(v.ui);
-    if (high != s.page_high) {
+    const known = high == s.page_high;
+    if (!known) {
         s.page_high = high;
         v.ui.refresh();
     }
     pageBar(v, area, at);
-    reveal(v, area);
+    // How far the page can go is known from the second picture on. Until then it would stay at the top.
+    if (known) reveal(v, area);
 }
 
 /// Brings into sight what the keys are on, or what was found.
@@ -451,8 +453,8 @@ fn group(v: *View, g: *const Group, at: usize, top: f32) f32 {
     }
     for (g.rows, 0..) |*r, i| {
         const next_sub = i + 1 < g.rows.len and g.rows[i + 1].sub;
-        // The devices stand close together. What comes after them doesn't.
-        if (i > 0 and g.rows[i - 1].kind == .device and r.kind != .device and r.kind != .note) y += 8;
+        // The devices stand close together. What comes after them doesn't, nor after pictures.
+        if (i > 0 and r.kind != .note and (g.rows[i - 1].kind != .device or r.kind != .device)) y += edged(&g.rows[i - 1]);
         y += row(v, g, r, y, i == 0, next_sub, i > 0 and g.rows[i - 1].help.len > 0);
     }
     y += below;
@@ -480,7 +482,7 @@ fn controlWidth(v: *View, r: *const Row) f32 {
         .volume => sliderWidth(v) + slider_number + 40,
         .button => |b| v.buttonWidth(b.words, false),
         .network => |n| v.buttonWidth(n.words, false) + 34,
-        .select => parts.select_wide,
+        .select => |q| q.wide,
         .fixed => |q| v.capsWidth(q) + 4,
         .choice => |c| if (c.style == .colors) parts.swatchesWidth(c.names.len) + 130 else blk: {
             var w: f32 = 6;
@@ -574,13 +576,13 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
             .plain => v.segmented(r.id, v.right, mid, q.names, null, q.now, r.off),
             .colors => v.colors(r.id, v.right, mid, q.names, q.now),
         },
-        .select => |q| v.select(r.id, v.right, mid, q.names, q.now, r.off, @max(90, @min(parts.select_wide, rest))),
+        .select => |q| v.select(r.id, v.right, mid, q.names, q.now, r.off, @max(90, @min(q.wide, rest))),
         .range => |q| {
             const now = if (s.held) |k| (if (k.id.eql(r.id)) k.value else q.now) else q.now;
             var b: [40]u8 = undefined;
             const words = if (now == 0 and q.zero != null) q.zero.? else std.fmt.bufPrint(&b, "{d}{s}", .{ @round(now), q.unit }) catch "";
             _ = v.put(faces.number, words, v.right, mid, .right, null, v.p.txt);
-            v.slider(r.id, v.right - slider_number - sliderWidth(v), mid, sliderWidth(v), q.low, q.high, q.step, now, false, r.off, null);
+            v.slider(r.id, v.right - slider_number - sliderWidth(v), mid, sliderWidth(v), q.low, q.low, q.high, q.step, now, false, r.off, null);
         },
         .volume => |q| {
             const quiet: Id = .{ .what = .hush, .n = kit.hash(@tagName(r.id.what)) ^ r.id.n };
@@ -603,7 +605,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
                 v.box(l, 1.5, v.p.flat, null);
                 if (level > 0.01) v.box(.{ .x = l.x, .y = l.y, .w = l.w * @min(1, level), .h = 3 }, 1.5, v.p.good, null);
             }
-            v.slider(r.id, x0, mid, sliderWidth(v), @floatFromInt(q.least), @floatFromInt(@max(q.most, 1)), 1, @floatFromInt(@min(now, q.most)), muted, false, if (q.most > 100) 100 / @as(f32, @floatFromInt(q.most)) else null);
+            v.slider(r.id, x0, mid, sliderWidth(v), 0, @floatFromInt(q.least), @floatFromInt(@max(q.most, 1)), 1, @floatFromInt(@min(now, q.most)), muted, false, if (q.most > 100) 100 / @as(f32, @floatFromInt(q.most)) else null);
         },
         .button => |q| if (v.button(r.id, v.right - v.buttonWidth(q.words, false), mid, 32, q.words, null, q.ready and !r.off)) v.does(.{ .set = .{ .id = r.id, .v = .press } }),
         .value => |q| _ = v.put(faces.number, q, v.right, mid, .right, rest, v.p.sub),

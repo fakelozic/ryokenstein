@@ -10,7 +10,7 @@ const passwd = @import("passwd");
 const sys = zui.os.sys;
 const linux = std.os.linux;
 
-pub fn main() u8 {
+pub fn main(init: std.process.Init.Minimal) u8 {
     // Nobody looks into us, and nothing of us is written to the disk if we crash.
     _ = linux.prctl(@backingInt(linux.PR.SET_DUMPABLE), 0, 0, 0, 0);
     _ = linux.setrlimit(.CORE, &.{ .cur = 0, .max = 0 });
@@ -18,7 +18,7 @@ pub fn main() u8 {
     _ = linux.mlock(&buf, buf.len);
     defer std.crypto.secureZero(u8, &buf);
     var said: passwd.Said = .{};
-    const answer = if (read(&buf)) |two| passwd.change("/usr/bin/passwd", two[0], two[1], &said) else .broken;
+    const answer = if (read(&buf)) |two| passwd.change("/usr/bin/passwd", .of(init.environ), two[0], two[1], &said) else .broken;
     var out: [1100]u8 = undefined;
     sys.writeAll(1, std.fmt.bufPrint(&out, "{t}\n{s}", .{ answer, said.text() }) catch return 2) catch return 2;
     return if (answer == .right) 0 else 1;

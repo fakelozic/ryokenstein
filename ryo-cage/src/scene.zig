@@ -759,7 +759,7 @@ pub const Scene = struct {
         const size = w.surface.size() orelse return own.*;
         return .{
             .shape = w.surface.blur.bounds().intersect(.of(0, 0, size[0], size[1])),
-            .glass = .{ .blur = s.style.glass.blur, .saturation = s.style.glass.saturation, .from = if (w.kind == .window) .desktop else .below },
+            .glass = .{ .blur = s.style.glass.blur, .saturation = s.style.glass.saturation, .from = if (w.kind == .window) s.style.glass.from else .below },
         };
     }
 

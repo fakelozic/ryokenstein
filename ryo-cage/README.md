@@ -112,7 +112,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `hold.zig` | a game holds the mouse, or keeps it inside a part of its window |
 | `popup.zig` | where a menu goes |
 | `layer.zig` | panels, launchers and what opens from them: where they go and what room they keep free (wlr-layer-shell) |
-| `frost.zig` | the glass: what is behind a panel, or behind any app that asks for a blur (`ext-background-effect-v1`), blurred |
+| `frost.zig` | the glass: what is behind a panel, or behind any app that asks for a blur (`ext-background-effect-v1`), blurred. Through an app's window one sees the wallpaper, or the windows behind it if the person chose so in Settings (`through` in the settings) |
 | `panel.zig` | starts the panel and [the parts](parts/README.md), and again when they end |
 | `shell.zig` | the panel program: tells it of windows, workspaces and keys, and its dock whether a window lies there or the mouse is at the edge (`protocols/ryo-desk-v1.xml`), does what it asks |
 | `x11_host.zig` | starts Xwayland when the first older app comes, and notices its end |

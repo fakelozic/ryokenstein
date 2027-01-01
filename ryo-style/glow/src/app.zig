@@ -873,6 +873,14 @@ pub const App = struct {
         s.stir();
     }
 
+    /// All apps, opening from a dock at a side.
+    fn besideDock(s: *const App) bool {
+        return s.open == .launcher and s.docks() and !s.dockLow();
+    }
+    /// What is open stands on what is at the bottom, and grows upwards.
+    pub fn popLow(s: *const App) bool {
+        return !s.besideDock() and if (s.open == .launcher) s.appsLow() else s.low();
+    }
     /// How large what is open is, and where on the screen.
     pub fn popRect(s: *App) Rect {
         const size: [2]f32 = switch (s.open) {
@@ -891,7 +899,7 @@ pub const App = struct {
         };
         // All apps open in the middle of the screen, wherever the ring is among the others. Alone it is in the corner.
         const middle = if (s.open == .launcher and s.appsLow()) s.screen[0] / 2 else s.at;
-        if (s.open == .launcher and s.docks() and !s.dockLow()) {
+        if (s.besideDock()) {
             // Beside the dock, whether that shows already or comes with it; its upper end where the ring is.
             const far = s.dock.shape.top() + look.gap;
             const top = s.high() + look.gap;
@@ -906,7 +914,7 @@ pub const App = struct {
         const from = if (s.open == .bell) @import("notify_view.zig").listLeft(s) else @round(middle - size[0] / 2);
         return .{
             .x = @max(left + look.gap, @min(s.screen[0] - right - size[0] - look.gap, from)),
-            .y = if (if (s.open == .launcher) s.appsLow() else s.low()) s.screen[1] - s.foot() - look.gap - size[1] else s.high() + look.gap,
+            .y = if (s.popLow()) s.screen[1] - s.foot() - look.gap - size[1] else s.high() + look.gap,
             .w = size[0],
             .h = size[1],
         };

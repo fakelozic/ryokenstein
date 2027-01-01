@@ -12,6 +12,7 @@ pub const write = @import("write.zig");
 pub const png = @import("png.zig");
 
 test {
+    _ = named.ico;
     _ = theme;
     _ = icons;
     _ = named;

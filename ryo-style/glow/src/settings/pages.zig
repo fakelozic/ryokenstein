@@ -14,6 +14,8 @@ const clock = @import("../clock.zig");
 const files = @import("files.zig");
 const shared = @import("../lock/shared.zig");
 const page_names = @import("names.zig");
+const site = @import("site");
+const sites = @import("sites.zig");
 const screens = @import("screens.zig");
 const lamps = @import("../lamps.zig");
 const walls = @import("walls");
@@ -61,6 +63,11 @@ pub const What = enum {
     accents,
     sets,
     windows,
+    through,
+    // Websites as apps
+    site,
+    site_add,
+    site_remove,
     wall,
     motion,
     open,
@@ -135,6 +142,9 @@ pub const What = enum {
     in,
     volume,
     loud,
+    /// An app that records, and how a sound card is used.
+    recording,
+    way,
     own_sound,
     message_sound,
     alarm_sound,
@@ -219,7 +229,8 @@ pub const Kind = union(enum) {
     /// Beside each other. The first page has some with pictures.
     choice: struct { names: []const []const u8, now: ?usize, style: enum { plain, colors } = .plain },
     /// One of many, in a list that opens.
-    select: struct { names: []const []const u8, now: ?usize },
+    /// `wide`: how much room what is chosen has.
+    select: struct { names: []const []const u8, now: ?usize, wide: f32 = @import("parts.zig").select_wide },
     range: struct { low: f32, high: f32, step: f32 = 1, now: f32, unit: []const u8 = "%", zero: ?[]const u8 = null },
     /// How loud something is.
     /// `hears`: how much of it comes in just now, 0 to 1.
@@ -299,6 +310,9 @@ pub const shortcuts = [_]struct { field: []const u8, title: []const u8, words: [
     .{ .field = "maximize", .title = "Maximize window", .words = "large fill", .of = .window },
     .{ .field = "minimize", .title = "Minimize window", .words = "hide", .of = .window },
 };
+
+/// "Digital Stereo (IEC958) Output + Analog Stereo Input" and what it isn't begin alike.
+const ways_wide = 400;
 
 fn nearest(all: []const u16, v: u16) usize {
     var best: usize = 0;
@@ -433,6 +447,11 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.group("");
             try m.row(.{ .label = "Menus", .id = .{ .what = .windows }, .kind = .{ .minis = .{ .names = &.{ "See-through", "Solid" }, .now = at(c.windows), .of = .menus } }, .words = "transparency transparent translucent blur glass effects preview" });
             m.last().help = "Colours behind a menu shine through it. Over grey or black you can hardly tell.";
+            try m.choice("Behind see-through apps", .through, &.{ "Wallpaper", "Other windows" }, at(c.through), "terminal ghost kitty transparency transparent translucent blur glass background");
+            m.last().help = switch (c.through) {
+                .wallpaper => "Ghost Kitty shows the wallpaper, also over another window.",
+                .windows => "Ghost Kitty shows the window behind it, blurred.",
+            };
             try m.group("");
             m.low = true;
             try m.jump("Motion", .effects, speed_names[nearest(&speeds, c.motion)], "animations effects reduce");
@@ -569,11 +588,30 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.group("");
             const n = s.starts.on.count();
             try m.jump("Open at login", .startup, try a.print("{d} app{s}", .{ n, if (n == 1) "" else "s" }), "autostart startup");
+            var made: usize = 0;
+            for (s.app.apps.all[0..s.app.apps.shown]) |*x| made += @intFromBool(site.ours(x.id));
+            try m.jump("Websites as apps", .sites, if (made == 0) "" else try a.print("{d}", .{made}), "add web app pwa address link youtube");
             try m.choice("App menu layout", .launcher, &.{ "Grid", "List" }, at(c.launcher), "launcher start");
         },
         .startup => {
             s.starts.look(s.app.env, &s.app.apps);
             for (s.app.apps.all[0..s.app.apps.shown]) |*x| try app(s, m, .starts, x.id, s.starts.on.contains(x.id));
+        },
+        .sites => {
+            const q = &s.sites;
+            if (s.siteBrowser()) |b| {
+                const busy = q.job.runs();
+                try m.row(.{ .label = "Address", .id = .{ .what = .site }, .kind = .{ .field = .{ .words = q.words(), .hint = "youtube.com" } }, .words = "website web app add" });
+                try m.row(.{ .label = "Make it an app", .id = .{ .what = .site_add }, .help = try a.print("It gets its own window, and a place in the dock and the app menu. {s} shows it.", .{b.app.name}), .kind = .{ .button = .{ .words = if (busy) "Wait…" else "Add", .ready = !busy and (q.len > 0 or s.editing != null and s.edit.text().len > 0) } }, .words = "website web app" });
+            } else try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "This needs Chromium, Chrome, Brave or Helium. None of them is installed." } });
+            try m.group("Your websites");
+            for (s.app.apps.all[0..s.app.apps.shown]) |*x| if (site.ours(x.id)) try m.row(.{
+                .label = x.name,
+                .id = .{ .what = .site_remove, .n = kit.hash(x.id) },
+                .help = sites.addressOf(x),
+                .app = .{ .icon = x.icon, .name = x.name },
+                .kind = .{ .button = .{ .words = "Remove", .ready = !q.job.runs() } },
+            });
         },
         .net => {
             const link = &i.net.link;
@@ -644,18 +682,35 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             var playing: usize = 0;
             for (n.slice()) |*o| playing += @intFromBool(o.kind == .app);
             try m.group("");
+            if (n.card_count > 0) try m.jump("Device profiles", .ways, "", "analog digital stereo duplex IEC958 HDMI surround card configuration output input");
             try m.jump("Volume by app", .mixer, if (playing == 0) "Nothing playing" else try a.print("{d} app{s}", .{ playing, if (playing == 1) "" else "s" }), "mixer application louder quieter");
+        },
+        .ways => {
+            const n = &s.app.sound.now;
+            for (n.cardsNow()) |*card| {
+                var names: std.ArrayList([]const u8) = .empty;
+                var now: ?usize = null;
+                for (n.waysNow()) |*w| if (w.card == card.key) {
+                    if (w.on) now = names.items.len;
+                    try names.append(a, w.words.slice());
+                };
+                try m.row(.{ .label = card.name.slice(), .id = .{ .what = .way, .n = card.key }, .kind = .{ .select = .{ .names = names.items, .now = now, .wide = ways_wide } } });
+            }
+            try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = if (n.card_count == 0) "No sound device found." else "How a device is connected to your PC. If one is silent or sounds wrong, try another profile." } });
         },
         .mixer => {
             // More of them come while something plays.
-            for (s.app.sound.now.slice()) |*o| if (o.kind == .app) {
-                const x = s.app.apps.owner(o.id.slice()) orelse s.app.apps.owner(o.name.slice());
-                const name = if (x) |q| q.name else o.name.slice();
-                try volume(m, name, .volume, o, 100, "");
-                m.last().id.n = o.key;
-                m.last().app = .{ .icon = if (x) |q| q.icon else o.id.slice(), .name = name };
-            };
-            if (m.rows.items.len == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Apps appear here while they play sound." } });
+            for ([_]sound.Kind{ .app, .rec }) |kind| {
+                if (kind == .rec and s.app.sound.now.many(.rec) > 0) try m.group("Using the microphone");
+                for (s.app.sound.now.slice()) |*o| if (o.kind == kind) {
+                    const x = s.app.apps.owner(o.id.slice()) orelse s.app.apps.owner(o.name.slice());
+                    const name = if (x) |q| q.name else o.name.slice();
+                    try volume(m, name, if (kind == .app) .volume else .recording, o, 100, "");
+                    m.last().id.n = o.key;
+                    m.last().app = .{ .icon = if (x) |q| q.icon else o.id.slice(), .name = name };
+                };
+            }
+            if (s.app.sound.now.many(.app) + s.app.sound.now.many(.rec) == 0) try m.row(.{ .label = "", .id = .{ .what = .value }, .kind = .{ .note = "Apps appear here while they play sound or use the microphone." } });
         },
         .screen => {
             try m.row(.{ .label = "Displays", .id = .{ .what = .monitor }, .kind = .monitors, .words = "monitor external screen" });
@@ -954,7 +1009,7 @@ pub fn deviceKey(o: *const sound.One) u64 {
     return o.key *% 2 +% @intFromBool(o.kind == .in);
 }
 fn volume(m: *Maker, label: []const u8, what: What, o: *const sound.One, most: u16, words: []const u8) !void {
-    try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = o.volume, .most = most, .muted = sound.quiet(o), .sign = if (o.kind == .in) .mic else .speaker } } });
+    try m.row(.{ .label = label, .id = .{ .what = what }, .words = words, .kind = .{ .volume = .{ .now = o.volume, .most = most, .muted = sound.quiet(o), .sign = if (o.kind == .in or o.kind == .rec) .mic else .speaker } } });
 }
 
 /// "2.5 Gbit/s".

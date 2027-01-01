@@ -4,8 +4,8 @@ const std = @import("std");
 const line = @import("line");
 const Name = line.Name;
 
-/// What can be louder: a device to hear with, one to speak into, an app.
-pub const Kind = enum { out, in, app };
+/// What can be louder: a device to hear with, one to speak into, an app that plays, an app that records.
+pub const Kind = enum { out, in, app, rec };
 
 pub const One = struct {
     kind: Kind,
@@ -22,9 +22,27 @@ pub const One = struct {
     chosen: bool = false,
 };
 
+/// A sound card, or a headset at USB: what devices come from.
+pub const Card = struct {
+    /// The server's number of it.
+    key: u64,
+    name: Name = .{},
+};
+/// One of the ways a card can be used: as which devices it is there. The server and the technicians say "profile".
+pub const Way = struct {
+    card: u64,
+    /// One of ours, the same tomorrow.
+    key: u64,
+    /// As the server says it: people look them up by these words.
+    words: line.Short(128) = .{},
+    on: bool = false,
+};
+
 pub const Said = union(enum) {
     /// Outputs, then microphones, then apps.
     one: One,
+    card: Card,
+    way: Way,
     /// That was all of them. In it are the wishes of this guest up to this number.
     done: struct { heard: u32 = 0 },
     /// How loud the microphone in use is now, 0 to 1. Only for those who listen.
@@ -36,14 +54,40 @@ pub const Asked = union(enum) {
     volume: struct { kind: Kind = .out, key: ?u64, to: u16, n: u32 = 0 },
     mute: struct { kind: Kind = .out, key: ?u64, on: bool, n: u32 = 0 },
     choose: struct { kind: Kind = .out, key: u64, n: u32 = 0 },
+    /// How a card is used from now on, by the keys of both.
+    way: struct { card: u64, to: u64, n: u32 = 0 },
     listen: struct { on: bool },
 };
 
-pub const most = 24;
+pub const most = 32;
+pub const most_cards = 12;
+/// A card at USB has about ten, one for screens more than twenty.
+pub const most_ways = 128;
 
 pub const State = struct {
     all: [most]One = undefined,
     count: usize = 0,
+    cards: [most_cards]Card = undefined,
+    card_count: usize = 0,
+    ways: [most_ways]Way = undefined,
+    way_count: usize = 0,
+
+    pub fn addCard(s: *State, card: Card) void {
+        if (s.card_count == most_cards) return;
+        s.cards[s.card_count] = card;
+        s.card_count += 1;
+    }
+    pub fn addWay(s: *State, way: Way) void {
+        if (s.way_count == most_ways) return;
+        s.ways[s.way_count] = way;
+        s.way_count += 1;
+    }
+    pub fn cardsNow(s: *const State) []const Card {
+        return s.cards[0..s.card_count];
+    }
+    pub fn waysNow(s: *State) []Way {
+        return s.ways[0..s.way_count];
+    }
 
     pub fn add(s: *State, one: One) void {
         // One that is there twice would be one row twice, and whoever draws it couldn't tell them apart.

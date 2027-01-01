@@ -11,6 +11,8 @@ const chimes = @import("../chimes.zig");
 const internet = @import("../internet.zig");
 const Job = @import("../job.zig").Job;
 const Families = @import("families.zig").Families;
+const Sites = @import("sites.zig").Sites;
+const site = @import("site");
 const fault = @import("../fault.zig");
 const pages = @import("pages.zig");
 const search = @import("search.zig");
@@ -236,6 +238,8 @@ pub const Settings = struct {
     copies: usize = 0,
     net: Net = .{},
     families: Families,
+    /// Websites that are to be apps.
+    sites: Sites = .{},
     /// Another program that changes what only it may.
     job: Job = .{},
     doing: enum { nothing, zone, name, itself, login, net, snapshot, go_back, dont_go } = .nothing,
@@ -328,6 +332,7 @@ pub const Settings = struct {
         s.screens.deinit(gpa);
         s.job.deinit(gpa);
         s.families.deinit(gpa);
+        s.sites.job.deinit(gpa);
         s.lists.deinit();
         if (s.backs) |old| s.app.gpa.free(old);
         s.app.deinit();
@@ -751,6 +756,7 @@ pub const Settings = struct {
             .me_name => s.accounts.me().name.slice(),
             .me_login => s.loginSoon(),
             .trying => "",
+            .site => s.sites.words(),
             else => return,
         };
         s.edit.set(s.app.gpa, now, now.len);
@@ -765,6 +771,7 @@ pub const Settings = struct {
     pub fn leaveField(s: *Settings) void {
         const id = s.editing orelse return;
         s.editing = null;
+        if (id.what == .site) s.sites.typed(s.edit.text());
         if (id.what == .name or id.what == .me_name or id.what == .me_login) {
             const words = std.mem.trim(u8, s.edit.text(), " ");
             const was = switch (id.what) {
@@ -775,6 +782,35 @@ pub const Settings = struct {
             if (words.len > 0 and !std.mem.eql(u8, words, was)) s.set(id, .{ .words = words });
         }
         s.stir();
+    }
+
+    /// What would show them. Null: nothing here can.
+    pub fn siteBrowser(s: *Settings) ?site.Browser {
+        const d = &s.defaults;
+        // The apps may be others since it was last read.
+        d.look(s.app.env, &s.app.apps);
+        const web = d.can.get(.web);
+        const now = d.now.get(.web) orelse web.len;
+        return site.browserOf(&s.app.apps, if (now < web.len) web[now].id else "");
+    }
+    fn siteEnd(s: *Settings, end: ?Sites.End) void {
+        defer s.stir();
+        switch (end orelse return) {
+            .gone => s.say("Removed", .{}),
+            .not => |why| s.sayFor(8, "{s}", .{why}),
+            .made => |m| {
+                var p = s.choices().*;
+                if (!pages.has(p.pins, m.id.slice())) {
+                    const all = s.app.gpa.alloc([]const u8, p.pins.len + 1) catch return;
+                    defer s.app.gpa.free(all);
+                    @memcpy(all[0..p.pins.len], p.pins);
+                    all[p.pins.len] = m.id.slice();
+                    p.pins = all;
+                    s.change(p);
+                }
+                s.sayFor(6, "{s} is an app now. It is in the dock.", .{m.name.slice()});
+            },
+        }
     }
 
     // ── what is shown for a moment ───────────────────────────────────────────────────────────
@@ -902,6 +938,7 @@ pub const Settings = struct {
             .accent => p.accent = prefs.Accent.ones[@min(v.pick, prefs.Accent.ones.len - 1)],
             .accents => p.accent = prefs.Accent.twos[@min(v.pick, prefs.Accent.twos.len - 1)],
             .sets => p.accent = prefs.Accent.sets[@min(v.pick, prefs.Accent.sets.len - 1)],
+            .through => p.through = E.pick(@TypeOf(p.through), v.pick),
             .windows => p.windows = E.pick(@TypeOf(p.windows), v.pick),
             .wall => {
                 const all = s.wallsNow();
@@ -925,6 +962,33 @@ pub const Settings = struct {
             .lock_now => {
                 // The window program hears it from the login service.
                 s.app.run(&.{ "loginctl", "lock-session" });
+                return;
+            },
+            .site_add => return s.siteEnd(s.sites.add(s.app.env, if (s.siteBrowser()) |b| b.app.id else "")),
+            .site_remove => {
+                for (s.app.apps.all) |*x| if (site.ours(x.id) and kit.hash(x.id) == id.n) {
+                    // Its places go with it: nothing would ever stand there again.
+                    const without = struct {
+                        fn without(list: []const []const u8, name: []const u8, out: [][]const u8) []const []const u8 {
+                            var n: usize = 0;
+                            for (list) |o| if (!std.mem.eql(u8, o, name)) {
+                                out[n] = o;
+                                n += 1;
+                            };
+                            return out[0..n];
+                        }
+                    }.without;
+                    const room = s.app.gpa.alloc([]const u8, p.pins.len + if (p.favourites) |f| f.len else 0) catch return;
+                    defer s.app.gpa.free(room);
+                    const end = s.sites.remove(s.app.env, x.id);
+                    if (end == null) {
+                        const many = p.pins.len;
+                        p.pins = without(p.pins, x.id, room[0..many]);
+                        if (p.favourites) |f| p.favourites = without(f, x.id, room[many..]);
+                        s.change(p);
+                    }
+                    return s.siteEnd(end);
+                };
                 return;
             },
             .motion => p.motion = pages.speeds[v.pick],
@@ -1039,6 +1103,21 @@ pub const Settings = struct {
                 if (v == .number) s.app.sound.set(.app, id.n, rounded(u16, v)) else s.app.sound.mute(.app, id.n);
                 return s.stir();
             },
+            .recording => {
+                if (v == .number) s.app.sound.set(.rec, id.n, rounded(u16, v)) else s.app.sound.mute(.rec, id.n);
+                return s.stir();
+            },
+            .way => {
+                var i: usize = 0;
+                for (s.app.sound.now.waysNow()) |*w| if (w.card == id.n) {
+                    if (i == v.pick) {
+                        s.app.sound.use(w.card, w.key);
+                        return s.stir();
+                    }
+                    i += 1;
+                };
+                return;
+            },
             .own_sound => return s.sounds(.interaction, v),
             .message_sound => return s.sounds(.messages, v),
             .alarm_sound => return s.sounds(.alarm, v),
@@ -1146,7 +1225,7 @@ pub const Settings = struct {
                 s.asks.walls = true;
                 return s.stir();
             },
-            .jump, .hush, .trying, .value, .other, .space_keys, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
+            .jump, .hush, .trying, .site, .value, .other, .space_keys, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
         }
         s.change(p);
     }
@@ -1623,6 +1702,7 @@ pub const Settings = struct {
         s.sight();
         if (s.families.step(s.app.gpa)) if (s.field.text().len > 0) s.searched() else s.stir();
         if (s.job.step(s.app.gpa)) |good| s.ended(good);
+        if (s.sites.step(s.app.gpa)) |end| s.siteEnd(end);
         // Its question is open as long as that runs.
         if (s.dialog) |*d| if (d.what == .password) switch (s.change_password.stepped(s.app.gpa, &d.ask, s.app.time)) {
             .nothing => {},

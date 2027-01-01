@@ -5,8 +5,20 @@ It is written from the list we work with. “You” is the person who decides wh
 
 Last change: 1 January 2027.
 
-## Done lately (23)
+## Done lately (35)
 
+- [x] **Telegram ends when a file is attached or a story is added** (Apps), 1 January. Ember, our icon set, pointed to its pictures by their full address, and inside the sandbox of a Flatpak app that address leads nowhere. The file window then ended the whole app. Now the addresses are short ones that hold everywhere. All apps from Flatpak get this.
+- [x] **Telegram can’t start with the system** (Apps), 1 January. Apps from Flatpak ask the desktop for this in the standard way. RyOS answers now, and the app is in Settings, Apps, “Open at login”.
+- [x] **Chromium asks for a password for a “new keyring”** (Apps), 1 January. The login makes the safe for apps and opens it with your password, as KDE and GNOME do. A new password in Settings is the new one of the safe too. Who logs in without a password opens it at the first unlock of the lock screen. On a PC where Chromium made its safe already, it asks for that old password once more: tick “unlock automatically”.
+- [x] **The memory window flickers in the bottom panel** (Panel), 1 January. The window grew while it opened, because its numbers came one after the other. At the top nobody sees that, at the bottom everything in it jumped up. Now it has its full size from the start.
+- [x] **A volume slider shows another value than its number** (Settings), 1 January. The knob now stands where the number says, in every slider of Settings.
+- [x] **Text Editor: a double click on the empty left side makes a new file** (Apps), 1 January. 
+- [x] **Text Editor: Alt+1 to Alt+9** (Apps), 1 January. Goes to the first, second … open file, and Alt+9 to the last.
+- [x] **Terminal: see through to the window behind it** (Apps), 1 January. Settings, Appearance, “Behind see-through apps”: the wallpaper or the other windows. It counts for every app that asks for glass.
+- [x] **A website as an app** (Web), 1 January. Settings, Apps, “Websites as apps”. Give an address, and it is in the dock and the app menu with its own window, name and picture. It needs Chromium, Chrome, Brave or Helium, and shares their logins.
+- [x] **The sound window has two halves: Devices and Applications** (Panel), 1 January. Devices has the speaker and the microphone. Applications has who plays and, apart from that, who uses the microphone, each with a slider.
+- [x] **Profiles of sound devices** (Settings), 1 January. Settings, Sound, “Device profiles”: each device with the same names as in KDE. The pop-up stays free of it.
+- [x] **The volume slider works on headsets that are silent below 100 %** (Settings), 1 January. Such a headset says that all its volume steps together change next to nothing (0.39 dB). Linux believes it and takes the lowest step, which is silence. RyOS notices this by itself, leaves the headset’s own volume at full and makes the sound quieter itself, in every profile.
 - [x] **One app can keep others from starting** (Windows), 1 January. An app that opened files without end could fill the window program until nothing new could start. Now each app has a share that is large but ends, and while the window program is full, new apps wait a second and try again.
 - [x] **A lost click on the lock screen** (Log in), 1 January. An app could open a menu just after the screen was locked, and it took the first click. While the screen is locked, no menu opens any more.
 - [x] **A wrong line in ryo-cage's README** (Windows), 1 January. The line is gone: dragging between apps and pasting with the middle button work.
@@ -37,39 +49,40 @@ Not features. What everything we build has to live up to.
 
 - **An app store where nothing has to be feared** (Apps, System). People install, update and remove without the fear that something might break. The design is near-final (ryos/apps/store/design). “App manager” and “A button to roll back an app” belong to it.
 
-## To fix (8)
+## To fix (2)
 
 Something is wrong. The cause is named where it is known.
 
-- **Telegram ends when a file is attached or a story is added** (Apps). Seen in the log, four times: Telegram opens GTK’s own file window inside its sandbox instead of RyOS’s, and that one breaks off. To find out: why it doesn’t ask for ours.
-- **Telegram can’t start with the system** (Apps). Telegram says “Could not register for autostart”. Apps from Flatpak ask the desktop for this, and RyOS has nothing yet that answers. All such apps are affected.
-- **Telegram thinks a screen reader is on** (Apps). A blue line at the top says so at every start. Cause to be found: something in RyOS says that help for blind people is switched on.
-- **Chromium asks for a password for a “new keyring”** (Apps). Chromium keeps its passwords in a safe that doesn’t exist yet, so it asks for one. The usual answer: the safe is made when logging in, with the same password, and nobody is asked. Belongs to “A safe that keeps apps logged in”.
-- **The memory window flickers in the bottom panel** (Panel). Only with the panel at the bottom.
-- **A volume slider shows another value than its number** (Settings). In “System sounds” all three say 20 %, but the knob of “Alarms and timers” is at about 10 %.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
-## Designed (3)
+## Being built (6)
+
+Somebody works on it now.
+
+- **All windows at a glance, like Apple’s Exposé** (Windows). Super+W shows all windows side by side, and a click takes one. A switch in Settings, and below it: only this workspace, or all.
+- **Watch Later, redesigned** (Apps). Side list, Continue watching, a calmer player. The paste button stays: one click adds the copied link at once.
+- **Windows remember their size** (Windows). A window opens as large as it was when you closed it, and where it was. Older apps (X11) keep doing this themselves.
+- **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
+- **Dragging into and out of older apps (X11)** (Apps). Older apps such as Slack and Discord in their usual form can’t take what is dragged to them yet, also not a file from the dock.
+- **Show all windows of an app** (Windows). Right click on an icon in the dock, Show all windows: all windows of that app lie side by side, and a click takes one.
+
+## Designed (2)
 
 The look is settled, not built yet.
 
-- **Watch Later, redesigned** (Apps). A first prototype to click in: side list, Continue watching, a calmer player. Built only after your feedback.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (80)
+## Wanted (77)
 
 It is wanted. Most of it has no design yet.
 
-- **Fix in our OS what goes wrong in KDE and GNOME** (System). You: “we can fix those issues in our OS”. The specific troubles that came up while zui was made are in [OTHER-DESKTOPS.md](OTHER-DESKTOPS.md): seven to do or to check here, nine that RyOS already does better. New ones are added as they come up.
-- **Text Editor: a double click on the empty left side makes a new file** (Apps)
-- **Text Editor: Alt+1 to Alt+9** (Apps). Goes to the first, second … open file.
-- **Terminal: see through to the window behind it** (Apps). A choice: the wallpaper, or what really lies behind it.
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
 - **Steam looks at home** (Games). It works: two games were installed and one played.
-- **A website as an app** (Web). Give an address, and it is in the dock and the app menu with its own window and picture.
+- **A short video as wallpaper** (Desktop). A trial comes first: how much memory and power it takes, in numbers. Then you decide. The rules so far: up to 10 seconds, made as large as the screen once, 30 pictures a second, no sound. It stands still while something covers it, on battery, while the screen is locked or off, and while a game is full screen. GIFs too.
 - **Discord runs better** (Apps). To be measured first: what it costs on RyOS and on KDE, on the same PC.
+- **Fix in our OS what goes wrong in KDE and GNOME** (System). You: “we can fix those issues in our OS”. The specific troubles that came up while zui was made are in [OTHER-DESKTOPS.md](OTHER-DESKTOPS.md): seven to do or to check here, nine that RyOS already does better. New ones are added as they come up.
 - **RyOS is friendly to AI helpers, so they can guide people** (System). Somebody installs an AI helper and has a problem. RyOS tells the helper what it can do and where it is, in little text on the computer and links to our website. When something isn’t there, the helper can say so, and how to suggest it on GitHub. It needs the website first.
 - **A button to roll back an app** (Apps). An app was updated and no longer works well: one button brings its earlier version back. Written down where an AI helper finds it too. Not tested: Flatpak can do it well. Packages of the system are harder, as others may need the new version; there the snapshots help.
 - **A privacy screen for apps** (Windows, Settings). Apps one picks stay blank when the screen is shared or recorded, as banking apps do. Password managers and chats could use it too.
@@ -79,7 +92,9 @@ It is wanted. Most of it has no design yet.
 - **Which side the window buttons are on** (Settings). Not confirmed: apps read it from GNOME’s button-layout, GTK’s and ours both. Newest GNOME shows only the close button from the start, so RyOS must set it, or those windows have no minimize and maximize.
 - **Study Bazaar, the store of Bazzite** (Apps). Before our own app store gets built. Its code: https://gitlab.gnome.org/World/bazaar. It is GPL-3.0, so we read and learn, and copy nothing.
 - **The text field of zui in the apps** (Apps). Clock first: the search for a city and the name of an alarm. Then the other apps, once it feels right there. The same waits for the smooth scrolling that Clock has since 1 January.
-- **Draw on a screenshot** (Apps). Arrows, lines and words on the picture, as Spectacle does in KDE.
+- **Draw on a screenshot** (Apps). Arrows, lines and words on the picture. Spectacle from KDE and Flameshot are studied first, then you see a proposal.
+- **Take a colour from the screen** (Desktop). Click anywhere, and the colour is copied, like #1E1F20. Drawing apps can ask for it too.
+- **The running timer in the panel** (Panel, Clock). While a timer runs in Clock, the panel shows how long it still takes. A click opens it.
 - **Menus joined or apart** (Settings). You want both: a menu and the one that opens beside it as one shape with curves, or as two that touch. zui gets both; Settings gets the choice, and every app follows it.
 - **The menus and tips of zui in the apps** (Apps). In zui since 1 January 2027: they go past the edge of the window, open menus in menus and work with the keyboard. Files, Text Editor and the others draw their own inside the window today, and swap them when they move to the newest zui. Buzz grows its menus open in a tenth of a second, zui’s are there at once.
 - **All our apps onto zui 0.5.0** (System). When it is out. Then: Files, Search and System Monitor let zui paint their icons and no longer need two large libraries for it. Small symbols that mean the same look the same in every app. The desktop tells its apps that it draws the window edges itself (ZUI_EDGES=desktop), before they move. The apps take RyOS's colours from ryo-style/look. The lock screen and Settings can use zui's own password field.
@@ -105,7 +120,6 @@ It is wanted. Most of it has no design yet.
 - **Focus Sounds plays more kinds of files** (Apps). Today only .opus. MP3, FLAC, OGG and WAV are the usual others.
 - **The desktop is a real folder** (Desktop). One piece of work: what lies on the desktop is what lies in the Desktop folder. Files and pictures can be dragged there from Files or any app, and several can be picked with Ctrl or by drawing a rectangle.
 - **Drag a file over an app in the dock** (Desktop). Hold it there for a moment and that app’s window comes to the front, so the file can be dropped in it. For every app that takes files.
-- **All windows at a glance, like Apple’s Exposé** (Windows). A switch in Settings, and below it: only this workspace, or all. Shares its work with “Show all windows of an app”.
 - **Emoji picker** (Apps). A small window from a key, with search; a click puts the emoji where one is typing.
 - **Gallery** (Apps). All pictures of a folder in one place. Could grow out of Image Viewer.
 - **Music player** (Apps)
@@ -121,7 +135,6 @@ It is wanted. Most of it has no design yet.
 - **Every app works like in KDE and GNOME** (Apps). I compare the standards RyOS supports with the full lists of KDE and GNOME, and close the gaps that apps need.
 - **Install a downloaded AppImage** (Apps). It moves out of Downloads into its own folder. After that it is in the app menu, in the search and in the terminal.
 - **Video player** (Apps). A look to explore (picture of 27 December, QuickTime in full screen): the film alone on black, and one small dark panel at the bottom that can be moved out of the way. In it: the time so far, the name, the time in all, one line to move through the film, the sound, back and forward, pause in the middle, and out of full screen. tape already plays videos well. The player becomes an app of its own for files on the computer.
-- **Show all windows of an app** (Windows). Right click on an icon in the dock, Show all windows: all windows of that app lie side by side, and a click takes one. After this round.
 - **Apps in the background show in the dock** (Desktop). An app without a window that still runs gets a place in the dock’s second section, and says so when the mouse is on it. After this round.
 - **PDF viewer** (Apps). How it looks is ours. Reading the PDF format itself should be left to a proven library.
 - **Letters of all languages** (Web). The letters come with RyOS, so no web page shows empty boxes. Our own apps still show boxes for Chinese and Japanese: zui can draw them since 1 January 2027, and each app gets it with one line (fonts.others) when it moves to the newest zui. The same line brings Arabic, Hindi and the others, joined and in their direction. Folio places its letters itself (src/view/layout.zig) and has to use text.Line, or Arabic and Hebrew stay in the wrong order there. RyOS has to bring Noto Sans CJK along for it. Typing them is under Later.
@@ -143,13 +156,19 @@ It is wanted. Most of it has no design yet.
 - **A small ISO, under 1 GB** (System). It is 2.7 GB today. Firefox stays for the live start; the installer asks which browser you want. NVIDIA’s driver and the big fonts are fetched only where they are needed. First we look at how other small systems do it. Under 2 GB it can lie on GitHub for free.
 - **Ghost Kitty (ghost-kitty) · Terminal latency** (Apps). Measure three timings in milliseconds. (1) Launch to the first visible frame of the terminal. (2) Launch to a visible shell prompt ready to accept a command. (3) Keystroke to the typed character appearing on screen. Use the same shell, configuration and display for Ghost Kitty, Ghostty and kitty. Record cold and warm launches separately.
 
-## To talk about (41)
+## To talk about (46)
 
 Something has to be decided first.
 
-- **Tell the processor that pictures are due** (Screen, System). An idea, not confirmed. Measured on 1 January 2027: ryo-cage does so little that the processor lowers its clock to a fifth, and then a large window at 120 or 144 Hz gets stuck at half the pictures. zui shares its work between threads since then, which takes most of it away, but 3 to 8 in a hundred still come late. Under KWin and Mutter none did. Linux lets the system ask for a higher lowest clock while something moves, and for a low one right after. To test first what it costs in power.
+- **A clean title bar for websites** (Web). Back and reload at the left, the title in the middle without a box, copy at the right. Tried in the test machine: only a tiny helper inside the browser can know the real address. It is asked at the moment of a click on Copy, and sends nothing anywhere. Whether RyOS may put this helper into Chromium is decided before the pre-alpha.
+- **Window buttons that come at the top edge** (Windows). No title bar at all: minimize, maximize and close appear when the mouse touches the top of a window. An experiment to try, not a decision. A thinner bar is out: it breaks the consistency.
+- **A dot while an app listens** (Panel). A small dot in the panel while an app uses the microphone or the camera. An idea from the pictures of the Mac.
+- **Folders open while you drag** (Apps). Hold a file over a folder for a moment and it opens. An idea from the pictures of the Mac.
+- **An app’s windows by name in the dock menu** (Panel). A right click on its icon lists them. An idea from the pictures of the Mac.
+- **What fills the disk** (Settings). Apps, videos, pictures, the system: how much each takes. An idea from the pictures of the Mac.
 - **Large memory pages for the pictures of all apps** (System). An idea, not confirmed. One setting of Linux (`shmem_enabled`) hands out memory for pictures in pieces of 2 MB instead of 4 KB. Arch has it on, Fedora doesn't. Measured on 1 January 2027 with a 4K picture: painted again 2.4 → 2.1 ms, read by the desktop 2.1 → 1.5. But on a PC that has run for a day the first picture sometimes takes a little longer. To test first on a fresh and on a busy PC, and what it costs in memory.
 - **Show an app's picture without copying it** (Windows). An idea, not confirmed. KDE does it since 6.7 for AMD graphics, for apps that paint with the processor, as all of ours do. On an AMD laptop it took KDE from over 80 to 20 % of one core while scrolling (their numbers). ryo-cage could do it as well, and zui's pictures would need two small changes. It needs a PC with AMD or newer Intel graphics to test: with NVIDIA the picture stays black.
+- **Tell the processor that pictures are due** (Screen, System). An idea, not confirmed. Measured on 1 January 2027: ryo-cage does so little that the processor lowers its clock to a fifth, and then a large window at 120 or 144 Hz gets stuck at half the pictures. zui shares its work between threads since then, which takes most of it away, but 3 to 8 in a hundred still come late. Under KWin and Mutter none did. Linux lets the system ask for a higher lowest clock while something moves, and for a low one right after. To test first what it costs in power.
 - **Older apps without a title bar of their own beside ours** (Windows). An idea, not confirmed. GTK 3 and Firefox may only know KDE's older way to ask who draws the title bar. ryo-cage could offer it too. To test first with real apps.
 - **A switch for less motion, and one for less glass** (Settings). Not confirmed. Apps made with zui follow the desktop for less motion since 1 January 2027, but RyOS has no such switch and doesn't tell them (reduced-motion, as KDE and GNOME do).
 - **What an app hears after something is dropped on it** (Windows). A test, not confirmed. Another desktop says some apps want one more message then. To try with GTK, Qt and Firefox.
@@ -179,7 +198,6 @@ Something has to be decided first.
 - **Everything about 10 % bigger** (Look). Some words feel small. To decide: larger small words only, or everything. Sizes stay round numbers, so nothing gets blurry.
 - **What makes an operating system really good** (Research). Research: what is good about other systems, and what should be taken over to our own taste.
 - **Ghost Kitty for everybody** (Apps). When you are ready: a page to download it from, and packages for other systems.
-- **Windows remember their size** (Windows). The desktop remembers where a window was, not how large it was. GNOME, KDE, macOS and Windows apps open at their last size. My advice: do that too. Waits for your word.
 - **Several windows of one app** (Desktop). Today a click on the dock only brings the window used last; Alt+Tab shows each window as a card. Idea: a small list above the icon with one row per window, a dot per window under the icon, and names that differ when two are called the same.
 - **A calm separation inside menus, as in KDE** (Look). What works there: the part that tells you where you are is quieter and more solid than the part you act in. For us only where a window has two such parts, as the app menu’s search row, never on every menu.
 - **Four ideas from the Ghostty study** (System). A sweep that lets memory run out at every place, kept as a lasting check. A check for the trap behind most of the faults found. A message when settings can’t be saved because the disk is full. All workarounds in one file.
@@ -194,6 +212,7 @@ Something has to be decided first.
 Good enough for now. Another round comes later.
 
 - **Pre-alpha · Compare shadows, translucency and blur** (Look). Open a menu over Files with one row selected and the next under the pointer. Capture the same scene four ways. (1) Opaque, no shadows. (2) Opaque with close, carefully tuned shadows. (3) Subtle translucency with the same shadows. (4) Full blur and glass effects with the same shadows. Keep the layout, type, base colours and wallpaper fixed within each set. Repeat in light and dark over a light background, a dark one, a colourful photo and a busy pattern. Compare the four side by side. Can you read the quieter text, tell the two rows apart and see the menu edge at a glance? Record where each version fails and what, if anything, the effects improve over opaque surfaces with shadows.
+- **Pre-alpha · Dark mode, and how strong blur and see-through are** (Look). The pictures of the Mac are the reference when there is doubt: how dark its greys are, how much shines through, how strong the blur is. Measured there, compared with ours side by side, then you choose. Inspiration from all systems, a copy of none.
 - **The same curve everywhere** (Look). Also the corners in Alt+Tab. A small quick fix is in, the rest comes with the next look at the design.
 - **Smaller, calmer parts everywhere** (Look). Started with the background apps and the right-click menus. Still to go through one by one: Settings, the sound, network, message and clipboard windows, the calendar, and the sizes of all words together.
 - **Folders in the app menu** (Desktop). Hold an app over another one and they become a folder, as on iOS. The name stands large above the open folder. Corners are tighter now and the small icons have more room. The small icons are still a little soft, because they are shown smaller than the smallest drawing; I fix that when I build it. I build it after the lock screen; the look gets another round later.
@@ -213,7 +232,6 @@ Good enough for now. Another round comes later.
 - **A nicer fastfetch** (Apps). RyOS shows its own ring already, with the usual list beside it. Later: arranged more nicely.
 - **The dock’s movement is not smooth** (Desktop). Seen in VirtualBox, where the processor may have to draw everything. Try it on a real PC from a USB stick first, then measure.
 - **A calmer light in Text Editor, Clock and Search** (Look). The dots are coarse: the light breaks into them. First drawings: the same light without the dots, and flat curves like the wallpaper on the laptop you showed.
-- **Dragging a file from the dock into older apps (X11)** (Desktop). Older apps can’t take it yet. Discord and Telegram are untried.
 - **A file in the dock that was moved** (Desktop). Its icon doesn’t follow the file. Clicking it says that it is gone.
 - **A second window of a pinned app** (Windows). Pin Settings in front, press “View all”: Wallpapers opens behind it. KDE and GNOME do the same. Better: it opens in front.
 - **How mouse acceleration behaves** (Settings). The switch "Mouse acceleration" is there, on or off. When it is on, more choices open under it: the curve (for example linear or exponential) and how strong it is.
@@ -228,7 +246,7 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (28)
+## Later (31)
 
 After the alpha.
 
@@ -257,14 +275,18 @@ After the alpha.
 - **RyOS in other languages** (Language)
 - **Device manager** (System). Every part of the computer and what is plugged in, whether it works, and which driver it uses. System Monitor has a Hardware page already; whether it grows from there is open.
 - **Touch screens** (Screen)
-- **Help for people who see or hear less** (Settings)
+- **Help for people who see or hear less** (Settings). With it: making the whole screen larger.
+- **Corners that do something** (Desktop). The mouse in a corner of the screen shows all windows, or locks it. Off unless you choose it.
+- **Film the screen** (Apps). Record the screen or a part of it as a video.
+- **Crop and turn pictures** (Apps). In the picture viewer, and saved.
 - **More widgets for the bar** (Desktop). With a window of their own to choose them.
 - **Firefox in the colours of RyOS** (Web). Only the colours.
 
-## Research (21)
+## Research (22)
 
 What was read, what came out of it, and what is still open.
 
+- **Telegram thinks a screen reader is on** (Apps). It is Telegram’s own mistake, RyOS has nothing switched on. One click on “Disable” in that line ends it for good.
 - **What people on Linux love, miss and complain about** (Research). 1 January 2027. People stay for a quiet computer that is theirs: no ads, no account, updates when they want, quick search, a way back. They leave over sleep, NVIDIA, two passwords, windows that don’t come back, and programs that only run on Windows. We have the quiet part and the way back. Ten points for us are under “To talk about”. It is built on forum posts, not on a count.
 - **What people say about GTK, Qt and other libraries** (Research). 1 January 2027. The same question for what apps are built with. It belongs to zui, and its points are on zui’s own list.
 - **KDE, read from end to end** (Research). 18 reports on KDE’s desktop. What we lacked was checked point by point, and most of it is built. Before each new piece I read its chapter.

@@ -298,6 +298,7 @@ const Main = struct {
         s.step();
         s.job.wait(loop);
         s.families.job.wait(loop);
+        s.sites.job.wait(loop);
         s.change_password.job.wait(loop);
         s.app.reap();
         try m.asked(loop, now);
@@ -746,6 +747,7 @@ test {
     _ = @import("settings/search.zig");
     _ = @import("settings/fonts.zig");
     _ = @import("settings/families.zig");
+    _ = @import("settings/sites.zig");
     _ = @import("settings/pal.zig");
     _ = @import("settings/files.zig");
     _ = @import("settings/pc.zig");

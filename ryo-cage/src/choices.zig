@@ -23,6 +23,8 @@ pub const Choices = struct {
     wall: Wall = .{},
     /// Where a new window goes: where it was the last time, or into the middle.
     place: enum { last, middle } = .last,
+    /// What is seen through an app that asks for glass.
+    through: enum { wallpaper, windows } = .wallpaper,
     /// What gives a window the keys.
     focus: ?enum { click, hover } = null,
     /// A window dragged to a side of the screen fills half of it.
@@ -203,6 +205,7 @@ pub const Choices = struct {
             .smooth => s.motion.open = @min(2000, s.motion.open / 5 * 8),
             .instant => s.motion.appear = false,
         }
+        if (c.through == .windows) s.glass.from = .below;
         if (c.focus) |f| s.keys.follow_mouse = f == .hover;
         s.wear(c.accent);
         return s;
@@ -323,6 +326,8 @@ test "a wish goes over the design, and what nobody wished for stays the design's
     try t.expectEqual(@as(u24, 0x123456), c.over(&.{ .night = .{ .hot = 0x123456 } }, 0).colors().hot);
     try t.expect(!(Choices{ .motion = 0 }).over(&plain, 0).motion.on);
     try t.expect(!(Choices{ .open = .instant }).over(&plain, 0).motion.appear);
+    try t.expectEqual(.desktop, (Choices{}).over(&plain, 0).glass.from);
+    try t.expectEqual(.below, (Choices{ .through = .windows }).over(&plain, 0).glass.from);
 }
 
 test "a design that opens at once doesn't make every window glide for two seconds" {

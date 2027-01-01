@@ -22,7 +22,9 @@ pub const Answer = enum {
     broken,
 };
 
-pub fn change(program: [*:0]const u8, now: []const u8, new: []const u8, said: *Said) Answer {
+/// `env` is asked for one thing, where the person's session keeps its sockets: behind one of them is the safe with what
+/// apps keep secret. It opens with the login password, and PAM gives it the new one there.
+pub fn change(program: [*:0]const u8, env: sys.Environ, now: []const u8, new: []const u8, said: *Said) Answer {
     // A line each: nothing in them may end one.
     for ([_][]const u8{ now, new }) |p| if (p.len == 0 or std.mem.findScalar(u8, p, '\n') != null) return .broken;
     var lines: [3 * (longest + 1)]u8 = undefined;
@@ -30,10 +32,11 @@ pub fn change(program: [*:0]const u8, now: []const u8, new: []const u8, said: *S
     const all = std.fmt.bufPrint(&lines, "{s}\n{s}\n{s}\n", .{ now, new, new }) catch return .broken;
     const pair = sys.socketPair() catch return .broken;
     defer sys.close(pair[0]);
-    // In English, so that its words can be told apart, and nothing of ours around it.
+    // In English, so that its words can be told apart, and nothing else of ours around it.
+    const set = [_]spawn.Var{ .{ .name = "LC_ALL", .value = "C" }, .{ .name = "PATH", .value = "/usr/bin:/bin" }, .{ .name = session, .value = env.get(session) orelse "" } };
     const pid = blk: {
         defer sys.close(pair[1]);
-        break :blk spawn.spawn(program, &.{"passwd"}, .{ .environ = .{ .block = &.{null} }, .set = &.{ .{ .name = "LC_ALL", .value = "C" }, .{ .name = "PATH", .value = "/usr/bin:/bin" } }, .stdin = pair[1], .stdout = pair[1], .stderr = pair[1], .own_session = true }) catch return .broken;
+        break :blk spawn.spawn(program, &.{"passwd"}, .{ .environ = .{ .block = &.{null} }, .set = if (env.get(session) != null) &set else set[0..2], .stdin = pair[1], .stdout = pair[1], .stderr = pair[1], .own_session = true }) catch return .broken;
     };
     sys.writeAll(pair[0], all) catch {};
     _ = linux.shutdown(pair[0], linux.SHUT.WR);
@@ -49,6 +52,8 @@ pub fn change(program: [*:0]const u8, now: []const u8, new: []const u8, said: *S
     if (end.success()) return .right;
     return because(buf[0..len], said);
 }
+
+const session = "XDG_RUNTIME_DIR";
 
 /// What it says when it doesn't: `passwd` itself, and PAM's modules for it.
 fn because(text: []const u8, said: *Said) Answer {
@@ -71,7 +76,7 @@ const t = std.testing;
 /// letter unless PAM is told more; the pretend one is stricter.
 const pretend =
     \\#!/bin/bash
-    \\[ "$LC_ALL" = C ] && [ -z "$HOME" ] || exit 9
+    \\[ "$LC_ALL" = C ] && [ -z "$HOME" ] && [ "$XDG_RUNTIME_DIR" = /run/user/7 ] || exit 9
     \\echo "Changing password for ann." >&2
     \\printf 'Current password: ' >&2; read -r now
     \\[ "$now" = "old one" ] || { echo >&2; echo 'passwd: Authentication failure' >&2; echo 'passwd: password unchanged' >&2; exit 10; }
@@ -92,6 +97,7 @@ test "a new password, one that isn't taken, and a wrong one before it" {
     const at = try sys.Path.join(&.{ dir.slice(), "passwd" });
     try zui.os.private_file.replace(at.slice(), pretend);
     _ = try sys.check(linux.chmod(at.z(), 0o700));
+    const env: sys.Environ = .{ .block = &[_:null]?[*:0]const u8{ "HOME=/home/ann", "XDG_RUNTIME_DIR=/run/user/7" } };
     for ([_]struct { []const u8, []const u8, Answer, []const u8 }{
         .{ "old one", "a b\"$x\\", .right, "" },
         .{ "old", "a b\"$x\\", .wrong, "Authentication failure" },
@@ -102,11 +108,12 @@ test "a new password, one that isn't taken, and a wrong one before it" {
         .{ "old one", "two\nlines", .broken, "" },
     }) |c| {
         var said: Said = .{};
-        try t.expectEqual(c[2], change(at.z(), c[0], c[1], &said));
+        try t.expectEqual(c[2], change(at.z(), env, c[0], c[1], &said));
         try t.expect(std.mem.find(u8, said.text(), c[3]) != null);
         // Nothing that was typed is ever said again.
         try t.expect(std.mem.find(u8, said.text(), "old one") == null);
     }
     var said: Said = .{};
-    try t.expectEqual(.broken, change("/nowhere/passwd", "a", "b", &said));
+    try t.expectEqual(.broken, change(at.z(), .{ .block = &.{null} }, "old one", "long enough", &said));
+    try t.expectEqual(.broken, change("/nowhere/passwd", env, "a", "b", &said));
 }

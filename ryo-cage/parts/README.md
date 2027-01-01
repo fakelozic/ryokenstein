@@ -17,6 +17,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`password`](password) | Whether one password is right, by PAM. The lock screen starts it for each try; it is not kept running. | `ryo-password` |
 | [`greet`](greet) | Logs one person in through [greetd](https://git.sr.ht/~kennylevinsen/greetd), and has it start their desktop. The login screen starts it for each try. | `ryo-greet` |
 | [`passwd`](passwd) | Changes the password of whoever runs it, through `passwd`. Settings starts it when somebody wants another one. | `ryo-passwd` |
+| [`site`](site) | Makes an app of a website, or takes it away: a `.desktop` file, as Chromium itself would write it, and its picture. Settings starts it for each. | `ryo-site` |
 | [`apps`](apps) | Which apps are installed, how one is started, and which one a process is. | none |
 | [`pictures`](pictures) | Finding, reading and writing pictures, without showing them. | none |
 | [`walls`](walls) | The wallpapers that are ours, painted. | none |
@@ -24,7 +25,8 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`keys`](keys) | The keyboard this computer was installed with. | none |
 | [`markup`](markup) | The words apps send: read with their marks, or made plain. | none |
 | [`bus`](bus) | A line to the session bus that comes back when it broke, and says who asks too much. | none |
-| [`sound`](sound) | How loud everything is, through which device, and what is playing. | `ryo-sound` (PipeWire, PulseAudio), `ryo-sound.alsa` (no sound server) |
+| [`sound`](sound) | How loud everything is, through which device, what is playing, who records, and in which ways (profiles) a card can be used. | `ryo-sound` (PipeWire, PulseAudio), `ryo-sound.alsa` (no sound server) |
+| [`card`](card) | Finds sound cards at USB whose own volume can't be believed, and puts it out of the way. | `ryo-card` (the kernel's ALSA; udev starts it for each card, and it ends) |
 | [`chime`](chime) | Plays one short sound. It ends when nobody asks for one any more. | `ryo-chime` (libcanberra) |
 | [`music`](music) | Which song is playing, and stops it or goes on. It ends when nobody listens. | `ryo-music` (MPRIS) |
 | [`cast`](cast) | Passes one film, of the screen or of one window, on to PipeWire, where calls and recorders get it. The panel starts one for each, once the person said yes. | `ryo-cast` (PipeWire, GBM) |

@@ -27,6 +27,14 @@ const to_join = 180 * std.time.ns_per_ms;
 const to_part = 130 * std.time.ns_per_ms;
 const to_leave = 220 * std.time.ns_per_ms;
 
+/// The surface `kind` goes, and with it all it would still have heard of the mouse. What was in the hand out of it goes back
+/// to its place: otherwise it hangs there, and the next app that is pressed is taken beside it.
+pub fn gone(app: *App, kind: @import("view.zig").Kind) void {
+    if (kind != .bar and kind != .dock) return;
+    if (app.bar.grab.state == .lifted) app.letGo(false);
+    app.bar.grab.state = .none;
+}
+
 /// The mouse is at `at` on the screen, with an app in the hand.
 pub fn move(app: *App, at: [2]f32) void {
     const h = &(app.held orelse return);

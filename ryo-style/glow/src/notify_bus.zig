@@ -14,6 +14,7 @@ const who = @import("apps").who;
 const portal = @import("notify_portal.zig");
 const looks = @import("looks_portal.zig");
 const awake = @import("awake.zig");
+const behind = @import("behind.zig");
 const share = @import("share.zig");
 const loads = @import("loads.zig");
 const Tickets = @import("notify_ticket.zig").Tickets;
@@ -124,6 +125,7 @@ pub const Bus = struct {
     /// The window that comes to the front, unless the app does that itself.
     raise: ?struct { app: Name, at: u64, was: u32 } = null,
     awake: awake.Awake = .{},
+    behind: behind.Behind = .{},
     server: dbus.Server = undefined,
     objects: [5]*const dbus.Object = undefined,
     mine: dbus.Object = undefined,
@@ -138,7 +140,7 @@ pub const Bus = struct {
     pub fn init(s: *Bus, gpa: std.mem.Allocator, env: sys.Environ) void {
         s.* = .{ .gpa = gpa, .env = env };
         s.mine = .{ .path = path, .interfaces = &.{&messages}, .ctx = s };
-        s.ours = .{ .path = portal.path, .interfaces = &.{ &portal.interface, &looks.interface, &awake.for_portal, &share.interface }, .ctx = s };
+        s.ours = .{ .path = portal.path, .interfaces = &.{ &portal.interface, &looks.interface, &awake.for_portal, &behind.interface, &share.interface }, .ctx = s };
         for (&s.screens, awake.screen_paths) |*o, at| o.* = .{ .path = at, .interfaces = &.{&awake.screen}, .ctx = s };
         s.power = .{ .path = awake.power_path, .interfaces = &.{&awake.power}, .ctx = s };
         s.objects = .{ &s.mine, &s.ours, &s.screens[0], &s.screens[1], &s.power };
@@ -227,6 +229,7 @@ pub const Bus = struct {
         s.app.notes.hushes.clearRetainingCapacity();
         s.app.notes.out.clearRetainingCapacity();
         s.awake.clear(s.gpa);
+        s.behind = .{};
         if (s.app.ask) |a| if (a.what == .share) s.app.answer(false);
         s.app.shares.clear(s.gpa);
         s.app.loads.clear(s.app);
@@ -652,6 +655,7 @@ pub const Bus = struct {
         notes.out.clearRetainingCapacity();
         const shares = app.shares.due(s);
         s.awake.due(s);
+        s.behind.due(s);
         const quiet = notes.hushed(app);
         if (quiet != s.hushed) {
             s.hushed = quiet;

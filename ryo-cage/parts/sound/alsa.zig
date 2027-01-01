@@ -11,8 +11,8 @@ const sys = zui.os.sys;
 const linux = std.os.linux;
 
 /// As in the kernel's `sound/asound.h`.
-const abi = struct {
-    const CardInfo = extern struct {
+pub const abi = struct {
+    pub const CardInfo = extern struct {
         card: c_int,
         pad: c_int,
         id: [16]u8,
@@ -23,7 +23,7 @@ const abi = struct {
         mixername: [80]u8,
         components: [128]u8,
     };
-    const Id = extern struct {
+    pub const Id = extern struct {
         numid: u32 = 0,
         iface: c_int = 0,
         device: u32 = 0,
@@ -31,7 +31,7 @@ const abi = struct {
         name: [44]u8 = @splat(0),
         index: u32 = 0,
     };
-    const List = extern struct {
+    pub const List = extern struct {
         offset: u32 = 0,
         space: u32 = 0,
         used: u32 = 0,
@@ -39,7 +39,7 @@ const abi = struct {
         ids: ?[*]Id = null,
         reserved: [50]u8 = @splat(0),
     };
-    const Info = extern struct {
+    pub const Info = extern struct {
         id: Id,
         type: c_int = 0,
         access: u32 = 0,
@@ -48,22 +48,25 @@ const abi = struct {
         range: extern struct { min: c_long = 0, max: c_long = 0, step: c_long = 0, rest: [104]u8 = @splat(0) } = .{},
         reserved: [64]u8 = @splat(0),
     };
-    const Value = extern struct {
+    pub const Value = extern struct {
         id: Id,
         indirect: u32 = 0,
         values: [128]c_long = @splat(0),
         reserved: [128]u8 = @splat(0),
     };
-    const mixer = 2;
-    const boolean = 1;
-    const integer = 2;
-    const read_write = 3;
+    pub const mixer = 2;
+    pub const boolean = 1;
+    pub const integer = 2;
+    pub const read_write = 3;
+    /// It also says how loud its steps are.
+    pub const says_loudness = 1 << 4;
 
     const card_info = linux.IOCTL.IOR('U', 0x01, CardInfo);
-    const elem_list = linux.IOCTL.IOWR('U', 0x10, List);
-    const elem_info = linux.IOCTL.IOWR('U', 0x11, Info);
-    const elem_read = linux.IOCTL.IOWR('U', 0x12, Value);
-    const elem_write = linux.IOCTL.IOWR('U', 0x13, Value);
+    pub const elem_list = linux.IOCTL.IOWR('U', 0x10, List);
+    pub const elem_info = linux.IOCTL.IOWR('U', 0x11, Info);
+    pub const elem_read = linux.IOCTL.IOWR('U', 0x12, Value);
+    pub const elem_write = linux.IOCTL.IOWR('U', 0x13, Value);
+    pub const tlv_read = linux.IOCTL.IOWR('U', 0x1a, [2]u32);
     const subscribe = linux.IOCTL.IOWR('U', 0x16, c_int);
 
     comptime {
@@ -165,12 +168,15 @@ pub const Alsa = struct {
     }
 
     fn grant(a: *Alsa, w: Wish) void {
+        // Without a server a card is used in one way only.
+        if (w.what == .way) return;
         const one = (if (w.key) |k| a.now.find(w.kind, k) else a.now.chosen(w.kind)) orelse return;
         const card = for (a.cards[0..a.len]) |*c| {
             if (c.number == one.key) break c;
         } else return;
         const side = card.sides.get(w.kind);
         switch (w.what) {
+            .way => unreachable,
             .choose => a.chosen.set(w.kind, card.number),
             .volume => |v| if (side.volume) |c| {
                 var is = get(card.fd, c) orelse return;
@@ -238,7 +244,7 @@ pub const Alsa = struct {
     }
 };
 
-fn does(fd: sys.fd_t, what: u32, with: anytype) bool {
+pub fn does(fd: sys.fd_t, what: u32, with: anytype) bool {
     return linux.errno(linux.ioctl(fd, what, @intFromPtr(with))) == .SUCCESS;
 }
 
@@ -252,7 +258,7 @@ fn set(fd: sys.fd_t, v: *abi.Value) void {
 }
 
 /// What a control of a card is for, by its name, and how well it stands for the whole card: the less the better.
-fn meaning(name: []const u8) ?struct { kind: Kind, what: enum { volume, mute }, rank: u8 } {
+pub fn meaning(name: []const u8) ?struct { kind: Kind, what: enum { volume, mute }, rank: u8 } {
     const ends = [_]struct { []const u8, Kind, []const []const u8 }{
         .{ "Playback ", .out, &.{ "Master ", "PCM ", "Speaker ", "Headphone ", "Headset ", "Line Out ", "Digital " } },
         .{ "Capture ", .in, &.{ "", "Mic ", "Headset ", "Internal Mic ", "Digital " } },

@@ -2,7 +2,7 @@
 
 const Sign = @import("../signs.zig").Name;
 
-pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, net, wired, bt, sound, mixer, screen, power, bell, clip, keys, shortcuts, mouse, touchpad, users, time, info, back };
+pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, sites, net, wired, bt, sound, mixer, ways, screen, power, bell, clip, keys, shortcuts, mouse, touchpad, users, time, info, back };
 
 pub fn title(p: Page) []const u8 {
     return switch (p) {
@@ -16,11 +16,13 @@ pub fn title(p: Page) []const u8 {
         .wins => "Windows",
         .apps => "Apps",
         .startup => "Open at login",
+        .sites => "Websites as apps",
         .net => "Network",
         .wired => "Connection details",
         .bt => "Bluetooth",
         .sound => "Sound",
         .mixer => "Volume by app",
+        .ways => "Device profiles",
         .screen => "Displays",
         .power => "Power",
         .bell => "Notifications",
@@ -42,11 +44,11 @@ pub fn sign(p: Page) Sign {
         .effects => .sliders,
         .type => .words,
         .panel, .dock => .panel,
-        .tray, .apps, .startup => .apps,
+        .tray, .apps, .startup, .sites => .apps,
         .wins => .windows,
         .net, .wired => .net,
         .bt => .bluetooth,
-        .sound, .mixer => .sound,
+        .sound, .mixer, .ways => .sound,
         .screen => .screen,
         .power => .battery,
         .bell => .bell,
@@ -64,9 +66,9 @@ pub fn parent(p: Page) ?Page {
     return switch (p) {
         .effects, .type => .look,
         .dock, .tray => .panel,
-        .startup => .apps,
+        .startup, .sites => .apps,
         .wired => .net,
-        .mixer => .sound,
+        .mixer, .ways => .sound,
         .shortcuts => .keys,
         .touchpad => .mouse,
         .back => .info,

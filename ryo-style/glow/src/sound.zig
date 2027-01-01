@@ -38,12 +38,17 @@ pub const Sound = struct {
     /// How much of an app's name is seen at its picture, and which one of them it is.
     names: Track = .{},
     named: usize = 0,
+    /// Which of its two halves the menu shows, and the plate that marks it.
+    half: Half = .devices,
+    slide: kit.Slide = .{},
     /// What was wished for last, for the tests.
     last: ?Asked = null,
 
     pub fn opened(s: *Sound) void {
         s.scroll = .{};
         s.level = 0;
+        s.half = .devices;
+        s.slide = .{};
     }
 
     /// Whether the microphone's level is wanted: only then is it listened to.
@@ -74,6 +79,8 @@ pub const Sound = struct {
             },
             .said => |said| switch (said) {
                 .one => |o| s.coming.add(o),
+                .card => |c| s.coming.addCard(c),
+                .way => |w| s.coming.addWay(w),
                 .done => |d| {
                     // What was wished for since is more right than an older answer.
                     s.heard = d.heard;
@@ -122,6 +129,13 @@ pub const Sound = struct {
         };
         s.wish(.{ .choose = .{ .kind = kind, .key = key } });
     }
+    /// This card is used in this way from now on.
+    pub fn use(s: *Sound, card: u64, way: u64) void {
+        for (s.now.waysNow()) |*w| if (w.card == card) {
+            w.on = w.key == way;
+        };
+        s.wish(.{ .way = .{ .card = card, .to = way } });
+    }
     fn muted(s: *Sound, o: *One, on: bool) void {
         o.muted = on;
         s.wish(.{ .mute = .{ .kind = o.kind, .key = o.key, .on = on } });
@@ -168,6 +182,7 @@ pub fn quiet(o: *const One) bool {
 
 // ── what opens ───────────────────────────────────────────────────────────────────────────────
 
+const Half = enum { devices, apps };
 const wide = 316;
 const top_kind: look.Head = .sound;
 const head = top_kind.high;
@@ -225,70 +240,117 @@ const Chips = struct {
 const chip_style = style(.text, 12);
 const holds = @import("app.zig").holds;
 
-fn whole(app: *const App) f32 {
+fn whole(app: *const App, half: Half) f32 {
     const s = &app.sound;
-    const apps: f32 = @floatFromInt(s.now.many(.app));
     var h: f32 = head + 6;
-    h += if (s.now.many(.out) > 0) slide + Chips.high(app, .out) else 52;
-    if (s.now.many(.in) > 0) h += slide + Chips.high(app, .in);
-    if (apps > 0) h += line + label + apps * slide;
+    switch (half) {
+        .devices => {
+            h += if (s.now.many(.out) > 0) device(app, .out) else 52;
+            if (s.now.many(.in) > 0) h += device(app, .in);
+        },
+        .apps => {
+            const plays: f32 = @floatFromInt(s.now.many(.app));
+            const records: f32 = @floatFromInt(s.now.many(.rec));
+            if (plays > 0) h += label + plays * slide;
+            if (records > 0) h += label + records * slide;
+            if (plays > 0 and records > 0) h += line;
+            if (plays + records == 0) h += 52;
+        },
+    }
     return h;
 }
-
-pub fn sizeOf(app: *App) [2]f32 {
-    return .{ wide, @min(whole(app), app.screen[1] - app.high() - 2 * look.gap) };
+/// One device: whose slider it is, the slider, and the others to choose from.
+fn device(app: *const App, kind: Kind) f32 {
+    const chosen = Chips.high(app, kind);
+    return if (chosen > 0) slide + chosen else label + slide;
 }
 
-/// Only sliders. Which device is used is chosen in Settings, or here among those that were pinned there.
+/// As high as the higher half: what is under the mouse stays there when the other one is shown.
+pub fn sizeOf(app: *App) [2]f32 {
+    return .{ wide, @min(@max(whole(app, .devices), whole(app, .apps)), app.screen[1] - app.high() - 2 * look.gap) };
+}
+
+/// Two halves: what one hears and speaks with, and the apps that play or record. Which device is used is chosen in
+/// Settings, or here among those that were pinned there; what else there is to choose of a device is in Settings only.
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const s = &app.sound;
-    const p = &app.pal;
     if (kit.headGear(ui, app, r, top_kind, "sound")) return;
     kit.head(ui, app, r, top_kind, "Sound");
+    const names = [_][]const u8{ "Devices", "Applications" };
+    if (kit.segmented(ui, app, "half", r.right() - 8 - 28 - 6, r.y + head / 2, &names, .small, @backingInt(s.half), &s.slide)) |i| {
+        s.half = @fromBackingInt(@as(@typeInfo(Half).@"enum".tag_type, @intCast(i)));
+        s.scroll = .{};
+        app.stir();
+    }
     const area: Rect = .{ .x = r.x, .y = r.y + head, .w = r.w, .h = r.h - head };
-    var y = area.y - s.scroll.begin(ui, app, area, whole(app) - head);
+    const y = area.y - s.scroll.begin(ui, app, area, whole(app, s.half) - head);
     defer s.scroll.end(ui, app);
+    switch (s.half) {
+        .devices => devices(ui, app, r, y),
+        .apps => apps(ui, app, r, y),
+    }
+}
 
+fn devices(ui: *Ui, app: *App, r: Rect, top: f32) void {
+    const s = &app.sound;
+    var y = top;
     if (s.now.many(.out) == 0) {
-        kit.element(ui, "none");
-        _ = put(ui, style(.text, 13), "Nothing to hear sound with was found", r.x + r.w / 2, y + 26, .middle, null, p.sub);
+        none(ui, app, r, y, "No output device found");
         y += 52;
-    } else {
-        _ = gauge(ui, app, r, y, s.now.chosen(.out) orelse &.{ .kind = .out, .key = 0, .muted = true });
-        y = chips(ui, app, r, y + slide, .out);
     }
-    if (s.now.many(.in) > 0) {
-        _ = gauge(ui, app, r, y, s.now.chosen(.in) orelse &.{ .kind = .in, .key = 0, .muted = true });
-        y = chips(ui, app, r, y + slide, .in);
-    }
-    if (s.now.many(.app) == 0) return;
-    y = heading(ui, app, r, y, "Playing now");
-    const first = y;
-    var under: ?usize = null;
-    for (s.now.slice()) |*o| if (o.kind == .app) {
-        if (gauge(ui, app, r, y, o)) under = @intFromFloat((y - first) / slide);
-        y += slide;
+    for ([_]Kind{ .out, .in }) |kind| if (s.now.many(kind) > 0) {
+        const o = s.now.chosen(kind) orelse &One{ .kind = kind, .key = 0, .muted = true };
+        // Where there are some to choose from, the one in use is among them.
+        if (Chips.high(app, kind) == 0) {
+            title(ui, app, r, y, if (o.name.len > 0) o.name.slice() else "Not in use", kind == .out);
+            y += label;
+        }
+        _ = gauge(ui, app, r, y, o);
+        y = chips(ui, app, r, y + slide, kind);
     };
+}
+
+fn apps(ui: *Ui, app: *App, r: Rect, top: f32) void {
+    const s = &app.sound;
+    if (s.now.many(.app) + s.now.many(.rec) == 0) return none(ui, app, r, top, "No app is playing or recording");
+    var y = top;
     // Whose slider it is, while the mouse is on its picture.
-    if (under) |i| s.named = i;
-    const seen = app.slide(ui, &s.names, if (under != null) 1 else 0);
-    if (seen == 0) return;
-    var i: usize = 0;
-    for (s.now.slice()) |*o| if (o.kind == .app) {
-        if (i == s.named) return kit.tip(ui, nameOf(app, o), r.x + bar_x - 2, first + slide * @as(f32, @floatFromInt(i)) + slide / 2, r.w - bar_x - 12, seen);
-        i += 1;
-    };
+    var over: ?struct { i: usize, y: f32 } = null;
+    var spot: f32 = 0;
+    for ([_]struct { Kind, []const u8 }{ .{ .app, "Playing" }, .{ .rec, "Using the microphone" } }) |half| {
+        if (s.now.many(half[0]) == 0) continue;
+        if (y > top) {
+            kit.level(ui, r.x, y + 3, r.w, app.pal.hair);
+            y += line;
+        }
+        title(ui, app, r, y, half[1], half[0] == .app);
+        y += label;
+        for (s.now.slice(), 0..) |*o, i| if (o.kind == half[0]) {
+            if (gauge(ui, app, r, y, o)) over = .{ .i = i, .y = y };
+            if (i == s.named) spot = y;
+            y += slide;
+        };
+    }
+    if (over) |q| {
+        s.named = q.i;
+        spot = q.y;
+    }
+    const seen = app.slide(ui, &s.names, if (over != null) 1 else 0);
+    if (seen == 0 or s.named >= s.now.count or spot == 0) return;
+    kit.tip(ui, nameOf(app, &s.now.all[s.named]), r.x + bar_x - 2, spot + slide / 2, r.w - bar_x - 12, seen);
 }
 
 fn nameOf(app: *const App, o: *const One) []const u8 {
     return if (app.apps.owner(o.id.slice()) orelse app.apps.owner(o.name.slice())) |a| a.name else o.name.slice();
 }
 
-fn heading(ui: *Ui, app: *App, r: Rect, y: f32, words: []const u8) f32 {
-    kit.element(ui, words);
-    kit.level(ui, r.x, y + 6, r.w, app.pal.hair);
-    _ = put(ui, style(.medium, 12), words, r.x + 14, y + line + 6 + 8, .left, null, app.pal.sub);
-    return y + line + label;
+fn none(ui: *Ui, app: *App, r: Rect, y: f32, words: []const u8) void {
+    kit.element(ui, "none");
+    _ = put(ui, style(.text, 13), words, r.x + r.w / 2, y + 26, .middle, null, app.pal.sub);
+}
+fn title(ui: *Ui, app: *App, r: Rect, y: f32, words: []const u8, first: bool) void {
+    kit.element(ui, if (first) "title" else "title 2");
+    _ = put(ui, style(.medium, 12), words, r.x + 14, y + label / 2 + 1, .left, r.w - 28, app.pal.sub);
 }
 
 fn chips(ui: *Ui, app: *App, r: Rect, y: f32, kind: Kind) f32 {
@@ -320,10 +382,10 @@ fn gauge(ui: *Ui, app: *App, r: Rect, y: f32, o: *const One) bool {
     switch (o.kind) {
         .in => kit.sign(ui, app, if (o.muted) .mic_off else .mic, button + 14, mid, if (o.muted) p.warn else ink),
         .out => if (o.chosen) s.draw(ui, app, button + 14, mid, kit.usual, ink, p.warn) else kit.speaker(ui, app, null, 0, kit.wavesOf(o.volume, o.muted), button + 14, mid, kit.usual, ink, p.warn),
-        .app => {
+        .app, .rec => {
             const known = app.apps.owner(o.id.slice()) orelse app.apps.owner(o.name.slice());
             kit.icon(ui, app, if (known) |a| a.icon else o.id.slice(), nameOf(app, o), button + 14, mid, 20, if (o.muted) 0.35 else 1);
-            if (o.muted) kit.speaker(ui, app, null, 0, 0, button + 22, mid + 7, 13, p.ink, p.ink);
+            if (o.muted) if (o.kind == .rec) kit.signAt(ui, app, .mic_off, button + 22, mid + 7, 13, p.ink, p.ink) else kit.speaker(ui, app, null, 0, 0, button + 22, mid + 7, 13, p.ink, p.ink);
         },
     }
     if (h.hit) {

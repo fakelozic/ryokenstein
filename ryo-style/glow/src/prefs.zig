@@ -26,6 +26,8 @@ pub const Prefs = struct {
     accent: Accent = .pond,
     /// What opens: frosted glass, or solid.
     windows: Windows = .glass,
+    /// What is seen through an app that asks for glass, such as a terminal: the wallpaper, or what really lies behind it.
+    through: enum { wallpaper, windows } = .wallpaper,
     /// Thousandths of a second. 0: nothing moves.
     motion: u16 = 130,
     panel: Panel = .{},

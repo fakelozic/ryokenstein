@@ -37,6 +37,7 @@ const parts = [_]Part{
     .{ .name = "markup", .program = false },
     .{ .name = "bus", .program = false },
     .{ .name = "sound", .uses = &.{"line"}, .others = &.{"alsa"} },
+    .{ .name = "card", .uses = &.{"sound"}, .bench = false },
     .{ .name = "chime", .uses = &.{"line"} },
     .{ .name = "music", .uses = &.{ "line", "bus" } },
     .{ .name = "lamp", .uses = &.{ "line", "bus" } },
@@ -47,6 +48,7 @@ const parts = [_]Part{
     .{ .name = "password", .needs = &.{"pam"}, .bench = false },
     .{ .name = "greet", .uses = &.{"password"}, .bench = false },
     .{ .name = "passwd", .uses = &.{"password"}, .bench = false },
+    .{ .name = "site", .uses = &.{ "apps", "pictures" }, .bench = false },
     .{ .name = "cast", .uses = &.{"line"}, .needs = &.{ "libpipewire-0.3", "gbm" }, .bench = false, .c = &.{"pipe.c"}, .protocols = &.{ "linux-dmabuf-v1", "ext-foreign-toplevel-list-v1", "ext-image-capture-source-v1", "ext-image-copy-capture-v1" }, .apart = true },
 };
 

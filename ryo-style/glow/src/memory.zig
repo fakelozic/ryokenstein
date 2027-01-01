@@ -34,6 +34,12 @@ pub const More = struct {
     card_heat: f32 = nan,
 
     const nan = std.math.nan(f32);
+
+    /// How many rows there are. While the apps are still being counted there is room for all: the window must not grow under
+    /// the eyes of who opened it.
+    fn rows(m: *const More) f32 {
+        return @floatFromInt(if (m.count == 0) m.tops.len else m.count);
+    }
 };
 
 pub const Memory = struct {
@@ -45,7 +51,6 @@ pub const Memory = struct {
     history: [steps]f32 = @splat(0),
     began: bool = false,
     more: More = .{},
-    known: bool = false,
     /// It runs low, as the panel says it: from 80 % on, and until there is room again, so the sign doesn't come and go.
     low: bool = false,
     card: Card = .{},
@@ -56,7 +61,6 @@ pub const Memory = struct {
     }
 
     pub fn opened(m: *Memory) void {
-        m.known = false;
         m.more = .{};
     }
 
@@ -192,8 +196,7 @@ const wide = 310;
 const in = 14;
 const row_high = 31;
 pub fn sizeOf(app: *const App) [2]f32 {
-    const rows: f32 = @floatFromInt(@max(app.memory.more.count, 1));
-    return .{ wide, 116 + 5 + 30 + 28 + rows * row_high + 6 + 60 + 5 + 30 + 2 };
+    return .{ wide, 116 + 5 + 30 + 28 + app.memory.more.rows() * row_high + 6 + 60 + 5 + 30 + 2 };
 }
 
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
@@ -240,7 +243,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     kit.element(ui, "most");
     _ = put(ui, style(.medium, 12), "Apps that use the most", r.x + in, y + 17, .left, null, p.sub);
     y += 28;
-    if (m.more.count == 0) y += row_high;
+    if (m.more.count == 0) y += m.more.rows() * row_high;
     for (m.more.tops[0..m.more.count]) |*t| {
         const id = t.id.slice();
         const row: Rect = .{ .x = r.x + 5, .y = y, .w = r.w - 10, .h = 30 };

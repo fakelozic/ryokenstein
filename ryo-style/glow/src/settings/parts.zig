@@ -381,7 +381,9 @@ pub const View = struct {
     }
 
     /// A line to slide along. Gives back nothing: it says what was done itself.
-    pub fn slider(v: *View, id: Id, x: f32, mid: f32, w: f32, low: f32, high: f32, step: f32, value: f32, quiet: bool, off: bool, full: ?f32) void {
+    /// `low`, `high`: what its two ends mean. `least`: it stops there, and the line goes on: in percent it is as far along as
+    /// the number says, whatever the least is.
+    pub fn slider(v: *View, id: Id, x: f32, mid: f32, w: f32, low: f32, least: f32, high: f32, step: f32, value: f32, quiet: bool, off: bool, full: ?f32) void {
         var over: f32 = 0;
         const r: Rect = .{ .x = x, .y = mid - 12, .w = w, .h = 24 };
         var at = value;
@@ -391,10 +393,10 @@ pub const View = struct {
                 const next = std.math.clamp(switch (a) {
                     .less, .down => value - by,
                     .more, .up => value + by,
-                    .first => low,
+                    .first => least,
                     .last => high,
                     .press => value,
-                }, low, high);
+                }, least, high);
                 if (next != value) v.does(.{ .nudged = .{ .id = id, .v = next } });
                 at = next;
             }
@@ -402,7 +404,7 @@ pub const View = struct {
             while (v.ui.dragged(h)) |d| {
                 if (d.phase == .grab) v.s.take(id);
                 if (d.phase != .cancel) {
-                    at = low + @round(kit.part(d.x, x, w) * (high - low) / step) * step;
+                    at = @max(least, low + @round(kit.part(d.x, x, w) * (high - low) / step) * step);
                 }
                 v.does(.{ .slid = .{ .id = id, .v = at, .let = d.phase == .release or d.phase == .cancel } });
             }

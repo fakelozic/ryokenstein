@@ -465,6 +465,47 @@ test "an app that only asks for a blur gets the same glass, and only in the piec
     }
 }
 
+test "through an app's window one sees the wallpaper, or the window behind it, as the person chose" {
+    var r: Scene = undefined;
+    try r.init(120);
+    defer r.deinit();
+    const d = &r.d;
+    d.server.scene.with_wall = true;
+    var k: Person = undefined;
+    try k.init(d, 30, 30, 200, 150, 0);
+    defer k.deinit();
+    k.paper.deinit();
+    k.paper = try .init(&k.app, 200, 150, t.argb, 0);
+    const a = &k.app;
+    const manager = try a.bind(p.ext_background_effect_manager_v1, 1);
+    const effect = try p.ext_background_effect_manager_v1.get_background_effect(&a.conn, manager, k.win.surface);
+    const region = try p.wl_compositor.create_region(&a.conn, a.compositor);
+    try p.wl_region.add(&a.conn, region, 0, 0, 200, 150);
+    try E.set_blur_region(&a.conn, effect, region);
+    try k.win.show(a, d, &k.paper);
+    const Look = struct {
+        fn at(q: *Scene, color: u32) !u32 {
+            q.k.paper.fill(.of(0, 0, 400, 300), color);
+            try t.present(&q.k.app, q.k.win.surface, &q.k.paper);
+            try q.k.app.sync(&q.d);
+            try q.d.checkRedraw();
+            return q.d.at(120, 100);
+        }
+    };
+    try testing.expectEqual(try Look.at(&r, 0x00ffffff), try Look.at(&r, 0x00000000));
+    d.server.scene.style.glass.from = .below;
+    d.server.changed();
+    d.turn();
+    const bright = try Look.at(&r, 0x00ffffff);
+    const dark = try Look.at(&r, 0x00000000);
+    try testing.expect((bright >> 8 & 255) > (dark >> 8 & 255) + 60);
+    // And back, where the picture all windows share is made again.
+    d.server.scene.style.glass.from = .desktop;
+    d.server.changed();
+    d.turn();
+    try testing.expectEqual(try Look.at(&r, 0x00ffffff), try Look.at(&r, 0x00000000));
+}
+
 test "two effects for one surface, two kinds of content, or a blur for one that is gone end the app" {
     const more_ = more.wp_content_type_manager_v1;
     var d: Desk = try .init(testing.allocator, 100, 80, 120);

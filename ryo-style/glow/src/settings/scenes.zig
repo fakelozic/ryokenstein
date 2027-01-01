@@ -61,6 +61,17 @@ pub const Play = struct {
         dirs.removeTree(p.dir.slice()) catch {};
     }
 
+    /// An app that was made of a website, as ryo-site writes it.
+    pub fn website(p: *Play, name: []const u8, at: []const u8) !void {
+        var b: [700]u8 = undefined;
+        var f: [200]u8 = undefined;
+        const file = try sys.Path.join(&.{ p.dir.slice(), try std.fmt.bufPrint(&f, "share/applications/ryo-site-{s}.desktop", .{at}) });
+        try zui.os.private_file.replace(file.slice(), try std.fmt.bufPrint(&b, "[Desktop Entry]\nType=Application\nName={s}\nExec=\"true\" \"--app=https://www.{s}/\"\nIcon=ryo-site-{s}\n", .{ name, at, at }));
+        p.s.app.apps.load();
+        p.s.defaults.stale();
+        p.s.stir();
+    }
+
     /// Lets time go by until nothing moves any more.
     pub fn draw(p: *Play) !void {
         for (0..5000) |_| {
@@ -214,6 +225,15 @@ pub fn pretend(s: *Settings) !void {
     n.add(.{ .kind = .app, .key = 5, .name = .of("Tape"), .id = .of("tape"), .volume = 80 });
     n.add(.{ .kind = .app, .key = 6, .name = .of("LibreWolf"), .id = .of("librewolf"), .volume = 100 });
     n.add(.{ .kind = .app, .key = 7, .name = .of("Discord"), .id = .of("com.discordapp.Discord"), .volume = 65 });
+    n.add(.{ .kind = .rec, .key = 7, .name = .of("Discord"), .id = .of("com.discordapp.Discord"), .volume = 90 });
+    for ([_]struct { u64, []const u8, []const []const u8, usize }{
+        .{ 41, "Studio headphones", &.{ "Off", "Analog Stereo Duplex", "Analog Stereo Output", "Digital Stereo (IEC958) Output + Analog Stereo Input", "Digital Stereo Duplex (IEC958)", "Pro Audio" }, 3 },
+        .{ 42, "Built-in Audio", &.{ "Off", "Analog Stereo Output", "Digital Stereo (IEC958) Output" }, 2 },
+        .{ 43, "Webcam", &.{ "Off", "Mono Input" }, 1 },
+    }) |c| {
+        n.addCard(.{ .key = c[0], .name = .of(c[1]) });
+        for (c[2], 0..) |w, k| n.addWay(.{ .card = c[0], .key = k + 1, .words = .of(w), .on = k == c[3] });
+    }
     const i = &s.app.internet;
     i.net.link.way = .wired;
     i.net.link.speed = 2500;
@@ -351,6 +371,16 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
         fn f(p: *Play) !void {
             p.s.set(.{ .what = .spaces_on }, .{ .on = false });
             p.s.go(.shortcuts);
+        }
+    }.f },
+    .{ "sites-made", struct {
+        fn f(p: *Play) !void {
+            try p.website("YouTube", "youtube.com");
+            try p.website("Discord", "discord.com");
+            p.s.go(.sites);
+            try p.draw();
+            try p.click(.{ .what = .site });
+            try p.write("en.wikipedia.org");
         }
     }.f },
     .{ "clip-clear", struct {
@@ -634,7 +664,9 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
     // Nothing plays, the dock is off, and there is only a cable: what these pages say then.
     .{ "mixer-none", struct {
         fn f(p: *Play) !void {
-            for (p.s.app.sound.now.slice()) |*o| if (o.kind == .app) {
+            for (p.s.app.sound.now.slice()) |*o| if (o.kind == .app or o.kind == .rec) {
+                // One more microphone: its number is one nobody has.
+                o.key += if (o.kind == .rec) 100 else 0;
                 o.kind = .in;
                 o.chosen = false;
             };

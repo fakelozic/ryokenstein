@@ -9,10 +9,13 @@ const sys = zui.os.sys;
 
 pub const Pulse = @import("pulse.zig").Pulse;
 pub const Wish = @import("pulse.zig").Wish;
+pub const alsa = @import("alsa.zig");
 pub const Alsa = @import("alsa.zig").Alsa;
 pub const Kind = words.Kind;
 pub const One = words.One;
 pub const State = words.State;
+pub const Card = words.Card;
+pub const Way = words.Way;
 pub const Said = words.Said;
 pub const Asked = words.Asked;
 pub const most = words.most;
@@ -62,6 +65,8 @@ pub fn Part(comptime Mixer: type) type {
             }
             while (p.server.owed()) |g| {
                 for (m.now.slice()) |o| g.say(Said{ .one = o });
+                for (m.now.cardsNow()) |c| g.say(Said{ .card = c });
+                for (m.now.waysNow()) |w| g.say(Said{ .way = w });
                 // Told in whole though a wish of its isn't in it yet: it knows by the number.
                 const all = @as(i32, @bitCast(m.heard -% g.mine.at)) >= 0;
                 g.say(Said{ .done = .{ .heard = if (all) g.mine.n else g.mine.n -% 1 } });
@@ -78,6 +83,7 @@ pub fn Part(comptime Mixer: type) type {
                 .volume => |v| .{ .{ .kind = v.kind, .key = v.key, .what = .{ .volume = @min(v.to, 150) } }, v.n },
                 .mute => |v| .{ .{ .kind = v.kind, .key = v.key, .what = .{ .muted = v.on } }, v.n },
                 .choose => |v| .{ .{ .kind = v.kind, .key = v.key, .what = .choose }, v.n },
+                .way => |v| .{ .{ .kind = .out, .key = v.card, .what = .{ .way = v.to } }, v.n },
                 .listen => |l| {
                     mine.listens = l.on;
                     return p.hearing();

@@ -1063,6 +1063,69 @@ test "apps keep the screen on or the computer awake, until they take it back or 
     try t.expect(s.bus.awake.all.items.len == 64);
 }
 
+test "an app in a sandbox may go on without a window, and the portal knows which have one" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const its = "org.freedesktop.impl.portal.Background";
+    const Seen = struct { chat: ?u32 = null, music: ?u32 = null, all: u32 = 0 };
+    const ask = struct {
+        fn states(q: *Stage) !Seen {
+            const m = try q.call(":1.50", portal.path, its, "GetAppState", "", .{});
+            try t.expectEqualStrings("a{sv}", m.signature);
+            var r = m.body();
+            var seen: Seen = .{};
+            const end = try r.arrayEnd(8);
+            while (r.pos < end) {
+                try r.alignTo(8);
+                const id = try r.string();
+                try t.expectEqualStrings("u", try r.variant());
+                const doing = try r.uint32();
+                seen.all += 1;
+                if (eql(u8, id, "org.chat")) seen.chat = doing;
+                if (eql(u8, id, "org.music")) seen.music = doing;
+            }
+            return seen;
+        }
+    }.states;
+    const d = &s.app.desk;
+    while (d.windows.items.len > 0) d.drop(d.windows.items[0].number);
+    try t.expectEqual(Seen{}, try ask(s));
+    // Two windows of one app are one app, and it is in use when either of them is.
+    try d.take(1, 0, .{}, "org.chat", "");
+    try d.take(2, 0, .{ .active = true }, "org.chat", "");
+    try d.take(3, 0, .{ .minimized = true }, "org.music", "");
+    s.told.clearRetainingCapacity();
+    try s.turn();
+    try s.expect(" RunningApplicationsChanged\n");
+    try t.expectEqual(Seen{ .chat = 2, .music = 1, .all = 2 }, try ask(s));
+    // Another window in use, or one of two closed: the same apps.
+    try d.take(2, 0, .{}, "org.chat", "");
+    d.drop(1);
+    try s.turn();
+    try s.expect("");
+    d.drop(3);
+    try s.turn();
+    try s.expect(" RunningApplicationsChanged\n");
+    try t.expectEqual(Seen{ .chat = 1, .all = 1 }, try ask(s));
+
+    var serial: u32 = 0;
+    var w = s.fake.callFrom(":1.50", portal.path, its, "NotifyBackground", "oss", &serial);
+    for ([_][]const u8{ "/org/freedesktop/portal/desktop/notify/background1", "org.music", "Music" }) |v| w.string(v);
+    s.fake.send(&w);
+    try s.turn();
+    const m = try s.reply();
+    try t.expectEqualStrings("ua{sv}", m.signature);
+    var r = m.body();
+    try t.expectEqual(0, try r.uint32());
+    const end = try r.arrayEnd(8);
+    try r.alignTo(8);
+    try t.expectEqualStrings("result", try r.string());
+    try t.expectEqualStrings("u", try r.variant());
+    try t.expectEqual(2, try r.uint32());
+    try t.expectEqual(end, r.pos);
+    try t.expectEqual(0, s.app.notes.all.items.len);
+}
+
 test "what is under the mouse stays there, and a click never means what just came" {
     for ([_]bool{ false, true }) |same| {
         const s = try Stage.init(.{});

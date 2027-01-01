@@ -30,6 +30,8 @@ pub const Style = struct {
     pub const Glass = struct {
         blur: f32 = 60,
         saturation: f32 = 1.4,
+        /// What shines through the window of an app: the wallpaper, which is always calm, or what really lies behind it.
+        from: @import("frost.zig").Glass.From = .desktop,
     };
 
     pub const Bar = struct {

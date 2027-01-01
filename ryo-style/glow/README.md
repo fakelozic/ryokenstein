@@ -34,6 +34,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `clip_line.zig`, `clip_work.zig` | what ryo-cage says is copied; a thread that reads it from the apps, keeps it and hands it out again |
 | `clip_file.zig`, `clip_picture.zig` | the files in `~/.local/state/ryo/clipboard`, for this account only; the small picture of a large one |
 | `notify.zig`, `notify_view.zig` | messages from apps: which are shown, which are kept; drawing them |
+| `behind.zig` | apps from Flatpak that want to start with the computer or go on without a window: they ask the portal (`org.freedesktop.impl.portal.Background`), and this answers |
 | `waiting.zig` | the line on which the panel tells the lock screen which messages wait: with previews off never their words |
 | `shot.zig`, `shot_view.zig` | pictures of the screen: onto the clipboard, into `Pictures/Screenshots`, and the message; the bar on the frozen screen |
 | `fonts.zig`, `outside.zig` | the chosen fonts for our own words; the same choice for programs that aren't ours |
@@ -56,6 +57,7 @@ Settings is `settings.zig` (its window and all it hears) and the folder `setting
 | `pictures.zig` | the wallpapers: painted ones (the part `walls`), the photos that come with RyOS, and the person's own |
 | `families.zig` | the fonts there are to choose from |
 | `files.zig` | default apps, what starts at login, time zones, keyboards, what the panel and ryo-cage wrote down |
+| `sites.zig` | “Websites as apps”: the list, adding one and taking it away; the part [`site`](../../ryo-cage/parts/README.md) does the work |
 | `share.zig`, `share_view.zig` | apps that want to show the screen in a call or record it: the portal's calls, what they may see, and "Stop sharing" |
 | `awake.zig` | apps that keep the screen on or the computer awake and say so over D-Bus (browsers, games, Flatpaks) |
 | `bus.zig`, `talk.zig` | Bluetooth and the power mode; the test message and choosing a picture |

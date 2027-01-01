@@ -80,6 +80,43 @@ const Stream = extern struct {
     volume_writable: c_int,
     format: ?Ptr,
 };
+/// An app that records. Other than `Stream`, its volume comes late: it was added later.
+const Listener = extern struct {
+    index: u32,
+    name: Text,
+    owner_module: u32,
+    client: u32,
+    source: u32,
+    sample_spec: SampleSpec,
+    channel_map: ChannelMap,
+    buffer_usec: u64,
+    source_usec: u64,
+    resample_method: Text,
+    driver: Text,
+    proplist: ?Ptr,
+    corked: c_int,
+    volume: Volume,
+    mute: c_int,
+    has_volume: c_int,
+    volume_writable: c_int,
+    format: ?Ptr,
+};
+const Profile = extern struct { name: Text, description: Text, n_sinks: u32, n_sources: u32, priority: u32, available: c_int };
+const Card = extern struct {
+    index: u32,
+    name: Text,
+    owner_module: u32,
+    driver: Text,
+    n_profiles: u32,
+    /// The older list: it doesn't say what can be used.
+    profiles: ?Ptr,
+    active_profile: ?Ptr,
+    proplist: ?Ptr,
+    n_ports: u32,
+    ports: ?Ptr,
+    profiles2: ?[*]const *const Profile,
+    active_profile2: ?*const Profile,
+};
 const Server = extern struct {
     user_name: Text,
     host_name: Text,
@@ -98,6 +135,8 @@ comptime {
     std.debug.assert(@offsetOf(Device, "proplist") == 344 and @offsetOf(Device, "active_port") == 392 and @sizeOf(Device) == 416);
     std.debug.assert(@offsetOf(Stream, "proplist") == 344 and @offsetOf(Stream, "corked") == 352 and @sizeOf(Stream) == 376);
     std.debug.assert(@offsetOf(Server, "default_sink") == 48);
+    std.debug.assert(@offsetOf(Listener, "proplist") == 208 and @offsetOf(Listener, "volume") == 220 and @sizeOf(Listener) == 376);
+    std.debug.assert(@offsetOf(Card, "profiles2") == 80 and @sizeOf(Card) == 96 and @sizeOf(Profile) == 32);
 }
 
 const Done = *const fn (Ptr, c_int, ?Ptr) callconv(.c) void;
@@ -120,6 +159,11 @@ const Api = struct {
     pa_context_get_sink_info_list: *const fn (Ptr, *const fn (Ptr, ?*const Device, c_int, ?Ptr) callconv(.c) void, ?Ptr) callconv(.c) ?Ptr,
     pa_context_get_source_info_list: *const fn (Ptr, *const fn (Ptr, ?*const Device, c_int, ?Ptr) callconv(.c) void, ?Ptr) callconv(.c) ?Ptr,
     pa_context_get_sink_input_info_list: *const fn (Ptr, *const fn (Ptr, ?*const Stream, c_int, ?Ptr) callconv(.c) void, ?Ptr) callconv(.c) ?Ptr,
+    pa_context_get_source_output_info_list: *const fn (Ptr, *const fn (Ptr, ?*const Listener, c_int, ?Ptr) callconv(.c) void, ?Ptr) callconv(.c) ?Ptr,
+    pa_context_get_card_info_list: *const fn (Ptr, *const fn (Ptr, ?*const Card, c_int, ?Ptr) callconv(.c) void, ?Ptr) callconv(.c) ?Ptr,
+    pa_context_set_card_profile_by_index: *const fn (Ptr, u32, [*:0]const u8, ?Done, ?Ptr) callconv(.c) ?Ptr,
+    pa_context_set_source_output_volume: *const fn (Ptr, u32, *const Volume, ?Done, ?Ptr) callconv(.c) ?Ptr,
+    pa_context_set_source_output_mute: *const fn (Ptr, u32, c_int, ?Done, ?Ptr) callconv(.c) ?Ptr,
     pa_context_set_sink_volume_by_index: *const fn (Ptr, u32, *const Volume, ?Done, ?Ptr) callconv(.c) ?Ptr,
     pa_context_set_source_volume_by_index: *const fn (Ptr, u32, *const Volume, ?Done, ?Ptr) callconv(.c) ?Ptr,
     pa_context_set_sink_input_volume: *const fn (Ptr, u32, *const Volume, ?Done, ?Ptr) callconv(.c) ?Ptr,
@@ -147,20 +191,23 @@ const no_autospawn: c_uint = 1;
 const float32le = 5;
 /// Only the loudest of each piece; not moved to another device; a short way.
 const peaks = 0x0800 | 0x0200 | 0x2000;
-/// Outputs, inputs, what plays, and which devices are the usual ones.
-const events = 0x0001 | 0x0002 | 0x0004 | 0x0080;
+/// Outputs, inputs, what plays, what records, which devices are the usual ones, and the cards.
+const events = 0x0001 | 0x0002 | 0x0004 | 0x0008 | 0x0080 | 0x0200;
 const nothing = std.math.maxInt(u32);
 /// What takes over when there is no real device. It is silent.
 const dummy = "auto_null";
 
-const Known = struct { kind: Kind, index: u32, key: u64, name: Name, volume: Volume };
+/// `card`: of a device, where it comes from.
+const Known = struct { kind: Kind, index: u32, key: u64, name: Name, volume: Volume, card: u32 = nothing };
+/// What the server calls the way of a card.
+const KnownWay = struct { key: u64, name: Name };
 pub const Wish = struct {
     kind: Kind,
     /// Null: the device in use.
     key: ?u64,
     what: What,
 
-    pub const What = union(enum) { volume: u16, muted: bool, choose };
+    pub const What = union(enum) { volume: u16, muted: bool, choose, way: u64 };
 };
 
 /// More than anybody has.
@@ -168,6 +215,8 @@ const most_known = 64;
 const Knowns = struct {
     all: [most_known]Known = undefined,
     count: usize = 0,
+    ways: [words_mod.most_ways]KnownWay = undefined,
+    way_count: usize = 0,
     fn add(k: *Knowns, one: Known) void {
         if (k.count == most_known) return;
         k.all[k.count] = one;
@@ -206,6 +255,9 @@ pub const Pulse = struct {
     next: Knowns = .{},
     state: words_mod.State = .{},
     usual: [2]Name = .{ .{}, .{} },
+    /// A card whose device was in use is now used in another way. Its new device is to be in use then, and not another
+    /// card's: `was` is the name of the one that goes. For outputs and inputs; over after `until`.
+    follows: [2]?struct { card: u32, was: Name, until: u64 } = .{ null, null },
     left: u8 = 0,
     stirred: bool = false,
     /// Not sent yet. A newer wish for the same thing takes the older one's place.
@@ -311,6 +363,7 @@ pub const Pulse = struct {
         if (p.began) p.due = sys.monoNs() + std.time.ns_per_s;
         p.began = false;
         p.told = false;
+        p.follows = .{ null, null };
         const was = p.now.count;
         p.now = .{};
         if (was > 0) p.version +%= 1;
@@ -334,14 +387,17 @@ pub const Pulse = struct {
         const a = p.api.?;
         p.stirred = false;
         p.next.count = 0;
+        p.next.way_count = 0;
         p.state = .{};
-        p.left = 4;
+        p.left = 6;
         // In this order: the answers come in it, and the list is made from it.
         for ([_]?Ptr{
             a.pa_context_get_server_info(p.context, onServer, p),
             a.pa_context_get_sink_info_list(p.context, onSink, p),
             a.pa_context_get_source_info_list(p.context, onSource, p),
             a.pa_context_get_sink_input_info_list(p.context, onStream, p),
+            a.pa_context_get_source_output_info_list(p.context, onListener, p),
+            a.pa_context_get_card_info_list(p.context, onCard, p),
         }) |o| if (o == null) p.answered() else p.did(o);
     }
     fn answered(p: *Pulse) void {
@@ -352,6 +408,25 @@ pub const Pulse = struct {
         p.now = p.state;
         p.heard = p.taken;
         p.version +%= 1;
+        p.follow();
+    }
+    /// The new device of a card takes the place of its old one.
+    fn follow(p: *Pulse) void {
+        for (&p.follows, [_]Kind{ .out, .in }) |*f, kind| {
+            const q = f.* orelse continue;
+            if (sys.monoNs() > q.until) {
+                f.* = null;
+                continue;
+            }
+            for (p.known.all[0..p.known.count]) |*k| if (k.kind == kind and k.card == q.card and !std.mem.eql(u8, k.name.slice(), q.was.slice())) {
+                f.* = null;
+                if (std.mem.eql(u8, k.name.slice(), p.usual[@intFromBool(kind == .in)].slice())) break;
+                p.waiting += 1;
+                p.grant(.choose, k);
+                granted(p);
+                break;
+            };
+        }
     }
 
     fn of(data: ?Ptr) *Pulse {
@@ -397,7 +472,7 @@ pub const Pulse = struct {
             else => {},
         };
         const shows: Name = .of(words);
-        p.next.add(.{ .kind = kind, .index = d.index, .key = d.index, .name = .of(name), .volume = d.volume });
+        p.next.add(.{ .kind = kind, .index = d.index, .key = d.index, .name = .of(name), .volume = d.volume, .card = d.card });
         p.state.add(.{ .kind = kind, .key = d.index, .name = shows, .id = .of(name), .volume = words_mod.percent(d.volume.loudest()), .muted = d.mute != 0, .chosen = std.mem.eql(u8, name, p.usual[@intFromBool(kind == .in)].slice()) });
     }
     fn onStream(_: Ptr, info: ?*const Stream, end: c_int, data: ?Ptr) callconv(.c) void {
@@ -405,21 +480,56 @@ pub const Pulse = struct {
         if (end != 0) return p.answered();
         const s = info orelse return;
         if (s.corked != 0 or s.has_volume == 0 or std.mem.eql(u8, p.prop(s.proplist, "media.role"), "event")) return;
-        const words = p.prop(s.proplist, "application.name");
+        p.app(.app, s.proplist, s.name, s.index, &s.volume, s.mute != 0);
+    }
+    fn onListener(_: Ptr, info: ?*const Listener, end: c_int, data: ?Ptr) callconv(.c) void {
+        const p = of(data);
+        if (end != 0) return p.answered();
+        const s = info orelse return;
+        // One that only shows how loud it is, as we do, doesn't record.
+        if (s.corked != 0 or s.has_volume == 0 or std.mem.eql(u8, p.prop(s.proplist, "stream.monitor"), "true")) return;
+        // Nor is it the microphone that one hears who listens to what an output plays. The inputs are known by now.
+        for (p.next.all[0..p.next.count]) |*k| {
+            if (k.kind == .in and k.index == s.source) break;
+        } else return;
+        p.app(.rec, s.proplist, s.name, s.index, &s.volume, s.mute != 0);
+    }
+    /// All that one app plays, or records, is one.
+    fn app(p: *Pulse, kind: Kind, list: ?Ptr, name: Text, index: u32, volume: *const Volume, muted: bool) void {
+        const words = p.prop(list, "application.name");
         const id = for ([_][*:0]const u8{ "pipewire.access.portal.app_id", "application.id", "application.process.binary" }) |n| {
-            const w = p.prop(s.proplist, n);
+            const w = p.prop(list, n);
             if (w.len > 0) break w;
-        } else if (words.len > 0) words else span(s.name);
+        } else if (words.len > 0) words else span(name);
         const key = std.hash.Wyhash.hash(5, id);
-        p.next.add(.{ .kind = .app, .index = s.index, .key = key, .name = .{}, .volume = s.volume });
-        const loud = words_mod.percent(s.volume.loudest());
-        // All that one app plays is one: as loud as the loudest, and off when all of it is.
-        if (p.state.find(.app, key)) |o| {
+        p.next.add(.{ .kind = kind, .index = index, .key = key, .name = .{}, .volume = volume.* });
+        const loud = words_mod.percent(volume.loudest());
+        // As loud as the loudest, and off when all of it is.
+        if (p.state.find(kind, key)) |o| {
             o.volume = @max(o.volume, loud);
-            o.muted = o.muted and s.mute != 0;
+            o.muted = o.muted and muted;
             return;
         }
-        p.state.add(.{ .kind = .app, .key = key, .name = .of(if (words.len > 0) words else id), .id = .of(id), .volume = loud, .muted = s.mute != 0 });
+        p.state.add(.{ .kind = kind, .key = key, .name = .of(if (words.len > 0) words else id), .id = .of(id), .volume = loud, .muted = muted });
+    }
+    fn onCard(_: Ptr, info: ?*const Card, end: c_int, data: ?Ptr) callconv(.c) void {
+        const p = of(data);
+        if (end != 0) return p.answered();
+        const c = info orelse return;
+        const list = c.profiles2 orelse return;
+        const described = p.prop(c.proplist, "device.description");
+        p.state.addCard(.{ .key = c.index, .name = .of(if (described.len > 0) described else span(c.name)) });
+        for (list[0..c.n_profiles]) |w| {
+            const on = w == c.active_profile2;
+            // Nothing is plugged in for it.
+            if (w.available == 0 and !on) continue;
+            const name = span(w.name);
+            const key = std.hash.Wyhash.hash(7, name);
+            p.state.addWay(.{ .card = c.index, .key = key, .words = .of(span(w.description)), .on = on });
+            if (p.next.way_count == p.next.ways.len) continue;
+            p.next.ways[p.next.way_count] = .{ .key = key, .name = .of(name) };
+            p.next.way_count += 1;
+        }
     }
 
     // ── wishes ───────────────────────────────────────────────────────────────────────────────
@@ -432,10 +542,33 @@ pub const Pulse = struct {
         p.taken = p.sent;
         p.waiting = 1;
         for (p.wishes[0..n]) |*w| {
+            if (w.what == .way) {
+                p.use(w.key orelse continue, w.what.way);
+                continue;
+            }
+            if (w.what == .choose) switch (w.kind) {
+                .out => p.follows[0] = null,
+                .in => p.follows[1] = null,
+                .app, .rec => {},
+            };
             const key = w.key orelse (p.now.chosen(w.kind) orelse continue).key;
             for (p.known.all[0..p.known.count]) |*k| if (k.kind == w.kind and k.key == key) p.grant(w.what, k);
         }
         granted(p);
+    }
+    /// A card is used in another way from now on. The server keeps it for the next time.
+    fn use(p: *Pulse, card: u64, way: u64) void {
+        const k = for (p.known.ways[0..p.known.way_count]) |*w| {
+            if (w.key == way) break w;
+        } else return;
+        const index = std.math.cast(u32, card) orelse return;
+        for (&p.follows, p.usual, [_]Kind{ .out, .in }) |*f, usual, kind| for (p.known.all[0..p.known.count]) |*d| {
+            if (d.kind == kind and d.card == index and std.mem.eql(u8, d.name.slice(), usual.slice())) f.* = .{ .card = index, .was = usual, .until = sys.monoNs() + 5 * std.time.ns_per_s };
+        };
+        const name = sys.Path.from(k.name.slice()) catch return;
+        const operation = p.api.?.pa_context_set_card_profile_by_index(p.context, index, name.z(), onDone, p);
+        if (operation != null) p.waiting += 1;
+        p.did(operation);
     }
     fn grant(p: *Pulse, what: Wish.What, k: *Known) void {
         const a = p.api.?;
@@ -447,19 +580,22 @@ pub const Pulse = struct {
                     .out => a.pa_context_set_sink_volume_by_index,
                     .in => a.pa_context_set_source_volume_by_index,
                     .app => a.pa_context_set_sink_input_volume,
+                    .rec => a.pa_context_set_source_output_volume,
                 })(c, k.index, &k.volume, onDone, p);
             },
             .muted => |m| (switch (k.kind) {
                 .out => a.pa_context_set_sink_mute_by_index,
                 .in => a.pa_context_set_source_mute_by_index,
                 .app => a.pa_context_set_sink_input_mute,
+                .rec => a.pa_context_set_source_output_mute,
             })(c, k.index, @intFromBool(m), onDone, p),
+            .way => unreachable,
             .choose => blk: {
                 const name = sys.Path.from(k.name.slice()) catch return;
                 break :blk switch (k.kind) {
                     .out => a.pa_context_set_default_sink(c, name.z(), onDone, p),
                     .in => a.pa_context_set_default_source(c, name.z(), onDone, p),
-                    .app => null,
+                    .app, .rec => null,
                 };
             },
         };
