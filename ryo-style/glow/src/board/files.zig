@@ -136,7 +136,7 @@ pub const Files = struct {
         var buf: [64]u8 = undefined;
         const name = move(from, d, usual(&buf, number, kind)) catch |e| {
             if (e != error.OtherDisk) return true;
-            const bytes = private_file.readAlloc(q.gpa, from.z(), @import("../photo.zig").most_file, null) catch return true;
+            const bytes = private_file.readAlloc(q.gpa, from.z(), @import("pictures").photo.most_file, null) catch return true;
             defer q.gpa.free(bytes);
             q.put(number, kind, null, bytes) catch return true;
             sys.removeIfThere(from.z()) catch {};

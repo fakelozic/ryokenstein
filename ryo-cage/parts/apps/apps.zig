@@ -378,7 +378,12 @@ const most_command = 64 << 10;
 
 /// The words of an Exec line, without the places for files: nothing is opened with it.
 fn split(a: std.mem.Allocator, s: []const u8, name: []const u8) ![]const [*:0]const u8 {
+    return splitWith(a, s, name, null);
+}
+/// The same with a file in its place: as a path, or as an address where it asks for one. Without a place for it, it comes last.
+fn splitWith(a: std.mem.Allocator, s: []const u8, name: []const u8, file: ?File) ![]const [*:0]const u8 {
     var out: std.ArrayList([*:0]const u8) = .empty;
+    var used = false;
     var total: usize = 0;
     var i: usize = 0;
     while (i < s.len) {
@@ -403,12 +408,17 @@ fn split(a: std.mem.Allocator, s: []const u8, name: []const u8) ![]const [*:0]co
                     if (total + word.items.len + name.len > most_command) return error.TooLong;
                     try word.appendSlice(a, name);
                 }
+                if (file) |f| if (std.mem.findScalar(u8, "fFuU", s[i]) != null) {
+                    used = true;
+                    try word.appendSlice(a, if (std.ascii.toLower(s[i]) == 'u') f.uri else f.path);
+                };
             },
             else => |c| try word.append(a, c),
         };
         total += word.items.len;
         if (word.items.len > 0 or empty_ok) try out.append(a, try a.dupeSentinel(u8, word.items, 0));
     }
+    if (file) |f| if (!used and out.items.len > 0) try out.append(a, try a.dupeSentinel(u8, f.path, 0));
     return out.items;
 }
 
@@ -417,7 +427,11 @@ const terminals = [_][2][]const u8{ .{ "ghost-kitty", "-e" }, .{ "ghostty", "-e"
 
 /// The program and the words that start it, in `a`.
 pub fn command(a: std.mem.Allocator, env: sys.Environ, app: *const App) ?[]const [*:0]const u8 {
-    const words = split(a, app.exec, app.name) catch return null;
+    return commandWith(a, env, app, null);
+}
+const File = struct { path: []const u8, uri: []const u8 };
+fn commandWith(a: std.mem.Allocator, env: sys.Environ, app: *const App, file: ?File) ?[]const [*:0]const u8 {
+    const words = splitWith(a, app.exec, app.name, file) catch return null;
     if (words.len == 0) return null;
     if (!app.terminal) return words;
     var all: std.ArrayList([*:0]const u8) = .empty;
@@ -460,9 +474,20 @@ fn chosen(a: std.mem.Allocator, env: sys.Environ) !?[]const [*:0]const u8 {
 
 /// Starts it. Null: it can't be.
 pub fn start(gpa: std.mem.Allocator, env: sys.Environ, app: *const App) ?spawn.pid_t {
+    return startWith(gpa, env, app, null);
+}
+/// Opens a file with it.
+pub fn startFile(gpa: std.mem.Allocator, env: sys.Environ, app: *const App, path: []const u8) ?spawn.pid_t {
+    var w: std.Io.Writer.Allocating = .init(gpa);
+    defer w.deinit();
+    w.writer.writeAll("file://") catch return null;
+    for (path) |c| (if (std.ascii.isAlphanumeric(c) or std.mem.findScalar(u8, "/-_.!~*()", c) != null) w.writer.writeByte(c) else w.writer.print("%{X:0>2}", .{c})) catch return null;
+    return startWith(gpa, env, app, .{ .path = path, .uri = w.written() });
+}
+fn startWith(gpa: std.mem.Allocator, env: sys.Environ, app: *const App, file: ?File) ?spawn.pid_t {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const argv = command(arena.allocator(), env, app) orelse return null;
+    const argv = commandWith(arena.allocator(), env, app, file) orelse return null;
     return spawned(env, argv, app.in, "", if (app.flatpak) &(always ++ for_qt) else &always);
 }
 
@@ -632,6 +657,22 @@ test "the words that start an app" {
         const words = try split(a, try plain(a, c[0]), "App");
         var got: std.ArrayList(u8) = .empty;
         for (words, 0..) |w, i| {
+            if (i > 0) try got.append(a, '|');
+            try got.appendSlice(a, std.mem.span(w));
+        }
+        try testing.expectEqualStrings(c[1], got.items);
+    }
+    // With a file, where the app wants it and how.
+    const file: File = .{ .path = "/a b", .uri = "file:///a%20b" };
+    for ([_][2][]const u8{
+        .{ "folio %F", "folio|/a b" },
+        .{ "firefox --new %u x", "firefox|--new|file:///a%20b|x" },
+        .{ "flatpak run --file-forwarding z @@u %U @@", "flatpak|run|--file-forwarding|z|@@u|file:///a%20b|@@" },
+        .{ "gimp", "gimp|/a b" },
+        .{ "", "" },
+    }) |c| {
+        var got: std.ArrayList(u8) = .empty;
+        for (try splitWith(a, c[0], "App", file), 0..) |w, i| {
             if (i > 0) try got.append(a, '|');
             try got.appendSlice(a, std.mem.span(w));
         }

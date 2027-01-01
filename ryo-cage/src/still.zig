@@ -57,6 +57,8 @@ const Kept = struct {
     pixels: []u32 = &.{},
     arrow: ?Arrow = null,
     panes: std.ArrayList(Pane) = .empty,
+    /// The screen in memory that can be handed over. Made while the program still starts, so that it doesn't wait.
+    ready: ?wl.Fd = null,
 
     fn deinit(k: *Kept, gpa: Allocator) void {
         k.dropScreen(gpa);
@@ -64,6 +66,8 @@ const Kept = struct {
         k.panes.deinit(gpa);
     }
     fn dropScreen(k: *Kept, gpa: Allocator) void {
+        if (k.ready) |fd| sys.close(@backingInt(fd));
+        k.ready = null;
         if (k.shot) |*s| s.deinit();
         k.shot = null;
         gpa.free(k.pixels);
@@ -263,7 +267,10 @@ pub const Still = struct {
             v.focus.captureBegan(v);
             if (v.shell) |*shell| shell.pressed(null);
         }
-        if (s.id != 0) s.give(v);
+        if (s.id != 0) return s.give(v);
+        // It is on its way. What goes wrong here is tried again when it asks.
+        const k = &s.kept.?;
+        if (k.size[0] > 0) k.ready = s.screenOf(v, k) catch null;
     }
 
     fn keep(s: *Still, v: *Server) Error!void {
@@ -310,6 +317,10 @@ pub const Still = struct {
         s.say(.{ .done = .{} });
     }
     fn screenOf(_: *Still, v: *Server, k: *Kept) Error!wl.Fd {
+        if (k.ready) |fd| {
+            k.ready = null;
+            return fd;
+        }
         var m: Memory = try .init(@as(usize, k.size[0]) * k.size[1]);
         defer m.deinit();
         if (k.shot) |*shot| {

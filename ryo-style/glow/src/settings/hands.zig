@@ -81,9 +81,15 @@ pub fn key(s: *Settings, k: *const KeyEvent) Wants {
     if (f != null and f.? == &s.field) return find(s, k);
     if (s.editing != null) {
         if (isEnter(k) and !held) {
-            const site = s.editing.?.what == .site;
+            const what = s.editing.?.what;
             s.leaveField();
-            if (site) s.set(.{ .what = .site_add }, .press);
+            switch (what) {
+                .site => s.set(.{ .what = .site_add }, .press),
+                // From the short one to the long one, and then it is added.
+                .short => s.enterField(.{ .what = .short_to }),
+                .short_to => s.set(.{ .what = .short_add }, .press),
+                else => {},
+            }
         }
         return .nothing;
     }
@@ -152,7 +158,7 @@ fn page(s: *Settings, k: *const KeyEvent, held: bool) void {
         .space, .enter, .kp_enter => {
             if (held) return;
             s.ringed = true;
-            if (id.what == .name or id.what == .me_name or id.what == .me_login or id.what == .trying or id.what == .site) return s.enterField(id);
+            if (id.what == .name or id.what == .me_name or id.what == .me_login or id.what == .trying or id.what == .site or id.what == .short or id.what == .short_to) return s.enterField(id);
             s.act = .{ .id = id, .act = .press };
             return;
         },

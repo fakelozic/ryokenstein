@@ -12,6 +12,8 @@ const pictures = @import("pictures.zig");
 const kit = @import("../kit.zig");
 const view = @import("view.zig");
 const prefs = @import("../prefs.zig");
+const things = @import("things.zig");
+const options = @import("options");
 const Play = scenes.Play;
 const Page = pages.Page;
 const Id = state.Id;
@@ -116,9 +118,9 @@ test "with the keys alone: through the list, a page, its choices and its sliders
     try p.press(.right, .{});
     try t.expectEqual(.black_satin, s.choices().accent);
     try p.press(.end, .{});
-    try t.expectEqual(.gold_edge, s.choices().accent);
+    try t.expectEqual(.muted, s.choices().accent);
     try p.press(.right, .{});
-    try t.expectEqual(.gold_edge, s.choices().accent);
+    try t.expectEqual(.muted, s.choices().accent);
     // Wallpapers: the arrows go about, space chooses.
     try p.press(.tab, .{});
     try t.expect(s.focus.?.what == .all);
@@ -615,6 +617,50 @@ test "an address becomes an app that is pinned, a wrong one stays to be put righ
     try t.expectEqualStrings("add papre.com helium\nadd paper.com helium\nremove ryo-site-paper.com\n", asked);
 }
 
+test "a short word is added with Enter, replaced by another of the same name, refused with a space, and removed" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.shorts);
+    try p.draw();
+    try p.click(.{ .what = .short });
+    try p.write(" addr ");
+    try p.press(.enter, .{});
+    try p.write("12 Long Road");
+    try p.press(.enter, .{});
+    try p.draw();
+    try t.expectEqual(1, s.choices().keyboard.short.len);
+    try t.expectEqualStrings("addr", s.choices().keyboard.short[0].from);
+    try t.expectEqualStrings("12 Long Road", s.choices().keyboard.short[0].to);
+    // The next one can be typed right away, here with the button.
+    try p.write("sig");
+    try p.click(.{ .what = .short_to });
+    try p.write("Best wishes");
+    try p.click(.{ .what = .short_add });
+    try p.draw();
+    try p.write("addr");
+    try p.press(.enter, .{});
+    try p.write("somewhere else");
+    try p.press(.enter, .{});
+    try t.expectEqual(2, s.choices().keyboard.short.len);
+    try t.expectEqualStrings("somewhere else", s.choices().keyboard.short[0].to);
+    // What can't be stays in the fields, to be put right.
+    try p.draw();
+    try p.write("my home");
+    try p.press(.enter, .{});
+    try p.write("here");
+    try p.press(.enter, .{});
+    try t.expectEqual(2, s.choices().keyboard.short.len);
+    try t.expectEqualStrings("The short text can’t have a space in it.", s.snack.words.slice());
+    try t.expectEqualStrings("my home", s.shorts.from.slice());
+    s.shorts.from.typed("a" ++ &@as([40]u8, @splat('b')));
+    try t.expect(s.shorts.wrong() != null);
+    try p.draw();
+    try p.click(.{ .what = .short_remove, .n = kit.hash("addr") });
+    try t.expectEqual(1, s.choices().keyboard.short.len);
+    try t.expectEqualStrings("sig", s.choices().keyboard.short[0].from);
+}
+
 test "a press beside a name that is typed is as good as Enter" {
     const p = try play();
     defer done(p);
@@ -764,6 +810,47 @@ test "who somebody is: their sky, with the mouse and the keys, and their name" {
     s.stir();
     try p.draw();
     for (s.stops.items) |q| try t.expect(q.id.what != .me_name);
+}
+
+test "wallpapers that change by themselves begin with a folder, and end where one is chosen by hand" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.look);
+    try p.draw();
+    const q = &s.app.store.now.wall.turn;
+    // Without a folder the switch asks for one first. Who chooses none leaves it off.
+    try p.click(.{ .what = .turn });
+    try t.expect(s.asks.folder and !q.on);
+    s.asks.folder = false;
+    try t.expectEqual(null, s.turnPictures());
+    s.turnFrom("/nowhere/at/all");
+    try p.draw();
+    try t.expect(q.on and std.mem.eql(u8, "/nowhere/at/all", q.folder));
+    try t.expectEqual(null, s.turnPictures());
+    const photos = try sys.Path.join(&.{ p.dir.slice(), "photos" });
+    try sys.makePath(photos.slice(), 0o700);
+    s.turnFrom(photos.slice());
+    try t.expectEqual(false, s.turnPictures());
+    const inside = try sys.Path.join(&.{ photos.slice(), "trip" });
+    try sys.makePath(inside.slice(), 0o700);
+    try zui.os.private_file.replace((try sys.Path.join(&.{ inside.slice(), "Sea.JPG" })).slice(), "dots");
+    // It is looked at when the page is opened, not with every picture.
+    try t.expectEqual(false, s.turnPictures());
+    s.go(.panel);
+    s.go(.look);
+    try t.expectEqual(true, s.turnPictures());
+    try p.draw();
+    try p.click(.{ .what = .turn });
+    try t.expect(!q.on and q.folder.len > 0);
+    try p.click(.{ .what = .turn });
+    try t.expect(q.on and !s.asks.folder);
+    // Another colour leaves it, a wallpaper chosen by hand ends it.
+    s.set(.{ .what = .accent }, .{ .pick = 2 });
+    try t.expect(q.on);
+    try t.expectEqualStrings("Sea", pictures.titleOf("own:turn-0123456789abcdef-Sea.png"));
+    s.set(.{ .what = .wall }, .{ .pick = s.threeNow()[1] });
+    try t.expect(!q.on);
 }
 
 test "a picture of their own: kept small, a sky instead of it, back again, another one, and one that is no picture" {
@@ -1511,6 +1598,7 @@ test "all of it is kept for next time, and another Settings sees it" {
     p.s.set(.{ .what = .side }, .{ .pick = 1 });
     p.s.set(.{ .what = .keep, .n = kit.hash("slack") }, .{ .on = true });
     p.s.set(.{ .what = .mute, .n = kit.hash("slack") }, .{ .on = false });
+    p.s.set(.{ .what = .heard, .n = kit.hash("slack") }, .{ .on = true });
     p.s.set(.{ .what = .corner }, .{ .pick = 0 });
     var other: state.Settings = undefined;
     try other.init(t.allocator, p.s.app.env);
@@ -1519,7 +1607,7 @@ test "all of it is kept for next time, and another Settings sees it" {
     try t.expectEqual(.pink, c.accent);
     try t.expectEqual(.bottom, c.panel.side);
     try t.expectEqual(.bottom_right, c.notify.place.?);
-    try t.expect(pages.has(c.tray.keep, "slack") and pages.has(c.notify.muted, "slack"));
+    try t.expect(pages.has(c.tray.keep, "slack") and pages.has(c.notify.muted, "slack") and pages.has(c.notify.through, "slack"));
 }
 
 test "a new wallpaper is on the small screen of Displays in the very next picture" {
@@ -1830,4 +1918,54 @@ test "the plate under a choice slides straight along, on every page and at every
             }
         }
     }
+}
+
+test "what the search of the desktop is told is what Settings has" {
+    const p = try play();
+    defer done(p);
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var out: std.Io.Writer.Allocating = .init(a);
+    try things.write(&p.s, a, &out.writer);
+    const now = out.written();
+    const path = try a.print("{s}/../share/ryo-settings.things", .{options.looks});
+    const meant = sys.Environ.of(std.testing.environ).get("RYO_MEANT") orelse "";
+    var each = std.mem.splitScalar(u8, meant, ',');
+    while (each.next()) |w| if (std.mem.eql(u8, w, "things") or std.mem.eql(u8, w, "all")) try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = path, .data = now });
+    const then = try std.Io.Dir.cwd().readFileAlloc(t.io, path, a, .limited(1 << 20));
+    if (!std.mem.eql(u8, now, then)) {
+        std.debug.print("Settings has other rows than share/ryo-settings.things says: zig build test-settings -Dmeant=things\n", .{});
+        return error.OtherThings;
+    }
+    // Each of them can be gone to, and is seen there.
+    var lines = std.mem.tokenizeScalar(u8, now, '\n');
+    while (lines.next()) |line| {
+        const with = std.mem.sliceTo(line, '\t');
+        errdefer std.debug.print("{s}\n", .{with});
+        try t.expectEqual(3, std.mem.countScalar(u8, line, '\t'));
+        const at = things.placeOf(with).?;
+        p.s.go(.look);
+        p.s.bring(with);
+        if (!pages.there(&p.s, at.page)) continue;
+        try t.expectEqual(at.page, p.s.page);
+        if (at.row) |_| try t.expect(p.s.found != null);
+    }
+}
+
+test "a place nobody knows is none, and a page this computer hasn't is said to be missing" {
+    for ([_][]const u8{ "", "nowhere", "mouse/", "mouse/nothing", "mouse/shake.x", "mouse/shake/more", "/", "shortcuts/keys.-1" }) |w| try t.expectEqual(null, things.placeOf(w));
+    try t.expect(things.placeOf("shortcuts/keys.3").?.row.?.eql(.{ .what = .keys, .n = 3 }));
+    const p = try play();
+    defer done(p);
+    p.s.bring("nowhere/at.all");
+    try t.expectEqual(.look, p.s.page);
+    p.s.heard.tray = &.{};
+    p.s.bring("tray");
+    try t.expectEqual(.panel, p.s.page);
+    try t.expectEqualStrings("Background apps isn’t available on this computer.", p.s.snack.words.slice());
+    // Nothing that is gone is lit, and the page is there.
+    p.s.bring("shortcuts/keys.999");
+    try t.expectEqual(.shortcuts, p.s.page);
+    try t.expectEqual(null, p.s.found);
 }

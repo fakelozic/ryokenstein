@@ -1641,6 +1641,8 @@ fn story(d: *Desk) !void {
     v.focus.key(v, 0, 30, true);
     v.focus.key(v, 0, 30, false);
     try a.sync(d);
+    // Without memory for what it did last its line may be gone by now.
+    if (std.mem.findScalar(@TypeOf(a.client), v.clients.items, a.client) == null) return error.Closed;
     // It is the panel too, and keeps what was copied.
     a.client.is_panel = true;
     const manager = try a.bind(more.ext_data_control_manager_v1, 1);

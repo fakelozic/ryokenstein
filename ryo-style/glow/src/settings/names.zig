@@ -2,7 +2,7 @@
 
 const Sign = @import("../signs.zig").Name;
 
-pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, sites, net, wired, bt, sound, mixer, ways, screen, power, bell, clip, keys, shortcuts, mouse, touchpad, users, time, info, back };
+pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, sites, net, wired, bt, sound, mixer, ways, screen, power, bell, clip, keys, shorts, shortcuts, mouse, touchpad, users, time, info, back };
 
 pub fn title(p: Page) []const u8 {
     return switch (p) {
@@ -28,6 +28,7 @@ pub fn title(p: Page) []const u8 {
         .bell => "Notifications",
         .clip => "Clipboard",
         .keys => "Keyboard",
+        .shorts => "Text replacement",
         .shortcuts => "Keyboard shortcuts",
         .mouse => "Mouse & Touchpad",
         .touchpad => "Touchpad",
@@ -53,7 +54,7 @@ pub fn sign(p: Page) Sign {
         .power => .battery,
         .bell => .bell,
         .clip => .clipboard,
-        .keys, .shortcuts => .keyboard,
+        .keys, .shorts, .shortcuts => .keyboard,
         .mouse => .mouse,
         .touchpad => .touchpad,
         .users => .person,
@@ -69,7 +70,7 @@ pub fn parent(p: Page) ?Page {
         .startup, .sites => .apps,
         .wired => .net,
         .mixer, .ways => .sound,
-        .shortcuts => .keys,
+        .shorts, .shortcuts => .keys,
         .touchpad => .mouse,
         .back => .info,
         else => null,

@@ -389,6 +389,9 @@ const Main = struct {
         if (app.timer.step(app)) m.tick = now;
         app.calendar.job.wait(loop);
         app.timer.job.wait(loop);
+        // The login screen shows the new one too.
+        if (app.turns.step(app)) m.share();
+        app.turns.job.wait(loop);
         if (came(loop, m.slots.clipboard)) m.clipboard.step(now);
         try m.admin.step(app, loop, &m.slots.admin);
         m.agent.step(app, loop, &m.slots.agent);
@@ -505,7 +508,7 @@ const Main = struct {
             m.painted = all;
             qt.dress(m.app.env, .{ .light = m.app.pal.light, .accent = m.app.choices().accent, .text = &m.app.choices().text });
         }
-        const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer };
+        const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer, .icons = qt.iconsOf(m.app.choices().accent) };
         if (m.dressed) |was| if (std.meta.eql(was, as)) return;
         m.dressed = as;
         if (outside.dress(m.app.env, as)) |pid| m.app.started(pid, "gsettings");
@@ -643,7 +646,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer cache.deinit();
     var icons: ?Icons = Icons.init(gpa, env) catch null;
     defer if (icons) |*i| i.deinit();
-    if (icons) |*i| app.icons = i;
+    if (icons) |*i| app.wear(i);
 
     var display: surface.Display = undefined;
     try display.init(env);
@@ -750,7 +753,10 @@ pub fn main(init: std.process.Init.Minimal) !void {
     for ([_]sys.fd_t{ loud.fd, behind.fd, waiting.fd(), if (power.conn) |*c| c.fd else -1 }) |fd| if (fd >= 0) try m.hear(fd);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     // Not again when only the panel had to be started anew.
-    if (std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1")) _ = @import("apps").begin(gpa, env, &app);
+    if (std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1")) {
+        app.turns.began = true;
+        _ = @import("apps").begin(gpa, env, &app);
+    }
     app.chimes.began(&app);
     if (app.store.fd >= 0) m.slots.store = try loop.add(app.store.fd, POLL.IN);
     if (app.apps.fd >= 0) m.slots.apps = try loop.add(app.apps.fd, POLL.IN);
@@ -763,6 +769,7 @@ test {
     _ = @import("bar.zig");
     _ = @import("links.zig");
     _ = @import("trail.zig");
+    _ = @import("turns.zig");
     _ = @import("carry.zig");
     _ = @import("who.zig");
     _ = @import("entries.zig");

@@ -89,17 +89,18 @@ const dress_gtk: [*:0]const u8 =
     \\i=org.gnome.desktop.interface
     \\gsettings set $i color-scheme "$1"
     \\case "$(gsettings get $i gtk-theme)" in "'Adwaita'"|"'Adwaita-dark'"|"''") gsettings set $i gtk-theme "$2";; esac
+    \\case "$(gsettings get $i icon-theme)" in "'Ember"*|"''") gsettings set $i icon-theme "$4";; esac
     \\case "$(gsettings get $i cursor-theme)" in "'Adwaita'"|"'Flick"*|"''") gsettings set $i cursor-theme "$3";; esac
 ;
 /// Light or dark, and the colour of the pointer, for GTK's programs: when the session begins, and when it changes.
-pub const Dress = struct { light: bool, pointer: @FieldType(@import("prefs.zig").Prefs.Mouse, "pointer") };
+pub const Dress = struct { light: bool, pointer: @FieldType(@import("prefs.zig").Prefs.Mouse, "pointer"), icons: [:0]const u8 = "Ember" };
 pub fn dress(env: sys.Environ, as: Dress) ?zui.os.spawn.pid_t {
     // ryo-cage's `Body.theme` says the same names.
     const pointer: [*:0]const u8 = switch (as.pointer) {
         .white => "Flick",
         .black => "Flick-Black",
     };
-    return apps.run(env, if (as.light) &.{ "sh", "-c", dress_gtk, "sh", "prefer-light", "Adwaita", pointer } else &.{ "sh", "-c", dress_gtk, "sh", "prefer-dark", "Adwaita-dark", pointer }, "");
+    return apps.run(env, if (as.light) &.{ "sh", "-c", dress_gtk, "sh", "prefer-light", "Adwaita", pointer, as.icons.ptr } else &.{ "sh", "-c", dress_gtk, "sh", "prefer-dark", "Adwaita-dark", pointer, as.icons.ptr }, "");
 }
 
 const testing = std.testing;

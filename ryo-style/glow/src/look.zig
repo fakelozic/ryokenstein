@@ -276,6 +276,12 @@ pub const Pal = struct {
             .light_deep = .hex(0x33618a),
             .light_warm = .hex(0xc9d6de),
         };
+        if (!light) if (accent.set()) |s| if (s.night) |n| {
+            p.paper = .hex(n.paper);
+            p.bar = .hex(n.bar);
+            p.pop = .hex(n.pop);
+            p.glass = Color.hex(n.bar).withAlpha(p.glass.a);
+        };
         // Pond has yellow for where one is, all others their own colour.
         if (accent != .pond) {
             p.sun = p.hot;

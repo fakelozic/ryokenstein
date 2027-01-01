@@ -15,8 +15,9 @@ fn kindOf(m: *const app_mod.Menu) look.Menu {
     return if (m.tray == 0) .ours else .app;
 }
 
-/// So wide at most, when an app names its rows.
+/// So wide at most, when an app names its rows, and the names of files, which are long now and then.
 const widest = 420;
+const widest_file = 300;
 
 /// One row, of our own menus or of an app's.
 const Row = struct {
@@ -40,6 +41,10 @@ fn rowOf(app: *const App, m: *const app_mod.Menu, i: usize) ?Row {
         const q = &m.items[i];
         var words = q.words;
         var sign = signOf(q);
+        if (q.deed == .recent and q.nth < app.recents.all.len) {
+            words = app.recents.all[q.nth].words;
+            sign = if (isPicture(words)) .do_picture else .do_file;
+        }
         if (q.deed == .offer) {
             const o = if (app.apps.find(m.app.slice())) |a| a.offers else &.{};
             words = if (q.nth < o.len) o[q.nth].words else "";
@@ -65,6 +70,10 @@ fn rowOf(app: *const App, m: *const app_mod.Menu, i: usize) ?Row {
     return .{ .words = q.words, .off = q.off, .line = q.line or (o.deep > 0 and k == 0), .on = q.mark == .on, .more = q.sub, .picture = app.tray.image(q.points), .icon = q.icon, .id = q.id };
 }
 
+fn isPicture(name: []const u8) bool {
+    for ([_][]const u8{ ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".heic" }) |end| if (std.ascii.endsWithIgnoreCase(name, end)) return true;
+    return false;
+}
 /// What stands before the words. Two words that turn into each other have two signs.
 fn signOf(q: *const app_mod.Menu.Item) ?kit.Sign {
     return switch (q.deed) {
@@ -75,7 +84,7 @@ fn signOf(q: *const app_mod.Menu.Item) ?kit.Sign {
         .pin => if (std.mem.eql(u8, q.words, "Unpin")) .do_unpin else .do_pin,
         .new_window => .do_window,
         .all_windows => .do_windows,
-        .offer, .to, .everywhere => null,
+        .offer, .recent, .to, .everywhere => null,
         .close => .do_close,
         .move => .do_move,
         .monitor => .do_monitor,
@@ -108,7 +117,7 @@ pub fn sizeOf(app: *const App, fonts: *const zui.text.Fonts, m: *const app_mod.M
     const in = indent(app, m);
     var i: usize = 0;
     while (rowOf(app, m, i)) |q| : (i += 1) {
-        w = @max(w, @min(widest, @ceil(kit.measure(fonts, style(if (q.back) .medium else .text, words), q.words)) + 24 + 8 + in + if (q.more) @as(f32, 20) else 0));
+        w = @max(w, @min(@as(f32, if (q.deed == .recent) widest_file else widest), @ceil(kit.measure(fonts, style(if (q.back) .medium else .text, words), q.words)) + 24 + 8 + in + if (q.more) @as(f32, 20) else 0));
     }
     return .{ w, @min(app.screen[1] - app.high() - 16, high(app, m)) };
 }
@@ -283,7 +292,7 @@ fn draw(ui: *Ui, app: *App, m: *const app_mod.Menu, r: Rect) void {
             kit.signWith(ui, app, g, q.x + 12 + 7, mid, if (i.off) ink else p.sub, if (i.off) ink else p.cool);
         }
         if (i.more) kit.sign(ui, app, .after, q.right() - 14, mid, p.sub);
-        _ = put(ui, style(if (i.back) .medium else .text, words), i.words, q.x + 12 + in, mid, .left, if (m.tray == 0 and i.deed != .offer) null else q.w - 24 - in - if (i.more) @as(f32, 16) else 0, ink);
+        _ = put(ui, style(if (i.back) .medium else .text, words), i.words, q.x + 12 + in, mid, .left, if (m.tray == 0 and i.deed != .offer and i.deed != .recent) null else q.w - 24 - in - if (i.more) @as(f32, 16) else 0, ink);
         if (h.hit and !i.off) hit = i;
     }
     if (m.tray != 0) s.end(ui, app);
@@ -313,6 +322,10 @@ fn draw(ui: *Ui, app: *App, m: *const app_mod.Menu, r: Rect) void {
             .offer => {
                 app.close();
                 app.startOffer(id.slice(), i.nth);
+            },
+            .recent => {
+                app.close();
+                app.startRecent(id.slice(), i.nth);
             },
             else => return app.do(i.deed),
         }

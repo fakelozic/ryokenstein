@@ -68,7 +68,16 @@ pub const What = enum {
     site,
     site_add,
     site_remove,
+    // Short words that grow
+    short,
+    short_to,
+    short_add,
+    short_remove,
     wall,
+    /// The wallpaper changes by itself: whether, out of which folder, and how often.
+    turn,
+    turn_folder,
+    turn_every,
     motion,
     open,
     demo,
@@ -169,6 +178,7 @@ pub const What = enum {
     corner,
     note,
     mute,
+    heard,
     clip_on,
     clip_most,
     clip_pictures,
@@ -190,6 +200,7 @@ pub const What = enum {
     double,
     wheel,
     natural,
+    shake,
     tap,
     typing,
     // Users
@@ -448,6 +459,13 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.colors("Colour sets", .sets, &prefs.Accent.sets, c.accent);
             try m.group("");
             try m.row(.{ .label = "Wallpaper", .id = .{ .what = .wall }, .kind = .walls, .words = "background desktop image photo picture color custom import add preview gallery collection solid colour" });
+            const turn = &c.wall.turn;
+            try m.toggle("Change the wallpaper by itself", .turn, turn.on, "", "slideshow rotate automatic shuffle random photos every day");
+            try m.button("Folder", .turn_folder, if (turn.folder.len == 0) "Choose…" else std.fs.path.basename(turn.folder), if (!turn.on) "" else if (s.turnPictures()) |some| (if (some) "" else "There are no pictures in this folder.") else "This folder isn’t there. Choose another one.");
+            m.last().words = "directory photos pictures album";
+            m.sub(turn.on, "Folder with wallpapers");
+            try m.choice("How often", .turn_every, &.{ "Every hour", "Every day", "At every login" }, at(turn.every), "interval time change hourly daily");
+            m.sub(turn.on, "How often the wallpaper changes");
             try m.group("");
             try m.row(.{ .label = "Menus", .id = .{ .what = .windows }, .kind = .{ .minis = .{ .names = &.{ "See-through", "Solid" }, .now = at(c.windows), .of = .menus } }, .words = "transparency transparent translucent blur glass effects preview" });
             m.last().help = "Colours behind a menu shine through it. Over grey or black you can hardly tell.";
@@ -786,6 +804,8 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.row(.{ .label = "Position", .id = .{ .what = .corner }, .kind = .{ .minis = .{ .names = &.{ "Bottom right", "Top right" }, .now = @intFromBool(top), .of = .corner } }, .words = "banner corner place where top bottom preview test notification" });
             try m.group("Allow notifications from");
             for (s.heard.notify) |id| try app(s, m, .mute, id, !has(n.muted, id));
+            try m.group("During Do not disturb, still allow");
+            for (s.heard.notify) |id| if (!has(n.muted, id)) try app(s, m, .heard, id, has(n.through, id));
         },
         .clip => {
             const q = &c.clip;
@@ -818,10 +838,29 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             }
             try m.row(.{ .label = "Keyboard layout", .id = .{ .what = .layout }, .words = "language input", .kind = .{ .select = .{ .names = names, .now = now } } });
             try m.jump("Keyboard shortcuts", .shortcuts, "", "hotkeys bindings");
+            try m.jump("Text replacement", .shorts, if (k.short.len == 0) "" else try a.print("{d}", .{k.short.len}), "short words snippets abbreviation expand autotext phrase");
             try m.group("Key repeat");
             try m.range("Delay before repeat", .delay, 150, 600, 10, @floatFromInt(k.delay), " ms", "typing hold");
             try m.range("Repeats per second", .repeat, 10, 60, 1, @floatFromInt(k.rate), "", "typing speed");
             try m.row(.{ .label = "Test key repeat", .id = .{ .what = .trying }, .kind = .{ .field = .{ .words = "", .hint = "Hold a key here" } }, .words = "test" });
+        },
+        .shorts => {
+            const q = &s.shorts;
+            try m.row(.{ .label = "When you type", .id = .{ .what = .short }, .kind = .{ .field = .{ .words = q.from.slice(), .hint = "addr" } }, .words = "short word" });
+            try m.row(.{ .label = "Replace it with", .id = .{ .what = .short_to }, .kind = .{ .field = .{ .words = q.to.slice(), .hint = "12 Long Road" } }, .words = "long phrase text" });
+            const some = struct {
+                fn some(now: *const Settings, what: What, words: []const u8) bool {
+                    return std.mem.trim(u8, if (now.editing != null and now.editing.?.what == what) now.edit.text() else words, " \t").len > 0;
+                }
+            }.some;
+            try m.row(.{ .label = "Add it", .id = .{ .what = .short_add }, .help = "It is replaced in every app once you press Space, Enter or a punctuation key.", .kind = .{ .button = .{ .words = "Add", .ready = some(s, .short, q.from.slice()) and some(s, .short_to, q.to.slice()) } } });
+            try m.group("Your replacements");
+            for (c.keyboard.short) |x| try m.row(.{
+                .label = x.from,
+                .id = .{ .what = .short_remove, .n = kit.hash(x.from) },
+                .help = x.to,
+                .kind = .{ .button = .{ .words = "Remove" } },
+            });
         },
         .shortcuts => {
             try m.group("Desktop");
@@ -853,6 +892,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.range("Pointer speed", .speed, 0, 100, 1, @floatFromInt(q.speed), "%", "sensitivity cursor dpi");
             try m.toggle("Mouse acceleration", .accelerate, !q.constant, "", "constant pointer speed precise gaming");
             try m.range("Scroll speed", .wheel, 0, 100, 1, @floatFromInt(q.scroll), "%", "");
+            try m.toggle("Shake to find the pointer", .shake, q.find, "", "cursor large bigger lost locate mouse");
             try m.toggle("Natural scrolling", .natural, q.natural, "", "reverse wheel direction");
             try m.group("");
             try m.jump("Touchpad", .touchpad, "", "trackpad laptop");

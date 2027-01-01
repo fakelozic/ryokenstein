@@ -410,14 +410,14 @@ test "a cursor drawn into the picture leaves no trace" {
     const card = try Shop.card();
     var d: Desk = try .initWith(testing.allocator, 100, 80, 120, card);
     defer d.deinit();
-    defer card.draws_cursor = false;
+    defer card.cursor_room = @splat(std.math.maxInt(u32));
     var a: App = try .init(&d);
     defer a.deinit();
     const w: Win = try .init(&a, &d);
     var paper: Paper = try .init(&a, 60, 50, t.xrgb, 0x00203040);
     defer paper.deinit();
     try w.show(&a, &d, &paper);
-    card.draws_cursor = true;
+    card.cursor_room = .{ 0, 0 };
     const image = (try d.server.cursorImage()).?;
     // One pixel of it that is solid.
     const at = for (image.pixels, 0..) |pixel, i| {
@@ -434,7 +434,7 @@ test "a cursor drawn into the picture leaves no trace" {
         const y = @as(i32, @intFromFloat(to[1])) + at[1];
         if (x >= 0 and y >= 0 and x < 100 and y < 80) try testing.expectEqual(color, d.at(@intCast(x), @intCast(y)));
     }
-    card.draws_cursor = false;
+    card.cursor_room = @splat(std.math.maxInt(u32));
     d.server.changed();
     d.turn();
     d.server.changed();

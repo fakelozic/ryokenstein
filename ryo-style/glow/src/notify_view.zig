@@ -189,7 +189,8 @@ fn card(app: *App, n: *Note, front: bool) Card {
     const all: f32 = card_wide - card_in - 12;
     const room = all - if (pictureOf(app, n) != null) @as(f32, notify.picture_size + 11) else 0;
     const title = n.lays[0].of(fonts, &n.title, large.size, room, 2);
-    const hidden = !app.choices().notify.words;
+    // Everybody in a call sees what is on a shared screen: who wrote is enough there.
+    const hidden = !app.choices().notify.words or app.shares.wholeScreen() and !app.shares.loud;
     const body: ?*const Lay = if (hidden) null else n.lays[1].of(fonts, &n.body, large.size, room, 5);
     const lines = @as(f32, @floatFromInt(title.count)) + if (body) |b| n2f(b.count) else 1;
     var h: f32 = 18 + lines * large.line;

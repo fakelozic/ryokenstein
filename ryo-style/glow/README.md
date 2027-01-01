@@ -60,6 +60,8 @@ Settings is `settings.zig` (its window and all it hears) and the folder `setting
 | `families.zig` | the fonts there are to choose from |
 | `files.zig` | default apps, what starts at login, time zones, keyboards, what the panel and ryo-cage wrote down |
 | `sites.zig` | “Websites as apps”: the list, adding one and taking it away; the part [`site`](../../ryo-cage/parts/README.md) does the work |
+| `shorts.zig` | “Text replacement”: the two fields, and what can’t be in them |
+| `things.zig` | writes the list of all rows, for Search |
 | `share.zig`, `share_view.zig` | apps that want to show the screen in a call or record it: the portal's calls, what they may see, and "Stop sharing" |
 | `awake.zig` | apps that keep the screen on or the computer awake and say so over D-Bus (browsers, games, Flatpaks) |
 | `bus.zig`, `talk.zig` | Bluetooth and the power mode; the test message and choosing a picture |

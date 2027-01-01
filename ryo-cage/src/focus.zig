@@ -33,6 +33,7 @@ const shortcuts = @import("shortcuts.zig");
 const Ours = server_mod.Ours;
 const trim = @import("trim.zig");
 const Haul = @import("haul.zig").Haul;
+const grow_mod = @import("grow.zig");
 
 /// A surface under the mouse, and where on it, in its units.
 pub const Hit = struct { surface: *Surface, x: f64, y: f64 };
@@ -222,6 +223,8 @@ pub const Focus = struct {
         /// to the app.
         run: u8,
     } = null,
+    /// Short words that become long ones.
+    grow: grow_mod.Grow = .{},
     /// The last press an app heard of: what it may answer with a menu or a copy.
     press: struct { serial: u32 = 0, client: ?*Client = null } = .{},
     /// The last button an app heard go down: what it may start to drag something with.
@@ -515,6 +518,7 @@ pub const Focus = struct {
         }
         f.pasting = null;
         f.typed = null;
+        f.grow.begin();
         if (f.button_count == max_down) return;
         for (f.buttons[0..f.button_count]) |b| if (b.code == code) return;
         f.tap = null;
@@ -741,6 +745,10 @@ pub const Focus = struct {
             };
             f.down_count -= 1;
             f.down[i] = f.down[f.down_count];
+            if (f.grow.held) |h| if (h.code == code) {
+                if (f.repeats(v, h.at)) f.grow.lose();
+                f.grow.held = null;
+            };
         } else {
             f.pasting = null;
             if (f.down_count == max_down) return;
@@ -748,6 +756,7 @@ pub const Focus = struct {
             f.aimKeys(v);
             ours = f.forUs(v, code);
             f.listen(v, code, ours);
+            if (f.grow.short.len > 0) f.shorten(v, code, ours);
             f.down[f.down_count] = .{ .code = code, .ours = ours };
             f.down_count += 1;
         }
@@ -779,7 +788,130 @@ pub const Focus = struct {
         };
     }
 
-    /// Does what a key means for windows. True: the app doesn't hear of it.
+    // ── short words that grow (grow.zig) ─────────────────────────────────────────────────────
+
+    /// Held so long, a key writes more than once.
+    fn repeats(f: *const Focus, v: *const Server, since: u32) bool {
+        return f.repeat.rate > 0 and v.time -% since >= @as(u32, @intCast(@max(0, f.repeat.delay)));
+    }
+
+    /// Follows what is written, and where a short word is over makes it the long one, before the app hears the key that
+    /// ended it.
+    fn shorten(f: *Focus, v: *Server, code: u32, ours: bool) void {
+        const g = &f.grow;
+        const s = f.keyboard.plain(code);
+        if (keyboard_mod.isModifier(s)) return;
+        if (g.held) |h| if (f.repeats(v, h.at)) g.lose();
+        g.held = null;
+        const mods = f.heldMods();
+        // Only in windows. The panel has nothing to grow, and asks for passwords; the lock screen too. A game that holds
+        // the mouse takes letters for steps, and one that wants all keys is another computer.
+        const w = if (f.keys_on) |to| to.topWindow() else null;
+        if (ours or mods.ctrl or mods.alt or mods.meta or w == null or w.?.kind != .window or f.holding != null or f.hasAllKeys()) return g.begin();
+        const back = 0xff08;
+        const dead = 0xfe50;
+        const compose = 0xff20;
+        switch (s) {
+            back => {
+                g.back();
+                g.held = .{ .code = code, .at = v.time };
+                return;
+            },
+            // Enter, the one at the digits, Tab.
+            0xff0d, 0xff8d, 0xff09 => {
+                if (!mods.shift) _ = f.become(v);
+                return g.begin();
+            },
+            dead...dead + 0x43, compose => return g.lose(),
+            else => {},
+        }
+        const sign = f.keyboard.writes(code);
+        // An arrow, Escape and the like.
+        if (sign < 0x20 or sign == 0x7f) return g.begin();
+        if (grow_mod.closes(sign) and f.become(v)) g.begin();
+        g.letter(sign);
+        if (sign != ' ') g.held = .{ .code = code, .at = v.time };
+    }
+
+    /// Takes the short word away with Backspace and types the long one. False: nothing happened.
+    fn become(f: *Focus, v: *Server) bool {
+        const found = f.grow.found() orelse return false;
+        var room: [grow_mod.Short.longest_to]u21 = undefined;
+        const signs = grow_mod.Grow.signs(&found, &room) orelse return false;
+        // Shift that counts for one key only would count for the first of ours.
+        if (f.mods.latched != 0) return false;
+        const c = (f.keys_on orelse return false).client;
+        const pressed = f.down[0..f.down_count];
+        // Shift may be down for the sign that ended the word.
+        for (pressed) |k| if (!k.ours and keyboard_mod.isModifier(f.keyboard.plain(k.code))) f.play(v, c, k.code, false);
+        defer for (pressed) |k| if (!k.ours and keyboard_mod.isModifier(f.keyboard.plain(k.code))) f.play(v, c, k.code, true);
+
+        const all = f.keyboard.strokes();
+        for (signs) |q| if (all.of(q) == null) return false;
+        // Who types fast still has the last letter down. The app hears that it was let go, and not a second time.
+        for (pressed) |*k| if (!k.ours and !keyboard_mod.isModifier(f.keyboard.plain(k.code))) {
+            f.play(v, c, k.code, false);
+            k.ours = true;
+        };
+        const backspace = 14;
+        for (0..found.take) |_| for ([_]bool{ true, false }) |is_down| f.play(v, c, backspace, is_down);
+        const altgr = f.keyboard.altGr() orelse 0;
+        var with: [2]bool = .{ false, false };
+        for (signs) |q| {
+            const k = all.of(q).?;
+            const next: [2]bool = .{ k.altgr, k.shift };
+            for ([_]u32{ altgr, Keyboard.shift }, next, &with) |mod, want, *is| if (want != is.*) {
+                f.play(v, c, mod, want);
+                is.* = want;
+            };
+            for ([_]bool{ true, false }) |is_down| f.play(v, c, k.code, is_down);
+        }
+        for ([_]u32{ altgr, Keyboard.shift }, with) |mod, is| if (is) f.play(v, c, mod, false);
+        return true;
+    }
+
+    /// The short words from now on. They must stay where they are until others come.
+    pub fn setShort(f: *Focus, v: *Server, short: []const grow_mod.Short) void {
+        var all: std.hash.Wyhash = .init(0);
+        for (short) |s| for ([_][]const u8{ s.from, s.to }) |words| {
+            all.update(std.mem.asBytes(&words.len));
+            all.update(words);
+        };
+        // Every choice in Settings comes by here, and most are about something else.
+        if (all.final() == f.grow.key) {
+            f.grow.short = short;
+            return;
+        }
+        f.grow = .{ .short = short, .key = all.final() };
+        const new = f.carrySigns(&f.keyboard) orelse return;
+        f.putKeyboard(v, new);
+    }
+
+    /// This keyboard with the signs the long words need and it doesn't have. Null: it has them, and no others.
+    fn carrySigns(f: *const Focus, k: *const Keyboard) ?Keyboard {
+        var signs: [Keyboard.max_signs]u21 = @splat(0);
+        if (f.grow.short.len > 0) {
+            var bare = k.with(signs) catch return null;
+            defer bare.deinit();
+            const all = bare.strokes();
+            var n: usize = 0;
+            for (f.grow.short) |s| {
+                // A capital at the beginning too.
+                for ([_]bool{ false, true }) |capital| {
+                    var room: [grow_mod.Short.longest_to]u21 = undefined;
+                    const words = grow_mod.Grow.signs(&.{ .take = 0, .to = s.to, .capital = capital }, &room) orelse continue;
+                    for (words[0..if (capital) 1 else words.len]) |q| {
+                        if (all.of(q) != null or std.mem.findScalar(u21, signs[0..n], q) != null or n == signs.len) continue;
+                        signs[n] = q;
+                        n += 1;
+                    }
+                }
+            }
+        }
+        if (std.mem.eql(u21, &signs, &k.signs)) return null;
+        return k.with(signs) catch null;
+    }
+
     /// Whether somebody writes, and where.
     fn listen(f: *Focus, v: *Server, code: u32, ours: bool) void {
         const s = f.keyboard.plain(code);
@@ -798,6 +930,7 @@ pub const Focus = struct {
         f.typed = .{ .window = w, .at = v.time, .letter = s, .run = run };
     }
 
+    /// Does what a key means for windows. True: the app doesn't hear of it.
     fn forUs(f: *Focus, v: *Server, code: u32) bool {
         const s = f.keyboard.plain(code);
         if (keyboard_mod.isModifier(s)) return false;
@@ -1092,6 +1225,14 @@ pub const Focus = struct {
 
     /// Another layout, or keys that repeat faster. All apps hear of it.
     pub fn setKeyboard(f: *Focus, v: *Server, new: Keyboard) void {
+        var bare = new;
+        if (f.carrySigns(&bare)) |full| {
+            bare.deinit();
+            bare = full;
+        }
+        f.putKeyboard(v, bare);
+    }
+    fn putKeyboard(f: *Focus, v: *Server, new: Keyboard) void {
         const lit = f.keyboard.lights();
         f.keyboard.deinit();
         f.keyboard = new;
@@ -1128,6 +1269,7 @@ pub const Focus = struct {
         const menus = f.menus.items;
         const to: ?*Surface = if (v.lock.on) (if (v.lock.window) |w| w.surface else null) else if (v.still.holds()) (if (v.still.window(v)) |w| w.surface else null) else if (menus.len > 0) menus[menus.len - 1].surface else if (v.keyTaker()) |w| w.surface else null;
         if (to == f.keys_on) return;
+        f.grow.begin();
         const before = f.keyClient();
         if (f.keys_on) |s| {
             const serial = v.nextSerial();

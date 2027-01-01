@@ -108,6 +108,8 @@ pub const Server = struct {
     rest: Rest = .{},
     /// The locked screen.
     lock: Lock = .{},
+    /// A pointer that gets large when the mouse is shaken.
+    find: @import("find.zig").Find = .{},
     /// Where apps in a sandbox come in.
     doors: @import("door.zig").Doors = .{},
     /// For all doors together, also the one apps without a sandbox come in by.
@@ -194,6 +196,7 @@ pub const Server = struct {
         std.debug.assert(v.clipboard.source == null and v.focus.under == null and v.focus.keys_on == null);
         v.focus.deinit(v.gpa);
         v.cursors.deinit(v.gpa);
+        v.find.deinit(v.gpa);
         if (v.app_cursor) |*image| image.deinit(v.gpa);
         v.still.deinit();
         v.rest.deinit(v.gpa);
@@ -619,6 +622,7 @@ pub const Server = struct {
         const f = &v.focus;
         f.snaps = c.snap;
         f.double_after = c.mouse.double;
+        v.find.on = c.mouse.find;
         const body: @TypeOf(v.cursors.body) = switch (c.mouse.pointer) {
             inline else => |is| @field(@TypeOf(v.cursors.body), @tagName(is)),
         };
@@ -632,6 +636,7 @@ pub const Server = struct {
         if (!c.overview.on) f.own.overview = null;
         f.shows_all = c.overview.all;
         f.setRepeat(v, c.keyboard.rate, c.keyboard.delay);
+        f.setShort(v, c.keyboard.short);
         v.scene.write(v, &c.text);
         const wants = c.wallpaper(style.look == .day);
         if (!std.meta.eql(wants, v.scene.wants)) {
@@ -1148,6 +1153,7 @@ pub const Server = struct {
     /// The mouse went this far, in units.
     pub fn movePointer(v: *Server, time: u32, by: [2]f64) void {
         if (!v.rest.moved(v, by)) return;
+        v.find.moved(v, by);
         const per = @as(f64, @floatFromInt(v.screen.scale)) / 120;
         v.focus.moved(time, by);
         const to = v.focus.held(v, .{ v.pointer[0] / per + by[0], v.pointer[1] / per + by[1] });
@@ -1159,7 +1165,9 @@ pub const Server = struct {
     pub fn placePointer(v: *Server, time: u32, at: [2]f64) void {
         const per = @as(f64, @floatFromInt(v.screen.scale)) / 120;
         const want = [2]f64{ at[0] * @as(f64, @floatFromInt(v.screen.width)) / per, at[1] * @as(f64, @floatFromInt(v.screen.height)) / per };
-        if (!v.rest.moved(v, .{ want[0] - v.pointer[0] / per, want[1] - v.pointer[1] / per })) return;
+        const by = [2]f64{ want[0] - v.pointer[0] / per, want[1] - v.pointer[1] / per };
+        if (!v.rest.moved(v, by)) return;
+        v.find.moved(v, by);
         if (v.focus.held(v, want)) |to| v.setPointer(time, .{ to[0] * per, to[1] * per });
         v.focus.endFrame();
     }
@@ -1191,9 +1199,10 @@ pub const Server = struct {
     pub fn cursorImage(v: *Server) Allocator.Error!?*const cursor_mod.Image {
         switch (v.focus.cursor) {
             .hidden => return null,
-            .kind => |kind| return try v.cursors.get(v.gpa, kind, v.focus.cursor_step),
+            .kind => |kind| return if (v.find.drawn != 1) try v.find.image(v) else try v.cursors.get(v.gpa, kind, v.focus.cursor_step),
             .surface => |c| {
                 const units = c.surface.size() orelse return null;
+                if (v.find.drawn != 1) return try v.find.image(v);
                 // No cursor is that large.
                 if (units[0] > 512 or units[1] > 512) return null;
                 if (v.app_cursor != null and v.app_cursor_version == v.focus.cursor_version) return &v.app_cursor.?;
@@ -1220,6 +1229,7 @@ pub const Server = struct {
         v.advance();
         v.lock.work(v);
         v.rest.work(v);
+        v.find.work(v);
         v.still.work(v);
         // Before the picture, so an app that ended isn't in it.
         v.reap();
@@ -1299,6 +1309,7 @@ pub const Server = struct {
         if (v.lock.due(now)) |left| least = @min(least orelse left, left);
         if (v.lock.closing.due(now)) |left| least = @min(least orelse left, left);
         if (v.rest.due(v)) |left| least = @min(least orelse left, left);
+        if (v.find.due(now)) |left| least = @min(least orelse left, left);
         if (v.x11) |m| if (m.due(now)) |left| {
             least = @min(least orelse left, left);
         };
@@ -1343,8 +1354,14 @@ pub const Server = struct {
 
     fn draw(v: *Server) !void {
         const painter = &v.screen.painter;
+        v.find.step(v);
         if (v.screen.card) |card| {
-            card.cursor = if (!card.draws_cursor) null else if (try v.cursorImage()) |image| .{
+            // Without memory for it the picture comes without one, and the next beat tries again.
+            const arrow = v.cursorImage() catch lost: {
+                v.changed();
+                break :lost null;
+            };
+            card.cursor = if (arrow) |image| if (image.width <= card.cursor_room[0] and image.height <= card.cursor_room[1]) null else .{
                 .image = image,
                 .version = v.focus.cursor_version,
                 .x = @intFromFloat(v.pointer[0]),
@@ -1379,7 +1396,7 @@ pub const Server = struct {
         if (v.focus.haul) |h| if (h.icon) |s| s.drawn();
         v.still.drew(v);
         v.scene.drawn(v);
-        if (v.can_warm and v.warm.sample(v.scene.now).next != .rest) v.changed();
+        if (v.find.moving(v) or v.can_warm and v.warm.sample(v.scene.now).next != .rest) v.changed();
     }
 
     fn drawWith(v: *Server, card: *Card) !void {

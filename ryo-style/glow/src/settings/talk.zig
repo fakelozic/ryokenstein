@@ -28,8 +28,20 @@ pub const News = union(enum) {
 };
 
 pub const Talk = struct {
-    /// Wallpapers, many at once, or the one picture of the person.
-    pub const What = enum { walls, face };
+    /// Wallpapers, many at once, the one picture of the person, or a folder of pictures.
+    pub const What = enum {
+        walls,
+        face,
+        folder,
+
+        fn title(w: What) [:0]const u8 {
+            return switch (w) {
+                .walls => "Add images",
+                .face => "Choose a picture",
+                .folder => "Choose a folder",
+            };
+        }
+    };
 
     gpa: Allocator,
     conn: ?dbus.Conn = null,
@@ -117,10 +129,16 @@ pub const Talk = struct {
         var serial: u32 = 0;
         var w = c.beginCall(portal, portal_path, chooser, "OpenFile", "ssa{sv}", &serial);
         w.string(parent);
-        w.string(if (k.what == .walls) "Add images" else "Choose a picture");
+        w.string(k.what.title());
         const options = w.beginArray(8);
         w.entry("modal", "b", true);
         w.entry("multiple", "b", k.what == .walls);
+        if (k.what == .folder) {
+            w.entry("directory", "b", true);
+            w.endArray(options);
+            k.open = if (c.send(&w)) serial else null;
+            return;
+        }
         w.beginStruct();
         w.string("filters");
         w.variant("a(sa(us))");
@@ -168,12 +186,16 @@ pub const Talk = struct {
         }
         // Nobody on the bus has such a window: one of the usual programs may.
         if (k.choosing and k.open == null and k.handle.len == 0 and !k.job.runs()) {
+            const title = k.what.title();
             const programs = if (k.what == .walls) [_][]const [*:0]const u8{
-                &.{ "kdialog", "--title", "Add images", "--multiple", "--separate-output", "--getopenfilename", ".", "image/png image/jpeg image/webp" },
-                &.{ "zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Add images", "--file-filter=Images | *.png *.jpg *.jpeg *.webp" },
+                &.{ "kdialog", "--title", title, "--multiple", "--separate-output", "--getopenfilename", ".", "image/png image/jpeg image/webp" },
+                &.{ "zenity", "--file-selection", "--multiple", "--separator=\n", "--title", title, "--file-filter=Images | *.png *.jpg *.jpeg *.webp" },
+            } else if (k.what == .folder) [_][]const [*:0]const u8{
+                &.{ "kdialog", "--title", title, "--getexistingdirectory", "." },
+                &.{ "zenity", "--file-selection", "--directory", "--title", title },
             } else [_][]const [*:0]const u8{
-                &.{ "kdialog", "--title", "Choose a picture", "--getopenfilename", ".", "image/png image/jpeg image/webp" },
-                &.{ "zenity", "--file-selection", "--title=Choose a picture", "--file-filter=Images | *.png *.jpg *.jpeg *.webp" },
+                &.{ "kdialog", "--title", title, "--getopenfilename", ".", "image/png image/jpeg image/webp" },
+                &.{ "zenity", "--file-selection", "--title", title, "--file-filter=Images | *.png *.jpg *.jpeg *.webp" },
             };
             while (k.tried < programs.len) {
                 k.tried += 1;
@@ -267,6 +289,12 @@ test "a message to try, and a picture that is chosen" {
     var got = try fakes.nextOfKind(&k.conn.?, .reply);
     try t.expect((try k.hear(&got)).?.sent);
 
+    // A folder, and nothing about files of some kind.
+    k.what = .folder;
+    k.chooseOn("");
+    m = try f.receiveOther();
+    try t.expect(std.mem.find(u8, m.data[m.body_start..], "directory") != null and std.mem.find(u8, m.data[m.body_start..], "filters") == null);
+
     // One picture of oneself, so the window for it doesn't speak of many.
     k.what = .face;
     k.choosing = true;
@@ -281,10 +309,8 @@ test "a message to try, and a picture that is chosen" {
     w.string("/org/freedesktop/portal/desktop/request/1_9/t");
     f.send(&w);
     got = try fakes.nextOfKind(&k.conn.?, .reply);
-    if (try k.hear(&got) == null and k.handle.len == 0) {
-        got = try fakes.nextOfKind(&k.conn.?, .reply);
-        _ = try k.hear(&got);
-    }
+    // The bus answers that it listens too, once for each window.
+    while (try k.hear(&got) == null and k.handle.len == 0) got = try fakes.nextOfKind(&k.conn.?, .reply);
     try t.expect(k.handle.len > 0);
     w = f.signal(":1.4", "/org/freedesktop/portal/desktop/request/1_9/t", request, "Response", "ua{sv}");
     w.uint32(0);

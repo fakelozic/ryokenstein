@@ -1665,6 +1665,33 @@ test "what an app offers itself is in its menu, between lines, and starts from t
     try q.did("offer Settings");
 }
 
+test "files used lately stand first in an app's menu, and open with that app" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    try p.wait(400);
+    // So long that it would make the menu as wide as the screen.
+    const long = "/home/me/Pictures/The long way home along the river on the first day of the year, taken from the bridge.jpg";
+    try q.app.recents.set(&.{ "/home/me/Trip/notes.txt", "/home/me/Work/notes.txt", long, "/d", "/e", "/f", "/g" });
+    try t.expectEqual(5, q.app.recents.all.len);
+    try t.expectEqualStrings("notes.txt (Trip)", q.app.recents.all[0].words);
+    const at = try p.onBar("firefox");
+    try p.move(at[0], at[1]);
+    try p.secondary(at[0], at[1]);
+    try p.wait(200);
+    const m = &q.app.menu.?;
+    try t.expectEqual(5 + 6, m.len);
+    for (m.items[0..m.len], 0..) |*i, n| try t.expectEqual(n == 5 or n == 6 or n == 8, i.line);
+    try t.expect(@import("menu.zig").sizeOf(&q.app, p.fonts, m)[0] < 400);
+    try p.click(try p.whereN(.menu, "item", 1));
+    try q.did("recent /home/me/Work/notes.txt");
+    try t.expect(q.app.menu == null);
+    q.app.startRecent("firefox", 9);
+    q.app.startRecent("gone", 0);
+    try q.did("recent /home/me/Work/notes.txt");
+}
+
 test "what is only open lies behind a line, on the dock and on the panel, and every click still finds its app" {
     for ([_]bool{ true, false }) |dock| {
         var q: Tried = undefined;

@@ -52,6 +52,16 @@ pub fn find(s: *Settings, a: Allocator, typed: []const u8) ![]const Hit {
     return hits.items;
 }
 
+/// A row somebody asked for by its place, as if it had been found. Null: this page has none such now.
+pub fn rowAt(s: *Settings, a: Allocator, page: pages.Page, id: state.Id) !?Hit {
+    const groups = try pages.of(s, a, page);
+    for (groups) |g| for (g.rows, 0..) |r, i| {
+        if (r.kind == .head or r.kind == .note or !r.id.eql(id)) continue;
+        return .{ .page = page, .row = r, .rank = 0, .owner = if (r.off or r.gone) ownerOf(groups, g.rows, i) orelse try above(s, a, page) else null };
+    };
+    return null;
+}
+
 /// The one it hangs under, or the first switch of the page.
 fn ownerOf(groups: []const pages.Group, rows: []const Row, at: usize) @FieldType(Hit, "owner") {
     if (rows[at].sub) {

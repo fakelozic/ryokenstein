@@ -106,6 +106,11 @@ pub const Style = struct {
             if (@field(s.night, name) == @field(Colors{}, name)) @field(s.night, name) = its(accent, false);
             if (@field(s.day, name) == @field(Day{}, name)) @field(s.day, name) = its(accent, true);
         }
+        const of = accent.set() orelse return;
+        const night = of.night orelse return;
+        inline for (.{ "paper", "bar", "bar_idle", "panel" }, .{ "paper", "bar", "bar_idle", "pop" }) |name, in| {
+            if (@field(s.night, name) == @field(Colors{}, name)) @field(s.night, name) = @field(night, in);
+        }
     }
 
     pub fn colors(s: *const Style) Colors {

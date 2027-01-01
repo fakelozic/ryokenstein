@@ -18,6 +18,7 @@ const behind = @import("behind.zig");
 const share = @import("share.zig");
 const grabs = @import("grabs.zig");
 const loads = @import("loads.zig");
+const finds = @import("finds.zig");
 const Tickets = @import("notify_ticket.zig").Tickets;
 const app_mod = @import("app.zig");
 const App = app_mod.App;
@@ -53,7 +54,7 @@ const most_senders = 48;
 
 pub const Tag = union(enum) {
     /// Whether a name is ours.
-    name: enum { notify, portal, screen, power, loads },
+    name: enum { notify, portal, screen, power, loads, clipboard },
     guid,
     /// Who the desktop portal is.
     front,
@@ -61,6 +62,8 @@ pub const Tag = union(enum) {
     process: u32,
     /// Whether the sender of a job is still there.
     alive: u32,
+    /// Which process wants to know what was copied.
+    search: u32,
 };
 
 /// Somebody who sent something: how much more they may send now, and which app they are.
@@ -127,12 +130,14 @@ pub const Bus = struct {
     raise: ?struct { app: Name, at: u64, was: u32 } = null,
     awake: awake.Awake = .{},
     behind: behind.Behind = .{},
+    finds: finds.Finds = .{},
     server: dbus.Server = undefined,
-    objects: [5]*const dbus.Object = undefined,
+    objects: [6]*const dbus.Object = undefined,
     mine: dbus.Object = undefined,
     ours: dbus.Object = undefined,
     screens: [2]dbus.Object = undefined,
     power: dbus.Object = undefined,
+    copied: dbus.Object = undefined,
     /// More waits than one turn takes.
     more: bool = false,
     quiet_log: bool = false,
@@ -144,7 +149,8 @@ pub const Bus = struct {
         s.ours = .{ .path = portal.path, .interfaces = &.{ &portal.interface, &looks.interface, &awake.for_portal, &behind.interface, &share.interface, &grabs.interface }, .ctx = s };
         for (&s.screens, awake.screen_paths) |*o, at| o.* = .{ .path = at, .interfaces = &.{&awake.screen}, .ctx = s };
         s.power = .{ .path = awake.power_path, .interfaces = &.{&awake.power}, .ctx = s };
-        s.objects = .{ &s.mine, &s.ours, &s.screens[0], &s.screens[1], &s.power };
+        s.copied = .{ .path = finds.path, .interfaces = &.{&finds.interface}, .ctx = s };
+        s.objects = .{ &s.mine, &s.ours, &s.screens[0], &s.screens[1], &s.power, &s.copied };
         s.server = .{ .objects = &s.objects };
     }
 
@@ -216,6 +222,7 @@ pub const Bus = struct {
         _ = s.pending.expectFromBus(bus.requestName(c, awake.screen_name, 0), .{ .name = .screen });
         _ = s.pending.expectFromBus(bus.requestName(c, awake.power_name, 0), .{ .name = .power });
         _ = s.pending.expectFromBus(bus.requestName(c, loads.name, 0), .{ .name = .loads });
+        _ = s.pending.expectFromBus(bus.requestName(c, finds.name, 0), .{ .name = .clipboard });
     }
 
     fn end(s: *Bus, now: u64) void {
@@ -231,6 +238,7 @@ pub const Bus = struct {
         s.app.notes.out.clearRetainingCapacity();
         s.awake.clear(s.gpa);
         s.behind = .{};
+        s.finds = .{ .anybody = s.finds.anybody, .number = s.finds.number };
         if (s.app.ask) |a| if (a.what == .share) s.app.answer(false);
         s.app.shares.clear(s.gpa);
         s.app.grabs.clear();
@@ -338,6 +346,10 @@ pub const Bus = struct {
                 }
                 s.finish(d, if (process) |*p| p else null);
             },
+            .search => |number| {
+                var r = m.body();
+                s.finds.told(s, number, if (good and eql(u8, m.signature, "u")) r.uint32() catch null else null);
+            },
             .alive => |number| for (s.jobs.items) |j| {
                 if (j.number != number) continue;
                 var there = false;
@@ -360,6 +372,7 @@ pub const Bus = struct {
         s.awake.left(s, unique);
         s.app.shares.left(s.app, unique);
         s.app.loads.left(s.app, unique);
+        s.finds.left(unique);
     }
 
     pub fn nextNumber(s: *Bus) u32 {

@@ -264,6 +264,7 @@ const steps = .{
         Step{ .how = .blue_line, .d = "M11.5 12.3v1.95", .w = 1.3 },
     } },
     .do_close = .{ small, .{Step{ .how = .line, .d = "M4 4l8 8M12 4l-8 8", .w = 1.4 }} },
+    .do_file = .{ small, .{ Step{ .how = .line, .d = "M4.5 2h4.7L12.5 5.3v7.2a1.5 1.5 0 0 1 -1.5 1.5H5A1.5 1.5 0 0 1 3.5 12.5V3.5A1.5 1.5 0 0 1 5 2z", .w = 1.4 }, Step{ .how = .blue_line, .d = "M9 2.2v3.3h3.3", .w = 1.4 } } },
     .do_root = .{ small, .{ Step{ .how = .line, .d = rect(3, 7, 10, 6.5, 1.5), .w = 1.4 }, Step{ .how = .blue_line, .d = "M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2", .w = 1.4 } } },
     .do_folder = .{ small, .{Step{ .how = .line, .d = "M2.2 12V4.4a1.2 1.2 0 0 1 1.2 -1.2h2.8l1.6 1.8h4.8a1.2 1.2 0 0 1 1.2 1.2V12a1.2 1.2 0 0 1 -1.2 1.2H3.4a1.2 1.2 0 0 1 -1.2 -1.2Z", .w = 1.4 }} },
     .do_rename = .{ small, .{ Step{ .how = .line, .d = "M3 13l.7 -2.8L10.5 3.4a1.3 1.3 0 0 1 1.9 0l.3 .3a1.3 1.3 0 0 1 0 1.9L5.8 12.3Z", .w = 1.4 }, Step{ .how = .blue_line, .d = "M9.3 4.6l2.2 2.2", .w = 1.4 } } },

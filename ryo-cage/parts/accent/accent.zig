@@ -29,6 +29,7 @@ pub const Accent = enum {
     ice_edge,
     violet_break,
     gold_edge,
+    muted,
 
     /// Those of one colour, those of two, and the sets, as Settings shows them.
     pub const ones = [_]Accent{ .blue, .teal, .green, .yellow, .orange, .red, .pink, .purple, .grey };
@@ -39,6 +40,11 @@ pub const Accent = enum {
     pub fn set(a: Accent) ?*const Set {
         const first = @backingInt(Accent.black_satin);
         return if (@backingInt(a) < first) null else &all_sets[@backingInt(a) - first];
+    }
+
+    /// App icons, folders and files are quiet too.
+    pub fn quiet(a: Accent) bool {
+        return if (a.set()) |s| s.quiet else false;
     }
 
     /// For people.
@@ -112,7 +118,17 @@ pub const Set = struct {
     five: [5]u24,
     /// The cool and the warm one as they are, for light that nobody has to read.
     light: [2]u24,
+    /// Grounds of its own for a dark desktop. Without them they are the greys of all the others.
+    night: ?Night = null,
+    /// It reaches the icons too: app icons are shown with less colour, and folders and files come from the quiet half
+    /// of Ember (ryos/icons).
+    quiet: bool = false,
 };
+/// From the deepest to what lies highest.
+pub const Night = struct { paper: u24, bar: u24, bar_idle: u24, page: u24, window: u24, pop: u24 };
+/// What is left of an app icon's colour and light in a quiet set, in 256ths.
+pub const quiet_colour = 72;
+pub const quiet_light = 220;
 const all_sets = [Accent.sets.len]Set{
     .{ .name = "Black Satin", .cool = .{ 0x9aa0b4, 0x63687b }, .hot = .{ 0xc9ccd4, 0x65686f }, .seen = .{ 0xdbdee6, 0x4d4f56 }, .still = .{ 0x33353e, 0x6f7381 }, .five = .{ 0x8e9097, 0x5d5f66, 0x3e3f46, 0x1f2029, 0x030304 }, .light = .{ 0x8088a0, 0xc9ccd4 } },
     .{ .name = "Sweep", .cool = .{ 0xd97afd, 0xa230c8 }, .hot = .{ 0xfe795d, 0xbd391d }, .seen = .{ 0xfed2c8, 0x982205 }, .still = .{ 0x273359, 0xa052bc }, .five = .{ 0xf4f2ed, 0xf76f52, 0xb141d7, 0x3343e6, 0x0c196b }, .light = .{ 0xb141d7, 0xf76f52 } },
@@ -124,6 +140,18 @@ const all_sets = [Accent.sets.len]Set{
     .{ .name = "Ice Edge", .cool = .{ 0x69a1fc, 0x0160e1 }, .hot = .{ 0x4fd6c0, 0x0c7667 }, .seen = .{ 0xabeee0, 0x055a4f }, .still = .{ 0x223459, 0x3771cf }, .five = .{ 0xe4eed2, 0x186ef0, 0x0e52ec, 0x0a3eb7, 0x01040b }, .light = .{ 0x186ef0, 0x4fd6c0 } },
     .{ .name = "Violet Break", .cool = .{ 0xb38cfe, 0x7e4cc9 }, .hot = .{ 0xe879d1, 0xa83e94 }, .seen = .{ 0xfdcdf0, 0x8b2079 }, .still = .{ 0x362e56, 0x7e5eb9 }, .five = .{ 0xefd8f2, 0x8352cf, 0x6430ba, 0x401888, 0x09070f }, .light = .{ 0x6430ba, 0xdd6fc6 } },
     .{ .name = "Gold Edge", .cool = .{ 0xfe7a40, 0xb44507 }, .hot = .{ 0xf0b03c, 0x8b6002 }, .seen = .{ 0xf8d9aa, 0x6b4901 }, .still = .{ 0x53271a, 0xb9562a }, .five = .{ 0xf0e8ce, 0xe95e14, 0xc7470e, 0x681d06, 0x050201 }, .light = .{ 0xc7470e, 0xf0b03c } },
+    // All grey on a nearly black ground, with few colours and those dusty: olive, clay, moss, sea, and purple only where one is.
+    .{
+        .name = "Muted",
+        .cool = .{ 0xa8a47a, 0x646035 },
+        .hot = .{ 0xaa8fc2, 0x75568f },
+        .seen = .{ 0xd6c6e4, 0x553a6c },
+        .still = .{ 0x242627, 0x5e6264 },
+        .five = .{ 0xb9b79c, 0x8a6ba6, 0x6b5a50, 0x3b3d3f, 0x111212 },
+        .light = .{ 0x647a77, 0x8c6a57 },
+        .night = .{ .paper = 0x0f1010, .bar = 0x141515, .bar_idle = 0x111212, .page = 0x111212, .window = 0x151616, .pop = 0x1a1b1b },
+        .quiet = true,
+    },
 };
 
 test "each is there once, with a name and colours of its own" {

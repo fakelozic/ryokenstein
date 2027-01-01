@@ -238,6 +238,10 @@ pub const Notes = struct {
     pub fn hushed(s: *const Notes, app: *const App) bool {
         return app.choices().notify.quiet or s.hushes.items.len > 0 or app.shares.wholeScreen() and !app.shares.loud;
     }
+    /// Whether a message of this app stays in the list, with no banner and no sound.
+    fn withheld(s: *const Notes, app: *const App, id: []const u8) bool {
+        return s.hushed(app) and !app_mod.holds(app.choices().notify.through, id);
+    }
     pub fn setQuiet(s: *Notes, app: *App, on: bool) void {
         if (!on) s.hushes.clearRetainingCapacity();
         app.shares.loud = !on;
@@ -336,7 +340,7 @@ pub const Notes = struct {
         }
         const muted = app_mod.holds(p.muted, n.app);
         const covered = app.desk.covered() and !app.away and n.urgency != .critical;
-        const quiet = (s.hushed(app) or muted or covered) and !n.answers;
+        const quiet = (s.withheld(app, n.app) or muted or covered) and !n.answers;
         if (quiet or app.open == .bell or n.listed or !again) {
             if (n.transient) s.remove(app, n, .expired);
             return;
@@ -356,7 +360,7 @@ pub const Notes = struct {
             if (!n.back) continue;
             n.back = false;
             if (n.urgency != .critical) n.expire = 0;
-            if (app.open != .bell and !s.hushed(app) and (!app.desk.covered() or n.urgency == .critical)) s.show(app, n);
+            if (app.open != .bell and !s.withheld(app, n.app) and (!app.desk.covered() or n.urgency == .critical)) s.show(app, n);
         }
         app.stir();
     }

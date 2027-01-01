@@ -31,6 +31,9 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | Corners | `look.zig` (`round`, `inner`, `exponent`), `ryo-cage/src/style.zig` for windows |
 | What a person can choose, and what it is without a choice | `ryo-style/glow/src/prefs.zig` |
 | Rows of Settings | `ryo-style/glow/src/settings/pages.zig` |
+| What Search finds of Settings | The same file: `zig build test-settings -Dmeant=things` writes `glow/share/ryo-settings.things` out of its rows |
+| Short words that grow | When: `ryo-cage/src/grow.zig`. Which: `settings.zon`, written by `settings/shorts.zig` |
+| How a picture becomes a wallpaper or a face | `ryo-cage/parts/pictures/keep.zig`: Settings and `ryo-turn` both use it |
 | What Qt's, KDE's and GTK's programs look like | `ryo-style/glow/src/qt.zig`, `outside.zig`, and `looks_portal.zig`, which tells them when it changes |
 | Dragging in the panel, the dock and the launcher | `App.held` in `app.zig` and `hold.zig`: one hand carries apps, folders and the icons of background apps alike |
 

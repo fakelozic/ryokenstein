@@ -62,6 +62,12 @@ pub const Moved = struct {
     }
 };
 
+/// So many seconds later than in Greenwich it is here.
+pub fn offset(seconds: i64) i64 {
+    var out: Tm = undefined;
+    return (localtime_r(&seconds, &out) orelse return 0).gmtoff;
+}
+
 pub fn local(seconds: i64) Local {
     var out: Tm = undefined;
     const got = localtime_r(&seconds, &out) orelse return .{ .year = 1970, .month = 1, .day = 1, .weekday = 3, .hour = 0, .minute = 0, .second = 0 };

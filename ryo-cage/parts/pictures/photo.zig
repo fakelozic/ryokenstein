@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const png = @import("pictures").png;
+const png = @import("png.zig");
 const Allocator = std.mem.Allocator;
 
 /// Its dots, from the top left corner on: red, green, blue, and how solid, not multiplied into the others.
@@ -148,7 +148,7 @@ test "a PNG may be wider than an icon ever is, but not without end" {
     const rgba = try t_.allocator.alloc(u8, w * 3 * 4);
     defer t_.allocator.free(rgba);
     @memset(rgba, 200);
-    const file = try @import("pictures").write.encode(t_.allocator, t_.allocator, w, 3, rgba, false);
+    const file = try @import("write.zig").encode(t_.allocator, t_.allocator, w, 3, rgba, false);
     defer t_.allocator.free(file);
     const p = try decode(t_.allocator, file);
     defer t_.allocator.free(p.rgba);

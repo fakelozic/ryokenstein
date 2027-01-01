@@ -383,6 +383,19 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
             try p.write("en.wikipedia.org");
         }
     }.f },
+    .{ "shorts", struct {
+        fn f(p: *Play) !void {
+            for ([_][2][]const u8{ .{ "addr", "12 Long Road, 8000 Town" }, .{ ";sig", "Best wishes" }, .{ "omw", "I’m on my way. It will take a while, and I’ll write again as soon as I know more about when I can be there" } }) |x| {
+                p.s.shorts.from.typed(x[0]);
+                p.s.shorts.to.typed(x[1]);
+                p.s.set(.{ .what = .short_add }, .press);
+            }
+            p.s.go(.shorts);
+            try p.draw();
+            try p.click(.{ .what = .short });
+            try p.write("brb");
+        }
+    }.f },
     .{ "clip-clear", struct {
         fn f(p: *Play) !void {
             p.s.go(.clip);

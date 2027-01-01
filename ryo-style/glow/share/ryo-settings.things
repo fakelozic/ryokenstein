@@ -1,0 +1,162 @@
+look	Appearance		
+look/mode	Mode	Appearance	theme style day night automatic system light dark Mode Light Dark Auto
+look/accent	One colour	Appearance	accent colours color palette theme highlight gradient Blue Teal Green Yellow Orange Red Pink Purple Grey Accent colour Blue Teal Green Yellow Orange Red Pink Purple Grey
+look/accents	Two colours	Appearance	accent colours color palette theme highlight gradient Pond Blue & orange Blue & pink Accent colour Pond Blue & orange Blue & pink
+look/sets	Colour sets	Appearance	accent colours color palette theme highlight gradient Black Satin Sweep Light River Sorbet Clear Wave Red Fan Dream Veil Ice Edge Violet Break Gold Edge Muted Accent colour Black Satin Sweep Light River Sorbet Clear Wave Red Fan Dream Veil Ice Edge Violet Break Gold Edge Muted
+look/wall	Wallpaper	Appearance	background desktop image photo picture color custom import add preview gallery collection solid colour
+look/turn	Change the wallpaper by itself	Appearance	slideshow rotate automatic shuffle random photos every day
+look/turn_folder	Folder with wallpapers	Appearance	directory photos pictures album
+look/turn_every	How often the wallpaper changes	Appearance	interval time change hourly daily Every hour Every day At every login
+look/windows	Menus	Appearance	transparency transparent translucent blur glass effects preview See-through Solid
+look/through	Behind see-through apps	Appearance	terminal ghost kitty transparency transparent translucent blur glass background Wallpaper Other windows
+lock	Lock screen		
+lock/lock_dark	After the screen turns off	Lock screen	timeout require password automatically Lock automatically
+lock/lock_sleep	When the computer sleeps	Lock screen	suspend require password Lock automatically
+lock/lock_layout	Lock screen layout	Lock screen	clock position middle large small Layout Side by side Large clock Small clock
+lock/lock_same	Use the desktop wallpaper	Lock screen	background picture image
+lock/lock_seconds	Seconds	Lock screen	clock time Show
+lock/lock_messages	Notifications	Lock screen	messages Show
+lock/lock_previews	Notification previews	Lock screen	message text words privacy Show
+lock/lock_music	Music	Lock screen	player song Show
+lock/lock_now	Lock the screen	Lock screen	
+effects	Motion	Appearance	animations effects reduce 
+effects/motion	Animation speed	Motion	turn off animations reduce movement Off Slow Normal Fast
+effects/open	Opening windows	Motion	window animation Smooth Quick Instant
+effects/demo	Window animation	Motion	
+type	Text	Appearance	font size typeface letters 
+type/text_size	Text size	Text	larger smaller bigger scale letters read Small Default Large
+type/font	System font	Text	typeface family interface letters
+type/mono	Monospace font	Text	typeface family fixed width code
+panel	Panel		
+panel/side	Panel position	Panel	taskbar bottom dock macos Position Top bar Bottom panel
+panel/fill	Top bar background	Panel	taskbar transparency transparent translucent blur Top bar Clear See-through Adaptive Solid
+panel/dock_on	Use the dock	Panel	turn off hide remove no dock Dock
+panel/spaces_on	Use workspaces	Panel	virtual desktops pager turn off Workspaces
+panel/spaces	Number of workspaces	Panel	number virtual desktops Workspaces
+panel/spaces_as	Show workspaces as	Panel	virtual desktops panel Workspaces Dots Numbers
+panel/date	Show date	Panel	calendar time Clock
+panel/seconds	Show seconds	Panel	time Clock
+panel/clock	Clock font	Panel	time typeface jetbrains Clock Monospace System
+panel/memory	Show memory	Panel	ram usage widget taskbar warning full Memory When it runs low Always Never
+panel/memory_as	Show memory as	Panel	ram memory widget Memory Meter Graph Number
+dock	Dock	Panel	 
+dock/dock_edge	Dock position	Dock	dock side left right bottom vertical move Left Bottom Right
+dock/dock_show	Dock visibility	Dock	dock hide show auto-hide intellihide intelligent taskbar Always Adaptive Hidden
+dock/dock_fill	Dock background	Dock	taskbar transparency transparent translucent blur Clear See-through Adaptive Solid
+dock/dock_size	Dock icon size	Dock	dock icons bigger smaller
+dock/dock_grow	Magnification	Dock	dock icons zoom grow hover
+tray	Background apps	Panel	tray systray icons hidden taskbar 
+wins	Windows		
+wins/place	Window placement	Windows	position placement center remember size Open new windows Last position and size Centred
+wins/forget	Saved window positions	Windows	size location
+wins/focus	Focus windows	Windows	focus follows mouse pointer On click On hover
+wins/snap	Snap to edges	Windows	tile tiling
+wins/overview	Show all windows	Windows	overview expose mission control switch side by side
+wins/overview_all	Show windows from	Windows	overview This workspace All workspaces
+apps	Apps		
+apps/web	Web browser	Apps	internet links Default apps
+apps/files	Folders	Apps	file manager Default apps
+apps/pics	Images	Apps	photos pictures Default apps
+apps/film	Videos	Apps	films movies Default apps
+apps/write	Text files	Apps	editor Default apps
+apps/term	Terminal	Apps	console Default apps
+apps/launcher	App menu layout	Apps	launcher start Grid List
+startup	Open at login	Apps	autostart startup 
+sites	Websites as apps	Apps	add web app pwa address link youtube 
+sites/site	Address	Websites as apps	website web app add
+net	Network		
+net/radio	Wi-Fi	Network	wireless wifi networks internet ssid
+net/known	Connect automatically	Network	known join autoconnect wifi
+wired	Connection details	Network	wired ethernet internet ip gateway 
+wired/dns	DNS provider	Connection details	nameserver address
+wired/metered	Metered connection	Connection details	data limit
+bt	Bluetooth		
+bt/bluetooth	Bluetooth	Bluetooth	pair wireless headphones
+bt/find	Nearby devices	Bluetooth	pair new
+sound	Sound		
+sound/out	Volume	Sound	speaker output mute audio
+sound/loud	Allow volume above 100%	Sound	amplification boost louder Output
+sound/in	Microphone	Sound	level test Input
+sound/own_sound	Startup and volume changes	Sound	system sounds interaction feedback tap click startup boot chime mute System sounds
+sound/message_sound	Notifications	Sound	system sounds message alert ping mute System sounds
+sound/alarm_sound	Alarms and timers	Sound	system sounds clock ring wake System sounds
+mixer	Volume by app	Sound	mixer application louder quieter 
+ways	Device profiles	Sound	analog digital stereo duplex IEC958 HDMI surround card configuration output input 
+screen	Displays		
+screen/monitor	Displays	Displays	monitor external screen
+screen/brightness	Brightness	Displays	light dim backlight monitor
+screen/scale	Scale	Displays	display size dpi scaling hidpi fractional 75% 90% 100% 125% 150% 175% 200%
+screen/size	Resolution	Displays	display picture size
+screen/rate	Refresh rate	Displays	Hz frequency frames per second
+screen/night	Night light	Displays	blue light yellow orange evening eyes temperature redshift shift
+screen/warmth	Night light warmth	Displays	night light color temperature
+power	Power		
+power/power	Power mode	Power	battery cpu energy profile
+power/dark	Turn off the screen	Power	display black idle dim timeout When you are away
+power/sleep	Sleep	Power	suspend standby idle When you are away
+power/button	Power button	Power	press computer off suspend Sleep Shut down Nothing
+bell	Notifications		
+bell/quiet	Do not disturb	Notifications	quiet silence dnd mute
+bell/group	Group by app	Notifications	stack
+bell/words	Notification previews	Notifications	message text words privacy
+bell/stay	Banner duration	Notifications	popup timeout seconds Banners
+bell/corner	Position	Notifications	banner corner place where top bottom preview test notification Banners Bottom right Top right
+clip	Clipboard		
+clip/clip_on	Clipboard history	Clipboard	paste manager
+clip/clip_most	Number of items	Clipboard	history limit 50 100 500
+clip/clip_pictures	Include images	Clipboard	screenshots pictures
+clip/clip_stay	Keep history after a restart	Clipboard	
+clip/clip_secrets	Exclude passwords	Clipboard	secrets
+clip/clip_clear	Clear clipboard and history	Clipboard	delete copied
+keys	Keyboard		
+keys/layout	Keyboard layout	Keyboard	language input
+keys/delay	Delay before repeat	Keyboard	typing hold Key repeat
+keys/repeat	Repeats per second	Keyboard	typing speed Key repeat
+keys/trying	Test key repeat	Keyboard	test Key repeat
+shorts	Text replacement	Keyboard	short words snippets abbreviation expand autotext phrase 
+shorts/short	When you type	Text replacement	short word
+shorts/short_to	Replace it with	Text replacement	long phrase text
+shortcuts	Keyboard shortcuts	Keyboard	hotkeys bindings 
+shortcuts/keys.0	Open search	Keyboard shortcuts	binding keybinding keys hotkey  Super + Space Desktop
+shortcuts/keys.1	Clipboard history	Keyboard shortcuts	binding keybinding keys hotkey  Super + V Desktop
+shortcuts/keys.2	Take a screenshot	Keyboard shortcuts	binding keybinding keys hotkey capture grab screengrab Super + Shift + S Desktop
+shortcuts/keys.3	Copy a colour from the screen	Keyboard shortcuts	binding keybinding keys hotkey color picker pipette eyedropper hex Super + Shift + C Desktop
+shortcuts/keys.4	Show desktop	Keyboard shortcuts	binding keybinding keys hotkey  Super + D Desktop
+shortcuts/keys.5	Lock the screen	Keyboard shortcuts	binding keybinding keys hotkey  Super + L Desktop
+shortcuts/keys.6	Open Settings	Keyboard shortcuts	binding keybinding keys hotkey  Super + I Desktop
+shortcuts/keys.7	Open Files	Keyboard shortcuts	binding keybinding keys hotkey folders file manager explorer Super + E Desktop
+shortcuts/keys.8	Open the browser	Keyboard shortcuts	binding keybinding keys hotkey web internet Super + B Desktop
+shortcuts/keys.9	Open the terminal	Keyboard shortcuts	binding keybinding keys hotkey console command Super + Enter Desktop
+shortcuts/keys.10	Show all windows	Keyboard shortcuts	binding keybinding keys hotkey overview expose mission control switch Super + W Windows
+shortcuts/keys.11	Close window	Keyboard shortcuts	binding keybinding keys hotkey quit exit app Super + Q Windows
+shortcuts/keys.12	Full screen	Keyboard shortcuts	binding keybinding keys hotkey fullscreen window Super + Shift + F Windows
+shortcuts/keys.13	Maximize window	Keyboard shortcuts	binding keybinding keys hotkey large fill Super + F Windows
+shortcuts/keys.14	Minimize window	Keyboard shortcuts	binding keybinding keys hotkey hide Super + Page Down Windows
+shortcuts/reset_keys	Restore default shortcuts	Keyboard shortcuts	
+mouse	Mouse & Touchpad		
+mouse/main	Primary button	Mouse & Touchpad	left handed switch Left Right
+mouse/double	Double-click interval	Mouse & Touchpad	
+mouse/pointer	Pointer colour	Mouse & Touchpad	cursor arrow theme color White Black
+mouse/speed	Pointer speed	Mouse & Touchpad	sensitivity cursor dpi
+mouse/accelerate	Mouse acceleration	Mouse & Touchpad	constant pointer speed precise gaming
+mouse/wheel	Scroll speed	Mouse & Touchpad	
+mouse/shake	Shake to find the pointer	Mouse & Touchpad	cursor large bigger lost locate mouse
+mouse/natural	Natural scrolling	Mouse & Touchpad	reverse wheel direction
+touchpad	Touchpad	Mouse & Touchpad	trackpad laptop 
+touchpad/tap	Tap to click	Touchpad	trackpad
+touchpad/typing	Disable while typing	Touchpad	trackpad accidental palm
+users	Users		
+users/hue	Your picture	Users	profile avatar photo picture colour color
+users/face	Picture	Users	profile avatar photo image upload own face
+users/me_name	Name	Users	full real user
+users/me_login	Username	Users	user account login rename
+users/password	Password	Users	change passwd log in sudo security
+users/no_password	Log in automatically	Users	automatic login autologin without password passwordless
+time	Time		
+time/twelve	Time format	Time	clock am pm 12-hour 24-hour
+time/zone	Time zone	Time	clock region city
+info	About		
+info/value	RyOS	About	
+info/name	Device name	About	hostname computer Device
+back	Snapshots	About	go back undo update restore rollback 
+back/snapshot	RyOS as it is now	Snapshots	create make new save

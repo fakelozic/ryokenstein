@@ -87,6 +87,8 @@ pub const Choices = struct {
         /// 0 to 100. 40: as the mouse says.
         scroll: u8 = 40,
         natural: bool = false,
+        /// Shaking it makes the pointer large for a moment.
+        find: bool = true,
 
         /// As libinput wants it, from -1 to 1.
         pub fn wish(m: *const Mouse) f64 {
@@ -112,6 +114,8 @@ pub const Choices = struct {
         layout: ?[]const u8 = null,
         delay: u16 = 250,
         rate: u8 = 35,
+        /// Words that become longer ones once they are typed.
+        short: []const @import("grow.zig").Short = &.{},
     };
 
     /// "Super + Shift + S". Empty: none.

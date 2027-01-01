@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
+const accent = @import("accent");
 const png = @import("png.zig");
 const theme = @import("icon_theme.zig");
 const sys = zui.os.sys;
@@ -128,8 +129,24 @@ const Reach = struct {
     }
 };
 
-fn keyOf(buf: []u8, name: []const u8, px: u32) ?[]const u8 {
-    return std.fmt.bufPrint(buf, "{s}@{d}", .{ name, px }) catch null;
+/// With less colour and a little less light, as the quiet colours want it (accent.zig).
+pub fn calmed(px: []u32) void {
+    for (px) |*p| {
+        const a = p.* >> 24;
+        const c = [3]u32{ p.* >> 16 & 255, p.* >> 8 & 255, p.* & 255 };
+        // How bright it is, as the web's `saturate` counts it, in 256ths.
+        const grey = (55 * c[0] + 183 * c[1] + 18 * c[2]) / 256;
+        var out = a << 24;
+        for (c, [_]u5{ 16, 8, 0 }) |v, by| {
+            const left = (v * accent.quiet_colour + grey * (256 - accent.quiet_colour)) / 256;
+            out |= @min(a, left * accent.quiet_light / 256) << by;
+        }
+        p.* = out;
+    }
+}
+
+fn keyOf(buf: []u8, name: []const u8, px: u32, quiet: bool) ?[]const u8 {
+    return std.fmt.bufPrint(buf, "{s}@{d}{s}", .{ name, px, if (quiet) "q" else "" }) catch null;
 }
 
 /// The icons asked for, made by a thread of their own: finding and drawing one takes longer than a
@@ -144,6 +161,8 @@ pub const Icons = struct {
     turn: u32 = 0,
     /// How many are still to come.
     coming: usize = 0,
+    /// Asked for with less colour from now on.
+    quiet: bool = false,
     thread: ?std.Thread = null,
     failed: bool = false,
 
@@ -178,13 +197,13 @@ pub const Icons = struct {
     pub fn get(s: *Icons, name: []const u8, px: u32) Answer {
         if (s.failed or px == 0 or px > 512 or name.len > 4096 or name.len == 0) return .none;
         var buf: [4200]u8 = undefined;
-        const key = keyOf(&buf, name, px) orelse return .none;
+        const key = keyOf(&buf, name, px, s.quiet) orelse return .none;
         if (s.have.get(key)) |slot| return if (!slot.done) .coming else if (slot.image) |i| .{ .image = i } else .none;
         const kept = s.keys.allocator().dupe(u8, key) catch return .none;
         s.have.put(s.gpa, kept, .{}) catch return .none;
         // The thread has the key too, and nobody changes it.
         s.maker.lock.lock();
-        const good = s.maker.wanted.append(s.gpa, .{ .key = kept, .name = kept[0..name.len], .px = px, .turn = s.turn });
+        const good = s.maker.wanted.append(s.gpa, .{ .key = kept, .name = kept[0..name.len], .px = px, .quiet = s.quiet, .turn = s.turn });
         s.maker.lock.unlock();
         good catch return .none;
         if (s.thread == null) s.thread = std.Thread.spawn(.{ .stack_size = 8 << 20 }, Maker.work, .{&s.maker}) catch {
@@ -239,7 +258,7 @@ const Maker = struct {
     known: std.StringHashMapUnmanaged(Image) = .empty,
     count: u64 = 0,
 
-    const Wanted = struct { key: []const u8, name: []const u8, px: u32, turn: u32 };
+    const Wanted = struct { key: []const u8, name: []const u8, px: u32, quiet: bool, turn: u32 };
     const Made = struct { key: []const u8, image: ?Image };
 
     fn init(gpa: std.mem.Allocator, env: sys.Environ) !Maker {
@@ -273,7 +292,7 @@ const Maker = struct {
                     m.own.deinit();
                     m.own = .init(m.gpa, bases);
                 }
-                const image = m.named(w.name, w.px);
+                const image = m.named(w.name, w.px, w.quiet);
                 m.lock.lock();
                 m.made.append(m.gpa, .{ .key = w.key, .image = image }) catch {};
                 m.lock.unlock();
@@ -292,12 +311,14 @@ const Maker = struct {
         return m.wanted.orderedRemove(best orelse return null);
     }
 
-    fn named(m: *Maker, name: []const u8, px: u32) ?Image {
+    fn named(m: *Maker, name: []const u8, px: u32, quiet: bool) ?Image {
         if (name.len == 0) return null;
         var buf: [4200]u8 = undefined;
-        const key = keyOf(&buf, name, px) orelse return null;
+        const key = keyOf(&buf, name, px, quiet) orelse return null;
         if (m.known.get(key)) |i| return i;
         const i = m.make(name, px) orelse return null;
+        // What is kept in the folder has all its colour.
+        if (quiet) calmed(@constCast(i.pixels));
         const kept = m.arena.allocator().dupe(u8, key) catch return i;
         m.known.put(m.gpa, kept, i) catch {};
         return i;
@@ -377,6 +398,21 @@ test "an icon in the desktop's colour gets one, and no other icon is touched" {
     const was = other;
     tinted(&other);
     try std.testing.expectEqualStrings(&was, &other);
+}
+
+test "a calmed picture keeps its shape, and grey stays grey" {
+    var px = [_]u32{ 0, 0xff808080, 0xffff0000, 0x80004000, 0xffffffff };
+    calmed(&px);
+    try std.testing.expectEqual(0, px[0]);
+    for (px, [_]u32{ 0, 255, 255, 128, 255 }) |p, a| {
+        try std.testing.expectEqual(a, p >> 24);
+        for ([_]u5{ 0, 8, 16 }) |by| try std.testing.expect(p >> by & 255 <= a);
+    }
+    for ([_]u32{ px[1], px[4] }) |p| try std.testing.expect(p >> 16 & 255 == p & 255 and p >> 8 & 255 == p & 255);
+    // Red is still told from grey, but only just.
+    const red = px[2] >> 16 & 255;
+    const rest = px[2] & 255;
+    try std.testing.expect(red > rest + 40 and red < rest + 90);
 }
 
 test "a shape becomes grey, as clear as it was" {

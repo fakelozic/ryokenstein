@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const photo = @import("../photo.zig");
+const photo = @import("pictures").photo;
 const state = @import("state.zig");
 const Files = @import("files.zig").Files;
 const Image = zui.draw.canvas.Image;

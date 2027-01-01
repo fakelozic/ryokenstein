@@ -15,10 +15,12 @@ const Sites = @import("sites.zig").Sites;
 const site = @import("site");
 const fault = @import("../fault.zig");
 const pages = @import("pages.zig");
+const things = @import("things.zig");
 const search = @import("search.zig");
 const snapshots = @import("back.zig");
 const files = @import("files.zig");
 const walls = @import("walls");
+const turn = @import("turn");
 const pictures = @import("pictures.zig");
 const faces = @import("../face.zig");
 const screens = @import("screens.zig");
@@ -199,6 +201,8 @@ pub const Settings = struct {
     dots: ?[2]u32 = null,
     /// What had the keys before a question or a large picture took them.
     before: ?Id = null,
+    /// What was found in the folder the wallpapers come from, and since which visit.
+    turn_seen: ?struct { visit: u32, folder: u64, any: ?bool } = null,
     /// The three wallpapers on the first page, and since which visit.
     three: [3]Name = @splat(.{}),
     three_at: [3]usize = @splat(0),
@@ -240,6 +244,8 @@ pub const Settings = struct {
     families: Families,
     /// Websites that are to be apps.
     sites: Sites = .{},
+    /// A short word that is to grow.
+    shorts: @import("shorts.zig").Shorts = .{},
     /// Another program that changes what only it may.
     job: Job = .{},
     doing: enum { nothing, zone, name, itself, login, net, snapshot, go_back, dont_go } = .nothing,
@@ -267,9 +273,10 @@ pub const Settings = struct {
         choose: bool = false,
         face: bool = false,
         walls: bool = false,
+        folder: bool = false,
 
         pub fn any(a: @This()) bool {
-            return a.close or a.minimize or a.maximize or a.move or a.again or a.note or a.choose or a.face or a.walls;
+            return a.close or a.minimize or a.maximize or a.move or a.again or a.note or a.choose or a.face or a.walls or a.folder;
         }
     } = .{},
     maximized: bool = false,
@@ -489,11 +496,18 @@ pub const Settings = struct {
     /// Somebody wants to see this: a page, or a question on one.
     pub fn bring(s: *Settings, to: []const u8) void {
         const asks = std.mem.eql(u8, to, "password");
-        const page: Page = if (asks) .users else std.meta.stringToEnum(Page, to) orelse return;
-        if (!pages.there(s, page)) return;
+        const at: things.Place = if (asks) .{ .page = .users } else things.placeOf(to) orelse return;
         s.viewer = null;
-        s.go(page);
+        if (!pages.there(s, at.page)) {
+            // Somebody looked for what this computer doesn't have, or what is off.
+            s.go(pages.parent(at.page) orelse .net);
+            return s.say("{s} isn’t available on this computer.", .{pages.title(at.page)});
+        }
+        s.go(at.page);
         if (asks) s.askChange();
+        const id = at.row orelse return;
+        _ = s.hits_arena.reset(.retain_capacity);
+        if (search.rowAt(s, s.hits_arena.allocator(), at.page, id) catch null) |h| s.reach(&h);
     }
     pub fn go(s: *Settings, page: Page) void {
         if (page != s.page) {
@@ -605,7 +619,9 @@ pub const Settings = struct {
     /// Goes to what was found. What is grey points to the switch that wakes it.
     pub fn hit(s: *Settings, i: usize) void {
         if (i >= s.hits.len) return;
-        const h = s.hits[i];
+        s.reach(&s.hits[i]);
+    }
+    fn reach(s: *Settings, h: *const search.Hit) void {
         const row = h.row;
         if (row.kind == .jump) return s.go(row.kind.jump.page);
         const id: Id = if (h.owner) |o| o.id else row.id;
@@ -749,6 +765,8 @@ pub const Settings = struct {
     // ── words that are typed on a page ───────────────────────────────────────────────────────
 
     pub fn enterField(s: *Settings, id: Id) void {
+        // A field without the keys is left again with the next picture.
+        if (!s.focused(id)) s.take(id);
         if (s.editing != null and s.editing.?.eql(id)) return;
         s.leaveField();
         const now = switch (id.what) {
@@ -757,6 +775,8 @@ pub const Settings = struct {
             .me_login => s.loginSoon(),
             .trying => "",
             .site => s.sites.words(),
+            .short => s.shorts.from.slice(),
+            .short_to => s.shorts.to.slice(),
             else => return,
         };
         s.edit.set(s.app.gpa, now, now.len);
@@ -771,7 +791,12 @@ pub const Settings = struct {
     pub fn leaveField(s: *Settings) void {
         const id = s.editing orelse return;
         s.editing = null;
-        if (id.what == .site) s.sites.typed(s.edit.text());
+        switch (id.what) {
+            .site => s.sites.typed(s.edit.text()),
+            .short => s.shorts.from.typed(s.edit.text()),
+            .short_to => s.shorts.to.typed(s.edit.text()),
+            else => {},
+        }
         if (id.what == .name or id.what == .me_name or id.what == .me_login) {
             const words = std.mem.trim(u8, s.edit.text(), " ");
             const was = switch (id.what) {
@@ -952,6 +977,19 @@ pub const Settings = struct {
             },
             .lock_layout => p.lock.layout = E.pick(@TypeOf(p.lock.layout), v.pick),
             // Its own begins as what is there now.
+            .turn => {
+                // It begins with the folder, and not at all without one.
+                if (v.on and p.wall.turn.folder.len == 0) {
+                    s.asks.folder = true;
+                    return s.stir();
+                }
+                p.wall.turn.on = v.on;
+            },
+            .turn_folder => {
+                s.asks.folder = true;
+                return s.stir();
+            },
+            .turn_every => p.wall.turn.every = E.pick(@TypeOf(p.wall.turn.every), v.pick),
             .lock_same => p.lock.wall = if (v.on) "" else p.wallName(),
             .lock_seconds => p.lock.seconds = v.on,
             .lock_messages => p.lock.messages = v.on,
@@ -965,6 +1003,29 @@ pub const Settings = struct {
                 return;
             },
             .site_add => return s.siteEnd(s.sites.add(s.app.env, if (s.siteBrowser()) |b| b.app.id else "")),
+            .short_add => {
+                const q = &s.shorts;
+                if (q.from.len == 0 or q.to.len == 0) return;
+                if (q.wrong()) |why| return s.sayFor(6, "{s}", .{why});
+                const all = q.with(s.app.gpa, p.keyboard.short) catch return;
+                defer s.app.gpa.free(all);
+                p.keyboard.short = all;
+                s.change(p);
+                q.* = .{};
+                // The next one can be typed at once.
+                return s.enterField(.{ .what = .short });
+            },
+            .short_remove => {
+                const all = s.app.gpa.alloc(prefs.Prefs.Short, p.keyboard.short.len) catch return;
+                defer s.app.gpa.free(all);
+                var n: usize = 0;
+                for (p.keyboard.short) |x| if (kit.hash(x.from) != id.n) {
+                    all[n] = x;
+                    n += 1;
+                };
+                p.keyboard.short = all[0..n];
+                return s.change(p);
+            },
             .site_remove => {
                 for (s.app.apps.all) |*x| if (site.ours(x.id) and kit.hash(x.id) == id.n) {
                     // Its places go with it: nothing would ever stand there again.
@@ -1024,6 +1085,7 @@ pub const Settings = struct {
             .clock => p.panel.clock = if (v.pick == 0) .mono else .text,
             .keep => return s.listed(.keep, id.n, v.on),
             .mute => return s.listed(.mute, id.n, !v.on),
+            .heard => return s.listed(.through, id.n, v.on),
             .place => p.place = E.pick(@TypeOf(p.place), v.pick),
             .forget => return s.open(.{ .what = .forget, .title = .of("Forget all saved window positions?"), .yes = "Forget all" }),
             .focus => p.focus = E.pick(@TypeOf(p.focus), v.pick),
@@ -1177,6 +1239,7 @@ pub const Settings = struct {
             .double => p.mouse.double = rounded(u16, v),
             .wheel => p.mouse.scroll = rounded(u8, v),
             .natural => p.mouse.natural = v.on,
+            .shake => p.mouse.find = v.on,
             .tap => p.touchpad.tap = v.on,
             .typing => p.touchpad.typing = v.on,
             .zone => return s.ask(.zone, s.zonesNow()[v.pick]),
@@ -1227,7 +1290,7 @@ pub const Settings = struct {
                 s.asks.walls = true;
                 return s.stir();
             },
-            .jump, .hush, .trying, .site, .value, .other, .space_keys, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
+            .jump, .hush, .trying, .site, .short, .short_to, .value, .other, .space_keys, .search, .nav, .back, .forward, .clear, .crumb, .minimize, .maximize, .close, .yes, .no, .before, .after, .done => return,
         }
         s.change(p);
     }
@@ -1292,6 +1355,24 @@ pub const Settings = struct {
         s.change(p);
     }
 
+    /// The folder the wallpapers are to come from was chosen: they do, from now on.
+    pub fn turnFrom(s: *Settings, folder: []const u8) void {
+        var p = s.choices().*;
+        p.wall.turn.folder = folder;
+        p.wall.turn.on = true;
+        s.turn_seen = null;
+        s.change(p);
+    }
+    /// Whether there are pictures in that folder. Null: it isn't there. It is looked at once each time the page is opened.
+    pub fn turnPictures(s: *Settings) ?bool {
+        const folder = s.choices().wall.turn.folder;
+        const key = kit.hash(folder);
+        if (s.turn_seen) |*q| if (q.visit == s.visit and q.folder == key) return q.any;
+        const got = if (sys.Path.from(folder)) |f| turn.any(s.app.gpa, f) else |_| null;
+        s.turn_seen = .{ .visit = s.visit, .folder = key, .any = got };
+        return got;
+    }
+
     pub fn zonesNow(s: *Settings) []const []const u8 {
         if (s.zone.len == 0) s.zone = files.zoneNow();
         if (s.zones.len == 0) s.zones = files.zones(s.lists.allocator(), s.lists.allocator().dupe(u8, s.zone.slice()) catch "");
@@ -1302,21 +1383,25 @@ pub const Settings = struct {
         return s.layouts;
     }
 
-    /// Puts an app into one of the two lists, or takes it out.
-    fn listed(s: *Settings, which: enum { keep, mute }, n: u64, in: bool) void {
+    /// Puts an app into one of the lists, or takes it out.
+    fn listed(s: *Settings, which: enum { keep, mute, through }, n: u64, in: bool) void {
         var arena: std.heap.ArenaAllocator = .init(s.app.gpa);
         defer arena.deinit();
         const a = arena.allocator();
         var p = s.choices().*;
-        const now = if (which == .keep) p.tray.keep else p.notify.muted;
+        const list = switch (which) {
+            .keep => &p.tray.keep,
+            .mute => &p.notify.muted,
+            .through => &p.notify.through,
+        };
         const known = if (which == .keep) s.heard.tray else s.heard.notify;
         var out: std.ArrayList([]const u8) = .empty;
-        for (now) |id| if (kit.hash(id) != n) out.append(a, id) catch return;
+        for (list.*) |id| if (kit.hash(id) != n) out.append(a, id) catch return;
         if (in) for (known) |id| if (kit.hash(id) == n) {
             out.append(a, id) catch return;
             break;
         };
-        if (which == .keep) p.tray.keep = out.items else p.notify.muted = out.items;
+        list.* = out.items;
         s.change(p);
     }
 

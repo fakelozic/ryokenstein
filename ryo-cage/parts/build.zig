@@ -30,8 +30,10 @@ const Part = struct {
 const parts = [_]Part{
     .{ .name = "line", .program = false },
     .{ .name = "apps", .program = false },
-    .{ .name = "pictures", .program = false },
     .{ .name = "accent", .program = false, .bench = false },
+    .{ .name = "pictures", .program = false, .uses = &.{"accent"} },
+    .{ .name = "recent", .program = false },
+    .{ .name = "turn", .uses = &.{"pictures"}, .bench = false },
     .{ .name = "keys", .program = false, .bench = false },
     .{ .name = "walls", .program = false, .uses = &.{"accent"} },
     .{ .name = "markup", .program = false },

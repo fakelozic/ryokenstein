@@ -104,6 +104,8 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `input.zig` | keyboards, mice and touchpads, through libinput; the keys that always work |
 | `keyboard.zig` | the keyboard's layout, Shift and the like, through libxkbcommon |
 | `focus.zig` | who gets the mouse and the keys; open menus; dragging windows and their edges; Alt+Tab |
+| `grow.zig` | short words that become long ones while they are typed ("addr"), in every app |
+| `find.zig` | the pointer gets large for a moment when the mouse is shaken |
 | `shortcuts.zig`, `arrange.zig` | which keys are ours; halves, quarters, edges that hold |
 | `scene.zig` | everything on the screen in its order, and how it moves |
 | `trim.zig` | draws title bars, shadows, the Alt+Tab panel and the cards of all windows side by side |
@@ -140,6 +142,9 @@ Rules it keeps:
 - **What is typed or copied stays between the person and the app in use.** Other apps can't read it, and we keep none of it. The panel alone
   is told what is copied, for the clipboard history, and a test holds us to that; what is only marked stays between the apps.
   Older apps are the exception, but only among themselves (see [below](#older-apps-x11)).
+- **Short words that grow are the one thing that reads along, and it is here so that nobody else has to.** It holds the word that is being
+  typed, in memory only, and nothing at all for a person who has no such words. It is silent in the lock screen, the panel, games
+  that hold the mouse and windows that want all keys (`grow.zig`). A password typed into an app is a word like any other to it.
 - **The card and the processor draw the same picture.** At most three steps of a colour apart; tests compare them.
 - **Without the card everything works, but windows jump to their new place** instead of moving there.
 - **An app that is slow in the card holds up nobody.** Its old picture stays until the new one is finished.

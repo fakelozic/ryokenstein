@@ -9,6 +9,7 @@ const clock = @import("clock.zig");
 const Minute = @import("lock/minute.zig").Minute;
 const net = @import("net.zig");
 const state = @import("settings/state.zig");
+const things = @import("settings/things.zig");
 const pages = @import("settings/pages.zig");
 const apps_mod = @import("apps");
 const book = @import("settings/book.zig");
@@ -506,10 +507,15 @@ const Main = struct {
         if (a.note and !m.talk.send(m.env, now)) s.say("Couldn’t send the test notification. Try again.", .{});
         if (a.choose) try m.chooseFiles(.walls);
         if (a.face) try m.chooseFiles(.face);
+        if (a.folder) try m.chooseFiles(.folder);
         const revents = came(loop, m.slots.talk);
         while (m.talk.step(m.env, if (m.talk.conn != null) revents else 0, now)) |n| switch (n) {
             .sent => |good| if (!good) s.say("Couldn’t send the test notification. Try again.", .{}) else if (s.choices().notify.quiet or pages.has(s.choices().notify.muted, app_id)) s.say("Banners are off. Open Notifications on the panel.", .{}),
-            .chosen => if (m.talk.picked.items.len > 0) {
+            .chosen => if (m.talk.picked.items.len > 0 and m.talk.what == .folder) {
+                const folder = m.talk.picked.items[0];
+                m.talk.picked.clearAndFree(m.gpa);
+                s.turnFrom(folder.slice());
+            } else if (m.talk.picked.items.len > 0) {
                 const face = m.talk.what == .face;
                 const n_ = if (face) 1 else m.talk.picked.items.len;
                 if (face) s.pictures.addFace(m.talk.picked.items[0]) else s.pictures.add(m.talk.picked.items);
@@ -525,7 +531,8 @@ const Main = struct {
         m.talk.job.wait(loop);
         loop.wakeAt(m.talk.deadline());
 
-        const all = if (s.dialog) |*d| d.what == .keys else false;
+        // Where a short word is written down it has to stay short.
+        const all = if (s.dialog) |*d| d.what == .keys else s.editing != null and s.editing.?.what == .short;
         if (all and m.all_keys != 0 and m.all_keys_on == 0) {
             m.all_keys_on = try wire.zwp_keyboard_shortcuts_inhibit_manager_v1.inhibit_shortcuts(&m.display.conn, m.all_keys, m.window.surface.id, m.seat.id);
         } else if (!all) try m.letKeys();
@@ -623,7 +630,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         whom = words.next() orelse "desktop";
     } else {
         to = w;
-        if (!std.mem.eql(u8, w, "password") and std.meta.stringToEnum(pages.Page, w) == null) {
+        if (!std.mem.eql(u8, w, "password") and things.placeOf(w) == null) {
             try sys.writeAll(2, "usage: ryo-settings [page]\npages: walls password");
             for (std.enums.values(pages.Page)) |q| {
                 try sys.writeAll(2, " ");
@@ -670,7 +677,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     s.app.time = sys.monoNs();
     var icons: ?Icons = Icons.init(gpa, env) catch null;
     defer if (icons) |*i| i.deinit();
-    if (icons) |*i| s.app.icons = i;
+    if (icons) |*i| s.app.wear(i);
     s.bus.start(env);
     _ = s.app.internet.net.look();
 
@@ -742,7 +749,6 @@ test {
     _ = view;
     _ = hands;
     _ = pictures;
-    _ = @import("photo.zig");
     _ = one_mod;
     _ = @import("settings/search.zig");
     _ = @import("settings/fonts.zig");

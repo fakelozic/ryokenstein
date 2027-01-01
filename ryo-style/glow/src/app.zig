@@ -12,6 +12,7 @@ const signs = @import("signs.zig");
 const clock = @import("clock.zig");
 const apps_mod = @import("apps");
 const walls = @import("walls");
+const recent = @import("recent");
 const desk_mod = @import("desk.zig");
 const Desk = desk_mod.Desk;
 const Window = desk_mod.Window;
@@ -63,6 +64,8 @@ pub const Deed = enum {
     all_windows,
     /// What the app itself offers there: which one, says the item.
     offer,
+    /// A file that was opened with it lately (`App.recents`): which one, says the item.
+    recent,
     close,
     /// Opens the menu beside it, whose rows are the two after this one: which workspace, says the item.
     move,
@@ -85,6 +88,37 @@ pub const Deed = enum {
 };
 
 /// The menu of the right mouse button.
+/// The files that were opened lately with the app whose menu is open. They are looked up when it opens, and not again.
+pub const Recents = struct {
+    arena: std.heap.ArenaAllocator,
+    all: []const One = &.{},
+
+    pub const One = struct { path: [:0]const u8, words: []const u8 };
+    pub const most = 5;
+    /// A person notices a tenth of a second. Who hasn't answered by then isn't waited for.
+    const patience = 30 * std.time.ns_per_ms;
+
+    fn look(s: *Recents, gpa: std.mem.Allocator, env: sys.Environ, app: *const apps_mod.App) void {
+        _ = s.arena.reset(.retain_capacity);
+        s.all = &.{};
+        const a = s.arena.allocator();
+        s.set(recent.of(gpa, a, env, .{ .id = app.id, .name = app.name, .exec = app.exec }, most, patience)) catch {};
+    }
+    /// Two with the same name are told apart by their folders.
+    pub fn set(s: *Recents, paths: []const [:0]const u8) !void {
+        const a = s.arena.allocator();
+        const out = try a.alloc(One, @min(paths.len, most));
+        for (out, paths[0..out.len], 0..) |*o, p, i| {
+            const name = std.fs.path.basename(p);
+            const twice = for (paths[0..out.len], 0..) |q, k| {
+                if (k != i and std.mem.eql(u8, std.fs.path.basename(q), name)) break true;
+            } else false;
+            o.* = .{ .path = p, .words = if (twice) try a.print("{s} ({s})", .{ name, std.fs.path.basename(std.fs.path.dirname(p) orelse "") }) else name };
+        }
+        s.all = out;
+    }
+};
+
 pub const Menu = struct {
     app: Name = .{},
     /// Where it opens: beside the mouse, or over the app on the panel.
@@ -96,7 +130,7 @@ pub const Menu = struct {
     number: u8 = 0,
     /// The menu of an app in the background: its rows are in `App.tray`.
     tray: u32 = 0,
-    items: [@max(6 + apps_mod.most_offers, 1 + prefs.most_spaces)]Item = undefined,
+    items: [@max(6 + Recents.most + apps_mod.most_offers, 1 + prefs.most_spaces)]Item = undefined,
     len: usize = 0,
     /// The menu beside its row "Move to workspace" is open too, and since when the mouse is on another row.
     side: bool = false,
@@ -375,6 +409,8 @@ pub const App = struct {
     /// Words for the clipboard (main.zig).
     copy: ?Name = null,
     chimes: @import("chimes.zig").Chimes = .{},
+    turns: @import("turns.zig").Turns = .{},
+    recents: Recents,
     /// The screen is locked, and somebody else shows what waits (waiting.zig): nobody looks at an app.
     away: bool = false,
     /// What a key or the wheel changed, shown for a moment.
@@ -387,6 +423,7 @@ pub const App = struct {
 
     pub fn init(gpa: Allocator, env: sys.Environ) !App {
         var s: App = .{
+            .recents = .{ .arena = .init(gpa) },
             .gpa = gpa,
             .env = env,
             .store = .init(gpa, env),
@@ -421,6 +458,8 @@ pub const App = struct {
         s.memory.deinit(s.gpa);
         s.calendar.deinit(s.gpa);
         s.timer.deinit(s.gpa);
+        s.turns.deinit(s.gpa);
+        s.recents.arena.deinit();
         s.internet.deinit(s.gpa);
         s.end.deinit(s.gpa);
         s.shares.deinit(s.gpa);
@@ -529,7 +568,17 @@ pub const App = struct {
         s.own = s.pal;
         for (&s.bare_pals, [_]bool{ false, true }) |*p, bright| p.* = .bare(s.pal.light, c.accent, bright);
         kit.setLarger(c.text.factor());
+        if (s.icons) |i| s.wear(i);
         s.stir();
+    }
+    /// The apps' own pictures, with as much colour as belongs to the colours that were chosen.
+    pub fn wear(s: *App, icons: *Icons) void {
+        s.icons = icons;
+        const quiet = s.choices().accent.quiet();
+        if (icons.quiet == quiet) return;
+        icons.quiet = quiet;
+        // The window program has them as they were.
+        s.desk.given.clear();
     }
 
     pub fn glass(s: *const App) bool {
@@ -670,6 +719,17 @@ pub const App = struct {
         if (!s.live) return;
         const pid = apps_mod.startOffer(s.gpa, s.env, app, &app.offers[nth]) orelse return starts.failed(s, app.name, starts.missing);
         s.started(pid, id);
+    }
+    /// A file that was opened with the app lately, from the menu of its icon.
+    pub fn startRecent(s: *App, id: []const u8, nth: usize) void {
+        const app = s.apps.find(id) orelse return;
+        if (nth >= s.recents.all.len) return;
+        const one = &s.recents.all[nth];
+        s.note("recent", one.path);
+        if (!s.live) return;
+        const pid = apps_mod.startFile(s.gpa, s.env, app, one.path) orelse return starts.failed(s, app.name, starts.missing);
+        s.started(pid, id);
+        s.waitedFor(app.name, .app);
     }
     /// The app chosen for this in Settings, or the first that can do it. It is looked up each time: Settings is a
     /// program of its own, and so are the others that may change it.
@@ -992,12 +1052,16 @@ pub const App = struct {
                 m.add(.{ .deed = .beside, .words = "Show in folder", .off = o.path.len == 1 });
                 m.add(.{ .deed = .pin, .words = "Unpin", .line = true });
             } else if (s.apps.find(i)) |app| {
+                if (s.live) s.recents.look(s.gpa, s.env, app);
+                const files = s.recents.all.len;
+                for (0..files) |n| m.add(.{ .deed = .recent, .words = "", .nth = @intCast(n) });
                 // One that has a single window is opened, or it is there.
                 if (!s.has(i)) m.add(.{ .deed = .open, .words = "Open" }) else if (!app.single) m.add(.{ .deed = .new_window, .words = "New window" });
                 if (s.windowsOf(i) > 1 and s.desk.canChoose()) m.add(.{ .deed = .all_windows, .words = "Show all windows" });
                 // Its words are looked up when they are drawn: the list of apps may be another one by then.
                 for (0..app.offers.len) |n| m.add(.{ .deed = .offer, .words = "", .nth = @intCast(n), .line = n == 0 and m.len > 0 });
                 m.add(.{ .deed = .pin, .words = s.keepWords(i), .line = app.offers.len > 0 });
+                if (files > 0) m.items[files].line = true;
             }
             if (s.has(i) and s.desk.count > 1 and s.desk.canPin()) m.add(.{ .deed = .move, .words = "Move to workspace" });
             if (s.has(i)) m.add(.{ .deed = .close, .words = if (s.windowsOf(i) > 1) "Close all" else "Close" });
@@ -1103,7 +1167,7 @@ pub const App = struct {
                 s.desk.choose(numbers[0..n]);
             },
             // Its row says which (menu.zig).
-            .offer, .move, .to, .everywhere => {},
+            .offer, .recent, .move, .to, .everywhere => {},
             .monitor => s.goTo("watchtower"),
             .edit => s.settings("panel"),
             .hide_dock => {

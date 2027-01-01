@@ -48,6 +48,7 @@ entry helium /usr/share/applications/helium.desktop
 entry ghostty /usr/share/applications/com.mitchellh.ghostty.desktop
 entry tape "$HOME/.local/share/applications/tape.desktop"
 cp "$out/ryo-settings.desktop" "$share/applications/"
+install -Dm644 -t "$share/scout/things" "$out/ryo-settings.things"
 cp -r "$out/icons/hicolor" "$share/icons/"
 entry game "$here/out/game/files/usr/share/applications/neverball.desktop"
 [ -d out/game ] && cp -r out/game/files/usr/share/icons/hicolor "$share/icons/"

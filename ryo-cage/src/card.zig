@@ -220,8 +220,8 @@ pub const Card = struct {
     newest: usize = 0,
     /// Drawn into the picture, or null: it has its own layer, or none is wanted.
     cursor: ?Cursor = null,
-    /// The server keeps `cursor` up to date.
-    draws_cursor: bool = false,
+    /// The largest cursor the monitor lays over the picture by itself. A larger one is drawn into the picture.
+    cursor_room: [2]u32 = @splat(std.math.maxInt(u32)),
     cursor_texture: Texture = .{},
     cursor_version: ?u64 = null,
 

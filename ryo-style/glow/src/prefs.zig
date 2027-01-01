@@ -102,7 +102,9 @@ pub const Prefs = struct {
         return if (p.wall.name.len > 0) p.wall.name else p.firstWall();
     }
     /// The one that comes with the colours isn't written down, so other colours bring their own.
+    /// Who chooses one wants to keep it: it doesn't change by itself any more.
     pub fn setWall(p: *Prefs, name: []const u8) void {
+        p.wall.turn.on = false;
         p.wall.name = if (std.mem.eql(u8, name, p.firstWall())) "" else name;
     }
     /// The one the colours come with. It is there also when all others are gone.
@@ -137,8 +139,16 @@ pub const Prefs = struct {
         name: []const u8 = "",
         /// Those that were used, the last one first.
         used: []const []const u8 = &.{},
+        /// It changes by itself: pictures out of a folder, one after the other (turns.zig).
+        turn: Turn = .{},
 
         pub const most_used = 12;
+        pub const Turn = struct {
+            on: bool = false,
+            /// From / on. Empty: none was chosen yet.
+            folder: []const u8 = "",
+            every: @import("turn").Every = .day,
+        };
     };
 
     /// How words look: in our own programs, and in every other that asks what the desktop likes.
@@ -188,6 +198,8 @@ pub const Prefs = struct {
         scroll: u8 = 40,
         /// What is seen moves with the fingers.
         natural: bool = false,
+        /// Shaking it makes the pointer large for a moment.
+        find: bool = true,
     };
 
     pub const Keyboard = struct {
@@ -197,7 +209,10 @@ pub const Prefs = struct {
         delay: u16 = 250,
         /// So often a second from then on.
         rate: u8 = 35,
+        /// Words that become longer ones once they are typed.
+        short: []const Short = &.{},
     };
+    pub const Short = struct { from: []const u8, to: []const u8 };
 
     /// "Super + Shift + S". Empty: none.
     pub const Keys = struct {
@@ -302,6 +317,8 @@ pub const Prefs = struct {
         stay: u8 = 6,
         /// The apps that stay silent.
         muted: []const []const u8 = &.{},
+        /// The apps that come through while it is quiet.
+        through: []const []const u8 = &.{},
         /// Where messages come up. Until it is chosen: at the panel's side of the screen.
         place: ?enum { bottom_right, top_right } = null,
 

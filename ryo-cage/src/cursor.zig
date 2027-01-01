@@ -63,6 +63,16 @@ pub const Image = struct {
 
     /// `scale` in 120ths. `step` is less than `steps(kind)`.
     pub fn draw(gpa: Allocator, kind: Kind, step: u32, body: Body, scale: u32) Allocator.Error!Image {
+        return drawWith(gpa, kind, step, body, scale, 8);
+    }
+
+    /// For a pointer many times as large (`find.zig`). Its edges are long, so a quarter of the looks is enough.
+    pub fn drawLarge(gpa: Allocator, kind: Kind, body: Body, scale: u32) Allocator.Error!Image {
+        return drawWith(gpa, kind, 0, body, scale, 4);
+    }
+
+    /// Where a pixel has more than one colour, it is looked at in `fine` times `fine` places.
+    fn drawWith(gpa: Allocator, kind: Kind, step: u32, body: Body, scale: u32, fine: u32) Allocator.Error!Image {
         const shape = shapes.shapeOf(kind, step);
         const size = ((units + 2 * room) * scale + 119) / 120;
         const pixels = try gpa.alloc(u32, size * size);
@@ -80,7 +90,7 @@ pub const Image = struct {
             const middle_x = (@as(f64, @floatFromInt(i % size)) + 0.5) / per - aside - 12;
             const middle_y = (@as(f64, @floatFromInt(i / size)) + 0.5) / per - aside - 12;
             const edge = toChange(shape, .{ middle_x * cos - middle_y * sin + 12, middle_x * sin + middle_y * cos + 12 }, thick);
-            const looks: u32 = if (edge * per > @sqrt(0.5)) 1 else 8;
+            const looks: u32 = if (edge * per > @sqrt(0.5)) 1 else fine;
             for (0..looks * looks) |k| {
                 const x = (@as(f64, @floatFromInt(i % size)) + (@as(f64, @floatFromInt(k % looks)) + 0.5) / @as(f64, @floatFromInt(looks))) / per - aside - 12;
                 const y = (@as(f64, @floatFromInt(i / size)) + (@as(f64, @floatFromInt(k / looks)) + 0.5) / @as(f64, @floatFromInt(looks))) / per - aside - 12;
@@ -99,6 +109,55 @@ pub const Image = struct {
         }
         return .{ .pixels = pixels, .width = size, .height = size, .tip = .{ @intFromFloat(@round((shape.tip[0] + aside) * per)), @intFromFloat(@round((shape.tip[1] + aside) * per)) } };
     }
+
+    /// The same picture, `part` as wide and high, at most 1. Each pixel is the mean of what it stands for.
+    pub fn smaller(c: *const Image, gpa: Allocator, part: f32) Allocator.Error!Image {
+        const size = [2]u32{ share(c.width, part), share(c.height, part) };
+        const pixels = try gpa.alloc(u32, size[0] * size[1]);
+        const wide = @as(f32, @floatFromInt(c.width)) / @as(f32, @floatFromInt(size[0]));
+        const high = @as(f32, @floatFromInt(c.height)) / @as(f32, @floatFromInt(size[1]));
+        for (0..size[1]) |y| {
+            const down: Reach = .init(y, high, c.height);
+            for (0..size[0]) |x| {
+                const across: Reach = .init(x, wide, c.width);
+                var sum: @Vector(4, f32) = @splat(0);
+                for (down.first..down.end) |j| for (across.first..across.end) |i| {
+                    const four: @Vector(4, u8) = @bitCast(c.pixels[j * c.width + i]);
+                    sum += @as(@Vector(4, f32), @floatFromInt(four)) * @as(@Vector(4, f32), @splat(down.of(j) * across.of(i)));
+                };
+                const mean = sum / @as(@Vector(4, f32), @splat(wide * high));
+                pixels[y * size[0] + x] = @bitCast(@as(@Vector(4, u8), @intFromFloat(@min(@round(mean), @as(@Vector(4, f32), @splat(255))))));
+            }
+        }
+        return .{ .pixels = pixels, .width = size[0], .height = size[1], .tip = .{ near(c.tip[0], wide), near(c.tip[1], high) } };
+    }
+
+    fn share(n: u32, part: f32) u32 {
+        return std.math.clamp(@as(u32, @intFromFloat(@round(@as(f32, @floatFromInt(n)) * part))), 1, n);
+    }
+
+    fn near(tip: i32, of_one: f32) i32 {
+        return @intFromFloat(@round(@as(f32, @floatFromInt(tip)) / of_one));
+    }
+
+    /// The pixels one smaller pixel stands for, and how much of each.
+    const Reach = struct {
+        from: f32,
+        to: f32,
+        first: usize,
+        end: usize,
+
+        fn init(n: usize, each: f32, all: u32) Reach {
+            const from = @as(f32, @floatFromInt(n)) * each;
+            const to = from + each;
+            return .{ .from = from, .to = to, .first = @intFromFloat(@floor(from)), .end = @min(all, @as(usize, @intFromFloat(@ceil(to)))) };
+        }
+
+        fn of(r: Reach, i: usize) f32 {
+            const at: f32 = @floatFromInt(i);
+            return @max(0, @min(r.to, at + 1) - @max(r.from, at));
+        }
+    };
 
     fn byte(v: f64) u32 {
         return @intFromFloat(@round(v));

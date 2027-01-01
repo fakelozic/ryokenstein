@@ -37,6 +37,14 @@ const Tones = struct {
 
     fn of(light: bool, accent: prefs.Accent) Tones {
         const p: look.Pal = .of(light, accent);
+        if (!light) if (accent.set()) |s| if (s.night) |n| return .{
+            .bar = .hex(n.bar),
+            .bar_idle = .hex(n.bar_idle),
+            .window = .hex(n.window),
+            .page = .hex(n.page),
+            .button = Color.hex(n.window).mix(p.ink, 0.08),
+            .pal = p,
+        };
         const window: Color = .hex(if (light) 0xf2f4f5 else 0x1d2123);
         return .{
             .bar = .hex(if (light) 0xebeef0 else 0x202427),
@@ -124,7 +132,15 @@ fn globals(w: *Writer, l: *const Look) !void {
     for ([_][]const u8{ "font", "menuFont", "toolBarFont" }) |n| try font(w, n, l.text.font, points);
     try font(w, "smallestReadableFont", l.text.font, 9 * l.text.factor());
     try font(w, "fixed", l.text.mono, points);
-    try w.writeAll("\n[Icons]\nTheme=Ember\n");
+    try w.print("\n[Icons]\nTheme={s}\n", .{iconsOf(l.accent)});
+}
+/// The icon theme that belongs to the colours: Ember, or the one with the same drawings in quiet colours.
+pub fn iconsOf(accent: prefs.Accent) [:0]const u8 {
+    return if (accent.quiet()) "Ember-Muted" else "Ember";
+}
+/// For programs that look for the icon theme where GTK keeps it, as Files and Search do.
+fn gtk(w: *Writer, l: *const Look) !void {
+    try w.print("[Settings]\ngtk-icon-theme-name={s}\n", .{iconsOf(l.accent)});
 }
 /// As Qt 6 writes a font down (QFont::toString): 400 is "regular", and all behind it is as it is by itself.
 fn font(w: *Writer, key: []const u8, name: []const u8, points: f32) !void {
@@ -137,14 +153,16 @@ fn font(w: *Writer, key: []const u8, name: []const u8, points: f32) !void {
 pub fn dress(env: sys.Environ, l: Look) void {
     const top = (sys.appFolder(env, "XDG_STATE_HOME", ".local/state", folder) catch null) orelse return;
     var buf: [8192]u8 = undefined;
-    for ([_]struct { []const u8, []const u8, enum { globals, dark, light } }{
+    for ([_]struct { []const u8, []const u8, enum { globals, gtk, dark, light } }{
         .{ "config", "kdeglobals", .globals },
+        .{ "config/gtk-4.0", "settings.ini", .gtk },
         .{ "share/color-schemes", "BreezeDark.colors", .dark },
         .{ "share/color-schemes", "BreezeLight.colors", .light },
     }) |f| {
         var w: Writer = .fixed(&buf);
         (switch (f[2]) {
             .globals => globals(&w, &l),
+            .gtk => gtk(&w, &l),
             .dark => scheme(&w, false, l.accent),
             .light => scheme(&w, true, l.accent),
         }) catch unreachable;
@@ -193,6 +211,16 @@ test "Qt's programs find our colours, words and icons, and a file is only writte
     try testing.expectEqualStrings("RyoDark", told(dark, "General", "ColorScheme").?);
     try testing.expectEqualStrings("Inter,10.50,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", told(dark, "General", "font").?);
     try testing.expectEqualStrings("Ember", told(dark, "Icons", "Theme").?);
+    dress(env, .{ .light = false, .accent = .muted, .text = &text });
+    const muted = try read(&dir, "config/kdeglobals", &seen[1]);
+    defer testing.allocator.free(muted);
+    try testing.expectEqualStrings("Ember-Muted", told(muted, "Icons", "Theme").?);
+    try testing.expectEqualStrings("17,18,18", told(muted, "Colors:View", "BackgroundNormal").?);
+    const gtk4 = try read(&dir, "config/gtk-4.0/settings.ini", &seen[1]);
+    defer testing.allocator.free(gtk4);
+    try testing.expectEqualStrings("Ember-Muted", told(gtk4, "Settings", "gtk-icon-theme-name").?);
+    dress(env, .{ .light = false, .accent = .pond, .text = &text });
+    testing.allocator.free(try read(&dir, "config/kdeglobals", &seen[0]));
     const night = try read(&dir, "share/color-schemes/BreezeDark.colors", &seen[1]);
     defer testing.allocator.free(night);
     try testing.expectEqualStrings("24,27,29", told(night, "Colors:View", "BackgroundNormal").?);

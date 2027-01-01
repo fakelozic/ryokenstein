@@ -332,7 +332,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer if (news) |*c| c.deinit();
     var icons: ?Icons = if (plain) null else Icons.init(gpa, env) catch null;
     defer if (icons) |*i| i.deinit();
-    if (icons) |*i| l.app.icons = i;
+    if (icons) |*i| l.app.wear(i);
 
     var m: Main = .{ .gpa = gpa, .display = &display, .needs = needs, .lock = &lock, .seat = &seat, .l = l, .waits = if (news) |*c| c else null, .fonts = &fonts, .renderer = .{ .fonts = &fonts, .cache = &cache } };
     defer m.deinit();

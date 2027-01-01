@@ -63,6 +63,7 @@ pub const Deed = union(enum) {
                 .bell => "messages do not disturb",
                 .clip => "copy paste",
                 .keys => "layout",
+                .shorts => "short words snippets abbreviation expand autotext",
                 .shortcuts => "hotkeys keybindings",
                 .mouse => "pointer scroll",
                 .touchpad => "trackpad tap",

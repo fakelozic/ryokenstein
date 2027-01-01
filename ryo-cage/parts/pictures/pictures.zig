@@ -10,6 +10,10 @@ pub const named = @import("named.zig");
 pub const write = @import("write.zig");
 /// Reads every kind of PNG there is.
 pub const png = @import("png.zig");
+/// Reads a picture of somebody's own: PNG, JPEG or WebP.
+pub const photo = @import("photo.zig");
+/// Keeps a copy of one, as a wallpaper or as a person's picture.
+pub const keep = @import("keep.zig");
 
 test {
     _ = named.ico;
@@ -18,4 +22,6 @@ test {
     _ = named;
     _ = write;
     _ = png;
+    _ = photo;
+    _ = keep;
 }

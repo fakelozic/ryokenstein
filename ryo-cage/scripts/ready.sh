@@ -16,10 +16,10 @@ mkdir -p out/real/parts
 for f in zig-out/bin/ryo-cage "$glow/zig-out/bin/ryo-panel" "$glow/zig-out/bin/ryo-settings" "$glow/zig-out/bin/ryo-lock" "$glow/zig-out/bin/ryo-board" "$glow"/share/ryo-settings.*; do
   cp --remove-destination "$f" out/real/
 done
-# ryo-start and the parts it starts lie side by side. ryo-ask and ryo-part are for people, ryo-password, ryo-passwd, ryo-site and ryo-greet for the lock screen, Settings and the login screen, ryo-cast for the panel, ryo-card for udev.
+# ryo-start and the parts it starts lie side by side. ryo-ask and ryo-part are for people, ryo-password, ryo-passwd, ryo-site and ryo-greet for the lock screen, Settings and the login screen, ryo-cast and ryo-turn for the panel, ryo-card for udev.
 rm -f out/real/parts/ryo-*
 cp parts/zig-out/bin/ryo-* out/real/parts/
-mv out/real/parts/ryo-ask out/real/parts/ryo-part out/real/parts/ryo-password out/real/parts/ryo-passwd out/real/parts/ryo-site out/real/parts/ryo-greet out/real/parts/ryo-cast out/real/parts/ryo-card out/real/
+mv out/real/parts/ryo-ask out/real/parts/ryo-part out/real/parts/ryo-password out/real/parts/ryo-passwd out/real/parts/ryo-site out/real/parts/ryo-greet out/real/parts/ryo-cast out/real/parts/ryo-turn out/real/parts/ryo-card out/real/
 rm -rf out/real/icons
 install -Dm644 "$glow/share/ryo-settings.svg" out/real/icons/hicolor/scalable/apps/ryo-settings.svg
 # Flick, our pointer, for apps that draw it themselves.

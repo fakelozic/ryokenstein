@@ -16,6 +16,8 @@ const bus_mod = @import("notify_bus.zig");
 const Bus = bus_mod.Bus;
 const wire = zui.dbus.wire;
 const loads = @import("loads.zig");
+const finds = @import("finds.zig");
+const copy = @import("clip_tests.zig").copy;
 const FakeBus = zui.dbus.testing.FakeBus;
 const sys = zui.os.sys;
 const second = std.time.ns_per_s;
@@ -628,6 +630,20 @@ test "one sound for a new message, and for nothing else" {
     for (s.app.notes.all.items) |n| n.back = true;
     s.app.notes.comeBack(&s.app);
     try heard(s, 0);
+}
+
+test "an app that may comes through while it is quiet, and the others wait" {
+    const s = try Stage.init(.{ .notify = .{ .quiet = true, .through = &.{ "slack", "tape" }, .muted = &.{"tape"} } });
+    defer s.deinit();
+    const n = &s.app.notes;
+    _ = try s.send(.{ .hint = "code" });
+    try t.expectEqual(0, n.shown);
+    // One that may not show anything at all doesn't now either.
+    _ = try s.send(.{ .hint = "tape" });
+    try t.expectEqual(0, n.shown);
+    _ = try s.send(.{ .hint = "slack" });
+    try t.expectEqual(1, n.shown);
+    try t.expectEqual(3, n.all.items.len);
 }
 
 test "messages through the portal" {
@@ -1383,4 +1399,78 @@ test "the list of messages is as wide with a dock at the side as without one, an
     }
     try t.expectEqual(wide[0], wide[1]);
     try t.expectEqual(wide[0], wide[2]);
+}
+
+/// The search asks for what was copied. What the panel says: numbers and texts, or an error.
+fn asked(s: *Stage, from: []const u8, member: []const u8, words: []const []const u8, out: *std.ArrayList(u8)) ![]const u8 {
+    var serial: u32 = 0;
+    var w = s.fake.callFrom(from, finds.path, finds.interface.name, member, "as", &serial);
+    const a = w.beginArray(4);
+    for (words) |x| w.string(x);
+    w.endArray(a);
+    s.fake.send(&w);
+    s.answer_len = 0;
+    try s.turn();
+    out.clearRetainingCapacity();
+    const m = try s.reply();
+    if (m.kind == .failure) return m.error_name;
+    var r = m.body();
+    const end = try r.arrayEnd(4);
+    while (r.pos < end) {
+        if (eql(u8, m.signature, "as")) {
+            try out.print(t.allocator, "{s} ", .{try r.string()});
+            continue;
+        }
+        const last = try r.arrayEnd(8);
+        while (r.pos < last) {
+            try r.alignTo(8);
+            const key = try r.string();
+            const sig = try r.variant();
+            if (eql(u8, key, "name")) try out.print(t.allocator, "{s}; ", .{try r.string()}) else try r.skip(sig);
+        }
+    }
+    return out.items;
+}
+
+test "the search is told what was copied, by all its words, and has it pasted; nobody else is" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const a = &s.app;
+    a.clip = .init(t.allocator, a.choices());
+    a.clip.ready = true;
+    for ([_][]const u8{ "the red mouse", "a blue mouse", "Red door", "mouse pad" }) |w| try copy(a, w);
+    var b: std.ArrayList(u8) = .empty;
+    defer b.deinit(t.allocator);
+    const denied = "org.freedesktop.DBus.Error.AccessDenied";
+    try t.expectEqualStrings(denied, try asked(s, ":1.50", "GetInitialResultSet", &.{"mouse"}, &b));
+    try t.expectEqualStrings(denied, try asked(s, ":1.50", "GetResultMetas", &.{"1"}, &b));
+
+    s.bus.finds.anybody = true;
+    try t.expectEqualStrings("4 2 1 ", try asked(s, ":1.51", "GetInitialResultSet", &.{"MOUSE"}, &b));
+    try t.expectEqualStrings("1 ", try asked(s, ":1.51", "GetInitialResultSet", &.{ "red", "mouse" }, &b));
+    try t.expectEqualStrings("", try asked(s, ":1.51", "GetInitialResultSet", &.{ "red", "pad" }, &b));
+    try t.expectEqualStrings("", try asked(s, ":1.51", "GetInitialResultSet", &.{" "}, &b));
+    try t.expectEqualStrings("the red mouse; ", try asked(s, ":1.51", "GetResultMetas", &.{ "1", "99", "x" }, &b));
+    // It was let in, not everybody.
+    s.bus.finds.anybody = false;
+    try t.expectEqualStrings(denied, try asked(s, ":1.52", "GetResultMetas", &.{"1"}, &b));
+    try t.expectEqualStrings(denied, try asked(s, ":1.52", "GetInitialResultSet", &.{"mouse"}, &b));
+    try t.expectEqualStrings("3 ", try asked(s, ":1.51", "GetInitialResultSet", &.{"door"}, &b));
+
+    var serial: u32 = 0;
+    for ([_][]const u8{ ":1.52", ":1.51" }, [_][]const u8{ "mouse pad", "the red mouse" }) |from, first| {
+        var w = s.fake.callFrom(from, finds.path, finds.interface.name, "ActivateResult", "sasu", &serial);
+        w.string("1");
+        w.endArray(w.beginArray(4));
+        w.uint32(0);
+        s.fake.send(&w);
+        try s.turn();
+        try t.expectEqualStrings(first, a.clip.items.items[0].words);
+    }
+    // It left the bus; whoever gets its name is looked at again. And without a history there is nothing to find.
+    try s.leaves(":1.51");
+    try t.expectEqualStrings(denied, try asked(s, ":1.51", "GetInitialResultSet", &.{"mouse"}, &b));
+    s.bus.finds.anybody = true;
+    a.store.now.clip.on = false;
+    try t.expectEqualStrings("", try asked(s, ":1.51", "GetInitialResultSet", &.{"mouse"}, &b));
 }

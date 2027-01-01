@@ -481,6 +481,13 @@ pub const Monitor = struct {
         m.arrows = .{ a, b };
     }
 
+    /// The largest cursor the layer takes.
+    pub fn cursorRoom(m: *const Monitor) [2]u32 {
+        if (m.layer == null) return .{ 0, 0 };
+        const a = (m.arrows orelse return @splat(std.math.maxInt(u32)))[0];
+        return .{ a.width, a.height };
+    }
+
     fn fits(m: *const Monitor, image: *const Image) bool {
         const a = (m.arrows orelse return false)[0];
         return image.width <= a.width and image.height <= a.height;

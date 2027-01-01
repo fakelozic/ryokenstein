@@ -612,6 +612,9 @@ test {
     _ = @import("socket.zig");
     _ = @import("door_tests.zig");
     _ = @import("film_tests.zig");
+    _ = @import("find_tests.zig");
+    _ = @import("grow.zig");
+    _ = @import("grow_tests.zig");
     _ = @import("drm.zig");
     _ = @import("monitor.zig");
     _ = @import("seat.zig");

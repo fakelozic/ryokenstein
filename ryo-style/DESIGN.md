@@ -36,6 +36,8 @@ What every design (ryo-style), app and drawing of RyOS has in common. A new one 
 - **The accent is the only colour**: what is chosen, where one is, what is on. One of Blue, Green, Orange, Pink, Grey, or two
   together: Pond (blue with a little yellow, how RyOS begins), Blue & orange, Blue & pink. They are in `ryo-cage/parts/accent`, and
   everything takes them from there. Each has a flat wallpaper of its own ("Still").
+- **Muted is the one that also makes the ground darker and the signs of apps greyer.** It is a colour choice like the others, and
+  nothing else changes with it.
 - What waits for somebody is always orange, and what is wrong always the same red or amber: a choice of colour never hides that.
 - By night nothing is black: grounds are a dark grey.
 - Every word can be read on what it stands on. The tests in `glow/src/look.zig` name every colour that can't.

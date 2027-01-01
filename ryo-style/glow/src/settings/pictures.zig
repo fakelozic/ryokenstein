@@ -4,8 +4,9 @@
 const std = @import("std");
 const zui = @import("zui");
 const png = @import("pictures").png;
-const quick = @import("pictures").write;
-const photo = @import("../photo.zig");
+const keeper = @import("pictures").keep;
+const cover = keeper.cover;
+const turn_copy = @import("turn").copied;
 const walls = @import("walls");
 const shared = @import("../lock/shared.zig");
 const Name = @import("../app.zig").Name;
@@ -23,10 +24,9 @@ pub const own = "own:";
 /// And a photo of ours: its file is called "02-landscape-Blue hour.png". The number is its place among all
 /// of ours, the painted ones included.
 pub const ours = "ryo:";
-const small_end = ".small.png";
-const small: [2]u32 = .{ 512, 320 };
-const largest: [2]u32 = .{ 3840, 2400 };
-const most_file = 96 << 20;
+const small_end = keeper.small_end;
+const small = keeper.small;
+const most_file = @import("pictures").photo.most_file;
 /// What is wider is one that fills the screen. Only those that are seen are kept.
 const most_small = 700;
 
@@ -34,9 +34,7 @@ pub fn folder(env: sys.Environ) ?sys.Path {
     if (env.folder("XDG_DATA_HOME")) |d| return sys.Path.join(&.{ d, "ryo/walls" }) catch null;
     return sys.Path.join(&.{ env.folder("HOME") orelse return null, ".local/share/ryo/walls" }) catch null;
 }
-/// A person's picture is kept square, with so many dots each way: more than it is ever shown with, and few enough for the
-/// service that hands it on, which takes a megabyte.
-pub const face_side = 384;
+pub const face_side = keeper.face_side;
 pub fn faces(env: sys.Environ) ?sys.Path {
     if (env.folder("XDG_DATA_HOME")) |d| return sys.Path.join(&.{ d, "ryo/faces" }) catch null;
     return sys.Path.join(&.{ env.folder("HOME") orelse return null, ".local/share/ryo/faces" }) catch null;
@@ -75,7 +73,7 @@ fn clear(at: sys.Path, keep: ?[]const u8) void {
             const name = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&buf[i + @offsetOf(linux.dirent64, "name")])), 0);
             i += e.reclen;
             const ours_ = if (keep == null) std.mem.cutPrefix(u8, name, ".") orelse continue else name;
-            if (ours_.len < 2 or !std.ascii.isDigit(ours_[0]) or !std.mem.endsWith(u8, name, ".png")) continue;
+            if (ours_.len < 2 or (!std.ascii.isDigit(ours_[0]) and (keep != null or turn_copy(ours_) == null)) or !std.mem.endsWith(u8, name, ".png")) continue;
             if (keep) |k| if (std.mem.eql(u8, k, name)) continue;
             const p = sys.Path.join(&.{ at.slice(), name }) catch continue;
             sys.removeIfThere(p.z()) catch {};
@@ -520,6 +518,8 @@ pub fn titleOf(wall: []const u8) []const u8 {
 /// "1766590000-My picture.png": "My picture".
 fn title(file: []const u8) []const u8 {
     const t = stem(file);
+    // One that came by itself: "turn-0123456789abcdef-My picture.png".
+    if (turn_copy(file) != null) return t[@min(t.len, "turn-0123456789abcdef-".len)..];
     const i = std.mem.findScalar(u8, t, '-') orelse return t;
     for (t[0..i]) |c| if (!std.ascii.isDigit(c)) return t;
     return if (i + 1 < t.len) t[i + 1 ..] else t;
@@ -572,7 +572,7 @@ const Adding = struct {
         for (a.from) |f| {
             // Much memory for a moment, and all of it goes back.
             if (copy(std.heap.page_allocator, f, a.folder, a.got.face)) |name| {
-                a.got.last = name;
+                a.got.last = .of(name.slice());
                 a.got.good += 1;
             } else |_| a.got.bad += 1;
         }
@@ -580,92 +580,11 @@ const Adding = struct {
     }
 };
 
-fn copy(gpa: Allocator, from: sys.Path, to: sys.Path, face: bool) !Name {
-    const data = try private_file.readAlloc(gpa, from.z(), most_file, null);
-    defer gpa.free(data);
-    var p = try photo.decode(gpa, data);
-    defer gpa.free(p.rgba);
-    try sys.makePath(to.slice(), 0o700);
-    const base = std.fs.path.stem(from.slice());
-    var b: [220]u8 = undefined;
-    var short = base[0..@min(base.len, 120)];
-    while (short.len > 0 and !std.unicode.utf8ValidateSlice(short)) short = short[0 .. short.len - 1];
-    // Finer than any two that come one after the other.
-    const now = sys.wallNs() / std.time.ns_per_us;
-    if (face) {
-        const name = try std.fmt.bufPrint(&b, "{d}", .{now});
-        try write(gpa, &p, .{ face_side, face_side }, to, name, ".png", true);
-        return .of(try std.fmt.bufPrint(b[100..], "{s}.png", .{name}));
-    }
-    const name = try std.fmt.bufPrint(&b, "{d}-{s}", .{ now, short });
-    // The small one first: whoever finds the large one finds both.
-    try write(gpa, &p, small, to, name, small_end, true);
-    try write(gpa, &p, largest, to, name, ".png", false);
-    var out: [230]u8 = undefined;
-    return .of(try std.fmt.bufPrint(&out, "{s}.png", .{name}));
-}
-
-fn write(gpa: Allocator, p: *const photo.Raw, most: [2]u32, to: sys.Path, name: []const u8, end: []const u8, fill: bool) !void {
-    var w = p.width;
-    var h = p.height;
-    if (fill) {
-        w = most[0];
-        h = most[1];
-    } else if (w > most[0] or h > most[1]) {
-        // Large enough to fill the largest screen, and no larger.
-        const k = @max(@as(f64, @floatFromInt(most[0])) / @as(f64, @floatFromInt(w)), @as(f64, @floatFromInt(most[1])) / @as(f64, @floatFromInt(h)));
-        if (k < 1) {
-            w = @max(1, @as(u32, @intFromFloat(@round(@as(f64, @floatFromInt(w)) * k))));
-            h = @max(1, @as(u32, @intFromFloat(@round(@as(f64, @floatFromInt(h)) * k))));
-        }
-    }
-    // A very wide one loses its ends: png.zig reads no more than this.
-    w = @min(w, 4096);
-    h = @min(h, 4096);
-    const pixels = try gpa.alloc(u32, @as(usize, w) * h);
-    defer gpa.free(pixels);
-    cover(p.rgba, p.width, p.height, pixels, w, h);
-    // From how pictures are drawn to how PNG has them.
-    for (pixels) |*q| q.* = std.mem.nativeToBig(u32, q.* << 8 | 0xff);
-    // The writer for pictures of the screen: a tenth of a second for the largest, and hardly larger than what zui's own
-    // makes of it in ten.
-    const file = try quick.encode(gpa, gpa, w, h, std.mem.sliceAsBytes(pixels), true);
-    defer gpa.free(file);
-    var b: [260]u8 = undefined;
-    const at = try sys.Path.join(&.{ to.slice(), try std.fmt.bufPrint(&b, "{s}{s}", .{ name, end }) });
-    try private_file.replace(at.slice(), file);
-}
-
-/// Fills `out` with the middle of a picture, each dot the mean of what lies under it.
-fn cover(rgba: []const u8, sw: u32, sh: u32, out: []u32, w: u32, h: u32) void {
-    const f = struct {
-        fn of(v: anytype) f64 {
-            return @floatFromInt(v);
-        }
-    }.of;
-    const step = @min(f(sw) / f(w), f(sh) / f(h));
-    const x0 = (f(sw) - step * f(w)) / 2;
-    const y0 = (f(sh) - step * f(h)) / 2;
-    for (0..h) |y| {
-        const top = y0 + step * f(y);
-        const y1: usize = @min(sh - 1, @as(usize, @intFromFloat(@max(0, top))));
-        const y2: usize = @min(sh, @max(y1 + 1, @as(usize, @intFromFloat(@max(0, top + step)))));
-        for (0..w) |x| {
-            const from = x0 + step * f(x);
-            const x1: usize = @min(sw - 1, @as(usize, @intFromFloat(@max(0, from))));
-            const x2: usize = @min(sw, @max(x1 + 1, @as(usize, @intFromFloat(@max(0, from + step)))));
-            var sum: [3]u64 = .{ 0, 0, 0 };
-            for (y1..y2) |j| for (x1..x2) |i| {
-                const p = rgba[(j * sw + i) * 4 ..][0..4];
-                // What is clear in it lies over black.
-                for (&sum, p[0..3]) |*s, c| s.* += @as(u32, c) * p[3] / 255;
-            };
-            const n = (y2 - y1) * (x2 - x1);
-            var v: u32 = 0xff;
-            for (sum) |s| v = v << 8 | @as(u32, @intCast((s + n / 2) / n));
-            out[y * w + x] = v;
-        }
-    }
+/// Its name is when it came, finer than any two that come one after the other.
+fn copy(gpa: Allocator, from: sys.Path, to: sys.Path, face: bool) !sys.Path {
+    var b: [24]u8 = undefined;
+    const now = try std.fmt.bufPrint(&b, "{d}", .{sys.wallNs() / std.time.ns_per_us});
+    return if (face) keeper.face(gpa, from, to, now) else keeper.wallpaper(gpa, from, to, now);
 }
 
 const t_ = std.testing;

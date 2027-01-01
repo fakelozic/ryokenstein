@@ -136,7 +136,7 @@ pub const Real = struct {
         // Our own drawing is faster than a driver that only acts like a card.
         if (card.pretend and !forced) return error.Pretend;
         try m.useCard(card);
-        card.draws_cursor = m.inPicture();
+        card.cursor_room = m.cursorRoom();
         say("{s} draws, {d} kinds of pictures from apps, {s}", .{ card.name(), card.formats.items.len, if (card.timelines) "with timelines" else "without timelines" });
     }
 
@@ -383,9 +383,13 @@ pub const Real = struct {
     /// The card draws the cursor into the picture if there is no layer for it: from the next one on.
     fn drawCursor(real: *Real, server: *Server) void {
         const card = if (real.graphics) |*card| card else return;
-        if (card.draws_cursor == real.monitor.inPicture()) return;
-        card.draws_cursor = !card.draws_cursor;
-        server.changed();
+        const room = real.monitor.cursorRoom();
+        if (!std.meta.eql(card.cursor_room, room)) {
+            card.cursor_room = room;
+            server.changed();
+        }
+        // It changed after the picture was drawn.
+        if ((card.cursor != null) != real.monitor.inPicture()) server.changed();
     }
 
     /// The card has been silent about a picture for too long.
