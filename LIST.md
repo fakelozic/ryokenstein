@@ -58,10 +58,11 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (79)
+## Wanted (80)
 
 It is wanted. Most of it has no design yet.
 
+- **Fix in our OS what goes wrong in KDE and GNOME** (System). You: “we can fix those issues in our OS”. The specific troubles that came up while zui was made are in [OTHER-DESKTOPS.md](OTHER-DESKTOPS.md): seven to do or to check here, nine that RyOS already does better. New ones are added as they come up.
 - **Text Editor: a double click on the empty left side makes a new file** (Apps)
 - **Text Editor: Alt+1 to Alt+9** (Apps). Goes to the first, second … open file.
 - **Terminal: see through to the window behind it** (Apps). A choice: the wallpaper, or what really lies behind it.
