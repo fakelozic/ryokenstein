@@ -71,10 +71,12 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (90)
+## Wanted (92)
 
 It is wanted. Most of it has no design yet.
 
+- **Crash log** (System). For the alpha, right after the panel is split into small programs, so that each of them has one. Our own programs write down what went wrong and where. Kept for one month, and never what you typed or copied.
+- **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
 - **Reminders app** (Apps). Write down what to do and when, and a message comes at that time, also when the app is closed. Lists, repeats, done. What has a date shows in the calendar too, and what is due shows in the top bar until you dismiss it there. Drawn together with the calendar, then you choose.
 - **Calendar app** (Apps). Its own app: months, weeks, days, and entries with reminders. Everything stays on this computer first; syncing with Google comes later. The dates also show in the clock window and as messages. Drawn first, then you choose.
 - **Disk utility** (Apps). Every drive and stick: how full, how healthy, erase and format, check and repair, write an image onto a stick. What erases something always names the drive and asks. Drawn first, then you choose.
@@ -258,10 +260,12 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (34)
+## Later (35)
 
 After the alpha.
 
+- **Typing Chinese, Japanese and Korean** (System). These languages are written with a helper that turns several keys into one sign. Our window program doesn’t know such helpers yet, so they can’t be typed. Found on 2 January while the short words were built. Needed before people who write them can use RyOS.
+- **After zui 0.5.0: three small things of 2 January** (System). The windows of our own apps get the darker ground of the colour Muted. The icons in Search get greyer with it. The list of files used lately is read and written in one place for all apps.
 - **A line of your own on the lock screen** (Laptop). For example “If you find this laptop, please call…”. Together with the work on laptops.
 - **Copy text out of a picture** (Apps). Mark a part of the screen and get the words in it. It belongs to the Screenshots app.
 - **Speak instead of typing** (System). Hold a key and talk, and the words appear in any app, without the internet. First its speed on a computer of 2020 gets measured.
@@ -275,7 +279,6 @@ After the alpha.
 - **Our own small browser, for a quick search** (Apps). You type a question into Search. "Quick search" opens a small window with the answer, and Escape closes it. "Full search" opens your normal browser. To decide when we start: which engine draws the pages (we would not write one ourselves), and which search site it asks.
 - **One shared zui for all our apps** (System). Today every app brings its own zui. First we measure what sharing would really save: the program code is only 1 to 6 MB per app, and fonts and pictures may take more. One shared copy also means one update fixes all apps, but a mistake in it reaches all of them too.
 - **Settings that are still missing** (Settings). Ideas by Astra: Do not disturb and Night light at set times, arranging displays, switching between keyboard layouts, pointer size, sticky keys, forgetting a saved Wi-Fi network, and what closing the laptop does.
-- **Crash log** (System). Our own programs write down what went wrong. Kept for one month, and never what you typed or copied.
 - **Take back “Don’t ask again”** (Settings). A list in Settings of the apps that may share the screen without asking. Until then: Stop sharing takes it back.
 - **A short guide in every part** (System). One page in the folder of each part. Written while RyOS is cut into parts, which gets its own time after the alpha.
 - **Nightly, beta and stable** (System). Three branches, once RyOS has reached beta. Everybody gets stable, and whoever likes can choose beta.
