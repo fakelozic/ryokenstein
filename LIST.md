@@ -71,10 +71,18 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (81)
+## Wanted (89)
 
 It is wanted. Most of it has no design yet.
 
+- **Calendar app** (Apps). Its own app: months, weeks, days, and entries with reminders. Everything stays on this computer first; syncing with Google comes later. The dates also show in the clock window and as messages. Drawn first, then you choose.
+- **Disk utility** (Apps). Every drive and stick: how full, how healthy, erase and format, check and repair, write an image onto a stick. What erases something always names the drive and asks. Drawn first, then you choose.
+- **In-depth system information** (Apps, System). Like System Information on the Mac: every part of this computer with all its details, which driver runs it, and a report to copy or save. Drawn first, then you choose.
+- **Tips: find what RyOS can do** (Apps). A small app to look up features and how things are done, with a button that takes you there. Also found from Search. Drawn first, then you choose.
+- **Screenshots: there at once** (Apps). From the key to the first sign it takes 52 ms, 23 more than before the tool became its own program. Without keeping it waiting in the background, which would cost memory all day.
+- **Screenshots: paint with the graphics card** (Apps). After zui 0.5.0. The processor paints it today and the picture gets copied, so pulling an area on a 1440p screen shows about 85 steps a second where the old one had 143. Measured again afterwards.
+- **Short words that grow while you type** (Settings). You write your own list once, for example “addr” for your full address. Then it works everywhere you type.
+- **Recent files in the dock menu** (Panel). A right click on an app shows the last files opened with it. One click opens one.
 - **Shake the mouse to find the pointer** (Desktop). The pointer grows for a moment when the mouse is shaken, so one sees where it is.
 - **Do not disturb by itself while the screen is shared** (Panel). Nobody in a call sees your messages. Apps you choose still get through.
 - **Search finds settings and copied things** (Apps). Today Search finds apps, files and folders by name. It will also find pages of Settings and what was copied.
@@ -249,10 +257,11 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (33)
+## Later (34)
 
 After the alpha.
 
+- **A line of your own on the lock screen** (Laptop). For example “If you find this laptop, please call…”. Together with the work on laptops.
 - **Copy text out of a picture** (Apps). Mark a part of the screen and get the words in it. It belongs to the Screenshots app.
 - **Speak instead of typing** (System). Hold a key and talk, and the words appear in any app, without the internet. First its speed on a computer of 2020 gets measured.
 - **Windows in a row, moved to by a click** (Windows). A new window opens beside the others and never changes their size. A click in the dock slides to its window. Floating stays. It needs a page to click through first: eight questions are open.
