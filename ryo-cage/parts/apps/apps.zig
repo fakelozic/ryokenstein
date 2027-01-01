@@ -319,7 +319,7 @@ fn bare(exec: []const u8) []const u8 {
 /// Meant for every desktop, or for ours.
 fn ours(text: []const u8) bool {
     var only = std.mem.tokenizeScalar(u8, entry(text, "OnlyShowIn") orelse return true, ';');
-    while (only.next()) |d| if (std.mem.eql(u8, d, "RyOS") or std.mem.eql(u8, d, "Ryokenstein")) return true;
+    while (only.next()) |d| if (std.mem.eql(u8, d, "Ryokenstein")) return true;
     return false;
 }
 
@@ -786,7 +786,7 @@ test "our own Settings is in the menu" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var shown = false;
-    const a = parse(arena.allocator(), "ryo-settings", "x", "[Desktop Entry]\nName=Settings\nExec=ryo-settings\nCategories=Settings;\nOnlyShowIn=RyOS;\n", &shown).?;
+    const a = parse(arena.allocator(), "ryo-settings", "x", "[Desktop Entry]\nName=Settings\nExec=ryo-settings\nCategories=Settings;\nOnlyShowIn=Ryokenstein;\n", &shown).?;
     try testing.expectEqualStrings("Settings", a.name);
     try testing.expect(shown);
 }

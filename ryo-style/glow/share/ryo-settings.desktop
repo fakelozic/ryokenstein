@@ -11,4 +11,4 @@ Keywords=preferences;display;sound;wallpaper;network;wifi;bluetooth;keyboard;mou
 StartupWMClass=ryo-settings
 SingleMainWindow=true
 StartupNotify=true
-OnlyShowIn=RyOS;
+OnlyShowIn=Ryokenstein;
