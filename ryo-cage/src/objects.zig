@@ -56,12 +56,51 @@ pub const Pool = struct {
     fd: sys.fd_t,
     size: usize,
     refs: usize = 1,
+    files: *Files,
 
     pub fn unref(pool: *Pool) void {
         pool.refs -= 1;
         if (pool.refs > 0) return;
         sys.close(pool.fd);
+        pool.files.give(1);
         pool.gpa.destroy(pool);
+    }
+};
+
+/// How many of an app's files we hold open for it: one for each piece of shared memory, and those of its pictures in the
+/// card. The system lets us have so many and no more, and one app alone mustn't use them up, or nobody else gets in.
+///
+/// It outlives its app: the card may still read a picture of one that ended.
+pub const Files = struct {
+    gpa: Allocator,
+    open: usize = 0,
+    /// Its app ended.
+    alone: bool = false,
+
+    /// Far more than any app needs; X11 apps count as one together. The system gives us half a million.
+    pub const most = 1 << 14;
+
+    pub fn create(gpa: Allocator) Allocator.Error!*Files {
+        const q = try gpa.create(Files);
+        q.* = .{ .gpa = gpa };
+        return q;
+    }
+    /// False: it has too many.
+    pub fn take(q: *Files) bool {
+        if (q.open == most) return false;
+        q.open += 1;
+        return true;
+    }
+    pub fn give(q: *Files, count: usize) void {
+        q.open -= count;
+        q.tidy();
+    }
+    pub fn leave(q: *Files) void {
+        q.alone = true;
+        q.tidy();
+    }
+    fn tidy(q: *Files) void {
+        if (q.alone and q.open == 0) q.gpa.destroy(q);
     }
 };
 
@@ -84,6 +123,8 @@ pub const Buffer = struct {
     /// The fourth byte means nothing: every pixel is solid.
     solid: bool,
     from: From,
+    /// Where its own files are counted; those of one in memory are its pool's.
+    files: ?*Files = null,
     refs: usize = 1,
     /// How many commits and shown pictures use it. The app may draw in it again when none does.
     uses: usize = 0,
@@ -108,6 +149,7 @@ pub const Buffer = struct {
             .memory => |m| m.pool.unref(),
             .card => |*c| {
                 c.card.drop(&c.texture);
+                b.files.?.give(c.planes.count);
                 c.planes.close();
             },
         }

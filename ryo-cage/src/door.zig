@@ -17,6 +17,7 @@ const Server = @import("server.zig").Server;
 const Request = @import("wire.zig").Request;
 const op = @import("wire.zig").op;
 const knocked = @import("socket.zig").knocked;
+const Pause = @import("socket.zig").Pause;
 
 const M = more.wp_security_context_manager_v1;
 const C = more.wp_security_context_v1;
@@ -62,9 +63,9 @@ pub const Doors = struct {
     }
 
     /// Two files to wait for each.
-    pub fn polls(q: *const Doors, gpa: Allocator, into: *std.ArrayList(linux.pollfd)) Allocator.Error!void {
+    pub fn polls(q: *const Doors, gpa: Allocator, pause: *const Pause, now: u64, into: *std.ArrayList(linux.pollfd)) Allocator.Error!void {
         for (q.all.items) |d| try into.appendSlice(gpa, &.{
-            .{ .fd = d.fd, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = pause.door(now, d.fd), .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = d.end, .events = linux.POLL.IN, .revents = 0 },
         });
     }
@@ -76,7 +77,11 @@ pub const Doors = struct {
             i -= 1;
             const d = q.all.items[i];
             if (fds[2 * i].revents & linux.POLL.IN != 0) for (0..at_once) |_| {
-                const fd = knocked(d.fd) orelse break;
+                const fd = (knocked(d.fd) catch {
+                    v.full();
+                    break;
+                }) orelse break;
+                v.pause.told = false;
                 const c = v.connect(fd) catch continue;
                 c.boxed = true;
             };

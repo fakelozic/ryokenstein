@@ -46,6 +46,10 @@ fn sayEnded(reason: []const u8) void {
     if (!std.mem.eql(u8, reason, "closed") and !std.mem.eql(u8, reason, "hung up")) say("an app was cut off: {s}", .{reason});
 }
 
+fn sayPlain(text: []const u8) void {
+    say("{s}", .{text});
+}
+
 const App = struct { pid: spawn.pid_t, fd: sys.fd_t };
 
 fn run(init: std.process.Init) !void {
@@ -120,6 +124,7 @@ fn run(init: std.process.Init) !void {
     };
     defer server.deinit();
     server.log = sayEnded;
+    server.say = sayPlain;
     server.end_app = endApp;
     server.end_pid = endPid;
     var wishes: Wishes = try .init(gpa, env, o.style, o.settings, &sayMistake);
@@ -265,6 +270,7 @@ fn run(init: std.process.Init) !void {
         };
         if (server.scene.spare_at) |at| wake = @min(wake, at);
         if (wishes.due(now)) |at| wake = @min(wake, at);
+        if (server.pause.on(now)) wake = @min(wake, server.pause.until);
         if (wishes.followsClock()) wake = @min(wake, now + @as(u64, clock.now().left) * std.time.ns_per_s);
         for (&own) |*maybe| if (maybe.*) |*q| if (q.next(&server)) |at| {
             wake = @min(wake, at);
@@ -273,7 +279,7 @@ fn run(init: std.process.Init) !void {
 
         fds.clearRetainingCapacity();
         try fds.append(gpa, .{ .fd = signal_fd, .events = linux.POLL.IN, .revents = 0 });
-        try fds.append(gpa, .{ .fd = socket.fd, .events = linux.POLL.IN, .revents = 0 });
+        try fds.append(gpa, .{ .fd = server.pause.door(now, socket.fd), .events = linux.POLL.IN, .revents = 0 });
         for (apps[0..running]) |app| try fds.append(gpa, .{ .fd = app.fd, .events = linux.POLL.IN, .revents = 0 });
         const wishes_at = fds.items.len;
         // Without a watch it is -1, which nobody waits for.
@@ -284,7 +290,7 @@ fn run(init: std.process.Init) !void {
         const own_at = fds.items.len;
         for (own) |maybe| try fds.append(gpa, .{ .fd = if (maybe) |q| (if (q.running) |r| r.fd else -1) else -1, .events = linux.POLL.IN, .revents = 0 });
         const doors_at = fds.items.len;
-        try server.doors.polls(gpa, &fds);
+        try server.doors.polls(gpa, &server.pause, now, &fds);
         const older_at = fds.items.len;
         if (older) |*h| try fds.appendSlice(gpa, &h.polls(&server));
         const first_real = fds.items.len;
@@ -364,7 +370,11 @@ fn run(init: std.process.Init) !void {
             if (h.work(&server, fds.items[older_at..][0..3], sys.monoNs(), &wrong)) busy = true;
             if (wrong) |what| say("X11 apps: {s}", .{what});
         }
-        if (fds.items[1].revents != 0) while (socket.accept()) |fd| {
+        if (fds.items[1].revents != 0) while (socket.accept() catch blk: {
+            server.full();
+            break :blk null;
+        }) |fd| {
+            server.pause.told = false;
             _ = server.connect(fd) catch |err| say("an app couldn't connect: {s}", .{sys.describe(err)});
         };
         server.doors.work(&server, fds.items[doors_at..older_at]);

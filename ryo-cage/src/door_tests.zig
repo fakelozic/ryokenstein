@@ -11,6 +11,8 @@ const testing = std.testing;
 const t = @import("tests.zig");
 const Desk = t.Desk;
 const App = t.App;
+const Files = @import("objects.zig").Files;
+const Pool = @import("objects.zig").Pool;
 const M = more.wp_security_context_manager_v1;
 const C = more.wp_security_context_v1;
 
@@ -40,7 +42,7 @@ fn dup(fd: sys.fd_t) !wl.Fd {
 fn look(d: *Desk) !void {
     var fds: std.ArrayList(linux.pollfd) = .empty;
     defer fds.deinit(testing.allocator);
-    try d.server.doors.polls(testing.allocator, &fds);
+    try d.server.doors.polls(testing.allocator, &d.server.pause, sys.monoNs(), &fds);
     try sys.poll(fds.items, 0);
     d.server.doors.work(&d.server, fds.items);
 }
@@ -159,4 +161,72 @@ test "a door that was left open closes with us, and a wrong one is no door" {
         // One that was committed is a door, whatever came after.
         try testing.expectEqual(@intFromBool(wrong == .late), d.server.doors.all.items.len);
     }
+}
+
+test "one app can't use up the files that all of them need" {
+    var d: Desk = try .init(testing.allocator, 100, 80, 120);
+    defer d.deinit();
+    var a: App = try .init(&d);
+    defer a.deinit();
+    const files = a.client.files;
+    const fd = try sys.sharedMemory("x", 4096);
+    defer sys.close(fd);
+    const before = files.open;
+    for (0..40) |_| _ = try p.wl_shm.create_pool(&a.conn, a.shm, try dup(fd), 4096);
+    try a.sync(&d);
+    try testing.expectEqual(before + 40, files.open);
+    // So many, without opening them.
+    files.open = Files.most;
+    _ = try p.wl_shm.create_pool(&a.conn, a.shm, try dup(fd), 4096);
+    a.sync(&d) catch {};
+    try testing.expectEqualStrings("out of memory", t.reason_buf[0..t.reason_len]);
+    // The made-up ones are closed again.
+    files.give(Files.most - before - 40);
+}
+
+test "files of an app are counted until the last of them is closed, also after its end" {
+    const gpa = testing.allocator;
+    const files = try Files.create(gpa);
+    const pool = try gpa.create(Pool);
+    try testing.expect(files.take());
+    pool.* = .{ .gpa = gpa, .fd = try sys.sharedMemory("x", 4096), .size = 4096, .files = files };
+    files.leave();
+    // Frees both; the allocator of the tests would tell.
+    pool.unref();
+}
+
+test "without room for one more file nobody is let in, and nothing runs in circles; later they come in" {
+    var d: Desk = try .init(testing.allocator, 100, 80, 120);
+    defer d.deinit();
+    const at = try listener();
+    const end = try sys.socketPair();
+    defer sys.close(end[1]);
+    try d.server.doors.all.append(testing.allocator, .{ .fd = at, .end = end[0] });
+    try sys.setNonblocking(at, true);
+    const fd = try knock(at);
+
+    var usual: linux.rlimit = undefined;
+    _ = try sys.check(linux.getrlimit(.NOFILE, &usual));
+    {
+        const next = @backingInt(try dup(at));
+        sys.close(next);
+        const tight: linux.rlimit = .{ .cur = @intCast(next), .max = usual.max };
+        _ = try sys.check(linux.setrlimit(.NOFILE, &tight));
+        defer _ = linux.setrlimit(.NOFILE, &usual);
+        try look(&d);
+    }
+    try testing.expectEqual(0, d.server.clients.items.len);
+    const until = d.server.pause.until;
+    try testing.expect(d.server.pause.on(until - 1) and !d.server.pause.on(until));
+    // Nothing to wait for while it lasts.
+    var fds: std.ArrayList(linux.pollfd) = .empty;
+    defer fds.deinit(testing.allocator);
+    try d.server.doors.polls(testing.allocator, &d.server.pause, until - 1, &fds);
+    try testing.expectEqual(0, try sys.check(linux.poll(fds.items.ptr, fds.items.len, 0)));
+    d.server.pause.until = 0;
+    try look(&d);
+    try testing.expectEqual(1, d.server.clients.items.len);
+    try testing.expect(!d.server.pause.told);
+    const it = try hears(&d, fd);
+    try testing.expect(it.kept == 0 and it.others > 20);
 }

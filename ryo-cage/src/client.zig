@@ -132,6 +132,7 @@ pub const Client = struct {
     /// One of its windows has news for it.
     news: bool = false,
     surfaces: usize = 0,
+    files: *objects.Files,
     pixels: usize = 0,
     /// It has more to do than one turn allows.
     busy: bool = false,
@@ -211,6 +212,7 @@ pub const Client = struct {
                     s.unref();
                 },
                 .params => |it| {
+                    c.files.give(it.planes.count);
                     it.planes.close();
                     g.destroy(it);
                 },
@@ -238,6 +240,7 @@ pub const Client = struct {
         std.debug.assert(c.surfaces == 0 and c.pixels == 0);
         for ([_]*std.ArrayList(u32){ &c.due, &c.due_feedbacks, &c.outputs, &c.pointers, &c.keyboards, &c.data_devices, &c.marked_devices, &c.watching, &c.relatives }) |list| list.deinit(g);
         c.conn.deinit();
+        c.files.leave();
         g.destroy(c);
     }
 
@@ -525,7 +528,12 @@ pub const Client = struct {
             sys.close(fd);
             return err;
         };
-        pool.* = .{ .gpa = c.gpa(), .fd = fd, .size = @intCast(size) };
+        if (!c.files.take()) {
+            sys.close(fd);
+            c.gpa().destroy(pool);
+            return c.conn.outOfMemory();
+        }
+        pool.* = .{ .gpa = c.gpa(), .fd = fd, .size = @intCast(size), .files = c.files };
         c.conn.setData(r.newId(0), .{ .pool = pool });
     }
 
@@ -1196,6 +1204,7 @@ pub const Client = struct {
         const it = r.data.params;
         const conn = &c.conn;
         if (r.opcode == op(I, "destroy")) {
+            c.files.give(it.planes.count);
             it.planes.close();
             return c.gpa().destroy(it);
         }
@@ -1206,6 +1215,7 @@ pub const Client = struct {
             if (it.planes.fds[i] >= 0) return conn.fail(r.id, E.plane_set, "plane {d} for the second time", .{i});
             const modifier = @as(u64, r.uint(4)) << 32 | r.uint(5);
             if (it.planes.count > 0 and it.planes.modifier != modifier) return conn.fail(r.id, E.invalid_format, "planes with different modifiers", .{});
+            if (!c.files.take()) return conn.outOfMemory();
             it.planes.modifier = modifier;
             it.planes.fds[i] = r.takeFd(0);
             it.planes.offsets[i] = r.uint(2);
@@ -1269,6 +1279,7 @@ pub const Client = struct {
             .width = it.planes.width,
             .height = it.planes.height,
             .solid = solid,
+            .files = c.files,
             .from = .{ .card = .{ .card = card, .planes = it.planes, .texture = texture } },
         };
         // They are the buffer's now.

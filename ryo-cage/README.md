@@ -295,7 +295,6 @@ opens is between it and [`ryo-greet`](parts/greet). How RyOS sets it up: [os/fil
 - Screenshots by other apps: only RyOS's own way works. A film they get, if the person says yes.
 - A message that is still on the screen, also that of the last screenshot, is in the next one.
 - All windows at a glance (Meta+W in KDE) and the menu of a title bar (Alt+F3).
-- Dragging a file or a text from one app to another is called off at once. So is pasting with the middle button.
 - Touch screens, drawing tablets with a pen, and keyboards for Chinese or Japanese.
 - Of older apps (X11): dragging something between one of them and an app that isn't; windows with a shape of their own are
   shown whole; one that wants attention isn't marked in the panel; its icon comes from its `.desktop` file only.

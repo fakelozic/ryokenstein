@@ -1227,3 +1227,29 @@ test "opened, its picture fades from the desktop, which is there at once" {
         try testing.expectEqual(@as(usize, 0), s.ghosts.items.len);
     }
 }
+
+test "a menu that was asked for before the lock and comes after it doesn't swallow the first click" {
+    var r: Room = undefined;
+    try r.init(null);
+    defer r.deinit();
+    const d = &r.d;
+    // A right click. Its app is slow, and the screen is locked before the menu comes.
+    click(d);
+    try r.a.hands.forget(d);
+    var g: Guard = undefined;
+    try g.init(d, false);
+    defer g.deinit();
+    try g.lock(d, blue);
+    const m = try r.a.menu(r.a.win.xdg, 10, 5, 30, 40);
+    try p.xdg_popup.grab(&r.a.app.conn, m.popup, r.a.hands.seat, r.a.hands.press);
+    var green: Paper = try .init(&r.a.app, 30, 40, t.xrgb, 0x0000ff00);
+    defer green.deinit();
+    try r.a.showMenu(d, m, &green);
+    try expectAll(d, blue);
+    try testing.expectEqual(0, d.server.focus.menus.items.len);
+    try g.hands.forget(d);
+    go(d, 20, 20);
+    click(d);
+    try g.app.sync(d);
+    try testing.expect(std.mem.find(u8, g.hands.buf[0..g.hands.len], "press") != null);
+}

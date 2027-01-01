@@ -53,18 +53,45 @@ pub const Socket = struct {
     }
 
     /// The next app at the door, or null.
-    pub fn accept(s: *Socket) ?sys.fd_t {
+    pub fn accept(s: *Socket) error{Full}!?sys.fd_t {
         return knocked(s.fd);
     }
 };
 
-/// The next one who knocks at a socket that listens, or null.
-pub fn knocked(at: sys.fd_t) ?sys.fd_t {
+/// The next one who knocks at a socket that listens, or null. `Full`: somebody is there, but the system lets us open
+/// nothing more. Then `Pause` it: the socket stays readable, and waiting for it would be over at once, again and again.
+pub fn knocked(at: sys.fd_t) error{Full}!?sys.fd_t {
     while (true) {
-        const fd = sys.check(linux.accept4(at, null, null, linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK)) catch |err| {
-            if (err == error.Interrupted) continue;
-            return null;
-        };
-        return @intCast(fd);
+        const got = linux.accept4(at, null, null, linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK);
+        switch (linux.errno(got)) {
+            .SUCCESS => return @intCast(got),
+            // The second one knocked and left again.
+            .INTR, .CONNABORTED => continue,
+            .AGAIN => return null,
+            else => return error.Full,
+        }
     }
 }
+
+/// Nobody is let in for a moment, as there was no room. Those who knock wait at the socket, and come in afterwards.
+pub const Pause = struct {
+    until: u64 = 0,
+    /// It was said already, and nobody came in since.
+    told: bool = false,
+
+    const length = std.time.ns_per_s;
+
+    /// True the first time: worth a line in the log.
+    pub fn begin(q: *Pause, now: u64) bool {
+        q.until = now + length;
+        defer q.told = true;
+        return !q.told;
+    }
+    pub fn on(q: *const Pause, now: u64) bool {
+        return now < q.until;
+    }
+    /// What to wait for: nothing while it lasts.
+    pub fn door(q: *const Pause, now: u64, fd: sys.fd_t) sys.fd_t {
+        return if (q.on(now)) -1 else fd;
+    }
+};

@@ -1133,6 +1133,8 @@ pub const Focus = struct {
     /// app may not have that now.
     pub fn addMenu(f: *Focus, v: *Server, w: *Window) Allocator.Error!bool {
         const c = w.surface.client;
+        // Asked for before the screen was locked, and come after it: it would swallow the first click there.
+        if (v.lock.on) return false;
         const menus = f.menus.items;
         if (menus.len > 0) {
             if (menus[menus.len - 1] != w.parent) return false;

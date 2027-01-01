@@ -108,6 +108,8 @@ pub const Server = struct {
     lock: Lock = .{},
     /// Where apps in a sandbox come in.
     doors: @import("door.zig").Doors = .{},
+    /// For all doors together, also the one apps without a sandbox come in by.
+    pause: @import("socket.zig").Pause = .{},
     /// The screen or windows as others see them in a call.
     films: @import("film.zig").Films = .{},
     serial: u32 = 1,
@@ -145,6 +147,8 @@ pub const Server = struct {
     end_pid: ?*const fn (pid: linux.pid_t) void = null,
     /// Told why an app was cut off. The tests listen here.
     log: ?*const fn (reason: []const u8) void = null,
+    /// Hears of trouble that no single app is to blame for.
+    say: ?*const fn (text: []const u8) void = null,
 
     /// `layout` is the keyboard's.
     pub fn init(gpa: Allocator, options: screen_mod.Options, layout: keyboard_mod.Names) keyboard_mod.Keyboard.Error!Server {
@@ -248,10 +252,20 @@ pub const Server = struct {
             return err;
         };
         errdefer v.gpa.destroy(c);
-        c.* = .{ .server = v, .conn = try .init(v.gpa, fd), .since = v.time };
+        const files = @import("objects.zig").Files.create(v.gpa) catch |err| {
+            sys.close(fd);
+            return err;
+        };
+        errdefer files.leave();
+        c.* = .{ .server = v, .conn = try .init(v.gpa, fd), .files = files, .since = v.time };
         errdefer c.conn.deinit();
         try v.clients.append(v.gpa, c);
         return c;
+    }
+
+    /// Somebody knocked, and we can't open anything more.
+    pub fn full(v: *Server) void {
+        if (v.pause.begin(sys.monoNs())) if (v.say) |say| say("no new app gets in for now: too many files are open");
     }
 
     // ── windows ──────────────────────────────────────────────────────────────────────────────
