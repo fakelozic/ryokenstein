@@ -57,10 +57,11 @@ Something is wrong. The cause is named where it is known.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
-## Being built (1)
+## Being built (2)
 
 Somebody works on it now.
 
+- **Real icons in the side list of Files** (Apps). Folders and disks in colour, like in the list itself, and larger in a larger window: 18, 22 or 28 px. The only exception to the rule that small signs are thin lines.
 - **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
 
 ## Designed (9)
@@ -167,10 +168,11 @@ It is wanted. Most of it has no design yet.
 - **A small ISO, under 1 GB** (System). It is 2.7 GB today. Firefox stays for the live start; the installer asks which browser you want. NVIDIA’s driver and the big fonts are fetched only where they are needed. First we look at how other small systems do it. Under 2 GB it can lie on GitHub for free.
 - **Ghost Kitty (ghost-kitty) · Terminal latency** (Apps). Measure three timings in milliseconds. (1) Launch to the first visible frame of the terminal. (2) Launch to a visible shell prompt ready to accept a command. (3) Keystroke to the typed character appearing on screen. Use the same shell, configuration and display for Ghost Kitty, Ghostty and kitty. Record cold and warm launches separately.
 
-## To talk about (47)
+## To talk about (48)
 
 Something has to be decided first.
 
+- **A small, roomy scale** (Look). Everything small and a lot of empty space, as on light desktops like Obarun's: a 20 px bar, menu rows of 15 px. Settings can already make everything smaller (90 and 75 per cent), but at 75 the letters shrink too. To look at: a compact way where the bar and the rows get lower and the letters stay readable.
 - **A clean title bar for websites** (Web). Back and reload at the left, the title in the middle without a box, copy at the right. Tried in the test machine: only a tiny helper inside the browser can know the real address. It is asked at the moment of a click on Copy, and sends nothing anywhere. Whether RyOS may put this helper into Chromium is decided before the pre-alpha.
 - **Window buttons that come at the top edge** (Windows). No title bar at all: minimize, maximize and close appear when the mouse touches the top of a window. An experiment to try, not a decision. A thinner bar is out: it breaks the consistency.
 - **A dot while an app listens** (Panel). A small dot in the panel while an app uses the microphone or the camera. An idea from the pictures of the Mac.
