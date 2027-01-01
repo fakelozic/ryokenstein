@@ -3,7 +3,7 @@
 Everything RyOS still needs, in one place: faults, wishes and open questions, for the desktop, the apps and the system.
 It is written from the list we work with. “You” is the person who decides what goes in. Nothing here is promised.
 
-Last change: 31 December 2026.
+Last change: 1 January 2027.
 
 ## Done lately (10)
 
@@ -18,10 +18,22 @@ Last change: 31 December 2026.
 - [x] **Ghost Kitty: Alt+1, Alt+2 … go to a tab** (Apps), 27 December. Alt+1 to Alt+8 go to that tab, Alt+9 to the last one.
 - [x] **Image Viewer names itself wrongly in a message** (Apps), 27 December. It says “This kind of picture can’t be shown”.
 
-## To fix (9)
+## What you want it to be (1)
+
+Not features. What everything we build has to live up to.
+
+- **An app store where nothing has to be feared** (Apps, System). People install, update and remove without the fear that something might break. The design is near-final (ryos/apps/store/design). “App manager” and “A button to roll back an app” belong to it.
+
+## To fix (15)
 
 Something is wrong. The cause is named where it is known.
 
+- **One app can keep others from starting** (Windows). Waits for a go. ryo-cage doesn't count how many files one app makes it hold open. An app that stops just below the limit makes ryo-cage use a whole processor core as soon as another app wants to start, and that one never comes up. It ends when the greedy app ends. Shown in a test. To do: a limit for each app, and a pause when a new app can't be let in.
+- **A lost click on the lock screen** (Log in). Waits for a go. When an app opens a menu just after the screen is locked, the first click there does nothing. Typing the password works, and nothing of the desktop is seen. Shown in a test. To do: no such menus while it is locked.
+- **A wrong line in ryo-cage's README** (Windows). Under “Not there yet” it says that dragging between apps and pasting with the middle button don't work. The code for both is there.
+- **The apps and the desktop are built for PCs from 2009** (System). So they draw slower on every newer PC: 2 to 9 % for everyday things, up to 29 % where much is drawn at once. The oldest PC we support is from 2020 (i5 and i7, 10th generation), so both can be built for newer processors (x86_64_v3 in ryos/os/apps.sh and ryo-cage/scripts/ready.sh).
+- **A click in a long text goes to the wrong letter** (Clock). In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. Read in the code, not tried. The shared text field of zui solves it.
+- **The keyboard language chosen at installing** (Log in). The login screen and the desktop still type American, possibly while one types the password. In the desktop it can be chosen in Settings. Found by reading, in the Omarchy report. To do with the installer.
 - **No message when a USB stick or phone comes or goes** (Desktop). Nothing says that a stick, a drive or a phone was connected or taken out.
 - **The accent colour doesn’t reach everything** (Look). Text Editor, the memory window and the network window keep their own colours while Settings follows the accent. Cause to be found; it should be one place for all.
 - **The first profile colour is missing on the lock screen** (Log in). The coloured circle everybody starts with is not seen there. A picture of one’s own is.
@@ -30,7 +42,7 @@ Something is wrong. The cause is named where it is known.
 - **Bottom left is hard to read** (Files). Drives lie over the moving light, and their names and boxes blend into it.
 - **The dock makes the notification window narrower** (Desktop). With the dock at the right, the window gets less room. It needs a better way to share the edge.
 - **Search doesn’t find Settings** (Apps). Typing “setting” shows only the file settings.zon. Seen in a screenshot. Cause not known yet.
-- **Small faults from the zui review of 27 December** (System). Waits for a go. Files given to an app in a sandbox should be read-only unless it is to change them. Dragging can wait up to a quarter second for a silent system service. Comparing very large changed pictures needs a limit. Reading a PNG takes more memory than needed. A small leak when a transfer fails, a missed wake-up and a needless reread when the desktop’s look changes, and rounding in the graphics accounting.
+- **Small faults from the zui review of 27 December** (System). Fixed since: apps in a sandbox may only read what they are handed, a PNG takes less memory, and the missed wake-up when the look changes. Still to check, and waits for a go: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding in the graphics accounting.
 
 ## Designed (3)
 
@@ -38,12 +50,32 @@ The look is settled, not built yet.
 
 - **Watch Later, redesigned** (Apps). A first prototype to click in: side list, Continue watching, a calmer player. Built only after your feedback.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
-- **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. Later it is shown in the window for updates and in the list of updates in Settings.
+- **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (52)
+## Wanted (72)
 
 It is wanted. Most of it has no design yet.
 
+- **RyOS is friendly to AI helpers, so they can guide people** (System). Somebody installs an AI helper and has a problem. RyOS tells the helper what it can do and where it is, in little text on the computer and links to our website. When something isn’t there, the helper can say so, and how to suggest it on GitHub. It needs the website first.
+- **A button to roll back an app** (Apps). An app was updated and no longer works well: one button brings its earlier version back. Written down where an AI helper finds it too. Not tested: Flatpak can do it well. Packages of the system are harder, as others may need the new version; there the snapshots help.
+- **A privacy screen for apps** (Windows, Settings). Apps one picks stay blank when the screen is shared or recorded, as banking apps do. Password managers and chats could use it too.
+- **An app always opens on its workspace** (Windows, Settings). Chosen in Settings: Firefox, for example, always opens on workspace 3.
+- **Dots in their place** (Apps). In Watchtower, Noon and Tally small dots are up to half a pixel off, and one inside another isn’t in the middle. zui draws them exactly since 1 January 2027 (List.circle); each app changes its circle when it moves to the newest zui. Round buttons stay as they are.
+- **Pasting with the middle mouse button can be switched off** (Settings). zui has the pasting since 1 January 2027, and asks the desktop whether it is wanted. The switch sets GNOME’s gtk-enable-primary-paste, which GTK apps and ours follow. Newest GNOME has it off from the start, so RyOS must switch it on, or nobody gets it.
+- **Which side the window buttons are on** (Settings). Not confirmed: apps read it from GNOME’s button-layout, GTK’s and ours both. Newest GNOME shows only the close button from the start, so RyOS must set it, or those windows have no minimize and maximize.
+- **Study Bazaar, the store of Bazzite** (Apps). Before our own app store gets built. Its code: https://gitlab.gnome.org/World/bazaar. It is GPL-3.0, so we read and learn, and copy nothing.
+- **The text field of zui in the apps** (Apps). Clock first: the search for a city and the name of an alarm. Then the other apps, once it feels right there. The same waits for the smooth scrolling that Clock has since 1 January.
+- **Draw on a screenshot** (Apps). Arrows, lines and words on the picture, as Spectacle does in KDE.
+- **Menus joined or apart** (Settings). You want both: a menu and the one that opens beside it as one shape with curves, or as two that touch. zui gets both; Settings gets the choice, and every app follows it.
+- **The menus and tips of zui in the apps** (Apps). In zui since 1 January 2027: they go past the edge of the window, open menus in menus and work with the keyboard. Files, Text Editor and the others draw their own inside the window today, and swap them when they move to the newest zui. Buzz grows its menus open in a tenth of a second, zui’s are there at once.
+- **All our apps onto zui 0.5.0** (System). When it is out. Then: Files, Search and System Monitor let zui paint their icons and no longer need two large libraries for it. Small symbols that mean the same look the same in every app. The desktop tells its apps that it draws the window edges itself (ZUI_EDGES=desktop), before they move. The apps take RyOS's colours from ryo-style/look. The lock screen and Settings can use zui's own password field.
+- **Hardware acceleration** (System). The window program, videos, animations, blur and the apps: where the graphics card helps, and where the processor is better. zui’s side is on zui’s own list.
+- **Our website** (System). The place to get RyOS, a page for each update that explains it in detail, and help pages that people and AI helpers can read. Still open: its address, and where it lives.
+- **RyOS starts with Secure Boot on** (System). A PC checks at the start whether it may run a system. Today this has to be switched off for RyOS. The tool to sign RyOS is in Arch. Some games ask for Secure Boot too.
+- **Ember: the signs that are missing** (Look). File types are nearly complete. The signs for toolbars, menus, the panel and states come from other sets today. When they are there, the second set of icons can go, and programs start faster.
+- **Slack, Telegram and Discord, tried with a real login** (Messages). The messages, their pictures and the field to answer are built and tested with made-up messages. Nobody has tried them with a real account yet.
+- **Tried on real computers** (System). Not tried yet: sleep with an NVIDIA card, the Performance mode, a real phone on the cable, Steam, the JetBrains programs, and Windows programs through Wine.
+- **Ghost Kitty: what is missing** (Apps). Opening a link with Ctrl and a click, slanted letters, Chinese, Japanese, Arabic and Hebrew letters, a message when a long command is done, and moving a tab with the mouse.
 - **Save by itself** (Text Editor). What is typed is saved without Ctrl+S. For files that have a name; undo stays.
 - **Rename the whole name** (Text Editor). The same window as for saving, so the ending can change too, for example from .txt to .md.
 - **Spell checking** (Text Editor). A proven dictionary program inside, the look is ours.
@@ -78,7 +110,7 @@ It is wanted. Most of it has no design yet.
 - **Show all windows of an app** (Windows). Right click on an icon in the dock, Show all windows: all windows of that app lie side by side, and a click takes one. After this round.
 - **Apps in the background show in the dock** (Desktop). An app without a window that still runs gets a place in the dock’s second section, and says so when the mouse is on it. After this round.
 - **PDF viewer** (Apps). How it looks is ours. Reading the PDF format itself should be left to a proven library.
-- **Letters of all languages** (Web). The letters come with RyOS, so no web page shows empty boxes. Our own apps still show boxes for Chinese and Japanese: that comes after. Typing them is under Later.
+- **Letters of all languages** (Web). The letters come with RyOS, so no web page shows empty boxes. Our own apps still show boxes for Chinese and Japanese: zui can draw them since 1 January 2027, and each app gets it with one line (fonts.others) when it moves to the newest zui. The same line brings Arabic, Hindi and the others, joined and in their direction. Folio places its letters itself (src/view/layout.zig) and has to use text.Line, or Arabic and Hebrew stay in the wrong order there. RyOS has to bring Noto Sans CJK along for it. Typing them is under Later.
 - **App manager** (Apps). One window to find, install, update and remove apps: Arch, AUR, Flatpak, AppImage, Snap. To the person it is one way: search, Install, done. It always says where an app comes from; AUR packages are made by strangers and come with a clear warning.
 - **A window for updates** (System). What is new, and a button. Until then updates come from the terminal, and the snapshot is taken there too.
 - **Snapshots on another drive** (System). A copy on a second drive also helps when the first drive dies.
@@ -91,16 +123,41 @@ It is wanted. Most of it has no design yet.
 - **News page of the projects we use and learn from** (System). KWin, Mutter, the password safe and all others: what changed since the last time, so we can take over their fixes.
 - **Words when the lock screen can't start** (Log in). If it fails again and again the screen stays dark and locked, which is safe, but nothing says how to get back in.
 - **Notices: the disk is almost full, an app was closed because memory was full** (System). KDE has both. They matter most on the USB stick.
-- **Better messages when something fails** (System). Every message says what happened, what RyOS did about it, and what you can do. It names the package that was to blame. The black screens with technical text get plain words too.
+- **Better messages when something fails** (System). Every message says what happened, what RyOS did about it, and what you can do. It names the package that was to blame. The black screens with technical text get plain words too. Maybe with a code for the phone’s camera on a crash screen, as Fedora has: it opens the page that explains it.
 - **Messages for the person who reads them** (System). On the desktop: plain words. In the terminal with sudo: the exact names, numbers and commands. Astra helps with the words: we say what a message must tell and to whom, and show the one we have.
 - **The big audit, right before the alpha** (System). The last step before the alpha is given out. Code: every patchwork gets its standard way. Words: every text in RyOS. Errors: clear ones in all of the code. Comments: good enough that any AI can help find a fault quickly.
 - **A small ISO, under 1 GB** (System). It is 2.7 GB today. Firefox stays for the live start; the installer asks which browser you want. NVIDIA’s driver and the big fonts are fetched only where they are needed. First we look at how other small systems do it. Under 2 GB it can lie on GitHub for free.
 - **Ghost Kitty (ghost-kitty) · Terminal latency** (Apps). Measure three timings in milliseconds. (1) Launch to the first visible frame of the terminal. (2) Launch to a visible shell prompt ready to accept a command. (3) Keystroke to the typed character appearing on screen. Use the same shell, configuration and display for Ghost Kitty, Ghostty and kitty. Record cold and warm launches separately.
 
-## To talk about (13)
+## To talk about (38)
 
 Something has to be decided first.
 
+- **Older apps without a title bar of their own beside ours** (Windows). An idea, not confirmed. GTK 3 and Firefox may only know KDE's older way to ask who draws the title bar. ryo-cage could offer it too. To test first with real apps.
+- **A switch for less motion, and one for less glass** (Settings). Not confirmed. Apps made with zui follow the desktop for less motion since 1 January 2027, but RyOS has no such switch and doesn't tell them (reduced-motion, as KDE and GNOME do).
+- **What an app hears after something is dropped on it** (Windows). A test, not confirmed. Another desktop says some apps want one more message then. To try with GTK, Qt and Firefox.
+- **Letting go of a swipe** (Windows). An idea, not confirmed, for windows in a row: the finger's speed says where the row comes to rest, and it glides there with that speed.
+- **Messages sent by an app** (System, Windows). A message on the desktop, and a click on it brings the app to the front. It is no part of a UI library, so it belongs to the desktop or to a small part of its own. To check then. Today Lull sends its own.
+- **Clipboard for password managers** (System, Windows). What is copied can be marked secret, and is gone from the clipboard after a while. Taken off zui's list on 1 January for the same reason, to check together with the messages. Nothing of ours needs it until there is a password manager.
+- **A web card on the desktop** (Desktop). Cut a part out of a web page and keep it on the desktop: a calendar, a score, a graph. Links open in your browser. It would use the same engine as our small browser. It sleeps when nobody sees it, or it costs memory all day.
+- **Tasks and reminders on the desktop** (Desktop). Two small cards of our own, light and quick, beside the notes. They need no web page. A reminder comes as a normal message.
+- **Names for our kinds of icons** (Look). Five kinds: app icons, signs on the desktop, signs inside apps, signs in menus, and the small marks on app icons.
+- **A second style beside Glow** (Look). The shell can hold more than one style. First look: the paper feel of Matcha and Android 7. Solid sheets, a short shadow, one honest colour, no glass. A small demo exists.
+- **Five ideas left from the T3OS report** (System). Installing RyOS is tested every night by itself. A health check one can send to somebody who helps. A plain message when Linux itself crashed. Charging stops at 80 %. Hidden screens where an AI helper can try things.
+- **The disk locked with a password** (System). Who steals the laptop can’t read the files. The installer offers it, with a second key to keep in a safe place. RyOS has none today. From the Omarchy report, not decided.
+- **The Trash empties itself** (Files). After some days, or when it gets too big. Also open: programs in the terminal and apps in a sandbox use the same Trash.
+- **Three small ideas from T3 Code** (System). The mouse wheel over an app makes it quieter. One key puts two windows side by side. Whatever takes longer than a moment says that it is still working.
+- **A stranger tries RyOS for 15 minutes** (Research). Before the alpha: somebody who has never seen it, and nobody helps. We only watch where they get stuck. From the KDE study.
+- **Windows come back after a restart** (Windows). The apps that were open open again, each on its workspace and in its place. The report calls it the clearest thing people wait for in KDE and GNOME. RyOS doesn’t have it. My pick of the report. From the report of 1 January, not decided.
+- **Keys that work in every app** (Windows). Push to talk in Discord while a game is in front. There is a standard for it, and RyOS doesn’t speak it yet. From the report of 1 January, not decided.
+- **One password, and the fingerprint** (Log in). The password of the disk, the login and the safe for apps are three things on Linux, and people get asked twice. A fingerprint can’t open the safe at all. Belongs to “A safe that keeps apps logged in”. From the report of 1 January, not decided.
+- **The lock screen against the faults of others** (Log in). Try on a real PC after sleep: the first key is never lost, the right password works the first time, and the keyboard’s language is the chosen one, also where the disk asks for its password. From the report of 1 January, not decided.
+- **An older version of my own file** (Files). The snapshots bring the system back, not one lost document. People want what Time Machine does on a Mac: open a folder as it was last week, and take a file out. From the report of 1 January, not decided.
+- **Use the computer from somewhere else** (System). See and use the desktop from another computer, also when nobody is logged in. RyOS can share its screen, but not be controlled. From the report of 1 January, not decided.
+- **Pick the second window** (Windows). A window goes to the left half, and the others are offered for the right half, as Windows does it. From the report of 1 January, not decided.
+- **Say honestly what doesn’t run** (Apps). Microsoft Office, Adobe and games with strict anti-cheat send most people back to Windows. We can’t fix that. We can say it before they install, and show the way: Windows beside RyOS, or in a virtual machine. From the report of 1 January, not decided.
+- **Windows beside RyOS** (System). Updates of Windows can push another system out of the start menu. The installer should keep both safe, and remind people to save Windows’ recovery key first. From the report of 1 January, not decided.
+- **The phone and the computer together** (Apps). Messages of the phone on the desktop, answering them, one clipboard, without an account. KDE Connect does it for Android. Belongs near “Sharing to phones and computers nearby”. From the report of 1 January, not decided.
 - **Clear or See-through** (Panel). Both should be the same, but on Clear the right side turns solid. Show both side by side, then one is chosen.
 - **Everything about 10 % bigger** (Look). Some words feel small. To decide: larger small words only, or everything. Sizes stay round numbers, so nothing gets blurry.
 - **What makes an operating system really good** (Research). Research: what is good about other systems, and what should be taken over to our own taste.
@@ -154,10 +211,17 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (21)
+## Later (28)
 
 After the alpha.
 
+- **Windows in a row, moved to by a click** (Windows). A new window opens beside the others and never changes their size. A click in the dock slides to its window. Floating stays. It needs a page to click through first: eight questions are open.
+- **All workspaces at a glance** (Windows). Super+W shows every workspace with its windows. For the beta. Shares its work with “All windows at a glance”.
+- **True black for OLED screens** (Look). A third choice beside light and dark.
+- **RyOS as a machine of parts** (System). Blur first, then one part after the other. Each part can be tried alone, replaced, or held at an older version. One part may run as a nightly while the rest stays stable. After the alpha.
+- **See and install fonts** (Settings). Look at all fonts, try a sentence in them, install one with a click, remove it again. For the beta.
+- **More for Files** (Files). A view by days, a terminal inside the window, folders on other computers and servers, tags, and comparing two folders.
+- **GTK and Qt against zui** (Research). Point by point and measured: controls, text, languages, screen readers, drawing, memory. What RyOS needs of it, and what we leave out on purpose.
 - **Our own small browser, for a quick search** (Apps). You type a question into Search. "Quick search" opens a small window with the answer, and Escape closes it. "Full search" opens your normal browser. To decide when we start: which engine draws the pages (we would not write one ourselves), and which search site it asks.
 - **One shared zui for all our apps** (System). Today every app brings its own zui. First we measure what sharing would really save: the program code is only 1 to 6 MB per app, and fonts and pictures may take more. One shared copy also means one update fixes all apps, but a mistake in it reaches all of them too.
 - **Settings that are still missing** (Settings). Ideas by Astra: Do not disturb and Night light at set times, arranging displays, switching between keyboard layouts, pointer size, sticky keys, forgetting a saved Wi-Fi network, and what closing the laptop does.
@@ -165,9 +229,9 @@ After the alpha.
 - **Take back “Don’t ask again”** (Settings). A list in Settings of the apps that may share the screen without asking. Until then: Stop sharing takes it back.
 - **A short guide in every part** (System). One page in the folder of each part. Written while RyOS is cut into parts, which gets its own time after the alpha.
 - **Nightly, beta and stable** (System). Three branches, once RyOS has reached beta. Everybody gets stable, and whoever likes can choose beta.
-- **HDR** (Screen). Very bright and very dark at the same time, in films and games. First I read how KDE and GNOME do it.
+- **HDR** (Screen). Very bright and very dark at the same time, in films and games. First we read how KDE and GNOME do it. Also for zui.
 - **Sharing to phones and computers nearby, like AirDrop** (Apps). Your word: start it when you feel RyOS is past pre-alpha. One app that is part of the system, for example "Share" on a file, a screenshot or something copied, a list of devices nearby, and a message with Accept when something comes in. If it speaks the same open language as LocalSend, every phone and computer with LocalSend can take part from the first day. To check when we start.
-- **More than one monitor** (Screen). First in line here. Also monitors that run at different speeds, for example 144 Hz beside 60 Hz.
+- **More than one monitor** (Screen). First in line here. Also monitors that run at different speeds, for example 144 Hz beside 60 Hz. Cases to test then, from the faults of another desktop: the last monitor is unplugged and no window may be lost; one is unplugged while its picture is on the way, or while it is filmed; another monitor comes on the same plug and needs its own size; an app is just asking about a monitor that goes.
 - **Laptops** (Laptop). Battery sign, brightness keys, closing the lid, swiping with three fingers.
 - **Turning the screen** (Screen)
 - **Printing** (System)
@@ -179,3 +243,29 @@ After the alpha.
 - **Help for people who see or hear less** (Settings)
 - **More widgets for the bar** (Desktop). With a window of their own to choose them.
 - **Firefox in the colours of RyOS** (Web). Only the colours.
+
+## Research (21)
+
+What was read, what came out of it, and what is still open.
+
+- **What people on Linux love, miss and complain about** (Research). 1 January 2027. People stay for a quiet computer that is theirs: no ads, no account, updates when they want, quick search, a way back. They leave over sleep, NVIDIA, two passwords, windows that don’t come back, and programs that only run on Windows. We have the quiet part and the way back. Ten points for us are under “To talk about”. It is built on forum posts, not on a count.
+- **What people say about GTK, Qt and other libraries** (Research). 1 January 2027. The same question for what apps are built with. It belongs to zui, and its points are on zui’s own list.
+- **KDE, read from end to end** (Research). 18 reports on KDE’s desktop. What we lacked was checked point by point, and most of it is built. Before each new piece I read its chapter.
+- **KWin, Mutter, Hyprland, niri and River** (Research). How the big window programs work, above all with NVIDIA. ryo-cage is built on what we learned, with no line of theirs. Open: windows in a row, and watching their fixes on a news page.
+- **oxwc, a small window program** (Research). 31 December. It showed one fault of our own: one app can use up all open files. That is under “To fix”. Its story also gave the cases to test with a second monitor.
+- **T3OS** (Research). The way back after a bad update, the second kernel and the version number come from it. Open: the installer that looks before it erases, a test before installing, and five smaller ideas.
+- **Omarchy** (Research). A ready-made Arch system. Only half read: install, repairs and hardware. Updates, everyday use and safety are still to be read. Open from it: the keyboard language chosen at installing has to reach the login screen too, files of an older version get repaired after an update, and the disk can be locked with a password. Read the rest before we build the installer.
+- **COSMIC** (Research). A new desktop by System76. Ten ideas. Done since: letters of all languages in zui, our own window for opening files, real pop-up menus. Open: a friendly first start, typing Chinese and Japanese, remembering each monitor.
+- **Bazaar and our app store** (Research). Not read yet. Our own store has a near-final design to click through since 27 December. Bazaar is read before it gets built.
+- **Ghostty and kitty** (Research). Ghost Kitty is built on it. Seven faults found in our own apps on the way are fixed. Four ideas are open.
+- **Letters: clearstem and Microsoft’s text library** (Research). Both confirm how zui draws letters. We take nothing of their code. If you want stronger letters, that is one number.
+- **KDE’s new style system (Union)** (Research). One plain style file can give KDE apps our look. GTK takes nearly the same kind of file, so one list of our colours can feed both. It is under Refine later.
+- **Atmos** (Research). We can’t use it directly. It has good ideas for Settings. The best one: a key that shows all shortcuts.
+- **tokam.ac** (Research). Not read for RyOS yet.
+- **Matcha and Android 7: the paper feel** (Research). 1 January 2027. Collected and measured, with a small demo. Only to talk about. See “A second style beside Glow”.
+- **Haiku** (Research). One flat, quiet blue, tiny strong colours, everything at the edges. A reference for calm wallpapers and empty screens, not a new direction.
+- **Pictures of the Mac** (Research). A collection of how its windows, menus and dock look. The folders and the curve of our corners came from there.
+- **Colours by lutzvis** (Research). Ten of them are in Settings as colour sets. Their pictures are not ours, so RyOS never ships them.
+- **Our papers on drawing** (Research). 24 December: blur, contrast, shadows, colour, sharp icons, safe use of the graphics card, and how to write questions and errors. All are used. The one on words is read before any text is written.
+- **The checks of zui** (Research). 24 and 27 December, 1 January. Most faults are fixed. What is left is on zui’s own list.
+- **What an AI said about our Settings, sounds and words** (Research). Astra’s missing settings are under “Later”. The sounds are in RyOS. Help with the words of messages waits for your go.
