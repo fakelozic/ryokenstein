@@ -297,9 +297,7 @@ fn run(init: std.process.Init) !void {
             try fds.appendSlice(gpa, it.polls(&more));
         }
         const first_client = fds.items.len;
-        for (server.clients.items) |c| {
-            try fds.append(gpa, .{ .fd = c.conn.fd, .events = linux.POLL.IN | if (c.conn.waiting()) linux.POLL.OUT else @as(i16, 0), .revents = 0 });
-        }
+        try server.polls(gpa, &fds);
         const first_other = fds.items.len;
         // Pictures that apps are still drawing, and those the card still reads. Looking for them each
         // turn is `settle`'s work.
@@ -355,14 +353,7 @@ fn run(init: std.process.Init) !void {
             wishes.grant(&server, hour);
             if (real) |it| it.input.choose(wishes.now());
         }
-        busy = false;
-        // Apps with work left over have nothing new on their socket, so ask each one.
-        for (server.clients.items, fds.items[first_client..first_other]) |c, fd| {
-            if (fd.revents & ~@as(i16, linux.POLL.OUT) != 0 or c.busy) {
-                c.busy = c.work();
-                busy = busy or c.busy;
-            }
-        }
+        busy = server.hears(fds.items[first_client..first_other]);
         if (older) |*h| {
             var wrong: ?[]const u8 = null;
             if (h.work(&server, fds.items[older_at..][0..3], sys.monoNs(), &wrong)) busy = true;

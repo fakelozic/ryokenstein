@@ -632,6 +632,41 @@ fn all(fd: sys.fd_t, b: []u8) ![]const u8 {
     }
 }
 
+test "the program for pictures joins in the middle of a turn, by a key and by another app, and waits for its own" {
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var q: Panel = undefined;
+    try q.initAs(&d, 13);
+    defer q.deinit();
+    var k: Taker = undefined;
+    try k.init(&d);
+    defer k.deinit(&d);
+
+    // A real keyboard is read after the apps were asked, and before they are heard.
+    var fds: std.ArrayList(linux.pollfd) = .empty;
+    defer fds.deinit(testing.allocator);
+    try v.polls(testing.allocator, &fds);
+    const before = v.clients.items.len;
+    press(&d, &.{key.print});
+    try testing.expectEqual(before + 1, v.clients.items.len);
+    _ = v.hears(fds.items);
+    try testing.expect(v.still.client != null);
+    // It ended, and is gone.
+    for (v.still.children.items) |c| _ = spawn.wait(c.pid) catch {};
+    d.turn();
+    try testing.expect(v.still.client == null);
+
+    // While the panel is heard, and the list of apps has no room left: it moves.
+    v.clients.shrinkAndFree(testing.allocator, v.clients.items.len);
+    const pipe = try pipeOf();
+    defer sys.close(pipe[0]);
+    try D.shoot(&q.app.conn, q.id, D.Way.area, 0, @fromBackingInt(pipe[1]));
+    q.app.conn.flush() catch {};
+    _ = try d.hear();
+    try testing.expectEqual(before + 1, v.clients.items.len);
+}
+
 test "another app asks over the panel: it gets the answer, or the end of the line" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();

@@ -74,10 +74,18 @@ pub const Desk = struct {
     }
 
     /// One turn, and the picture it made is shown.
+    /// The apps, as the loop hears them. True: there is more to do.
+    pub fn hear(d: *Desk) !bool {
+        var fds: std.ArrayList(linux.pollfd) = .empty;
+        defer fds.deinit(std.testing.allocator);
+        try d.server.polls(std.testing.allocator, &fds);
+        try sys.poll(fds.items, 0);
+        return d.server.hears(fds.items);
+    }
+
     pub fn turn(d: *Desk) void {
         for (0..64) |_| {
-            var busy = false;
-            for (d.server.clients.items) |c| busy = c.work() or busy;
+            const busy = d.hear() catch |err| std.debug.panic("no turn: {s}", .{@errorName(err)});
             _ = d.server.settle(true);
             d.server.films.work(&d.server);
             if (!busy) break;

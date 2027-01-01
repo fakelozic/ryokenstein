@@ -266,6 +266,27 @@ pub const Server = struct {
         return c;
     }
 
+    /// For the loop: what each app has to say.
+    pub fn polls(v: *const Server, gpa: Allocator, fds: *std.ArrayList(linux.pollfd)) Allocator.Error!void {
+        for (v.clients.items) |c| {
+            try fds.append(gpa, .{ .fd = c.conn.fd, .events = linux.POLL.IN | if (c.conn.waiting()) linux.POLL.OUT else @as(i16, 0), .revents = 0 });
+        }
+    }
+    /// The same descriptors, asked. Apps with work left over have nothing new on their socket, so each one is asked.
+    /// True: there is more to do. An app can join in between, and through what another one asks for: we start the
+    /// program for pictures of the screen ourselves, when its key goes down. New ones are at the end, and have their
+    /// turn next time.
+    pub fn hears(v: *Server, fds: []const linux.pollfd) bool {
+        var unfinished = false;
+        for (fds, 0..) |fd, i| {
+            const c = v.clients.items[i];
+            if (fd.revents & ~@as(i16, linux.POLL.OUT) == 0 and !c.busy) continue;
+            c.busy = c.work();
+            unfinished = unfinished or c.busy;
+        }
+        return unfinished;
+    }
+
     /// Somebody knocked, and we can't open anything more.
     pub fn full(v: *Server) void {
         if (v.pause.begin(sys.monoNs())) if (v.say) |say| say("no new app gets in for now: too many files are open");
