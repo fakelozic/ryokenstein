@@ -397,6 +397,15 @@ pub const Real = struct {
         return real.handed + patience;
     }
 
+    /// When there is something to do here although nothing arrives. Null: then only.
+    pub fn due(real: *const Real, on_its_way: bool) ?u64 {
+        // Asked to sleep, logind says "get ready" before it answers. That was read already, so nothing wakes us for it, and
+        // it waited five seconds for a word from us each time the computer went to sleep by itself.
+        if (real.seat.pending()) return 0;
+        if (real.waiting or real.old and !real.away) return real.again;
+        return if (on_its_way) real.overdue() else null;
+    }
+
     pub fn forget(real: *Real, server: *Server) !void {
         if (real.handed >= real.recovers) real.lost += 1;
         say("the card never said that a picture was shown ({d})", .{real.lost});
@@ -409,4 +418,13 @@ pub const Real = struct {
 
 fn say(comptime fmt: []const u8, args: anytype) void {
     std.debug.print("ryo-cage: " ++ fmt ++ "\n", args);
+}
+
+test "what logind said while an answer was awaited is done at once, also when nothing else comes" {
+    const t = std.testing;
+    var real: Real = .{ .gpa = t.allocator, .seat = .direct, .card = undefined, .monitor = undefined, .input = undefined, .handed = 5 };
+    try t.expectEqual(null, real.due(false));
+    try t.expect(real.due(true).? > 5);
+    real.seat.bus = .{ .fd = -1, .kept_len = 1 };
+    try t.expectEqual(0, real.due(false));
 }

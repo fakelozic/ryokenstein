@@ -257,7 +257,7 @@ fn run(init: std.process.Init) !void {
         var wake: u64 = stop orelse std.math.maxInt(u64);
         const pace = server.screen.pace;
         if (real) |it| {
-            if (it.waiting or it.old and !it.away) wake = @min(wake, it.again) else if (pace.on_its_way) wake = @min(wake, it.overdue());
+            if (it.due(pace.on_its_way)) |at| wake = @min(wake, at);
         } else if (pace.on_its_way) wake = @min(wake, show_at);
         if (pace.wanted and !pace.on_its_way and !server.rest.dark() and !(if (real) |it| it.away or it.old else false)) wake = @min(wake, late.start(now));
         if (server.due(@truncate(now / std.time.ns_per_ms))) |ms| wake = @min(wake, now + @as(u64, ms) * std.time.ns_per_ms);
@@ -617,6 +617,7 @@ test {
     _ = @import("grow_tests.zig");
     _ = @import("drm.zig");
     _ = @import("monitor.zig");
+    _ = @import("real.zig");
     _ = @import("seat.zig");
     _ = @import("input.zig");
     _ = @import("cursor.zig");
