@@ -42,7 +42,7 @@ are for motion, colours, letter spacing and the drawings of signs.
 
 ## Making a change
 
-[How we work](AGENTS.md#how-we-work) comes first, as in every one of our repos. Here, step by step:
+[How we work](AGENTS.md#how-we-work) comes first. Here, step by step:
 
 1. Find where it is decided (above), and read the notes at the top of that file. They say why it is as it is.
 2. Say to yourself what else uses it: `grep` for the name.
