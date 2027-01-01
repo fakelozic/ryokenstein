@@ -3,7 +3,7 @@
 Everything RyOS still needs, in one place: faults, wishes and open questions, for the desktop, the apps and the system.
 It is written from the list we work with. “You” is the person who decides what goes in. Nothing here is promised.
 
-Last change: 1 January 2027.
+Last change: 2 January 2027.
 
 ## Done lately (35)
 
@@ -56,10 +56,11 @@ Something is wrong. The cause is named where it is known.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
-## Being built (1)
+## Being built (2)
 
 Somebody works on it now.
 
+- **Draw on a screenshot** (Apps). Arrows, boxes, a pen, a marker, words, numbers, and hiding something, right on the frozen screen. The best of Flameshot and of Spectacle from KDE. You liked the proposal on 2 January. The screenshot tool becomes an app of its own for it, so neither the window program nor the panel has to know how it works.
 - **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
 
 ## Designed (2)
@@ -75,6 +76,7 @@ It is wanted. Most of it has no design yet.
 
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
 - **Steam looks at home** (Games). It works: two games were installed and one played.
+- **All grey, with one pastel** (Look). Everything in quiet grey, folders and icons too, and one soft pastel as the only colour. One more look to choose in Settings, beside the others. Windows are grey already: new are grey folders and icons, and the pastel accents. It is drawn and shown first.
 - **A short video as wallpaper** (Desktop). The trial is done, on this PC (NVIDIA) on 1 January. On a 1920x1080 screen it takes a fifth of one processor core and about 100 MB of memory, and the graphics card 2 W more; on a 4K screen two thirds of a core, about 270 MB and 4 W. The processor should unpack the video: when the card does it, it speeds up and takes up to 29 W more. You said on 2 January: later. The rules: up to 10 seconds, made as large as the screen once, 30 pictures a second, no sound. It stands still while something covers it, on battery, while the screen is locked or off, and while a game is full screen. GIFs too.
 - **Discord runs better** (Apps). To be measured first: what it costs on RyOS and on KDE, on the same PC.
 - **Fix in our OS what goes wrong in KDE and GNOME** (System). You: “we can fix those issues in our OS”. The specific troubles that came up while zui was made are in [OTHER-DESKTOPS.md](OTHER-DESKTOPS.md): seven to do or to check here, nine that RyOS already does better. New ones are added as they come up.
@@ -87,7 +89,6 @@ It is wanted. Most of it has no design yet.
 - **Which side the window buttons are on** (Settings). Not confirmed: apps read it from GNOME’s button-layout, GTK’s and ours both. Newest GNOME shows only the close button from the start, so RyOS must set it, or those windows have no minimize and maximize.
 - **Study Bazaar, the store of Bazzite** (Apps). Before our own app store gets built. Its code: https://gitlab.gnome.org/World/bazaar. It is GPL-3.0, so we read and learn, and copy nothing.
 - **The text field of zui in the apps** (Apps). Clock first: the search for a city and the name of an alarm. Then the other apps, once it feels right there. The same waits for the smooth scrolling that Clock has since 1 January.
-- **Draw on a screenshot** (Apps). Arrows, boxes, a pen, a marker, words, numbers, and hiding something, right on the frozen screen. The best of Flameshot and of Spectacle from KDE is in a proposal you can try with the mouse. It is built once you like it.
 - **Apps follow 12 or 24 hours** (Clock, Settings). Settings has the choice for the panel’s clock, but Clock goes by the language of the PC. With US English the panel can say 23:01 and Clock 11:01 PM. One choice should hold for both. Found while trying the timer.
 - **Menus joined or apart** (Settings). A choice: a menu and the one that opens beside it as one shape with curves, or as two that touch. zui has both since 1 January. The choice comes to Settings when all apps move to zui 0.5.0: before that it would change nothing in them.
 - **The menus and tips of zui in the apps** (Apps). In zui since 1 January 2027: they go past the edge of the window, open menus in menus and work with the keyboard. Files, Text Editor and the others draw their own inside the window today, and swap them when they move to the newest zui. Buzz grows its menus open in a tenth of a second, zui’s are there at once.
