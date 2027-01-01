@@ -42,6 +42,8 @@ are for motion, colours, letter spacing and the drawings of signs.
 
 ## Making a change
 
+[How we work](AGENTS.md#how-we-work) comes first, as in every one of our repos. Here, step by step:
+
 1. Find where it is decided (above), and read the notes at the top of that file. They say why it is as it is.
 2. Say to yourself what else uses it: `grep` for the name.
 3. If something is wrong, find out why it happens before changing anything. A change that only hides it goes on `HACKS.md` or not in.
