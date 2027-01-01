@@ -63,25 +63,27 @@ Somebody works on it now.
 
 - **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
 
-## Designed (3)
+## Designed (10)
 
 The look is settled, not built yet.
 
+- **Reminders app** (Apps). Write down what to do and when, and a message comes at that time, also when the app is closed. Lists, repeats, done. What has a date shows in the calendar too, and what is due shows in the top bar until you dismiss it there. Drawn together with the calendar, then you choose. Drawn on 2 January, waits for the choice.
+- **Calendar app** (Apps). Its own app: months, weeks, days, and entries with reminders. Everything stays on this computer first; syncing with Google comes later. The dates also show in the clock window and as messages. Drawn on 2 January, waits for the choice.
+- **Disk utility** (Apps). Every drive and stick: how full, how healthy, erase and format, check and repair, write an image onto a stick. What erases something always names the drive and asks. Drawn on 2 January, waits for the choice.
+- **In-depth system information** (Apps, System). Like System Information on the Mac: every part of this computer with all its details, which driver runs it, and a report to copy or save. Drawn on 2 January, waits for the choice.
+- **Tips: find what RyOS can do** (Apps). A small app to look up features and how things are done, with a button that takes you there. Also found from Search. Drawn on 2 January, waits for the choice.
+- **Restart into another system** (System). The power menu offers the other systems on this computer, for example Fedora or Windows. Drawn on 2 January, waits for the choice.
+- **One page for privacy** (Settings). Which apps may use the camera, the microphone and the screen, with a switch for each. Linux can’t block every app this way, so the page says which ones it can’t. “Take back Don’t ask again” goes in here. Drawn on 2 January, waits for the choice.
 - **All grey, with muted pastels** (Look). Everything in quiet grey, folders and icons too, on a nearly black ground with soft white text. The colours are few and dusty, such as olive, moss, clay and a quiet purple, as in a calm code editor. One more look to choose in Settings, beside the others. Windows are grey already: new are grey folders and icons, and the pastels. You said yes to the third drawing on 2 January. Folders and app icons keep a dusty colour of their own. It is seen in the test machine before it goes in.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (92)
+## Wanted (85)
 
 It is wanted. Most of it has no design yet.
 
 - **Crash log** (System). For the alpha, right after the panel is split into small programs, so that each of them has one. Our own programs write down what went wrong and where. Kept for one month, and never what you typed or copied.
 - **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
-- **Reminders app** (Apps). Write down what to do and when, and a message comes at that time, also when the app is closed. Lists, repeats, done. What has a date shows in the calendar too, and what is due shows in the top bar until you dismiss it there. Drawn together with the calendar, then you choose.
-- **Calendar app** (Apps). Its own app: months, weeks, days, and entries with reminders. Everything stays on this computer first; syncing with Google comes later. The dates also show in the clock window and as messages. Drawn first, then you choose.
-- **Disk utility** (Apps). Every drive and stick: how full, how healthy, erase and format, check and repair, write an image onto a stick. What erases something always names the drive and asks. Drawn first, then you choose.
-- **In-depth system information** (Apps, System). Like System Information on the Mac: every part of this computer with all its details, which driver runs it, and a report to copy or save. Drawn first, then you choose.
-- **Tips: find what RyOS can do** (Apps). A small app to look up features and how things are done, with a button that takes you there. Also found from Search. Drawn first, then you choose.
 - **Screenshots: there at once** (Apps). From the key to the first sign it takes 52 ms, 23 more than before the tool became its own program. Without keeping it waiting in the background, which would cost memory all day.
 - **Screenshots: paint with the graphics card** (Apps). After zui 0.5.0. The processor paints it today and the picture gets copied, so pulling an area on a 1440p screen shows about 85 steps a second where the old one had 143. Measured again afterwards.
 - **Short words that grow while you type** (Settings). You write your own list once, for example “addr” for your full address. Then it works everywhere you type.
@@ -90,8 +92,6 @@ It is wanted. Most of it has no design yet.
 - **Do not disturb by itself while the screen is shared** (Panel). Nobody in a call sees your messages. Apps you choose still get through.
 - **Search finds settings and copied things** (Apps). Today Search finds apps, files and folders by name. It will also find pages of Settings and what was copied.
 - **A wallpaper that changes by itself** (Look). From a folder you choose, after a time you choose.
-- **Restart into another system** (System). The power menu offers the other systems on this computer, for example Fedora or Windows. It gets drawn first, then you choose.
-- **One page for privacy** (Settings). Which apps may use the camera, the microphone and the screen, with a switch for each. Linux can’t block every app this way, so the page says which ones it can’t. It gets drawn first. “Take back Don’t ask again” goes in here.
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
 - **Steam looks at home** (Games). It works: two games were installed and one played.
 - **A short video as wallpaper** (Desktop). The trial is done, on this PC (NVIDIA) on 1 January. On a 1920x1080 screen it takes a fifth of one processor core and about 100 MB of memory, and the graphics card 2 W more; on a 4K screen two thirds of a core, about 270 MB and 4 W. The processor should unpack the video: when the card does it, it speeds up and takes up to 29 W more. You said on 2 January: later. The rules: up to 10 seconds, made as large as the screen once, 30 pictures a second, no sound. It stands still while something covers it, on battery, while the screen is locked or off, and while a game is full screen. GIFs too.
