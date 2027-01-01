@@ -707,7 +707,7 @@ test "the login screen looks as it does for whoever is chosen" {
     // Ben shared nothing. The screens stay as they are while somebody looks at them.
     l.choose(1);
     try t.expect(!l.app.pal.light and c(&l.app).accent == .pond and c(&l.app).displays.len == 1);
-    try t.expectEqualStrings("us", c(&l.app).keyboard.layout);
+    try t.expectEqualStrings("", c(&l.app).keyboard.layout);
     l.choose(0);
     try t.expect(l.app.pal.light);
 }
@@ -748,3 +748,27 @@ test "the people have their room, however many there are, and nobody at all is n
     try t.expect(!p.open and !p.l.job.runs());
 }
 const people_most = @import("people.zig").most;
+
+test "which letters the keys give is said as it is: the person's choice, or the keyboard of the computer" {
+    var p: Play = undefined;
+    try play(&p);
+    defer p.deinit();
+    const Said = struct {
+        fn here(q: *Play, words: []const u8) !bool {
+            q.l.app.stir();
+            try q.wait(200);
+            for (q.h.ui.list.commands.items) |*c| switch (c.*) {
+                .text => |*text| if (std.mem.eql(u8, q.h.ui.list.textOf(text), words)) return true,
+                else => {},
+            };
+            return false;
+        }
+    };
+    p.l.app.own_layout = .of("de");
+    p.l.wake(p.h.now);
+    try t.expect(try Said.here(&p, "DE"));
+    var c = p.l.app.choices().*;
+    c.keyboard.layout = "us";
+    p.l.app.store.set(c);
+    try t.expect(try Said.here(&p, "US"));
+}

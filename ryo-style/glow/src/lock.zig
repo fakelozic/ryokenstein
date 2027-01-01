@@ -294,6 +294,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     const l = try gpa.create(state.Lock);
     defer gpa.destroy(l);
     try l.init(gpa, env);
+    l.app.askForLayout();
     defer l.deinit();
     l.app.live = true;
     l.app.time = sys.monoNs();

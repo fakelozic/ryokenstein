@@ -21,6 +21,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`pictures`](pictures) | Finding, reading and writing pictures, without showing them. | none |
 | [`walls`](walls) | The wallpapers that are ours, painted. | none |
 | [`accent`](accent) | The colour, or the two, that a person chooses, by day and by night. | none |
+| [`keys`](keys) | The keyboard this computer was installed with. | none |
 | [`markup`](markup) | The words apps send: read with their marks, or made plain. | none |
 | [`bus`](bus) | A line to the session bus that comes back when it broke, and says who asks too much. | none |
 | [`sound`](sound) | How loud everything is, through which device, and what is playing. | `ryo-sound` (PipeWire, PulseAudio), `ryo-sound.alsa` (no sound server) |

@@ -749,7 +749,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             var now: ?usize = null;
             for (names, all, 0..) |*o, l, n| {
                 o.* = l.title;
-                if (std.mem.eql(u8, l.name, k.layout)) now = n;
+                if (std.mem.eql(u8, l.name, s.app.layout())) now = n;
             }
             try m.row(.{ .label = "Keyboard layout", .id = .{ .what = .layout }, .words = "language input", .kind = .{ .select = .{ .names = names, .now = now } } });
             try m.jump("Keyboard shortcuts", .shortcuts, "", "hotkeys bindings");

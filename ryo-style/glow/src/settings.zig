@@ -652,6 +652,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     const s = try gpa.create(Settings);
     defer gpa.destroy(s);
     try s.init(gpa, env);
+    s.app.askForLayout();
     defer s.deinit();
     s.app.live = true;
     const loaded = try fonts_mod.desktop(&fonts, env, &s.choices().text);

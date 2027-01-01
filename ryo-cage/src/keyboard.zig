@@ -154,51 +154,34 @@ pub fn isModifier(s: u32) bool {
 /// environment has one, which libxkbcommon reads itself. `store` holds the names.
 pub fn systemNames(env: sys.Environ, store: *[1024]u8) Names {
     if (env.get("XKB_DEFAULT_LAYOUT") != null) return .{};
-    const fd = sys.open("/etc/X11/xorg.conf.d/00-keyboard.conf", .{}, 0) catch return .{};
-    defer sys.close(fd);
-    var text: [4096]u8 = undefined;
-    const got = sys.read(fd, &text) catch return .{};
-    return parseNames(text[0..got], store);
+    var room: [4096]u8 = undefined;
+    return namesOf(@import("keys").ofComputer(&room), store);
 }
 
-fn parseNames(text: []const u8, store: *[1024]u8) Names {
+/// What isn't said stays null: libxkbcommon has its own idea then.
+fn namesOf(keys: @import("keys").Keys, store: *[1024]u8) Names {
     var names: Names = .{};
     var used: usize = 0;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| {
-        // Option "XkbLayout" "us"
-        var parts = std.mem.splitScalar(u8, line, '"');
-        const first = std.mem.trim(u8, parts.next() orelse continue, " \t");
-        if (!std.mem.eql(u8, first, "Option")) continue;
-        const key = parts.next() orelse continue;
-        _ = parts.next() orelse continue;
-        const value = parts.next() orelse continue;
-        const at = for ([_][]const u8{ "XkbModel", "XkbLayout", "XkbVariant", "XkbOptions" }, [_]*?[*:0]const u8{ &names.model, &names.layout, &names.variant, &names.options }) |name, field| {
-            if (std.mem.eql(u8, key, name)) break field;
-        } else continue;
-        if (value.len + 1 > store.len - used) continue;
-        @memcpy(store[used..][0..value.len], value);
-        store[used + value.len] = 0;
-        at.* = store[used .. used + value.len :0].ptr;
-        used += value.len + 1;
+    inline for (.{ "model", "layout", "variant", "options" }) |name| {
+        const value = @field(keys, name);
+        if (value.len > 0 and value.len + 1 <= store.len - used) {
+            @memcpy(store[used..][0..value.len], value);
+            store[used + value.len] = 0;
+            @field(names, name) = store[used .. used + value.len :0].ptr;
+            used += value.len + 1;
+        }
     }
     return names;
 }
 
-test "the computer's layout is read from its file" {
+test "what the computer says of its keyboard is what libxkbcommon is asked for" {
     var store: [1024]u8 = undefined;
-    const names = parseNames(
-        \\# Written by systemd-localed(8)
-        \\Section "InputClass"
-        \\        Option "XkbLayout" "us,de"
-        \\        Option "XkbModel" "pc105"
-        \\        Option "XkbOptions" "grp:alt_shift_toggle"
-        \\EndSection
-    , &store);
-    try std.testing.expectEqualStrings("us,de", std.mem.span(names.layout.?));
-    try std.testing.expectEqualStrings("pc105", std.mem.span(names.model.?));
-    try std.testing.expect(names.variant == null);
-    try std.testing.expectEqualStrings("grp:alt_shift_toggle", std.mem.span(names.options.?));
+    const names = namesOf(.{ .layout = "ch", .variant = "de_nodeadkeys" }, &store);
+    try std.testing.expectEqualStrings("ch", std.mem.span(names.layout.?));
+    try std.testing.expectEqualStrings("de_nodeadkeys", std.mem.span(names.variant.?));
+    try std.testing.expect(names.model == null and names.options == null);
+    var k: Keyboard = try .init(names);
+    k.deinit();
 }
 
 test "Shift and Caps Lock are followed, and an unknown layout is an error" {

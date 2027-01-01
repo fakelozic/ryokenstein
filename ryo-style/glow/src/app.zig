@@ -344,6 +344,8 @@ pub const App = struct {
     launcher: Launcher = .{},
     memory: Memory = .{},
     sound: Sound = .{},
+    /// The keyboard this computer was installed with. Who shows it asks for it (`keys.ofComputer`).
+    own_layout: Name = .of("us"),
     internet: Internet = .{},
     plugged: @import("plugged.zig").Plugged = .{},
     energy: @import("energy.zig").Energy = .{},
@@ -447,6 +449,15 @@ pub const App = struct {
     /// The apps stand in a dock at an edge of the screen. Without one, the way to all of them is at the left end of the bar.
     pub fn docks(s: *const App) bool {
         return s.docked() and s.choices().panel.dock.on;
+    }
+    /// Which letters the keys give now.
+    pub fn layout(s: *const App) []const u8 {
+        const chosen = s.choices().keyboard.layout;
+        return if (chosen.len > 0) chosen else s.own_layout.slice();
+    }
+    pub fn askForLayout(s: *App) void {
+        var room: [4096]u8 = undefined;
+        s.own_layout = .of(@import("keys").ofComputer(&room).first());
     }
     /// That edge is the lower one.
     pub fn dockLow(s: *const App) bool {

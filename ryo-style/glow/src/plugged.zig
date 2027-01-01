@@ -47,7 +47,7 @@ pub const Plugged = struct {
     dir: []const u8 = "/sys/bus/usb/devices",
     there: Things = .{},
     look_at: ?u64 = null,
-    /// What was said last about one, so that the next word takes its place.
+    /// What was said last about one: it goes when there is something newer to say.
     said: [4]struct { name: Name = .{}, id: u32 = 0 } = @splat(.{}),
     next: usize = 0,
 
@@ -92,9 +92,8 @@ pub const Plugged = struct {
             s.* = .{ .name = one.name };
             break :new s;
         };
-        if (app.notes.find(said.id)) |old| if (old.kind == .plugged) {
-            n.id = old.id;
-        };
+        // Not in the place of the old one: that may lie behind the word of something else.
+        if (app.notes.find(said.id)) |old| if (old.kind == .plugged) app.notes.remove(app, old, .expired);
         said.id = n.id;
         app.notes.take(app, n);
     }
@@ -278,6 +277,22 @@ test "a stick says that it came and that it is gone, a moment later, in one mess
     try u.plug("2-1:1.0", &.{.{ "interface", "MTP" }});
     try Act.news(s, 1100);
     try Act.only(s, "Pixel 8 connected", "Unlock it to see its files.");
+    // The newest word lies in front, also where there was an older one about the same.
+    try u.stick();
+    try Act.news(s, 1100);
+    try u.pull("2-1:1.0");
+    try Act.news(s, 1100);
+    try t.expectEqual(2, app.notes.all.items.len);
+    const d = &app.notes.decks[app.notes.order[0]];
+    try t.expectEqualStrings("Pixel 8 disconnected", app.notes.find(d.ids[d.len - 1]).?.title.text);
+    try u.pull("1-4:1.0");
+    try u.plug("2-1:1.0", &.{.{ "interface", "MTP" }});
+    try Act.news(s, 1100);
+    app.notes.clear(app);
+    try u.pull("2-1:1.0");
+    try Act.news(s, 1100);
+    try u.plug("2-1:1.0", &.{.{ "interface", "MTP" }});
+    try Act.news(s, 1100);
     // Its button opens Files, and it has done what it was for.
     app.notes.press(app, app.notes.all.items[0], 0);
     try t.expectEqualStrings("start buzz", app.did.slice());

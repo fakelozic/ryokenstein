@@ -186,8 +186,8 @@ pub const Prefs = struct {
     };
 
     pub const Keyboard = struct {
-        /// The name XKB knows it by: "us", "de".
-        layout: []const u8 = "us",
+        /// The name XKB knows it by: "us", "de". Empty: the computer's own (`App.layout`).
+        layout: []const u8 = "",
         /// Thousandths of a second a key is held before it counts again.
         delay: u16 = 250,
         /// So often a second from then on.
@@ -595,7 +595,7 @@ test "what nobody chose isn't written, and what a newer version wrote stays" {
     defer arena.deinit();
     const a = arena.allocator();
     var text = try zui.os.private_file.readAlloc(a, file.z(), 4000, null);
-    // The compositor takes "us" for a choice, and a German keyboard would type English.
+    // The compositor takes a name for a choice, and then the keyboard of the computer no longer counts.
     try t.expect(std.mem.find(u8, text, "folio") != null and std.mem.find(u8, text, "layout") == null and std.mem.find(u8, text, "motion") == null);
     try zui.os.private_file.replace(file.slice(), ".{ .tomorrow = .{ .x = 3 }, .accent = .violet, .displays = .{.{ .name = \"A\", .scale = 65530 }} }");
     try t.expect(s.again());

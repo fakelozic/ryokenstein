@@ -427,7 +427,7 @@ fn drawSigns(ui: *Ui, l: *Lock, all: Rect) void {
     }
     // Which letters the keys give, for a password that is typed blind.
     var b: [8]u8 = undefined;
-    const layout = app.choices().keyboard.layout;
+    const layout = app.layout();
     if (layout.len <= b.len) {
         const face = style(.medium, 15);
         const words = std.ascii.upperString(&b, layout);
