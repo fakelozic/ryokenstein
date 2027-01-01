@@ -63,20 +63,20 @@ Somebody works on it now.
 - **Draw on a screenshot** (Apps). Arrows, boxes, a pen, a marker, words, numbers, and hiding something, right on the frozen screen. The best of Flameshot and of Spectacle from KDE. You liked the proposal on 2 January. The screenshot tool becomes an app of its own for it, so neither the window program nor the panel has to know how it works.
 - **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
 
-## Designed (2)
+## Designed (3)
 
 The look is settled, not built yet.
 
+- **All grey, with muted pastels** (Look). Everything in quiet grey, folders and icons too, on a nearly black ground with soft white text. The colours are few and dusty, such as olive, moss, clay and a quiet purple, as in a calm code editor. One more look to choose in Settings, beside the others. Windows are grey already: new are grey folders and icons, and the pastels. You said yes to the third drawing on 2 January. Folders and app icons keep a dusty colour of their own. It is seen in the test machine before it goes in.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (76)
+## Wanted (75)
 
 It is wanted. Most of it has no design yet.
 
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
 - **Steam looks at home** (Games). It works: two games were installed and one played.
-- **All grey, with muted pastels** (Look). Everything in quiet grey, folders and icons too, on a nearly black ground with soft white text. The colours are few and dusty, such as olive, moss, clay and a quiet purple, as in a calm code editor. One more look to choose in Settings, beside the others. Windows are grey already: new are grey folders and icons, and the pastels. It is drawn and shown first.
 - **A short video as wallpaper** (Desktop). The trial is done, on this PC (NVIDIA) on 1 January. On a 1920x1080 screen it takes a fifth of one processor core and about 100 MB of memory, and the graphics card 2 W more; on a 4K screen two thirds of a core, about 270 MB and 4 W. The processor should unpack the video: when the card does it, it speeds up and takes up to 29 W more. You said on 2 January: later. The rules: up to 10 seconds, made as large as the screen once, 30 pictures a second, no sound. It stands still while something covers it, on battery, while the screen is locked or off, and while a game is full screen. GIFs too.
 - **Discord runs better** (Apps). To be measured first: what it costs on RyOS and on KDE, on the same PC.
 - **Fix in our OS what goes wrong in KDE and GNOME** (System). You: “we can fix those issues in our OS”. The specific troubles that came up while zui was made are in [OTHER-DESKTOPS.md](OTHER-DESKTOPS.md): seven to do or to check here, nine that RyOS already does better. New ones are added as they come up.
