@@ -56,16 +56,11 @@ Something is wrong. The cause is named where it is known.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
-## Being built (6)
+## Being built (1)
 
 Somebody works on it now.
 
-- **All windows at a glance, like Apple’s Exposé** (Windows). Super+W shows all windows side by side, and a click takes one. A switch in Settings, and below it: only this workspace, or all.
-- **Watch Later, redesigned** (Apps). Side list, Continue watching, a calmer player. The paste button stays: one click adds the copied link at once.
-- **Windows remember their size** (Windows). A window opens as large as it was when you closed it, and where it was. Older apps (X11) keep doing this themselves.
 - **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
-- **Dragging into and out of older apps (X11)** (Apps). Older apps such as Slack and Discord in their usual form can’t take what is dragged to them yet, also not a file from the dock.
-- **Show all windows of an app** (Windows). Right click on an icon in the dock, Show all windows: all windows of that app lie side by side, and a click takes one.
 
 ## Designed (2)
 
@@ -160,13 +155,13 @@ It is wanted. Most of it has no design yet.
 
 Something has to be decided first.
 
-- **Corners inside corners in the panel, the dock and Settings** (Look). In the apps the space between a menu’s corner and its lit row is now as wide round the corner as along the sides, as you wanted and as macOS has it. RyOS’s own design rule still says “outer radius less the space”, which is right for circles only: with our curve it is the outer one less 1.55 times the space. Changing it makes inner corners a little sharper or outer ones a little rounder.
 - **A clean title bar for websites** (Web). Back and reload at the left, the title in the middle without a box, copy at the right. Tried in the test machine: only a tiny helper inside the browser can know the real address. It is asked at the moment of a click on Copy, and sends nothing anywhere. Whether RyOS may put this helper into Chromium is decided before the pre-alpha.
 - **Window buttons that come at the top edge** (Windows). No title bar at all: minimize, maximize and close appear when the mouse touches the top of a window. An experiment to try, not a decision. A thinner bar is out: it breaks the consistency.
 - **A dot while an app listens** (Panel). A small dot in the panel while an app uses the microphone or the camera. An idea from the pictures of the Mac.
 - **Folders open while you drag** (Apps). Hold a file over a folder for a moment and it opens. An idea from the pictures of the Mac.
 - **An app’s windows by name in the dock menu** (Panel). A right click on its icon lists them. An idea from the pictures of the Mac.
 - **What fills the disk** (Settings). Apps, videos, pictures, the system: how much each takes. An idea from the pictures of the Mac.
+- **Corners inside corners in the panel, the dock and Settings** (Look). In the apps the space between a menu’s corner and its lit row is now as wide round the corner as along the sides, as you wanted and as macOS has it. RyOS’s own design rule still says “outer radius less the space”, which is right for circles only: with our curve it is the outer one less 1.55 times the space. Changing it makes inner corners a little sharper or outer ones a little rounder.
 - **Large memory pages for the pictures of all apps** (System). An idea, not confirmed. One setting of Linux (`shmem_enabled`) hands out memory for pictures in pieces of 2 MB instead of 4 KB. Arch has it on, Fedora doesn't. Measured on 1 January 2027 with a 4K picture: painted again 2.4 → 2.1 ms, read by the desktop 2.1 → 1.5. But on a PC that has run for a day the first picture sometimes takes a little longer. To test first on a fresh and on a busy PC, and what it costs in memory.
 - **Show an app's picture without copying it** (Windows). An idea, not confirmed. KDE does it since 6.7 for AMD graphics, for apps that paint with the processor, as all of ours do. On an AMD laptop it took KDE from over 80 to 20 % of one core while scrolling (their numbers). ryo-cage could do it as well, and zui's pictures would need two small changes. It needs a PC with AMD or newer Intel graphics to test: with NVIDIA the picture stays black.
 - **Tell the processor that pictures are due** (Screen, System). An idea, not confirmed. Measured on 1 January 2027: ryo-cage does so little that the processor lowers its clock to a fifth, and then a large window at 120 or 144 Hz gets stuck at half the pictures. zui shares its work between threads since then, which takes most of it away, but 3 to 8 in a hundred still come late. Under KWin and Mutter none did. Linux lets the system ask for a higher lowest clock while something moves, and for a low one right after. To test first what it costs in power.
