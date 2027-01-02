@@ -24,7 +24,7 @@ const Want = @import("window.zig").Want;
 const Keyboard = @import("keyboard.zig").Keyboard;
 const Mods = @import("keyboard.zig").Mods;
 const keyboard_mod = @import("keyboard.zig");
-const cursor_mod = @import("cursor.zig");
+const cursor_mod = @import("pointer");
 const Hold = @import("hold.zig").Hold;
 const arrange = @import("arrange.zig");
 const Edges = arrange.Edges;
@@ -106,6 +106,19 @@ const Walk = struct {
     const most = 64;
     /// A hand that only lies on the mouse moves it less than this.
     const still = 3;
+
+    fn find(w: *const Walk, one: *const Window) ?usize {
+        return std.mem.findScalar(*const Window, w.windows[0..w.count], one);
+    }
+    /// Which of them is at this place, in units.
+    fn under(w: *const Walk, v: *const Server, at: [2]f64) ?usize {
+        if (w.stays) return w.find(v.scene.spread.pick(at[0], at[1]) orelse return null);
+        const i = v.scene.cards.pick(at[0], at[1]) orelse return null;
+        return if (i < w.count) i else null;
+    }
+    fn onShut(w: *const Walk, v: *Server, at: [2]f64) bool {
+        return w.stays and v.scene.spread.onShut(w.windows[w.at], at[0], at[1]);
+    }
 };
 
 pub const most_shown = Walk.most;
@@ -254,7 +267,7 @@ pub const Focus = struct {
         if (f.killing or f.walking != null) {
             f.setOurs(v, null);
             f.leave(v);
-            if (f.choosing() != null) f.setCursor(v, .{ .kind = if (v.scene.cards.pick(at[0], at[1]) != null) .hand else .arrow });
+            if (f.walking) |*w| if (w.shown) f.setCursor(v, .{ .kind = if (w.under(v, at) != null or w.onShut(v, at)) .hand else .arrow });
             return;
         }
         if (f.pressing != null) return f.setOurs(v, f.oursAt(v, at));
@@ -530,7 +543,9 @@ pub const Focus = struct {
             if (f.walking) |*w| {
                 // A click takes the one under the mouse, or gives up beside them.
                 const at = v.pointerUnits();
-                const card = if (w.shown) v.scene.cards.pick(at[0], at[1]) else null;
+                // The others stay. If it asks something first, that is seen: a new window ends this.
+                if (w.onShut(v, at)) return v.close(w.windows[w.at]);
+                const card = if (w.shown) w.under(v, at) else null;
                 if (card) |i| w.at = @min(i, w.count - 1);
                 return f.endWalk(v, card != null);
             }
@@ -982,7 +997,7 @@ pub const Focus = struct {
         if (f.walking) |*w| if (action == null or action.? != .walk) {
             if (w.stays) {
                 if (action != null and action.? == .overview) f.endWalk(v, false) else if (shortcuts.takes(s)) f.endWalk(v, true) else if (shortcuts.wayOf(s)) |way| {
-                    w.at = @min(v.scene.cards.beside(w.at, way), w.count - 1);
+                    w.at = w.find(v.scene.spread.beside(w.windows[w.at], way)) orelse w.at;
                     w.rest = v.pointerUnits();
                     v.changed();
                 }
@@ -1117,6 +1132,7 @@ pub const Focus = struct {
         std.mem.sort(*Window, new.windows[0..new.count], {}, usedLater);
         f.closeMenus(v);
         f.walking = new;
+        v.scene.spread.open(&v.scene, v, new.windows[0..new.count]);
         // Nothing below hears of the mouse from here on.
         f.setOurs(v, null);
         f.leave(v);
@@ -1130,8 +1146,8 @@ pub const Focus = struct {
         if (@abs(at[0] - w.rest[0]) + @abs(at[1] - w.rest[1]) < Walk.still) return;
         // From here on every step counts.
         w.rest = .{ -1e6, -1e6 };
-        const i = v.scene.cards.pick(at[0], at[1]) orelse return;
-        if (i == w.at or i >= w.count) return;
+        const i = w.under(v, at) orelse return;
+        if (i == w.at) return;
         w.at = i;
         v.changed();
     }
@@ -1160,8 +1176,15 @@ pub const Focus = struct {
         if (w.shown) f.setCursor(v, .{ .kind = .arrow });
         v.changed();
         if (take) v.raise(w.windows[w.at]);
+        // From here they go back, the one that was taken above the others.
+        if (w.stays) v.scene.spread.close(&v.scene, v);
         // Who is under the mouse now hears of it, also if it never moves again.
         if (w.stays) f.aim(v, v.time);
+    }
+
+    /// Something else wants to be seen.
+    pub fn endSpread(f: *Focus, v: *Server) void {
+        if (f.walking) |w| if (w.stays) f.endWalk(v, false);
     }
 
     /// The window ends while there is a choice.

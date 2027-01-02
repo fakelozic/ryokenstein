@@ -577,10 +577,7 @@ test "all windows are shown side by side until one is taken, also those of other
     // Arrows choose, and Enter takes: here one that was out of the way.
     press(&d, &.{ key.meta, w_key });
     d.turn();
-    const at = for (v.focus.choosing().?.windows[0..3], 0..) |w, i| {
-        if (w == b) break i;
-    } else unreachable;
-    for (0..at) |_| press(&d, &.{106});
+    for (0..3) |_| if (v.focus.choosing().?.windows[v.focus.choosing().?.at] != b) press(&d, &.{106});
     press(&d, &.{28});
     try testing.expect(v.focus.walking == null and v.in_use == b and v.visible(b));
     // With those of all workspaces a click goes to the one where it is.
@@ -591,8 +588,8 @@ test "all windows are shown side by side until one is taken, also those of other
     const there = for (v.focus.choosing().?.windows[0..4], 0..) |w, i| {
         if (w == a) break i;
     } else unreachable;
-    const card = v.scene.cards.picture(there).moved(v.scene.cards.panel.x0, v.scene.cards.panel.y0);
-    @import("input_tests.zig").go(&d, @floatFromInt(card.x0 + 5), @floatFromInt(card.y0 + 5));
+    const spot = v.scene.spread.of(v.focus.choosing().?.windows[there]).?.slot.?.at;
+    @import("input_tests.zig").go(&d, spot[0] + 5, spot[1] + spot[3] - 5);
     @import("input_tests.zig").click(&d);
     try testing.expect(v.in_use == a and v.desk == 2);
     // The last one ends meanwhile.

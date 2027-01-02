@@ -29,6 +29,7 @@ const Edges = arrange.Edges;
 const trim = @import("trim.zig");
 const Icons = @import("icons.zig").Icons;
 const Shell = @import("shell.zig").Shell;
+const Spread = @import("spread.zig").Spread;
 const layer_mod = @import("layer.zig");
 const wallpaper = @import("wallpaper.zig");
 const Wallpaper = wallpaper.Wallpaper;
@@ -43,14 +44,14 @@ const ms = std.time.ns_per_ms;
 const small = 0.955;
 
 /// Four numbers that move together: a place, in units.
-const Glide = struct {
+pub const Glide = struct {
     parts: [4]Track = @splat(.{ .tolerance = .pixels }),
 
-    fn jump(g: *Glide, to: [4]f32) void {
+    pub fn jump(g: *Glide, to: [4]f32) void {
         for (&g.parts, to) |*t, v| t.jump(v) catch {};
     }
 
-    fn go(g: *Glide, to: [4]f32, spring: zui.motion.Spring, now: u64) void {
+    pub fn go(g: *Glide, to: [4]f32, spring: zui.motion.Spring, now: u64) void {
         for (&g.parts, to) |*t, v| {
             t.spring = spring;
             t.to(v, now) catch {};
@@ -71,22 +72,26 @@ const Glide = struct {
         }
     }
 
-    fn resting(g: *const Glide, now: u64) bool {
+    pub fn finish(g: *Glide) void {
+        for (&g.parts) |*t| t.finish();
+    }
+
+    pub fn resting(g: *const Glide, now: u64) bool {
         for (g.parts) |t| if (!done(t, now)) return false;
         return true;
     }
 };
 
-fn done(t: Track, now: u64) bool {
+pub fn done(t: Track, now: u64) bool {
     return t.sample(now).next == .rest;
 }
 
-fn floats(r: Rect) [4]f32 {
+pub fn floats(r: Rect) [4]f32 {
     return .{ @floatFromInt(r.x0), @floatFromInt(r.y0), @floatFromInt(r.width()), @floatFromInt(r.height()) };
 }
 
 /// The same middle, but so much of its size.
-fn about(r: [4]f32, much: f32) [4]f32 {
+pub fn about(r: [4]f32, much: f32) [4]f32 {
     return .{ r[0] + r[2] * (1 - much) / 2, r[1] + r[3] * (1 - much) / 2, r[2] * much, r[3] * much };
 }
 
@@ -152,7 +157,7 @@ pub const Dress = struct {
     }
 
     /// It isn't moving any more.
-    fn rest(d: *Dress) void {
+    pub fn rest(d: *Dress) void {
         d.moving = false;
         d.swap = null;
         d.seen.jump(1) catch {};
@@ -294,6 +299,14 @@ pub const Scene = struct {
     faces: std.ArrayList(Face) = .empty,
     mark: Glide = .{},
     mark_on: bool = false,
+    /// All windows side by side.
+    spread: Spread = .{},
+    /// The dark behind them, the name of the one it would be, and the button that closes it.
+    dark: ?Plate = null,
+    name: ?Plate = null,
+    name_is: u64 = 0,
+    shut: ?Plate = null,
+    shut_is: u64 = 0,
 
     /// The desktop picture through glass, for all windows that want the same.
     panes: [4]Under = @splat(.{}),
@@ -301,7 +314,7 @@ pub const Scene = struct {
     desktop: usize = 0,
 
     const Face = struct { window: *Window, shot: Shot, key: u64 };
-    const Key = enum(u8) { wall = 1, wall_too, zone, zone_edge, chooser, mark, mark_edge, icon, name = 8 + trim.Cards.most, count = 8 + 2 * trim.Cards.most };
+    const Key = enum(u8) { wall = 1, wall_too, zone, zone_edge, chooser, mark, mark_edge, dark, shut, icon, name = 16 + trim.Cards.most, count = 16 + 2 * trim.Cards.most };
 
     /// An app gets so long to draw its new size before its old picture is given up.
     const patience = std.time.ns_per_s;
@@ -318,7 +331,7 @@ pub const Scene = struct {
         s.faces.deinit(s.gpa);
         s.part.items.deinit(s.gpa);
         s.wall.deinit();
-        for ([_]*?Plate{ &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.shades[0], &s.shades[1] }) |at| {
+        for ([_]*?Plate{ &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.dark, &s.name, &s.shut, &s.shades[0], &s.shades[1] }) |at| {
             if (at.*) |*plate| plate.deinit(s.gpa);
         }
         s.icons.deinit();
@@ -334,7 +347,7 @@ pub const Scene = struct {
         s.dropFaces();
     }
 
-    fn dropFaces(s: *Scene) void {
+    pub fn dropFaces(s: *Scene) void {
         for (s.faces.items) |*f| f.shot.deinit();
         s.faces.clearRetainingCapacity();
         s.icons.rest();
@@ -391,7 +404,7 @@ pub const Scene = struct {
         v.changed();
     }
 
-    fn key(s: *Scene, v: *Server, which: Key) u64 {
+    pub fn key(s: *Scene, v: *Server, which: Key) u64 {
         if (s.keys == 0) {
             s.keys = v.keys + 1;
             v.keys += @backingInt(Key.count);
@@ -400,11 +413,11 @@ pub const Scene = struct {
     }
 
     /// Whether anything may move: the card is there, and it is wanted.
-    fn lively(s: *const Scene, v: *const Server) ?*Card {
+    pub fn lively(s: *const Scene, v: *const Server) ?*Card {
         return if (s.style.motion.on) v.screen.card else null;
     }
 
-    fn spring(millis: u16) zui.motion.Spring {
+    pub fn spring(millis: u16) zui.motion.Spring {
         return .{ .duration = @as(u64, millis) * ms };
     }
 
@@ -414,6 +427,10 @@ pub const Scene = struct {
     pub fn appear(s: *Scene, v: *Server, w: *Window) void {
         const d = &w.dress;
         d.gone = false;
+        // Side by side with the others it has its own way.
+        if (s.spread.of(w) != null) return;
+        // One that is new wants to be seen, and can't be among them.
+        if (s.spread.on and w.kind == .window) v.focus.endSpread(v);
         if (s.lively(v) == null or !v.visible(w)) return;
         const r = floats(w.place());
         if (w.kind == .layer) {
@@ -451,7 +468,7 @@ pub const Scene = struct {
         var g: Ghost = .{
             .shot = shot,
             .key = v.nextKey(),
-            .from = if (d.moving) d.place.at(s.now) else floats(if (whole) d.old_place else w.place()),
+            .from = if (s.spread.of(w)) |one| one.place.at(s.now) else if (d.moving) d.place.at(s.now) else floats(if (whole) d.old_place else w.place()),
             .left = .{ .spring = spring(s.style.motion.open * 4 / 5), .from = 1, .target = 1 },
             .level = std.mem.findScalar(*Window, v.windows.items, w) orelse v.windows.items.len,
             .desk = w.desk,
@@ -635,19 +652,26 @@ pub const Scene = struct {
         // Under the window that is held, or that was let go just now.
         const top = carried orelse v.in_use;
         const zone_at = if (top) |w| std.mem.findScalar(*Window, windows, w) orelse windows.len else windows.len;
-        const top_at = v.topAt();
+        // Side by side no window covers the panel.
+        const top_at = if (s.spread.on) windows.len else v.topAt();
+        s.spread.step(s, v);
         for (&s.panes) |*u| u.used = false;
         // They are the desktop themselves: glass of theirs shows what lies below it.
         s.desktop = 0;
         try s.addLayers(v, .background, list);
         s.desktop = list.items.items.len;
         try s.addLayers(v, .bottom, list);
+        try s.spread.addDark(s, v, list);
         for (0..windows.len + 1) |i| {
             for (s.ghosts.items) |*g| if (g.layer == null and (g.level == i or (i == windows.len and g.level > i))) try s.addGhost(v, g, list);
             if (i == zone_at) try s.addZone(v, list);
             if (i == top_at) try s.addLayers(v, .top, list);
             if (i == windows.len) break;
             const w = windows[i];
+            if (s.spread.of(w)) |one| {
+                try s.spread.draw(s, v, one, list);
+                continue;
+            }
             if (!v.visible(w)) {
                 // Nobody sees where it would be on its way, or how it follows a hand.
                 if (w.dress.moving or w.dress.live != null) w.dress.rest();
@@ -870,7 +894,7 @@ pub const Scene = struct {
     /// The picture was drawn, so nothing in it is new any more.
     pub fn drawn(s: *Scene, v: *Server) void {
         if (s.moving) v.changed();
-        for ([_]*?Plate{ &s.wall.plate, &s.wall.old, &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.shades[0], &s.shades[1] }) |at| {
+        for ([_]*?Plate{ &s.wall.plate, &s.wall.old, &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.dark, &s.name, &s.shut, &s.shades[0], &s.shades[1] }) |at| {
             if (at.*) |*plate| plate.fresh.clear();
         }
         s.icons.drawn();
@@ -928,7 +952,7 @@ pub const Scene = struct {
                 return w.collectOwn(list);
             }
             const free = w.goal.mode == .normal;
-            if (free) try s.addShade(v, w, r, list);
+            if (free) try s.addShade(v, w, r, 1, list);
             // At the edge of the screen an app may still draw a line or a shadow around itself.
             if (free or !s.meets(v, w).all()) list.clip = paint.Clip.of(r, if (free and s.with_round) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0, s.style.corner.exponent).filled(list.scale);
             try s.addGlass(v, w, list);
@@ -940,7 +964,7 @@ pub const Scene = struct {
         const round = w.goal.mode == .normal;
         const radius = if (round) s.style.corner.radius * @as(f32, @floatFromInt(list.scale)) / 120 else 0;
         const clip: ?paint.Clip = if (round and s.with_round) paint.Clip.of(r, radius, s.style.corner.exponent).filled(list.scale) else null;
-        if (round) try s.addShade(v, w, r, list);
+        if (round) try s.addShade(v, w, r, 1, list);
 
         const u = w.place();
         const top = pixels(.of(u.x0, u.y0, u.width(), high), list.scale);
@@ -1022,15 +1046,15 @@ pub const Scene = struct {
 
     /// The shadow and the line around a window, as one that is in use has them or as one that isn't, or both of them
     /// for the moment it changes.
-    fn addShade(s: *Scene, v: *Server, w: *Window, r: Rect, list: *paint.List) Error!void {
+    pub fn addShade(s: *Scene, v: *Server, w: *Window, r: Rect, much: f32, list: *paint.List) Error!void {
         if (!s.with_shade or (s.style.shadow.strength == 0 and !s.style.shadow.line)) return;
         const k = s.use(w);
-        if (k < 1) try s.addShadeOf(v, &w.dress, r, false, 1 - k, list);
-        if (k > 0) try s.addShadeOf(v, &w.dress, r, true, k, list);
+        if (k < 1) try s.addShadeOf(v, &w.dress, r, false, (1 - k) * much, list);
+        if (k > 0) try s.addShadeOf(v, &w.dress, r, true, k * much, list);
     }
 
     /// Its picture's four corners as they are, and the edges between them stretched.
-    fn addShadeOf(s: *Scene, v: *Server, d: *Dress, r: Rect, active: bool, much: f32, list: *paint.List) Error!void {
+    pub fn addShadeOf(s: *Scene, v: *Server, d: *Dress, r: Rect, active: bool, much: f32, list: *paint.List) Error!void {
         const which: usize = @intFromBool(active);
         if (s.shades[which] == null or s.shades_are[which] != s.version) {
             try s.pen.shade(&s.shades[which], active, &s.style, list.scale);
@@ -1211,7 +1235,7 @@ pub const Scene = struct {
     // ── where the window in the hand will go ─────────────────────────────────────────────────
 
     /// The colours that lines and panes are made of.
-    fn mixDots(s: *Scene) Error!void {
+    pub fn mixDots(s: *Scene) Error!void {
         if (s.dots_are == s.version) return;
         try s.pen.dot(&s.cool, s.style.colors().cool);
         try s.pen.dot(&s.idle, if (s.style.look == .night) s.style.colors().hair else 0);
@@ -1251,7 +1275,7 @@ pub const Scene = struct {
     }
 
     /// A see-through pane with an edge, both in the colour of `dot`.
-    fn addPane(s: *Scene, list: *paint.List, dot: *Plate, at: [4]f32, radius: f32, edge: f32, keys: [2]u64, much: [2]f32) Error!void {
+    pub fn addPane(s: *Scene, list: *paint.List, dot: *Plate, at: [4]f32, radius: f32, edge: f32, keys: [2]u64, much: [2]f32) Error!void {
         const per = @as(f32, @floatFromInt(list.scale)) / 120;
         const p = [4]f32{ at[0] * per, at[1] * per, at[2] * per, at[3] * per };
         for (keys, much, [_]f32{ 0, @max(1, edge * per) }) |k, opacity, ring| try list.addPlate(dot, .{
@@ -1265,12 +1289,13 @@ pub const Scene = struct {
     // ── the windows to choose from ───────────────────────────────────────────────────────────
 
     fn addChooser(s: *Scene, v: *Server, list: *paint.List) Error!void {
-        const walk = v.focus.choosing() orelse return s.dropFaces();
+        const chosen = v.focus.choosing();
+        if (s.spread.count > 0) return s.spread.addSigns(s, v, if (chosen) |walk| walk.windows[walk.at] else null, list);
+        const walk = chosen orelse return s.dropFaces();
         const windows = walk.windows[0..walk.count];
         var sizes: [trim.Cards.most][2]i32 = undefined;
         var titles: [trim.Cards.most][]const u8 = undefined;
         var hash: std.hash.Wyhash = .init(s.version);
-        hash.update(std.mem.asBytes(&walk.stays));
         for (windows, sizes[0..windows.len], titles[0..windows.len]) |w, *size, *title| {
             const r = w.place();
             size.* = .{ r.width(), r.height() };
@@ -1281,7 +1306,7 @@ pub const Scene = struct {
         }
         const is = hash.final() | 1;
         if (s.chooser == null or s.chooser_is != is) {
-            s.cards = .of(sizes[0..windows.len], v.work(), walk.stays);
+            s.cards = .of(sizes[0..windows.len], v.work());
             try s.pen.chooser(&s.chooser, &s.cards, &s.style, list.scale);
             try s.pen.names(&s.names, &s.cards, titles[0..windows.len], &s.style, list.scale);
             s.chooser_is = is;
@@ -1349,58 +1374,60 @@ pub const Scene = struct {
         }
     }
 
-    /// Without a card the windows' own pictures are made small right where they lie.
-    fn addSmall(s: *Scene, windows: []const *Window, list: *paint.List) Error!void {
-        const per = @as(f32, @floatFromInt(list.scale)) / 120;
+    /// Without a card a window's own picture is made small right where it lies: `at` in pixels.
+    pub fn addSmall(s: *Scene, v: *Server, w: *Window, at: [4]f32, clip: paint.Clip, list: *paint.List) Error!void {
+        const from = pixels(w.place(), list.scale);
+        if (from.empty()) return;
         var own: paint.List = .{ .gpa = s.gpa, .scale = list.scale };
         defer own.items.deinit(s.gpa);
-        for (windows, 0..) |w, i| {
-            own.items.clearRetainingCapacity();
-            try w.collectOwn(&own);
-            const from = floats(w.place());
-            const at = s.lies(i, .{ from[2] * per, from[3] * per }, per);
-            const fit = at[2] / (from[2] * per);
-            if (!(fit > 0)) continue;
-            const clip: paint.Clip = .{ .x0 = at[0], .y0 = at[1], .x1 = at[0] + at[2], .y1 = at[1] + at[3], .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent };
-            for (own.items.items) |*e| try list.addSmall(e, .{ from[0] * per, from[1] * per }, at[0..2].*, fit, clip);
+        const shade = s.with_shade;
+        s.with_shade = false;
+        defer s.with_shade = shade;
+        try s.addStill(v, w, &own);
+        const fit = at[2] / @as(f32, @floatFromInt(from.width()));
+        if (!(fit > 0)) return;
+        for (own.items.items) |*e| try list.addSmall(e, .{ @floatFromInt(from.x0), @floatFromInt(from.y0) }, at[0..2].*, fit, clip);
+    }
+
+    /// A small picture of a window, with its title bar. Drawn again when the window drew something, for a film in it
+    /// goes on. Null: there is nothing of it.
+    pub fn face(s: *Scene, v: *Server, w: *Window, gpu: *Card) Error!?*Face {
+        const have: ?*Face = for (s.faces.items) |*f| {
+            if (f.window == w) break f;
+        } else null;
+        if (have) |f| if (f.shot.usable() and !w.surface.news()) return f;
+        var shot = s.take(v, w, gpu, if (have) |f| &f.shot else null, true, false) catch |err| return if (err == error.Lost) err else null;
+        if (have) |f| {
+            if (f.shot.texture.id != shot.texture.id) f.shot.deinit();
+            f.shot = shot;
+            return f;
         }
+        s.faces.append(s.gpa, .{ .window = w, .shot = shot, .key = v.nextKey() }) catch |err| {
+            shot.deinit();
+            return err;
+        };
+        return &s.faces.items[s.faces.items.len - 1];
     }
 
     fn addFaces(s: *Scene, v: *Server, windows: []const *Window, list: *paint.List) Error!void {
-        const gpu = v.screen.card orelse return s.addSmall(windows, list);
-        for (windows) |w| {
-            const have: ?*Face = for (s.faces.items) |*f| {
-                if (f.window == w) break f;
-            } else null;
-            // Again when it drew something, for a film in it goes on.
-            if (have == null or !have.?.shot.usable() or w.surface.news()) {
-                const shot = s.take(v, w, gpu, if (have) |f| &f.shot else null, true, false) catch |err| {
-                    if (err == error.Lost) return err;
-                    continue;
-                };
-                if (have) |f| {
-                    if (f.shot.texture.id != shot.texture.id) f.shot.deinit();
-                    f.shot = shot;
-                } else s.faces.append(s.gpa, .{ .window = w, .shot = shot, .key = v.nextKey() }) catch |err| {
-                    var lost = shot;
-                    lost.deinit();
-                    return err;
-                };
-            }
-        }
         const per = @as(f32, @floatFromInt(list.scale)) / 120;
-        for (windows, 0..) |w, i| for (s.faces.items) |*f| if (f.window == w) {
-            const at = s.lies(i, floats(f.shot.frame)[2..4].*, per);
-            try list.addShot(&f.shot, .{
-                .key = f.key,
-                .pose = at,
-                .clip = .{ .x0 = at[0], .y0 = at[1], .x1 = at[0] + at[2], .y1 = at[1] + at[3], .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent },
-            });
-        };
+        for (windows, 0..) |w, i| {
+            const own = floats(pixels(w.place(), list.scale));
+            if (!(own[2] > 0 and own[3] > 0)) continue;
+            const at = s.lies(i, own[2..4].*, per);
+            const clip: paint.Clip = .{ .x0 = at[0], .y0 = at[1], .x1 = at[0] + at[2], .y1 = at[1] + at[3], .radius = trim.Cards.roundIn(&s.style) * per, .exponent = s.style.corner.exponent };
+            const gpu = v.screen.card orelse {
+                try s.addSmall(v, w, at, clip, list);
+                continue;
+            };
+            const f = try s.face(v, w, gpu) orelse continue;
+            try list.addShot(&f.shot, .{ .key = f.key, .pose = at, .clip = clip });
+        }
     }
 
     /// The window ends, or its picture does.
     pub fn forget(s: *Scene, w: *Window) void {
+        s.spread.forget(w);
         for (s.faces.items, 0..) |*f, i| if (f.window == w) {
             f.shot.deinit();
             _ = s.faces.orderedRemove(i);

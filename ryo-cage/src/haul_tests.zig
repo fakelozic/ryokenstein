@@ -62,7 +62,7 @@ const Two = struct {
         try p.wl_data_offer.set_actions(c, q.b.hands.dragged, can, first);
         try q.b.app.sync(&q.d);
     }
-    fn shape(q: *Two) @import("cursor.zig").Kind {
+    fn shape(q: *Two) @import("pointer").Kind {
         return q.d.server.focus.cursor.kind;
     }
 };

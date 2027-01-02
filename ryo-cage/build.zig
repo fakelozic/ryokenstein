@@ -40,7 +40,7 @@ pub fn build(b: *std.Build) void {
     const zui = b.dependency("zui", .{ .target = target, .optimize = optimize });
     module.addImport("zui", zui.module("zui"));
     const parts = b.dependency("parts", .{ .target = target, .optimize = optimize });
-    for ([_][]const u8{ "pictures", "walls", "accent", "keys" }) |name| module.addImport(name, parts.module(name));
+    for ([_][]const u8{ "pictures", "walls", "accent", "keys", "pointer" }) |name| module.addImport(name, parts.module(name));
     var files: [more.len]std.Build.LazyPath = undefined;
     for (more, &files) |name, *file| file.* = b.path(b.fmt("protocols/{s}.xml", .{name}));
     module.addImport("more", zui_build.protocols(b, zui, &files));
@@ -71,6 +71,7 @@ pub fn build(b: *std.Build) void {
 
     // The mouse pointer as a cursor theme, for apps that draw it themselves.
     const flick = b.createModule(.{ .root_source_file = b.path("src/flick.zig"), .target = target, .optimize = optimize });
+    flick.addImport("pointer", parts.module("pointer"));
     const write_flick = b.addRunArtifact(b.addExecutable(.{ .name = "flick", .root_module = flick }));
     write_flick.addPassthruArgs();
     write_flick.has_side_effects = true;

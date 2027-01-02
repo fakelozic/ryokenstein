@@ -1,5 +1,5 @@
-//! The pictures of Flick, our mouse pointer, as plain shapes: `cursor.zig` paints them for the screen, `flick.zig`
-//! writes them as a cursor theme for others.
+//! The pictures of Flick, our mouse pointer, as plain shapes: `pointer.zig`
+//! paints them.
 //!
 //! What its colours say is always said by a sign too, and they are quiet: red, green and blue are equally light, so
 //! none of them calls louder than the others, and white on them has a contrast of more than 4.5.
@@ -164,11 +164,14 @@ fn turned(shape: Shape, eighths: f64, tip: Point) Shape {
 }
 
 /// All its corners are sharp, only the end of its tail is a little softer: one feels it more than one sees it.
+///
+/// The tail goes two down for one to the right and is three wide, and the wing ends at a whole number. So at 100 % both
+/// of its sides have the same steps, each as long as the one before, and the edge of the wing is sharp.
 const arrow_corners = tail: {
-    const left: Point = .{ 5.75, 13.9 };
-    const right: Point = .{ 8.4, 12.9 };
-    const end = [2]Point{ .{ 8.3, 19.7 }, .{ 10.9, 18.55 } };
-    break :tail [_]Point{ .{ 2, 2 }, .{ 2, 17.4 }, left } ++ softer(left, end[0], end[1], 0.7) ++ softer(end[0], end[1], right, 0.7) ++ [_]Point{ right, .{ 13.6, 12.9 } };
+    const left: Point = .{ 5.545, 14.09 };
+    const right: Point = .{ 8, 13 };
+    const end = [2]Point{ .{ 8.25, 19.5 }, .{ 10.65, 18.3 } };
+    break :tail [_]Point{ .{ 2, 2 }, .{ 2, 17.4 }, left } ++ softer(left, end[0], end[1], 0.7) ++ softer(end[0], end[1], right, 0.7) ++ [_]Point{ right, .{ 13.6, 13 } };
 };
 
 /// The corner `at` between two others, cut off by a curve that begins `r` before it and ends `r` behind it.

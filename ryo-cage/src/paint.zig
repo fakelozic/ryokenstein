@@ -19,7 +19,7 @@ const objects = @import("objects.zig");
 const Picture = objects.Picture;
 const Plate = objects.Plate;
 const Shot = @import("card.zig").Shot;
-const Image = @import("cursor.zig").Image;
+const Image = @import("pointer").Image;
 const Shape = @import("zui").draw.canvas.Shape;
 
 /// A length in device pixels: units times scale / 120, the half away from zero, as

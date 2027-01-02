@@ -26,7 +26,7 @@ const paint = @import("paint.zig");
 const Rect = @import("region.zig").Rect;
 const Region = @import("region.zig").Region;
 const objects = @import("objects.zig");
-const Image = @import("cursor.zig").Image;
+const Image = @import("pointer").Image;
 const Kit = @import("frost.zig").Kit;
 
 pub const Error = error{ NoDriver, Refused, Lost, OutOfMemory };

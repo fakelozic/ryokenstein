@@ -1,10 +1,12 @@
 //! Flick, our mouse pointer: the arrow, the hand and the other pictures. Painted by us at the size the
-//! screen needs, so they are sharp at every scale; or an app's own picture. The shapes are in
-//! `cursor_shapes.zig`, and `flick.zig` writes the same pictures as a cursor theme.
+//! screen needs, so they are sharp at every scale; or an app's own picture. The shapes are in `shapes.zig`.
+//!
+//! Whoever shows it takes it from here: the window program for the screen, its `flick.zig` for a cursor theme, and
+//! Settings for the choice of its colour. So it looks the same everywhere.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const shapes = @import("cursor_shapes.zig");
+pub const shapes = @import("shapes.zig");
 const units = shapes.units;
 const room = shapes.room;
 const line = shapes.line;
@@ -53,6 +55,11 @@ pub fn kindOf(shape: u32) ?Kind {
     };
 }
 
+/// Where black and white share a pixel, the number in the middle looks much darker than half: the sides of a thin
+/// slanted thing seem to have steps then. Mixed with this power the inside of the arrow's tail is even to a hundredth of
+/// a pixel instead of seven. The eye's own would be 2.2, but then the line around it gets too thin.
+const eye: f64 = 1.5;
+
 /// BGRA pixels, colours multiplied by alpha.
 pub const Image = struct {
     pixels: []u32,
@@ -96,7 +103,7 @@ pub const Image = struct {
                 const y = (@as(f64, @floatFromInt(i / size)) + (@as(f64, @floatFromInt(k / looks)) + 0.5) / @as(f64, @floatFromInt(looks))) / per - aside - 12;
                 const paint = look(shape, .{ x * cos - y * sin + 12, x * sin + y * cos + 12 }, thick) orelse continue;
                 seen += 1;
-                for (&sum, [_]u5{ 16, 8, 0 }) |*to, by| to.* += @floatFromInt(paint.hex(body) >> by & 0xff);
+                for (&sum, [_]u5{ 16, 8, 0 }) |*to, by| to.* += std.math.pow(f64, @floatFromInt(paint.hex(body) >> by & 0xff), eye);
             }
             const whole: f64 = @floatFromInt(looks * looks);
             const alpha = @as(f64, @floatFromInt(seen)) / whole;
@@ -105,7 +112,9 @@ pub const Image = struct {
             const away = @max(0, distance(shape.parts, .{ x * cos - y * sin + 12, x * sin + y * cos + 12 }) - thick);
             const under = shade * std.math.pow(f64, @max(0, 1 - away / soft), 2) * (1 - alpha);
             pixel.* = byte((alpha + under) * 255) << 24;
-            for (sum, [_]u5{ 16, 8, 0 }) |c, by| pixel.* |= byte(c / whole) << by;
+            if (seen > 0) for (sum, [_]u5{ 16, 8, 0 }) |c, by| {
+                pixel.* |= byte(std.math.pow(f64, c / @as(f64, @floatFromInt(seen)), 1 / eye) * alpha) << by;
+            };
         }
         return .{ .pixels = pixels, .width = size, .height = size, .tip = .{ @intFromFloat(@round((shape.tip[0] + aside) * per)), @intFromFloat(@round((shape.tip[1] + aside) * per)) } };
     }

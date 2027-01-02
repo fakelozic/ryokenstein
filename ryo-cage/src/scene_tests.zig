@@ -685,6 +685,136 @@ fn level(color: u32, which: u5) i32 {
     return @intCast(color >> (8 * which) & 0xff);
 }
 
+test "side by side: the windows go to their places and come back, and the one that is taken lies above" {
+    const card = try Shop.card();
+    for ([_]u32{ 120, 180 }) |scale| {
+        var d = try lively(1400 * scale / 120, 900 * scale / 120, scale, card);
+        defer d.deinit();
+        const v = &d.server;
+        const s = &v.scene;
+        // Three that lie over each other. The last one is above.
+        var all: [3]Person = undefined;
+        for (&all, [_]u32{ 0xff0000, 0x00ff00, 0x0000ff }, 0..) |*k, color, i| try k.init(&d, 200 + 60 * @as(i32, @intCast(i)), 150 + 40 * @as(i32, @intCast(i)), 700, 500, color);
+        defer for (&all) |*k| k.deinit();
+        try expectRest(&d);
+        const before = try d.copy();
+        defer testing.allocator.free(before);
+        const q = &s.spread;
+        press(&d, &.{ key.meta, 17 });
+        d.turn();
+        // At first each is where it was.
+        const red = windowOf(&all[0]);
+        const was = scene_mod.floats(red.place());
+        const from = q.of(red).?.place.at(s.now);
+        for (was, from) |a, b| try testing.expect(@abs(a - b) < 120);
+        // On the way it goes one way only, and never jumps.
+        var last = from;
+        const to = q.of(red).?.slot.?.at;
+        for (0..40) |_| {
+            _ = wait(&d, 16);
+            const at = q.of(red).?.place.at(s.now);
+            for (at, last, to, was) |now, old, end, start| {
+                try testing.expect(@abs(now - end) <= @abs(old - end) + 0.5);
+                try testing.expect(@abs(now - old) < @max(40, @abs(end - start) / 2));
+            }
+            last = at;
+        }
+        try expectRest(&d);
+        const per = @as(f32, @floatFromInt(scale)) / 120;
+        for (&all, [_]u32{ 0xffff0000, 0xff00ff00, 0xff0000ff }) |*k, color| {
+            const a = q.of(windowOf(k)).?.slot.?.at;
+            // Seen whole, in its own colour, from one side to the other.
+            for ([_]f32{ 0.06, 0.5, 0.94 }) |part| try testing.expectEqual(color, d.at(@intFromFloat((a[0] + a[2] * part) * per), @intFromFloat((a[1] + a[3] * 0.4) * per)));
+        }
+        try d.checkRedraw();
+        // The red one is taken: it comes back to its old place, above the others.
+        const a = q.of(red).?.slot.?.at;
+        go(&d, (a[0] + a[2] / 2) * per, (a[1] + a[3] / 2) * per);
+        @import("input_tests.zig").click(&d);
+        try testing.expect(v.in_use == red);
+        try expectRest(&d);
+        try testing.expectEqual(@as(usize, 0), q.count);
+        try testing.expectEqual(@as(u32, 0xffff0000), d.at(@intFromFloat(600 * per), @intFromFloat(450 * per)));
+        try d.checkRedraw();
+        // Given up, all is as it was.
+        v.raise(windowOf(&all[1]));
+        v.raise(windowOf(&all[2]));
+        go(&d, 3, 3);
+        try expectRest(&d);
+        press(&d, &.{ key.meta, 17 });
+        _ = wait(&d, 60);
+        press(&d, &.{key.esc});
+        try expectRest(&d);
+        const after = try d.copy();
+        defer testing.allocator.free(after);
+        try testing.expectEqualSlices(u32, before, after);
+        try testing.expectEqual(@as(usize, 0), s.faces.items.len);
+    }
+}
+
+
+test "side by side: a window is closed by the button on its corner, and one that comes up ends it" {
+    const card = try Shop.card();
+    var d = try lively(1400, 900, 120, card);
+    defer d.deinit();
+    const v = &d.server;
+    const q = &v.scene.spread;
+    var all: [3]Person = undefined;
+    for (&all, 0..) |*k, i| try k.init(&d, 50 + 400 * @as(i32, @intCast(i)), 100, 380, 300, 0x00ff00);
+    defer for (all[0..2]) |*k| k.deinit();
+    v.minimize(windowOf(&all[0]));
+    try expectRest(&d);
+    press(&d, &.{ key.meta, 17 });
+    try expectRest(&d);
+    // One that was out of the way is there too, and seen.
+    try testing.expectEqual(@as(f32, 1), q.of(windowOf(&all[0])).?.seen.value(v.scene.now));
+    const w = windowOf(&all[2]);
+    try testing.expect(v.focus.choosing().?.windows[v.focus.choosing().?.at] == w);
+    const a = q.of(w).?.slot.?.at;
+    go(&d, a[0] + a[2], a[1]);
+    @import("input_tests.zig").click(&d);
+    try all[2].app.sync(&d);
+    // Its app was asked, and the others wait.
+    try testing.expectEqual(@as(u32, 1), all[2].app.closes);
+    try testing.expect(v.focus.choosing() != null);
+    all[2].deinit();
+    d.turn();
+    try testing.expectEqual(@as(usize, 2), v.focus.choosing().?.count);
+    try expectRest(&d);
+    // The two left have the room now.
+    for (all[0..2]) |*k| try testing.expect(q.of(windowOf(k)).?.place.at(v.scene.now)[2] >= 379);
+    try d.checkRedraw();
+    var new: Person = undefined;
+    try new.init(&d, 300, 300, 200, 200, 0xff0000);
+    defer new.deinit();
+    try testing.expect(v.focus.choosing() == null);
+    try expectRest(&d);
+    try testing.expectEqual(@as(u32, 0xffff0000), d.at(400, 400));
+    // The one that was out of the way is so again.
+    try testing.expect(!v.visible(windowOf(&all[0])) and q.count == 0);
+    try d.checkRedraw();
+}
+
+test "side by side: arrows go to the next one, from row to row, and around" {
+    var d: Desk = try .init(testing.allocator, 1400, 900, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var all: [4]Person = undefined;
+    // Two above, two below.
+    for (&all, [_][2]i32{ .{ 20, 50 }, .{ 720, 50 }, .{ 20, 480 }, .{ 720, 480 } }) |*k, at| try k.init(&d, at[0], at[1], 650, 380, 0x00ff00);
+    defer for (&all) |*k| k.deinit();
+    press(&d, &.{ key.meta, 17 });
+    d.turn();
+    const q = &v.scene.spread;
+    const w = [4]*Window{ windowOf(&all[0]), windowOf(&all[1]), windowOf(&all[2]), windowOf(&all[3]) };
+    for ([_]struct { usize, @import("shortcuts.zig").Way, usize }{
+        .{ 0, .right, 1 }, .{ 1, .right, 2 }, .{ 3, .right, 0 }, .{ 0, .left, 3 }, .{ 2, .left, 1 },
+        .{ 0, .down, 2 },  .{ 1, .down, 3 },  .{ 3, .up, 1 },    .{ 0, .up, 0 },   .{ 2, .down, 2 },
+    }) |step| try testing.expect(q.beside(w[step[0]], step[1]) == w[step[2]]);
+    press(&d, &.{key.esc});
+    d.turn();
+}
+
 test "the small pictures to choose from are sharp, and none is larger than its window" {
     const card = try Shop.card();
     var d = try lively(1600, 900, 120, card);

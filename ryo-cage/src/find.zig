@@ -7,7 +7,7 @@
 //! time takes 15 to 45 thousandths of a second, as long as two to five pictures have.
 
 const std = @import("std");
-const cursor = @import("cursor.zig");
+const cursor = @import("pointer");
 const Server = @import("server.zig").Server;
 const Track = @import("zui").motion.Track;
 const Image = cursor.Image;

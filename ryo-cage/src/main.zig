@@ -613,6 +613,7 @@ test {
     _ = @import("door_tests.zig");
     _ = @import("film_tests.zig");
     _ = @import("find_tests.zig");
+    _ = @import("spread.zig");
     _ = @import("grow.zig");
     _ = @import("grow_tests.zig");
     _ = @import("drm.zig");
@@ -620,7 +621,7 @@ test {
     _ = @import("real.zig");
     _ = @import("seat.zig");
     _ = @import("input.zig");
-    _ = @import("cursor.zig");
+    _ = @import("pointer");
     _ = @import("flick.zig");
     _ = @import("popup.zig");
     _ = @import("layer.zig");

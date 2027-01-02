@@ -1,13 +1,13 @@
 //! Flick, the mouse pointer, as a cursor theme: for apps that draw the pointer themselves (X11, older
-//! GTK, Java) and for other desktops. The pictures are the ones ryo-cage draws (`cursor.zig`), so an app
+//! GTK, Java) and for other desktops. The pictures are the ones ryo-cage draws (`parts/pointer`), so an app
 //! has the same arrow as everything around it. Each is there twice: as pixels in many sizes (`cursors`), and as a
 //! drawing for any size (`cursors_scalable`). KDE takes the drawings, also when the pointer grows because one shakes it.
 //!
 //!     zig build flick -- FOLDER      writes Flick and Flick-Black
 
 const std = @import("std");
-const cursor = @import("cursor.zig");
-const shapes = @import("cursor_shapes.zig");
+const cursor = @import("pointer");
+const shapes = @import("pointer").shapes;
 const Io = std.Io;
 
 /// Sizes a person can choose. A theme's size counts the arrow's 24 units, not the room around it. The

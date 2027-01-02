@@ -126,7 +126,7 @@ pub const Desk = struct {
     }
 
     /// What is on the screen. The caller frees it.
-    fn copy(d: *Desk) ![]u32 {
+    pub fn copy(d: *Desk) ![]u32 {
         if (d.server.screen.card) |card| return card.read(testing.allocator);
         return testing.allocator.dupe(u32, d.server.screen.painter.pixels);
     }

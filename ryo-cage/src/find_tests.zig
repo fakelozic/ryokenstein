@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const cursor = @import("cursor.zig");
+const cursor = @import("pointer");
 const find = @import("find.zig");
 const Desk = @import("tests.zig").Desk;
 const input = @import("input_tests.zig");

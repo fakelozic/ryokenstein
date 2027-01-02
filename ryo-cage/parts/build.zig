@@ -35,6 +35,7 @@ const parts = [_]Part{
     .{ .name = "recent", .program = false },
     .{ .name = "turn", .uses = &.{"pictures"}, .bench = false },
     .{ .name = "keys", .program = false, .bench = false },
+    .{ .name = "pointer", .program = false, .bench = false },
     .{ .name = "walls", .program = false, .uses = &.{"accent"} },
     .{ .name = "markup", .program = false },
     .{ .name = "bus", .program = false },

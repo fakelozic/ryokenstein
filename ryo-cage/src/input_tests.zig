@@ -668,7 +668,7 @@ test "a cursor that turns goes on by itself, and nobody wakes for it when it is 
     try k.app.sync(&d);
     d.turn();
     const first = (try v.cursorImage()).?;
-    const each = @import("cursor.zig").turn_millis;
+    const each = @import("pointer").turn_millis;
     try testing.expectEqual(each, v.due(v.time).?);
     // Moving the mouse doesn't push it on.
     var version = v.focus.cursor_version;

@@ -1197,7 +1197,7 @@ test "an X11 app that names no pointer has our arrow, at the size of the screen"
     defer f.deinit();
     const was = f.m.arrow;
     try testing.expect(was != 0);
-    for ([_]u32{ 240, 480 }, [_]@import("cursor.zig").Body{ .black, .white }) |scale, body| {
+    for ([_]u32{ 240, 480 }, [_]@import("pointer").Body{ .black, .white }) |scale, body| {
         f.clear();
         d.server.cursors.become(testing.allocator, scale, body);
         f.m.settle();
