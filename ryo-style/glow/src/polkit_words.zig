@@ -40,6 +40,7 @@ const known = [_][3][]const u8{
     .{ "org.freedesktop.udisks2.nvme-sanitize", "Erase a drive?", "Erase drive" },
     .{ "org.freedesktop.udisks2.nvme-format-namespace", "Erase a drive?", "Erase drive" },
     // Formatting is one of these.
+    .{ "org.freedesktop.udisks2.modify-system-configuration", "Change which disks open when the computer starts?", "Change" },
     .{ "org.freedesktop.udisks2.modify-device", "Change or erase a drive?", "Change drive" },
     .{ "org.freedesktop.accounts.", "Change a user account?", "Change account" },
 };

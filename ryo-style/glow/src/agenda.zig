@@ -355,7 +355,11 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     }
     const q: Rect = .{ .x = r.x + 4, .y = y, .w = r.w - 8, .h = line_high - 2 };
     if (a.adding) {
-        _ = field.view(ui, app, .{ .x = q.x + 4, .y = q.y, .w = q.w - 8, .h = q.h }, "Call Anna tomorrow at 6 pm", &a.field, .{ .lens = false });
+        // That it was added is said where the next one can be written.
+        var b: [80]u8 = undefined;
+        var at: [64]u8 = undefined;
+        const words = if (a.added) |*n| (if (n.moment == 0) "Added, without a day" else std.fmt.bufPrint(&b, "Added: {s}", .{timeOf(app, n.moment, n.whole, false, &at)}) catch "Added") else "Call Anna tomorrow at 6 pm";
+        _ = field.view(ui, app, .{ .x = q.x + 4, .y = q.y, .w = q.w - 8, .h = q.h }, words, &a.field, .{ .lens = false });
         return;
     }
     const h = kit.row(ui, app, "due add", 0, q);

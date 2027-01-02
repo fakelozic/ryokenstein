@@ -156,6 +156,7 @@ pub const scenes = [_]Scene{
     .{ .name = "due-many", .screen = .{ 1280, 720 }, .run = dueMany },
     .{ .name = "due-typing", .run = dueTyping },
     .{ .name = "due-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = dueAdded },
+    .{ .name = "due-next", .run = dueNext },
     .{ .name = "panel-menu", .run = panelMenu },
     .{ .name = "sound", .run = soundSeen },
     .{ .name = "glass", .soft = true, .run = soundSeen },
@@ -851,6 +852,12 @@ fn dueAdded(p: *Play) !void {
     try p.app.agenda.heard(p.app, "until\t4000000000\n");
     try calendar(p);
     p.app.agenda.added = .{ .moment = momentOf(1, 17, 0), .whole = false };
+    p.app.stir();
+    try p.wait(100);
+}
+fn dueNext(p: *Play) !void {
+    try dueAdded(p);
+    p.app.agenda.adding = true;
     p.app.stir();
     try p.wait(100);
 }

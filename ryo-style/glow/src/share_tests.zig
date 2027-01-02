@@ -356,3 +356,20 @@ test "one question at a time, and nobody fills the list" {
     }
     try t.expect(good < 40 and app.shares.all.items.len <= 32);
 }
+
+test "what opens at login waits until the services of the desktop answer, and not for ever without a bus" {
+    const s: *Stage = try .init(.{});
+    defer s.deinit();
+    // The pretend bus has given all names by now.
+    try t.expect(s.bus.ready());
+    s.bus.missing = 1;
+    try t.expect(!s.bus.ready());
+    s.bus.missing = 0;
+    const was = s.bus.link.tries;
+    defer s.bus.link.tries, s.bus.link.works = .{ was, true };
+    s.bus.link.works = false;
+    s.bus.link.tries = 0;
+    try t.expect(!s.bus.ready());
+    s.bus.link.tries = 1;
+    try t.expect(s.bus.ready());
+}

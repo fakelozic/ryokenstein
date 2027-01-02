@@ -30,6 +30,9 @@ pub const portal = struct {
     pub const path = "/org/freedesktop/portal/desktop";
 };
 
+/// What we are called, for whoever looks for it.
+const names = [_][]const u8{ portal.name, awake.screen_name, awake.power_name, loads.name };
+
 /// The largest message that is read, and the largest that is sent.
 const sizes: dbus.conn.Sizes = .{ .in = 4 << 20, .out = 64 << 10, .scratch = 64 << 10 };
 /// So long one turn lasts at most.
@@ -49,6 +52,8 @@ pub const Bus = struct {
     app: *App = undefined,
     pending: bus.Pending(Tag, 64) = .{},
     count: u32 = 0,
+    /// So many of our names the bus hasn't given us yet.
+    missing: usize = 0,
     /// The desktop portal's own name on the bus.
     front: Name = .{},
     /// How all looked when it was told last. Null: nobody was told yet, whoever wants to know asks.
@@ -85,7 +90,8 @@ pub const Bus = struct {
         // Any app may say how far it is with something.
         _ = bus.addMatch(c, .{ .interface = loads.interface, .member = "Update" });
         _ = s.pending.expectFromBus(bus.getNameOwner(c, share.front), .front);
-        for ([_][]const u8{ portal.name, awake.screen_name, awake.power_name, loads.name }) |name| _ = s.pending.expectFromBus(bus.requestName(c, name, 0), .name);
+        s.missing = names.len;
+        for (names) |name| _ = s.pending.expectFromBus(bus.requestName(c, name, 0), .name);
     }
 
     fn lost(s: *Bus, now: u64) void {
@@ -98,6 +104,11 @@ pub const Bus = struct {
         s.app.grabs.clear();
         s.app.loads.clear(s.app);
         s.front = .{};
+    }
+
+    /// Whoever asks for the desktop's services now finds them, or there is no bus to ask on.
+    pub fn ready(s: *const Bus) bool {
+        return if (s.link.works) s.missing == 0 else s.link.tries > 0;
     }
 
     pub fn step(s: *Bus, app: *App, loop: *zui.surface.Loop, slot: *?usize) void {
@@ -148,7 +159,7 @@ pub const Bus = struct {
         const good = m.kind == .reply;
         var r = m.body();
         switch (tag) {
-            .name => {},
+            .name => s.missing -|= 1,
             .guid => s.link.welcomed(),
             .front => if (good and eql(u8, m.signature, "s")) {
                 s.front = .of(r.string() catch return);

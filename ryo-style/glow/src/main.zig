@@ -22,6 +22,7 @@ const Icons = @import("pictures").icons.Icons;
 const gpu = @import("gpu.zig");
 const Stats = @import("stats.zig").Stats;
 const Admin = @import("admin.zig").Admin;
+const Job = @import("job.zig").Job;
 const Agent = @import("polkit.zig").Agent;
 const Scopes = @import("scopes.zig").Scopes;
 const net = @import("net.zig");
@@ -106,6 +107,19 @@ const Main = struct {
     minute: u8 = 99,
     moved: clock.Moved = .{},
     cursor: input.cursor.Shape = .default,
+    /// What waits until the desktop's services are there: the apps that open at login, and a command.
+    coming: ?struct { apps: bool, after: ?[*:0]const u8 } = null,
+    command: Job = .{},
+
+    /// An app that asked for them before would bring up the portal without us, and would be told nothing of how all looks.
+    fn come(m: *Main) void {
+        const c = m.coming orelse return;
+        if (!m.bus.ready()) return;
+        m.coming = null;
+        const app = m.app;
+        if (c.apps) _ = @import("apps").begin(m.gpa, app.env, app);
+        if (c.after) |words| if (!m.command.start(app.env, &.{ "/bin/sh", "-c", words }, "")) std.log.warn("can't start \"{s}\"", .{words});
+    }
 
     pub fn handle(m: *Main, msg: zui.wl.Message) !void {
         const app = m.app;
@@ -374,6 +388,9 @@ const Main = struct {
         // The portal tells Qt's programs to look again: what they find has to be there before.
         m.dressOthers();
         m.bus.step(app, loop, &m.slots.session);
+        m.come();
+        if (m.command.step(m.gpa) == false) std.log.warn("what was to follow the start of the panel failed", .{});
+        m.command.wait(loop);
         if (app.notes.step(app)) |at| loop.wakeAt(at);
         if (app.away or came(loop, m.slots.helpers)) m.waiting.step(app);
         const counted = came(loop, m.slots.stats);
@@ -627,6 +644,7 @@ const Main = struct {
             m.gpa.destroy(s);
         };
         m.dropPaste();
+        m.command.deinit(m.gpa);
         m.carry.deinit();
         if (m.lamps) |*c| c.deinit();
         m.clipboard.deinit();
@@ -643,7 +661,12 @@ pub fn main(init: std.process.Init.Minimal) !void {
     const env: sys.Environ = .of(init.environ);
     var words = init.args.iterate();
     _ = words.next();
-    if (words.next()) |w| if (std.mem.eql(u8, w, gpu.helper_word)) return gpu.help();
+    // `--ready COMMAND`: for the shell, once whatever it starts finds the services of the desktop.
+    var after: ?[*:0]const u8 = null;
+    while (words.next()) |w| {
+        if (std.mem.eql(u8, w, gpu.helper_word)) return gpu.help();
+        if (std.mem.eql(u8, w, "--ready")) after = words.next() orelse break;
+    }
     // Before the first thread, so that none of them is ended by it.
     const end: ?sys.fd_t = zui.os.signals.block() catch null;
     defer if (end) |fd| sys.close(fd);
@@ -761,10 +784,8 @@ pub fn main(init: std.process.Init.Minimal) !void {
     for ([_]sys.fd_t{ loud.fd, letters.fd, copies.fd, behind.fd, waiting.fd(), if (power.conn) |*c| c.fd else -1 }) |fd| if (fd >= 0) try m.hear(fd);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     // Not again when only the panel had to be started anew.
-    if (std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1")) {
-        app.turns.began = true;
-        _ = @import("apps").begin(gpa, env, &app);
-    }
+    app.turns.began = std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1");
+    m.coming = .{ .apps = app.turns.began, .after = after };
     app.chimes.began(&app);
     if (app.store.fd >= 0) m.slots.store = try loop.add(app.store.fd, POLL.IN);
     if (app.apps.fd >= 0) m.slots.apps = try loop.add(app.apps.fd, POLL.IN);
