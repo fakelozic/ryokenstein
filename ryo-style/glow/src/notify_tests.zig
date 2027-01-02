@@ -1474,3 +1474,15 @@ test "the search is told what was copied, by all its words, and has it pasted; n
     a.store.now.clip.on = false;
     try t.expectEqualStrings("", try asked(s, ":1.51", "GetInitialResultSet", &.{"mouse"}, &b));
 }
+
+test "an app that got its own name isn't among those heard of twice" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const n = &s.app.notes;
+    for ([_][]const u8{ "Slack", "Other" }) |was| try n.heard.append(n.gpa, try n.gpa.dupe(u8, was));
+    _ = try s.send(.{ .title = "One", .hint = "slack" });
+    _ = try s.send(.{ .title = "Two", .hint = "slack" });
+    try t.expectEqual(2, n.heard.items.len);
+    try t.expectEqualStrings("Other", n.heard.items[0]);
+    try t.expectEqualStrings("slack", n.heard.items[1]);
+}

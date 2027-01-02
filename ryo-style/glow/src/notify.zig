@@ -312,7 +312,7 @@ pub const Notes = struct {
     fn accept(s: *Notes, app: *App, n: *Note) error{OutOfMemory}!void {
         try s.all.ensureUnusedCapacity(s.gpa, 1);
         try s.dead.ensureUnusedCapacity(s.gpa, 2 + s.all.items.len);
-        if (!n.answers) try s.hear(n.app);
+        if (!n.answers) try s.hear(n);
         const p = &app.choices().notify;
         const at_work = if (app.away) false else if (app.desk.active()) |w| std.mem.eql(u8, app.ownerOf(w), n.app) else false;
         n.unread = !at_work;
@@ -384,7 +384,14 @@ pub const Notes = struct {
         return best;
     }
 
-    fn hear(s: *Notes, id: []const u8) error{OutOfMemory}!void {
+    fn hear(s: *Notes, n: *const Note) error{OutOfMemory}!void {
+        const id = n.app;
+        // What it was called before it was an app of this computer: it would stand there twice.
+        if (!n.foreign and !std.mem.eql(u8, n.name, id)) for (s.heard.items, 0..) |h, i| if (std.mem.eql(u8, h, n.name)) {
+            s.gpa.free(s.heard.orderedRemove(i));
+            s.heard_new = true;
+            break;
+        };
         if (id.len == 0 or id.len > 200 or s.heard.items.len >= file.most_heard or app_mod.holds(s.heard.items, id)) return;
         const mine = try s.gpa.dupe(u8, id);
         errdefer s.gpa.free(mine);
