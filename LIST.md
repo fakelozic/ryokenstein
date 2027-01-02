@@ -57,11 +57,10 @@ Something is wrong. The cause is named where it is known.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
-## Being built (2)
+## Being built (1)
 
 Somebody works on it now.
 
-- **Real icons in the side list of Files** (Apps). Folders and disks in colour, like in the list itself, and larger in a larger window: 18, 22 or 28 px. The only exception to the rule that small signs are thin lines.
 - **A file kept in the dock that is moved or renamed** (Desktop). The dock follows the file: its icon stays and opens it at its new place.
 
 ## Designed (9)
@@ -78,20 +77,13 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (85)
+## Wanted (78)
 
 It is wanted. Most of it has no design yet.
 
 - **Crash log** (System). For the alpha, right after the panel is split into small programs, so that each of them has one. Our own programs write down what went wrong and where. Kept for one month, and never what you typed or copied.
 - **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
-- **Screenshots: there at once** (Apps). From the key to the first sign it takes 52 ms, 23 more than before the tool became its own program. Without keeping it waiting in the background, which would cost memory all day.
 - **Screenshots: paint with the graphics card** (Apps). After zui 0.5.0. The processor paints it today and the picture gets copied, so pulling an area on a 1440p screen shows about 85 steps a second where the old one had 143. Measured again afterwards.
-- **Short words that grow while you type** (Settings). You write your own list once, for example “addr” for your full address. Then it works everywhere you type.
-- **Recent files in the dock menu** (Panel). A right click on an app shows the last files opened with it. One click opens one.
-- **Shake the mouse to find the pointer** (Desktop). The pointer grows for a moment when the mouse is shaken, so one sees where it is.
-- **Do not disturb by itself while the screen is shared** (Panel). Nobody in a call sees your messages. Apps you choose still get through.
-- **Search finds settings and copied things** (Apps). Today Search finds apps, files and folders by name. It will also find pages of Settings and what was copied.
-- **A wallpaper that changes by itself** (Look). From a folder you choose, after a time you choose.
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
 - **Steam looks at home** (Games). It works: two games were installed and one played.
 - **A short video as wallpaper** (Desktop). The trial is done, on this PC (NVIDIA) on 1 January. On a 1920x1080 screen it takes a fifth of one processor core and about 100 MB of memory, and the graphics card 2 W more; on a 4K screen two thirds of a core, about 270 MB and 4 W. The processor should unpack the video: when the card does it, it speeds up and takes up to 29 W more. You said on 2 January: later. The rules: up to 10 seconds, made as large as the screen once, 30 pictures a second, no sound. It stands still while something covers it, on battery, while the screen is locked or off, and while a game is full screen. GIFs too.
@@ -262,10 +254,14 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (35)
+## Later (39)
 
 After the alpha.
 
+- **Files gets so good that nobody needs another file manager** (Files). Right before the alpha. First a study of Windows, Dolphin, Nautilus and Thunar: what they can do that Files can’t, and how they lay out the list. Known already: in a large window the size and the date stand far right, away from the name, so one has to look across an empty gap. They belong near the name. The real icons in the side list were the first step. The other open points for Files are done in the same round.
+- **A big study of everything that uses the network** (System). Comes before the two below. Which language is safest for it, what happens on a bad network, and above all how updates are signed and checked, so that a forged one never gets in. First test on 2 January: Zig’s own code accepts a forged website, while curl, Go and Rust refuse it. None of our programs use it.
+- **The calendar syncs with Google and others** (Apps). After the network study. A small program of its own fetches the entries, and the calendar reads them. If the sync breaks, the calendar still opens.
+- **Google Drive in Files** (Files). After the network study. Your Google Drive shows in the side list of Files, like a cloud drive in Windows. Only Google Drive for now.
 - **Typing Chinese, Japanese and Korean** (System). These languages are written with a helper that turns several keys into one sign. Our window program doesn’t know such helpers yet, so they can’t be typed. Found on 2 January while the short words were built. Needed before people who write them can use RyOS.
 - **After zui 0.5.0: three small things of 2 January** (System). The windows of our own apps get the darker ground of the colour Muted. The icons in Search get greyer with it. The list of files used lately is read and written in one place for all apps.
 - **A line of your own on the lock screen** (Laptop). For example “If you find this laptop, please call…”. Together with the work on laptops.
