@@ -22,6 +22,8 @@ const Shop = @import("card_tests.zig").Shop;
 const Card = @import("card.zig").Card;
 const Rect = @import("region.zig").Rect;
 const trim = @import("trim.zig");
+const paint = @import("paint.zig");
+const Row = @import("row.zig").Row;
 const Window = @import("window.zig").Window;
 const Style = @import("style.zig").Style;
 const Choices = @import("choices.zig").Choices;
@@ -66,7 +68,7 @@ fn expectRest(d: *Desk) !void {
     try testing.expectEqual(@as(usize, 0), wait(d, 100));
     try testing.expect(d.server.screen.pace.resting() and !d.server.scene.moving);
     try testing.expectEqual(@as(usize, 0), d.server.scene.ghosts.items.len);
-    if (d.server.screen.card) |card| try testing.expectEqual(d.server.scene.faces.items.len, card.shots);
+    if (d.server.screen.card) |card| try testing.expectEqual(d.server.scene.faces.items.len + @intFromBool(d.server.scene.spread.row.wall != null), card.shots);
 }
 
 /// The brightness of a pixel's green, which windows in these tests have and the desktop hardly.
@@ -813,6 +815,192 @@ test "side by side: a window is closed by the button on its corner, and one that
     // The one that was out of the way is so again.
     try testing.expect(!v.visible(windowOf(&all[0])) and q.count == 0);
     try d.checkRedraw();
+}
+
+test "side by side: with many windows each picture is the one of its window, from the first moment on" {
+    // The list for a picture points at them. They lay in a list that grew while it was made, and moved: with enough
+    // windows open this ended the whole session.
+    const card = try Shop.card();
+    var d = try lively(1400, 900, 120, card);
+    defer d.deinit();
+    const s = &d.server.scene;
+    var all: [14]Person = undefined;
+    for (&all, 0..) |*k, i| try k.init(&d, 20 + 60 * @as(i32, @intCast(i)), 60, 300, 200, 0x00ff00);
+    defer for (&all) |*k| k.deinit();
+    try expectRest(&d);
+    press(&d, &.{ key.meta, 17 });
+    d.server.scene.now = d.now;
+    var list: paint.List = .{ .gpa = testing.allocator, .scale = 120 };
+    defer list.items.deinit(testing.allocator);
+    try s.collect(&d.server, &list);
+    var seen: usize = 0;
+    for (list.items.items) |e| if (e.from == .shot) {
+        if (s.spread.row.wall) |*w| if (e.from.shot == w) continue;
+        seen += 1;
+        for (s.faces.items) |f| {
+            if (e.from.shot == &f.shot) break;
+        } else return error.Elsewhere;
+    };
+    try testing.expect(seen >= all.len);
+    try testing.expectEqual(all.len, s.faces.items.len);
+    try expectRest(&d);
+    try d.checkRedraw();
+    press(&d, &.{key.esc});
+    try expectRest(&d);
+}
+
+test "side by side: the line that is around a window gets wider at the one it would be, right at its edge, and doesn't run" {
+    const card = try Shop.card();
+    for ([_]u32{ 108, 120, 180 }) |scale| {
+        var d = try lively(1400 * scale / 120, 900 * scale / 120, scale, card);
+        defer d.deinit();
+        const v = &d.server;
+        v.scene.with_wall = false;
+        var all: [2]Person = undefined;
+        for (&all, 0..) |*k, i| try k.init(&d, 40 + 650 * @as(i32, @intCast(i)), 200, 600, 400, 0x00ff00);
+        defer for (&all) |*k| k.deinit();
+        press(&d, &.{ key.meta, 17 });
+        try expectRest(&d);
+        const q = &v.scene.spread;
+        const per = @as(f32, @floatFromInt(scale)) / 120;
+        const strong = struct {
+            fn at(desk: *Desk, x: usize, y: usize) bool {
+                const c = desk.at(x, y);
+                return (c & 0xff) > (c >> 16 & 0xff) + 60 and (c & 0xff) > 90;
+            }
+            /// So many pixels of the line there are to the left of a window, from its edge on.
+            fn wide(desk: *Desk, k: *const Person, how: f32) usize {
+                const a = desk.server.scene.spread.of(windowOf(k)).?.place.at(desk.server.scene.now);
+                const x: usize = @intFromFloat(@round(a[0] * how));
+                const y: usize = @intFromFloat((a[1] + a[3] / 2) * how);
+                for (1..20) |n| if (!at(desk, x - n, y)) return n - 1;
+                return 20;
+            }
+        };
+        try testing.expect(strong.wide(&d, &all[1], per) >= @as(usize, @intFromFloat(@floor(3 * per))));
+        try testing.expect(strong.wide(&d, &all[1], per) <= @as(usize, @intFromFloat(@ceil(3 * per))));
+        try testing.expectEqual(0, strong.wide(&d, &all[0], per));
+        // To the other one: it gets narrow here as it gets wide there, and is nowhere between them.
+        press(&d, &.{key.left});
+        _ = wait(&d, 60);
+        const a = q.of(windowOf(&all[0])).?.place.at(v.scene.now);
+        const b = q.of(windowOf(&all[1])).?.place.at(v.scene.now);
+        const from: usize = @intFromFloat(@round((a[0] + a[2] + 6) * per));
+        const to: usize = @intFromFloat(@round((b[0] - 6) * per));
+        for (from..to) |x| try testing.expect(!strong.at(&d, x, @intFromFloat((a[1] + a[3] / 2) * per)));
+        try expectRest(&d);
+        try testing.expect(strong.wide(&d, &all[0], per) >= 2);
+        try testing.expectEqual(0, strong.wide(&d, &all[1], per));
+        try d.checkRedraw();
+        press(&d, &.{key.esc});
+        try expectRest(&d);
+    }
+}
+
+test "side by side: the workspaces are above, a click goes to one, and a window is carried to another" {
+    for ([_]bool{ true, false }) |with_card| {
+        const card: ?*Card = if (with_card) try Shop.card() else null;
+        var d = try lively(1400, 900, 120, card);
+        defer d.deinit();
+        const v = &d.server;
+        const q = &v.scene.spread;
+        v.setDesks(3);
+        var all: [3]Person = undefined;
+        for (&all, [_]u32{ 0xff0000, 0x00ff00, 0x0000ff }, 0..) |*k, color, i| try k.init(&d, 100 + 300 * @as(i32, @intCast(i)), 200, 600, 400, color);
+        defer for (&all) |*k| k.deinit();
+        const red = windowOf(&all[0]);
+        const green_ = windowOf(&all[1]);
+        v.sendTo(windowOf(&all[2]), 1);
+        press(&d, &.{ key.meta, 17 });
+        try expectRest(&d);
+        const middle = struct {
+            fn of(a: [4]f32) [2]f32 {
+                return .{ a[0] + a[2] / 2, a[1] + a[3] / 2 };
+            }
+        }.of;
+        // No window lies over them, and each shows what is on it.
+        for (q.all[0..q.count]) |*one| if (one.slot) |slot| try testing.expect(slot.at[1] >= Row.at(v, 0)[1] + Row.at(v, 0)[3]);
+        const second = Row.at(v, 1);
+        const fit = second[2] / 1400;
+        try testing.expectEqual(@as(u32, 0xff0000ff), d.at(@intFromFloat(second[0] + (700 + 300) * fit), @intFromFloat(second[1] + (200 + 200) * fit)));
+        try d.checkRedraw();
+        // A click: that one is shown, with its windows side by side.
+        go(&d, middle(second)[0], middle(second)[1]);
+        try testing.expect(v.focus.cursor.kind == .hand);
+        @import("input_tests.zig").click(&d);
+        try testing.expect(v.desk == 1 and v.focus.choosing().?.count == 1);
+        try expectRest(&d);
+        try d.checkRedraw();
+        // A key does the same, also to one without any window, and back.
+        press(&d, &.{ key.meta, key.ctrl, key.right });
+        try testing.expect(v.desk == 2 and v.focus.choosing().?.count == 0);
+        press(&d, &.{key.enter});
+        try testing.expect(v.desk == 2 and v.focus.walking == null);
+        try expectRest(&d);
+        press(&d, &.{ key.meta, 17 });
+        try testing.expect(v.focus.walking != null);
+        const first = Row.at(v, 0);
+        go(&d, middle(first)[0], middle(first)[1]);
+        @import("input_tests.zig").click(&d);
+        try testing.expect(v.desk == 0 and v.focus.choosing().?.count == 2);
+        try expectRest(&d);
+        // The red one is taken by the hand and let go on the third.
+        const a = middle(q.of(red).?.slot.?.at);
+        go(&d, a[0], a[1]);
+        wt.down(&d, left);
+        go(&d, a[0] + 40, a[1] - 40);
+        _ = wait(&d, 500);
+        try testing.expect(q.of(red).?.place.at(v.scene.now)[2] < 300);
+        const third = middle(Row.at(v, 2));
+        go(&d, third[0], third[1]);
+        _ = wait(&d, 300);
+        try d.checkRedraw();
+        wt.up(&d, left);
+        try testing.expect(red.desk == 2 and green_.desk == 0 and v.desk == 0);
+        try testing.expect(v.focus.choosing().?.count == 1);
+        try expectRest(&d);
+        // Let go elsewhere it goes back to its place, and isn't taken.
+        const b = middle(q.of(green_).?.slot.?.at);
+        go(&d, b[0], b[1]);
+        wt.down(&d, left);
+        go(&d, b[0] + 90, b[1] + 30);
+        wt.up(&d, left);
+        try testing.expect(v.focus.choosing() != null and green_.desk == 0);
+        try expectRest(&d);
+        try testing.expectEqual(q.of(green_).?.slot.?.at, q.of(green_).?.place.at(v.scene.now));
+        // The one that is shown already: into it.
+        go(&d, middle(first)[0], middle(first)[1]);
+        @import("input_tests.zig").click(&d);
+        try testing.expect(v.focus.walking == null and v.desk == 0);
+        try expectRest(&d);
+        try testing.expectEqual(0, v.scene.faces.items.len);
+        try d.checkRedraw();
+    }
+}
+
+test "two windows that touch, and one at the screen's edge, have no gap the desktop is seen through" {
+    for ([_]u32{ 108, 120, 150, 180, 240 }) |scale| {
+        var d = try lively(1000 * scale / 120, 600 * scale / 120, scale, null);
+        defer d.deinit();
+        const v = &d.server;
+        v.scene.with_wall = false;
+        var a: Person = undefined;
+        try a.init(&d, 1, 100, 301, 200, 0x00ff00);
+        defer a.deinit();
+        var b: Person = undefined;
+        try b.init(&d, 303, 100, 300, 200, 0x00ff00);
+        defer b.deinit();
+        try expectRest(&d);
+        const y = 200 * scale / 120;
+        // From the edge of the screen to the far side of the second one: its page, or the line, which is never the desktop.
+        for (0..602 * scale / 120) |x| {
+            const c = d.at(x, y);
+            const on = c & 0xff00ff == 0 and c >> 8 & 0xff > 0xc0;
+            const line = c == (0xff000000 | @as(u32, trim.Pen.edge(&v.scene.style, false))) or c == (0xff000000 | @as(u32, trim.Pen.edge(&v.scene.style, true)));
+            if (!on and !line) std.debug.print("{d}% at {d}: {x}\n", .{ scale * 100 / 120, x, c });
+            try testing.expect(on or line);
+        }
+    }
 }
 
 test "side by side: arrows go to the next one, from row to row, and around" {

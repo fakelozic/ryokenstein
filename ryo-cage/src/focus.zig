@@ -26,6 +26,7 @@ const Mods = @import("keyboard.zig").Mods;
 const keyboard_mod = @import("keyboard.zig");
 const cursor_mod = @import("pointer");
 const Hold = @import("hold.zig").Hold;
+const Row = @import("row.zig").Row;
 const arrange = @import("arrange.zig");
 const Edges = arrange.Edges;
 const Rect = @import("region.zig").Rect;
@@ -102,8 +103,15 @@ const Walk = struct {
     shown: bool = false,
     /// Where the mouse was when a key moved on. It chooses once a hand moves it from there.
     rest: [2]f64 = .{ 0, 0 },
+    /// A button went down here on the one that is now. Let go at the same place it is taken, moved on it comes along.
+    hand: ?[2]f64 = null,
 
     const most = 64;
+
+    /// The one that would be taken now. A workspace may have none.
+    pub fn now(w: *const Walk) ?*Window {
+        return if (w.at < w.count) w.windows[w.at] else null;
+    }
     /// A hand that only lies on the mouse moves it less than this.
     const still = 3;
 
@@ -117,7 +125,7 @@ const Walk = struct {
         return if (i < w.count) i else null;
     }
     fn onShut(w: *const Walk, v: *Server, at: [2]f64) bool {
-        return w.stays and v.scene.spread.onShut(w.windows[w.at], at[0], at[1]);
+        return w.stays and v.scene.spread.onShut(w.now() orelse return false, at[0], at[1]);
     }
 };
 
@@ -267,7 +275,19 @@ pub const Focus = struct {
         if (f.killing or f.walking != null) {
             f.setOurs(v, null);
             f.leave(v);
-            if (f.walking) |*w| if (w.shown) f.setCursor(v, .{ .kind = if (w.under(v, at) != null or w.onShut(v, at)) .hand else .arrow });
+            if (f.walking) |*w| if (w.shown) {
+                const desk = if (w.stays) Row.pick(v, at[0], at[1]) else null;
+                const row = &v.scene.spread.row;
+                if (row.over != desk) {
+                    row.over = desk;
+                    v.changed();
+                }
+                if (w.hand) |from| if (v.scene.spread.lifted != null or @abs(at[0] - from[0]) >= loose or @abs(at[1] - from[1]) >= loose) if (w.now()) |one| {
+                    v.scene.spread.lift(one, at);
+                    v.changed();
+                };
+                f.setCursor(v, .{ .kind = if (desk != null or w.hand != null or w.under(v, at) != null or w.onShut(v, at)) .hand else .arrow });
+            };
             return;
         }
         if (f.pressing != null) return f.setOurs(v, f.oursAt(v, at));
@@ -523,6 +543,7 @@ pub const Focus = struct {
             if (f.haul) |h| if (h.button == code) Haul.drop(v);
             if (v.x11) |m| m.drag.letGo(v, code);
             if (f.button_count == 0) {
+                if (f.walking) |w| if (w.hand != null) f.putDown(v);
                 f.endDrag(v);
                 f.letGoOurs(v);
                 f.aim(v, time);
@@ -543,10 +564,17 @@ pub const Focus = struct {
             if (f.walking) |*w| {
                 // A click takes the one under the mouse, or gives up beside them.
                 const at = v.pointerUnits();
+                if (w.stays) if (Row.pick(v, at[0], at[1])) |desk| return f.visit(v, desk);
                 // The others stay. If it asks something first, that is seen: a new window ends this.
-                if (w.onShut(v, at)) return v.close(w.windows[w.at]);
+                if (w.onShut(v, at)) return v.close(w.now().?);
                 const card = if (w.shown) w.under(v, at) else null;
                 if (card) |i| w.at = @min(i, w.count - 1);
+                if (w.stays and card != null and code == left_button) {
+                    w.hand = at;
+                    f.buttons[0] = .{ .code = code, .sent = false };
+                    f.button_count = 1;
+                    return v.changed();
+                }
                 return f.endWalk(v, card != null);
             }
             // The screen is kept already, and nothing is shown yet that could be pressed.
@@ -996,8 +1024,16 @@ pub const Focus = struct {
         if (f.drag != null) return true;
         if (f.walking) |*w| if (action == null or action.? != .walk) {
             if (w.stays) {
-                if (action != null and action.? == .overview) f.endWalk(v, false) else if (shortcuts.takes(s)) f.endWalk(v, true) else if (shortcuts.wayOf(s)) |way| {
-                    w.at = w.find(v.scene.spread.beside(w.windows[w.at], way)) orelse w.at;
+                // The keys for workspaces work here too, and the windows of that one come.
+                const desk: ?u8 = if (action) |it| switch (it) {
+                    .go => |n| n,
+                    .step => |way| v.beside(way) orelse v.desk,
+                    else => null,
+                } else null;
+                if (desk) |n| {
+                    if (n != v.desk) f.visit(v, n);
+                } else if (action != null and action.? == .overview) f.endWalk(v, false) else if (shortcuts.takes(s)) f.endWalk(v, true) else if (shortcuts.wayOf(s)) |way| {
+                    if (w.now()) |from| w.at = w.find(v.scene.spread.beside(from, way)) orelse w.at;
                     w.rest = v.pointerUnits();
                     v.changed();
                 }
@@ -1119,17 +1155,9 @@ pub const Focus = struct {
     pub fn overview(f: *Focus, v: *Server, some: ?[]const *Window) void {
         if (f.walking) |w| return if (w.stays) f.endWalk(v, false);
         if (v.lock.on or v.still.holds() or f.killing or f.drag != null or f.haul != null) return;
-        var new: Walk = .{ .meta = false, .stays = true, .show_at = v.time, .shown = true, .rest = v.pointerUnits() };
-        for (some orelse v.windows.items) |w| {
-            if (new.count == Walk.most) break;
-            // A dialog comes along with its window.
-            if (w.kind != .window or w.over != null) continue;
-            if (some == null and !f.shows_all and w.desk != v.desk) continue;
-            new.windows[new.count] = w;
-            new.count += 1;
-        }
-        if (new.count == 0) return;
-        std.mem.sort(*Window, new.windows[0..new.count], {}, usedLater);
+        const new = f.gather(v, some);
+        // Without a window there may still be another workspace to go to.
+        if (new.count == 0 and (v.desks < 2 or some != null)) return;
         f.closeMenus(v);
         f.walking = new;
         v.scene.spread.open(&v.scene, v, new.windows[0..new.count]);
@@ -1140,8 +1168,51 @@ pub const Focus = struct {
         v.changed();
     }
 
+    fn gather(f: *const Focus, v: *Server, some: ?[]const *Window) Walk {
+        var new: Walk = .{ .meta = false, .stays = true, .show_at = v.time, .shown = true, .rest = v.pointerUnits() };
+        for (some orelse v.windows.items) |w| {
+            if (new.count == Walk.most) break;
+            // A dialog comes along with its window.
+            if (w.kind != .window or w.over != null) continue;
+            if (some == null and !f.shows_all and w.desk != v.desk) continue;
+            new.windows[new.count] = w;
+            new.count += 1;
+        }
+        std.mem.sort(*Window, new.windows[0..new.count], {}, usedLater);
+        return new;
+    }
+
+    /// Side by side are the windows that belong there now: another workspace is shown, or one went to another.
+    fn regather(f: *Focus, v: *Server) void {
+        const was = f.walking.?.now();
+        var new = f.gather(v, null);
+        if (was) |w| new.at = new.find(w) orelse 0;
+        f.walking = new;
+        v.scene.spread.open(&v.scene, v, new.windows[0..new.count]);
+        v.changed();
+    }
+
+    /// Another workspace, with its windows side by side. The one that is shown already: into it.
+    fn visit(f: *Focus, v: *Server, desk: u8) void {
+        if (desk == v.desk) return f.endWalk(v, false);
+        v.goTo(desk);
+        f.regather(v);
+    }
+
+    /// The button is let go over all windows side by side.
+    fn putDown(f: *Focus, v: *Server) void {
+        const w = &f.walking.?;
+        w.hand = null;
+        const one = if (v.scene.spread.lifted) |l| l.window else return f.endWalk(v, true);
+        v.scene.spread.lifted = null;
+        const at = v.pointerUnits();
+        if (Row.pick(v, at[0], at[1])) |desk| v.sendTo(one, desk);
+        f.regather(v);
+    }
+
     /// The one under the mouse is the one now, and the keys go on from there.
     fn pointed(v: *Server, w: *Walk) void {
+        if (w.hand != null) return;
         const at = v.pointerUnits();
         if (@abs(at[0] - w.rest[0]) + @abs(at[1] - w.rest[1]) < Walk.still) return;
         // From here on every step counts.
@@ -1175,7 +1246,7 @@ pub const Focus = struct {
         f.walking = null;
         if (w.shown) f.setCursor(v, .{ .kind = .arrow });
         v.changed();
-        if (take) v.raise(w.windows[w.at]);
+        if (take) if (w.now()) |one| v.raise(one);
         // From here they go back, the one that was taken above the others.
         if (w.stays) v.scene.spread.close(&v.scene, v);
         // Who is under the mouse now hears of it, also if it never moves again.

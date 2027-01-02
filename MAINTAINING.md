@@ -35,6 +35,7 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | The pointer: its shapes, its two colours, how it is painted | `ryo-cage/parts/pointer`: the screen, the cursor theme and Settings take it from there |
 | The small signs, and how they fit onto pixels | `ryo-style/glow/src/signs.zig` (`Fit`): all pieces of a sign are placed at once |
 | Where windows go side by side (Super + W) | `ryo-cage/src/spread.zig` (`lay`) |
+| The line around a window: its colour, and how wide it is | `ryo-cage/src/trim.zig` (`edge`, `lineOf`). It is always there and nothing shines through; the one in use has the cool colour, and side by side it gets wider (`spread.zig`, `thick`) |
 | Magnets between windows and at the screen's edge | `ryo-cage/src/arrange.zig` (`stick`) |
 | Short words that grow | When: `ryo-cage/src/grow.zig`. Which: `settings.zon`, written by `settings/shorts.zig` |
 | How a picture becomes a wallpaper or a face | `ryo-cage/parts/pictures/keep.zig`: Settings and `ryo-turn` both use it |

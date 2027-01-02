@@ -55,6 +55,11 @@ pub const Bar = struct {
     style: u32 = 0,
 };
 
+/// How many pixels the line around a window has. Windows keep one unit free for it (`arrange.stick`), and it fills that.
+pub fn lineOf(scale: u32) i32 {
+    return @intCast(@max(1, (scale + 119) / 120));
+}
+
 /// The shadow picture: a small window's shadow, whose corners and edges fit every window.
 pub const Shade = struct {
     /// How far it reaches out of the window, and in along its edges until it is the same all along.
@@ -220,11 +225,13 @@ pub const Pen = struct {
         _ = pen.drawText(c, style, x, top, color, text, most);
     }
 
-    /// The line around a window: the one in use has the cool colour.
-    pub fn edge(s: *const Style, active: bool) Color {
+    /// The line around a window. It is always there and nothing shines through it, so two windows that touch have no gap
+    /// between them: it is the window's own ground, a little lighter or darker, and the one in use has the cool colour in it.
+    pub fn edge(s: *const Style, active: bool) u24 {
         const night = s.look == .night;
-        if (active) return Color.hex(s.colors().cool).withAlpha(if (night) 0.46 else 0.5);
-        return if (night) Color.hex(s.colors().hair).withAlpha(0.09) else Color.black.withAlpha(0.12);
+        const c = s.colors();
+        const much: f32 = if (active) (if (night) 0.6 else 0.65) else if (night) 0.1 else 0.16;
+        return @truncate(Color.hex(c.paper).mix(.hex(if (active) c.cool else c.hair), much).pixel());
     }
 
     /// The shadow of a window and the line around it. It lies outside, so nothing of the app is under it.
@@ -233,7 +240,7 @@ pub const Pen = struct {
         const side = m.side();
         const to = try q.renew(at, @intCast(side), @intCast(side), false);
         var c = canvas(to, scale);
-        const px = c.scale.fromDevice(1);
+        const px = c.scale.fromDevice(lineOf(scale));
         const box: Area = .{ .x = c.scale.fromDevice(m.out), .y = c.scale.fromDevice(m.out), .w = c.scale.fromDevice(2 * m.in + 1), .h = c.scale.fromDevice(2 * m.in + 1) };
         const radius = s.corner.radius;
         const e = s.corner.exponent;
@@ -245,7 +252,7 @@ pub const Pen = struct {
         if (s.shadow.line) c.box(.{ .x = box.x - px, .y = box.y - px, .w = box.w + 2 * px, .h = box.h + 2 * px }, .{
             .radius = if (radius > 0) radius + px else 0,
             .exponent = e,
-            .fill = edge(s, active),
+            .fill = .hex(edge(s, active)),
         });
         // The window itself lies there. Nothing of the shadow may shine through a see-through one.
         const hole = c.shapeOf(box, radius, e);

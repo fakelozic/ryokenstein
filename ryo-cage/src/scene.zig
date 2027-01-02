@@ -276,7 +276,9 @@ pub const Scene = struct {
     shades: [2]?Plate = @splat(null),
     shades_are: [2]u32 = @splat(0),
     cool: ?Plate = null,
+    /// The line around a window that isn't in use, and around the one that is.
     idle: ?Plate = null,
+    used: ?Plate = null,
     /// Both colours of the accent, from one to the other.
     both: ?Plate = null,
     dots_are: u32 = 0,
@@ -296,7 +298,8 @@ pub const Scene = struct {
     chooser_is: u64 = 0,
     cards: trim.Cards = .{},
     /// Pictures of the windows to choose from.
-    faces: std.ArrayList(Face) = .empty,
+    /// Each at an address of its own: the list for a picture points into them while more are made.
+    faces: std.ArrayList(*Face) = .empty,
     mark: Glide = .{},
     mark_on: bool = false,
     /// All windows side by side.
@@ -331,7 +334,7 @@ pub const Scene = struct {
         s.faces.deinit(s.gpa);
         s.part.items.deinit(s.gpa);
         s.wall.deinit();
-        for ([_]*?Plate{ &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.dark, &s.name, &s.shut, &s.shades[0], &s.shades[1] }) |at| {
+        for ([_]*?Plate{ &s.cool, &s.idle, &s.used, &s.both, &s.chooser, &s.names, &s.dark, &s.name, &s.shut, &s.shades[0], &s.shades[1] }) |at| {
             if (at.*) |*plate| plate.deinit(s.gpa);
         }
         s.icons.deinit();
@@ -348,8 +351,9 @@ pub const Scene = struct {
     }
 
     pub fn dropFaces(s: *Scene) void {
-        for (s.faces.items) |*f| f.shot.deinit();
+        for (s.faces.items) |f| s.freeFace(f);
         s.faces.clearRetainingCapacity();
+        s.spread.row.drop();
         s.icons.rest();
         s.mark_on = false;
     }
@@ -894,7 +898,7 @@ pub const Scene = struct {
     /// The picture was drawn, so nothing in it is new any more.
     pub fn drawn(s: *Scene, v: *Server) void {
         if (s.moving) v.changed();
-        for ([_]*?Plate{ &s.wall.plate, &s.wall.old, &s.cool, &s.idle, &s.both, &s.chooser, &s.names, &s.dark, &s.name, &s.shut, &s.shades[0], &s.shades[1] }) |at| {
+        for ([_]*?Plate{ &s.wall.plate, &s.wall.old, &s.cool, &s.idle, &s.used, &s.both, &s.chooser, &s.names, &s.dark, &s.name, &s.shut, &s.shades[0], &s.shades[1] }) |at| {
             if (at.*) |*plate| plate.fresh.clear();
         }
         s.icons.drawn();
@@ -985,12 +989,8 @@ pub const Scene = struct {
 
     /// Whether it is the one in use, from 0 to 1: from one window to the next it goes over.
     fn use(s: *Scene, w: *Window) f32 {
-        const t = &w.dress.use;
-        t.spring = spring(s.style.motion.open);
-        t.to(if (w.active) 1 else 0, s.now) catch {};
-        if (!s.style.motion.on) t.finish();
-        if (!done(t.*, s.now)) s.moving = true;
-        return std.math.clamp(t.value(s.now), 0, 1);
+        // Side by side it is the one that would be taken now.
+        return s.toward(&w.dress.use, if (s.spread.on) w == s.spread.chosen else w.active);
     }
 
     /// The line of a window that lies at an edge of the screen: only at its other sides, and in the window, because
@@ -1000,8 +1000,7 @@ pub const Scene = struct {
         const at = s.meets(v, w);
         if (at.all() or r.empty()) return;
         try s.mixDots();
-        const thin = @max(1, @divFloor(list.scale, 120));
-        const px: i32 = @intCast(thin);
+        const px = trim.lineOf(list.scale);
         const top = if (at.top) r.y0 else r.y0 + px;
         const bottom = if (at.bottom) r.y1 else r.y1 - px;
         const lines = [4]?Rect{
@@ -1012,8 +1011,8 @@ pub const Scene = struct {
         };
         const k = s.use(w);
         const first = w.dress.key(v, .edge);
-        for (lines, 0..) |line, i| for ([_]*Plate{ &s.idle.?, &s.cool.? }, [_]bool{ false, true }, [_]f32{ 1 - k, k }, 0..) |dot, active, much, j| {
-            try list.addPlate(dot, .{ .key = first + 2 * i + j, .rect = (line orelse continue).intersect(r), .opacity = much * trim.Pen.edge(&s.style, active).a });
+        for (lines, 0..) |line, i| for ([_]*Plate{ &s.idle.?, &s.used.? }, [_]f32{ 1, k }, 0..) |dot, much, j| {
+            try list.addPlate(dot, .{ .key = first + 2 * i + j, .rect = (line orelse continue).intersect(r), .opacity = much });
         };
     }
 
@@ -1238,7 +1237,8 @@ pub const Scene = struct {
     pub fn mixDots(s: *Scene) Error!void {
         if (s.dots_are == s.version) return;
         try s.pen.dot(&s.cool, s.style.colors().cool);
-        try s.pen.dot(&s.idle, if (s.style.look == .night) s.style.colors().hair else 0);
+        try s.pen.dot(&s.idle, trim.Pen.edge(&s.style, false));
+        try s.pen.dot(&s.used, trim.Pen.edge(&s.style, true));
         try s.pen.blend(&s.both, s.style.colors().cool, s.style.colors().hot);
         s.dots_are = s.version;
     }
@@ -1274,6 +1274,26 @@ pub const Scene = struct {
         try s.addPane(list, &s.cool.?, s.zone.at(s.now), s.style.corner.radius, 1.5, .{ s.key(v, .zone), s.key(v, .zone_edge) }, .{ 0.16 * seen, 0.85 * seen });
     }
 
+    /// How much something is so, from 0 to 1: it goes there softly.
+    pub fn toward(s: *Scene, t: *Track, on: bool) f32 {
+        t.spring = spring(s.style.motion.open);
+        t.to(if (on) 1 else 0, s.now) catch {};
+        if (!s.style.motion.on) t.finish();
+        if (!done(t.*, s.now)) s.moving = true;
+        return std.math.clamp(t.value(s.now), 0, 1);
+    }
+
+    /// A line around `at`, right outside of it and so wide. All in pixels.
+    pub fn addRing(s: *Scene, list: *paint.List, at: [4]f32, radius: f32, wide: f32, dot: *Plate, key_: u64, much: f32) Error!void {
+        const p = [4]f32{ at[0] - wide, at[1] - wide, at[2] + 2 * wide, at[3] + 2 * wide };
+        try list.addPlate(dot, .{
+            .key = key_,
+            .pose = p,
+            .clip = .{ .x0 = p[0], .y0 = p[1], .x1 = p[0] + p[2], .y1 = p[1] + p[3], .radius = if (radius > 0) radius + wide else 0, .exponent = s.style.corner.exponent, .ring = wide },
+            .opacity = much,
+        });
+    }
+
     /// A see-through pane with an edge, both in the colour of `dot`.
     pub fn addPane(s: *Scene, list: *paint.List, dot: *Plate, at: [4]f32, radius: f32, edge: f32, keys: [2]u64, much: [2]f32) Error!void {
         const per = @as(f32, @floatFromInt(list.scale)) / 120;
@@ -1290,7 +1310,7 @@ pub const Scene = struct {
 
     fn addChooser(s: *Scene, v: *Server, list: *paint.List) Error!void {
         const chosen = v.focus.choosing();
-        if (s.spread.count > 0) return s.spread.addSigns(s, v, if (chosen) |walk| walk.windows[walk.at] else null, list);
+        if (s.spread.busy(s.now)) return s.spread.addSigns(s, v, list);
         const walk = chosen orelse return s.dropFaces();
         const windows = walk.windows[0..walk.count];
         var sizes: [trim.Cards.most][2]i32 = undefined;
@@ -1392,7 +1412,7 @@ pub const Scene = struct {
     /// A small picture of a window, with its title bar. Drawn again when the window drew something, for a film in it
     /// goes on. Null: there is nothing of it.
     pub fn face(s: *Scene, v: *Server, w: *Window, gpu: *Card) Error!?*Face {
-        const have: ?*Face = for (s.faces.items) |*f| {
+        const have: ?*Face = for (s.faces.items) |f| {
             if (f.window == w) break f;
         } else null;
         if (have) |f| if (f.shot.usable() and !w.surface.news()) return f;
@@ -1402,11 +1422,16 @@ pub const Scene = struct {
             f.shot = shot;
             return f;
         }
-        s.faces.append(s.gpa, .{ .window = w, .shot = shot, .key = v.nextKey() }) catch |err| {
-            shot.deinit();
-            return err;
-        };
-        return &s.faces.items[s.faces.items.len - 1];
+        errdefer shot.deinit();
+        try s.faces.ensureUnusedCapacity(s.gpa, 1);
+        const new = try s.gpa.create(Face);
+        new.* = .{ .window = w, .shot = shot, .key = v.nextKey() };
+        s.faces.appendAssumeCapacity(new);
+        return new;
+    }
+    fn freeFace(s: *Scene, f: *Face) void {
+        f.shot.deinit();
+        s.gpa.destroy(f);
     }
 
     fn addFaces(s: *Scene, v: *Server, windows: []const *Window, list: *paint.List) Error!void {
@@ -1428,8 +1453,8 @@ pub const Scene = struct {
     /// The window ends, or its picture does.
     pub fn forget(s: *Scene, w: *Window) void {
         s.spread.forget(w);
-        for (s.faces.items, 0..) |*f, i| if (f.window == w) {
-            f.shot.deinit();
+        for (s.faces.items, 0..) |f, i| if (f.window == w) {
+            s.freeFace(f);
             _ = s.faces.orderedRemove(i);
             return;
         };

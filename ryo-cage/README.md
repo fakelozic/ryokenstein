@@ -109,6 +109,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `shortcuts.zig`, `arrange.zig` | which keys are ours; halves, quarters, edges that hold |
 | `scene.zig` | everything on the screen in its order, and how it moves |
 | `spread.zig` | all windows side by side (Super + W): where each goes, and how it gets there and back |
+| `row.zig` | the workspaces in one row above them: each as it looks now, where a click or a window let go on it goes |
 | `trim.zig` | draws title bars, shadows, the Alt+Tab panel and the cards of all windows side by side |
 | `wallpaper.zig` | the desktop behind it all: our paintings (`parts/walls`, the same as in Settings), or a person's own picture (`parts/pictures`) |
 | `style.zig` | reads the look from its file |

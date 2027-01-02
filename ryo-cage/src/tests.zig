@@ -1414,7 +1414,7 @@ pub fn checkWindows(d: *Desk) !void {
     }
     if (v.focus.follow) |to| try testing.expect(to.window.shown);
     if (v.focus.walking) |w| {
-        try testing.expect(w.at < w.count);
+        try testing.expect(w.at < w.count or (w.stays and w.count == 0));
         for (w.windows[0..w.count]) |x| try testing.expect(std.mem.findScalar(*@import("window.zig").Window, v.windows.items, x) != null);
     }
 }

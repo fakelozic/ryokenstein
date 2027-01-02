@@ -20,6 +20,7 @@ const Scene = scene.Scene;
 const Glide = scene.Glide;
 const Track = zui.motion.Track;
 const Error = scene.Error;
+const Row = @import("row.zig").Row;
 
 /// More windows than this are not shown.
 pub const most = 64;
@@ -32,9 +33,9 @@ const around = 32;
 const icon = 48;
 /// The button that closes the window lies on its corner.
 const shut = 28;
-/// The line around the one it would be now: so wide, and so far from it.
-const line = 2;
-const off = 4;
+/// The line that is around every window gets so wide at the one it would be now.
+const thin = 1;
+const thick = 3;
 /// How dark the desktop gets behind them.
 const dark = 0.38;
 
@@ -165,9 +166,20 @@ pub const Spread = struct {
     near: Track = .{},
     /// A window went, so the others have other places.
     stale: bool = false,
+    /// The one that would be taken now.
+    chosen: ?*const Window = null,
+    /// A window in the hand, on its way to another workspace.
+    lifted: ?Lifted = null,
+    row: Row = .{},
+
+    /// Where the hand is, in units, and where in the window it took hold, from 0 to 1.
+    pub const Lifted = struct { window: *Window, hand: [2]f32, grip: [2]f32 };
 
     const One = struct {
         window: *Window,
+        /// How wide its line is, from 0 to 1.
+        line: Track = .{},
+        key: u64,
         /// Null: it isn't one to choose from. It fades meanwhile.
         slot: ?Slot,
         place: Glide = .{},
@@ -182,19 +194,22 @@ pub const Spread = struct {
     /// Begins with these windows. The others that are in sight go, except a dialog: it comes along with its window.
     pub fn open(q: *Spread, s: *Scene, v: *Server, windows: []const *Window) void {
         const moves = s.lively(v) != null;
+        // From one workspace to another: what comes from there wasn't in sight before.
+        const more = q.on;
         for (v.windows.items) |w| {
             const chosen = std.mem.findScalar(*Window, windows, w.root()) != null;
-            if (!chosen and !v.visible(w)) continue;
             // One that is still on its way back turns around where it is.
             if (q.of(w)) |one| {
                 one.slot = if (chosen) .{ .at = @splat(0), .row = 0 } else null;
                 continue;
             }
+            if (!chosen and !v.visible(w)) continue;
             if (q.count == q.all.len) break;
             const d = &w.dress;
-            var one: One = .{ .window = w, .slot = if (chosen) .{ .at = @splat(0), .row = 0 } else null };
+            const unseen = more or !v.visible(w);
+            var one: One = .{ .window = w, .key = v.nextKey(), .slot = if (chosen) .{ .at = @splat(0), .row = 0 } else null };
             one.place.jump(if (d.moving) d.place.at(s.now) else scene.floats(w.place()));
-            one.seen.jump(if (!v.visible(w)) 0 else if (d.moving) d.seen.value(s.now) else 1) catch {};
+            one.seen.jump(if (unseen) 0 else if (d.moving) d.seen.value(s.now) else 1) catch {};
             d.rest();
             q.all[q.count] = one;
             q.count += 1;
@@ -202,7 +217,7 @@ pub const Spread = struct {
         q.on = true;
         q.order(v);
         // What was out of sight comes up where it will be.
-        for (q.all[0..q.count]) |*one| if (one.slot) |slot| if (!v.visible(one.window) and one.seen.value(s.now) == 0) one.place.jump(scene.about(slot.at, 0.9));
+        for (q.all[0..q.count]) |*one| if (one.slot) |slot| if ((more or !v.visible(one.window)) and one.seen.value(s.now) == 0) one.place.jump(scene.about(slot.at, 0.9));
         q.aim(s, v, moves);
     }
 
@@ -210,6 +225,7 @@ pub const Spread = struct {
     pub fn close(q: *Spread, s: *Scene, v: *Server) void {
         if (!q.on) return;
         q.on = false;
+        q.lifted = null;
         q.aim(s, v, s.lively(v) != null);
         v.changed();
     }
@@ -219,6 +235,10 @@ pub const Spread = struct {
         const i = for (q.all[0..q.count], 0..) |*one, i| {
             if (one.window == w) break i;
         } else return;
+        if (q.lifted) |l| if (l.window == w) {
+            q.lifted = null;
+        };
+        if (q.chosen == w) q.chosen = null;
         q.count -= 1;
         std.mem.copyForwards(One, q.all[i..q.count], q.all[i + 1 .. q.count + 1]);
         q.stale = true;
@@ -241,8 +261,8 @@ pub const Spread = struct {
         std.mem.sort(*One, which[0..n], {}, older);
         for (which[0..n], places[0..n]) |one, *at| at.* = one.window.place();
         const r = v.yard();
-        // Below the last row there is an icon and a name too.
-        const area: Rect = .{ .x0 = r.x0 + around, .y0 = r.y0 + around, .x1 = r.x1 - around, .y1 = r.y1 - rows_apart };
+        // Above them are the workspaces. Below the last row there is an icon and a name too.
+        const area: Rect = .{ .x0 = r.x0 + around, .y0 = r.y0 + @max(around, Row.room(v)), .x1 = r.x1 - around, .y1 = r.y1 - rows_apart };
         var slots: [most]Slot = undefined;
         lay(places[0..n], area, slots[0..n]);
         for (which[0..n], slots[0..n]) |one, slot| one.slot = slot;
@@ -267,7 +287,9 @@ pub const Spread = struct {
         for (q.all[0..q.count]) |*one| {
             const w = one.window;
             const slot = if (q.on) if (one.slot) |slot| slot.at else null else null;
-            one.place.go(slot orelse scene.floats(w.place()), way, s.now);
+            if (q.inHand(w)) |at| {
+                one.place.go(at, Scene.spring(s.style.motion.open / 2), s.now);
+            } else if (slot != null or v.visible(w)) one.place.go(slot orelse scene.floats(w.place()), way, s.now);
             one.seen.spring = way;
             one.seen.to(if (if (q.on) one.slot != null else v.visible(w)) 1 else 0, s.now) catch {};
             // In a hand it is where the hand is.
@@ -285,7 +307,8 @@ pub const Spread = struct {
     pub fn step(q: *Spread, s: *Scene, v: *Server) void {
         // The last one to choose from ended.
         if (q.on and v.focus.walking == null) q.close(s, v);
-        if (q.count == 0 and !q.on) return q.near.jump(0) catch {};
+        q.chosen = if (v.focus.choosing()) |walk| walk.now() else null;
+        if (q.count == 0 and !q.on and scene.done(q.near, s.now)) return q.near.jump(0) catch {};
         if (q.stale and q.on) q.order(v);
         // A place may change meanwhile, by the app or by a screen of another size.
         q.aim(s, v, s.lively(v) != null);
@@ -310,6 +333,12 @@ pub const Spread = struct {
 
     /// One of the windows, where it is now.
     pub fn draw(q: *Spread, s: *Scene, v: *Server, one: *One, list: *paint.List) Error!void {
+        // It is above all others then.
+        if (q.inHand(one.window) != null) return;
+        return q.drawOne(s, v, one, list);
+    }
+
+    fn drawOne(q: *Spread, s: *Scene, v: *Server, one: *One, list: *paint.List) Error!void {
         const w = one.window;
         const seen = std.math.clamp(one.seen.value(s.now), 0, 1);
         if (seen == 0) return;
@@ -331,37 +360,65 @@ pub const Spread = struct {
         const gpu = v.screen.card orelse return s.addSmall(v, w, at, clip, list);
         const face = try s.face(v, w, gpu) orelse return;
         try list.addShot(&face.shot, .{ .key = face.key, .pose = at, .clip = clip, .opacity = seen });
+        // The line it has anyway gets wider.
+        const k = s.toward(&one.line, q.on and w == q.chosen) * std.math.clamp(q.near.value(s.now), 0, 1);
+        if (k == 0) return;
+        try s.mixDots();
+        try s.addRing(list, at, clip.radius, (thin + (thick - thin) * k) * @as(f32, @floatFromInt(list.scale)) / 120, &s.cool.?, one.key, k * seen);
     }
 
-    /// What lies over them: their icons, and the line, the name and the button of the one it would be now.
-    pub fn addSigns(q: *Spread, s: *Scene, v: *Server, chosen: ?*const Window, list: *paint.List) Error!void {
+    /// Whether there is anything of it on the screen.
+    pub fn busy(q: *const Spread, now: u64) bool {
+        return q.on or q.count > 0 or !scene.done(q.near, now);
+    }
+
+    /// Takes one up, or moves it on: `hand` is where the mouse is.
+    pub fn lift(q: *Spread, w: *Window, hand: [2]f64) void {
+        const to: [2]f32 = .{ @floatCast(hand[0]), @floatCast(hand[1]) };
+        if (q.lifted) |*l| {
+            l.hand = to;
+            return;
+        }
+        const a = ((q.of(w) orelse return).slot orelse return).at;
+        q.lifted = .{ .window = w, .hand = to, .grip = .{ (to[0] - a[0]) / @max(1, a[2]), (to[1] - a[1]) / @max(1, a[3]) } };
+    }
+
+    /// Where a window in the hand is: as large as it would look on a workspace, so one sees where it goes.
+    fn inHand(q: *const Spread, w: *Window) ?[4]f32 {
+        const l = q.lifted orelse return null;
+        if (!q.on or l.window != w.root()) return null;
+        const v = w.surface.client.server;
+        const all = scene.floats(l.window.place());
+        // A dialog lies on its window here too.
+        const own = scene.floats(w.place());
+        const much = @min(1, Row.at(v, 0)[2] / @as(f32, @floatFromInt(@max(1, v.screen.logical().width()))) * 1.5);
+        return .{
+            l.hand[0] - (l.grip[0] * all[2] + all[0] - own[0]) * much,
+            l.hand[1] - (l.grip[1] * all[3] + all[1] - own[1]) * much,
+            own[2] * much,
+            own[3] * much,
+        };
+    }
+
+    /// What lies over them: the workspaces, their icons, and the name and the button of the one it would be now.
+    pub fn addSigns(q: *Spread, s: *Scene, v: *Server, list: *paint.List) Error!void {
+        try q.row.draw(s, v, std.math.clamp(q.near.value(s.now), 0, 1), list);
+        if (q.lifted != null) for (q.all[0..q.count]) |*one| if (q.inHand(one.window) != null) try q.drawOne(s, v, one, list);
         // They are gone before the windows are back.
         const much = std.math.clamp(q.near.value(s.now) * 2 - 1, 0, 1);
         if (much == 0) return;
         const per = @as(f32, @floatFromInt(list.scale)) / 120;
-        const now: ?*One = if (chosen) |w| q.of(w) else null;
-        if (now) |one| if (one.slot) |slot| {
-            const a = slot.at;
-            const ring = [4]f32{ a[0] - off - line, a[1] - off - line, a[2] + 2 * (off + line), a[3] + 2 * (off + line) };
-            if (!s.mark_on) s.mark.jump(ring);
-            s.mark.go(ring, Scene.spring(90), s.now);
-            s.mark_on = true;
-            if (s.lively(v) == null) s.mark.finish();
-            if (!s.mark.resting(s.now)) s.moving = true;
-            // Only once its window is there: a line that runs ahead of it would be one thing more that moves.
-            const there = std.math.clamp(much * 4 - 3, 0, 1);
-            try s.mixDots();
-            try s.addPane(list, &s.both.?, s.mark.at(s.now), s.style.corner.radius + off + line, line, .{ s.key(v, .mark), s.key(v, .mark_edge) }, .{ 0, 0.95 * there });
-        };
+        const now: ?*One = if (q.chosen) |w| q.of(w) else null;
         const side: i32 = @intFromFloat(@round(icon * per));
         for (q.all[0..q.count], 0..) |*one, i| {
-            if (one.slot == null or one.window.over != null) continue;
+            if (one.slot == null or one.window.over != null or q.inHand(one.window) != null) continue;
             const r = onPixels(one.place.at(s.now), list.scale);
             const plate = try s.icons.at(Shell.appOf(one.window), @intCast(side)) orelse continue;
             try list.addPlate(plate, .{ .key = s.key(v, .icon) + i, .rect = .of(@divFloor(r.x0 + r.x1 - side, 2), r.y1 - @divFloor(side, 2), side, side), .opacity = much });
         }
         const one = now orelse return;
         const w = one.window;
+        if (q.lifted != null) return;
         const r = onPixels(one.place.at(s.now), list.scale);
         const title = if (w.title.len > 0) w.title else if (w.app_id.len > 0) w.app_id else "Window";
         var hash: std.hash.Wyhash = .init(s.version);

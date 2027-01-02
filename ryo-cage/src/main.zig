@@ -613,6 +613,7 @@ test {
     _ = @import("door_tests.zig");
     _ = @import("film_tests.zig");
     _ = @import("find_tests.zig");
+    _ = @import("row.zig");
     _ = @import("spread.zig");
     _ = @import("grow.zig");
     _ = @import("grow_tests.zig");

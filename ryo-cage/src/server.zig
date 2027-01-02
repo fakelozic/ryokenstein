@@ -1066,7 +1066,7 @@ pub const Server = struct {
     }
 
     /// The workspace beside this one. They lie in one row, without a way round.
-    fn beside(v: *const Server, way: shortcuts.Way) ?u8 {
+    pub fn beside(v: *const Server, way: shortcuts.Way) ?u8 {
         return switch (way) {
             .left => if (v.desk > 0) v.desk - 1 else null,
             .right => if (v.desk + 1 < v.desks) v.desk + 1 else null,

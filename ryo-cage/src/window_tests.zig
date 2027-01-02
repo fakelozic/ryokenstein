@@ -144,6 +144,33 @@ test "the keys of KDE send a window to halves, quarters, everything and back" {
     try d.checkRedraw();
 }
 
+test "with the Windows key held a window is moved from anywhere in it, and pulled with the right button" {
+    // KDE has it, and hands look for it. In a virtual machine on KDE it never arrives: KDE takes it for its own window.
+    var d: Desk = try .init(testing.allocator, 1000, 600, 120);
+    defer d.deinit();
+    var k: Person = undefined;
+    try k.init(&d, 200, 100, 300, 200, 0xff0000);
+    defer k.deinit();
+    const w = windowOf(&k);
+    go(&d, 350, 200);
+    hold(&d, key.meta);
+    down(&d, left);
+    go(&d, 420, 260);
+    up(&d, left);
+    try testing.expectEqual(Rect.of(270, 160, 300, 200), w.place());
+    // Near its lower right corner: that corner comes along, and the others stay.
+    go(&d, 560, 350);
+    down(&d, 0x111);
+    go(&d, 600, 380);
+    up(&d, 0x111);
+    let(&d, key.meta);
+    try k.app.sync(&d);
+    try follow(&k, &d);
+    try testing.expectEqual(Rect.of(270, 160, 340, 230), w.place());
+    // The app hears of the key, and of no button.
+    try testing.expect(std.mem.find(u8, k.hands.buf[0..k.hands.len], "press") == null);
+}
+
 test "windows pulled together have one line between them, and at the screen's edge theirs is seen whole" {
     // In every size the magnets count in units and the line is a pixel.
     for ([_]u32{ 120, 150, 180, 240 }) |scale| {
@@ -185,13 +212,14 @@ test "windows pulled together have one line between them, and at the screen's ed
             }
         }.of;
         const unit = (scale + 119) / 120;
-        // Beside the other one: between blue and red there is the line, and nothing of red lies under it.
+        // Beside the other one: between blue and red there is the line, and nothing of red lies under it. Where a unit is a
+        // pixel and a part of one, the line is as wide as the larger room, so there is never a gap.
         const whole = edge(&d, row, 0xff0000)[0];
         try Dragged.to(&b, &d, 104, 250);
         const blue = edge(&d, row, 0x0000ff);
         const red = edge(&d, row, 0xff0000);
         errdefer std.debug.print("blue {any}, red {any}, red before {d}\n", .{ blue, red, whole });
-        try testing.expectEqual(whole, red[0]);
+        try testing.expect(red[0] - whole <= unit - 1);
         try testing.expect(red[0] - blue[1] >= 2 and red[0] - blue[1] <= 1 + unit);
         // At the left edge the line is the first thing there is.
         try Dragged.to(&b, &d, -4, 250);
@@ -599,7 +627,9 @@ test "all windows are shown side by side until one is taken, also those of other
     try p.xdg_toplevel.destroy(&people[0].app.conn, people[0].win.toplevel);
     try people[0].app.sync(&d);
     try testing.expect(v.focus.walking == null);
-    // Nothing to show, nothing happens; and so with a locked screen.
+    // No window here, but there are other workspaces to go to. With only this one nothing happens.
+    press(&d, &.{ key.meta, w_key });
+    try testing.expect(v.focus.choosing().?.now() == null);
     press(&d, &.{ key.meta, w_key });
     try testing.expect(v.focus.walking == null);
     v.goTo(0);
