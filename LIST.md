@@ -59,12 +59,6 @@ Something is wrong. The cause is named where it is known.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
-## Being built (1)
-
-Somebody works on it now.
-
-- **The inside of an app changes softly while you resize it** (Apps). In Settings the list at the side folds softly. In Files and Text Editor it jumps from one width to the next.
-
 ## Designed (9)
 
 The look is settled, not built yet.
