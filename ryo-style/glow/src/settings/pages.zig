@@ -263,7 +263,7 @@ pub const Kind = union(enum) {
     network: struct { bars: u8, words: []const u8 },
     walls,
     /// Two or three small pictures to choose from. `corner`: with a button that sends a message there.
-    minis: struct { names: []const []const u8, now: usize, of: enum { mode, menus, side, place, corner, lock } },
+    minis: struct { names: []const []const u8, now: usize, of: enum { mode, menus, side, place, corner, lock, pointer } },
     monitors,
     brand,
     /// Who is logged in: their face, their name, and the skies to choose from.
@@ -469,11 +469,6 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             try m.group("");
             try m.row(.{ .label = "Menus", .id = .{ .what = .windows }, .kind = .{ .minis = .{ .names = &.{ "See-through", "Solid" }, .now = at(c.windows), .of = .menus } }, .words = "transparency transparent translucent blur glass effects preview" });
             m.last().help = "Colours behind a menu shine through it. Over grey or black you can hardly tell.";
-            try m.choice("Behind see-through apps", .through, &.{ "Wallpaper", "Other windows" }, at(c.through), "terminal ghost kitty transparency transparent translucent blur glass background");
-            m.last().help = switch (c.through) {
-                .wallpaper => "Ghost Kitty shows the wallpaper, also over another window.",
-                .windows => "Ghost Kitty shows the window behind it, blurred.",
-            };
             try m.group("");
             m.low = true;
             try m.jump("Motion", .effects, speed_names[nearest(&speeds, c.motion)], "animations effects reduce");
@@ -594,6 +589,12 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             m.last().words = "size location";
             try m.choice("Focus windows", .focus, &.{ "On click", "On hover" }, at(c.focus), "focus follows mouse pointer");
             try m.toggle("Snap to edges", .snap, c.snap, "Drag a window to the left or right edge to fill half the screen.", "tile tiling");
+            try m.group("");
+            try m.choice("Behind see-through apps", .through, &.{ "Wallpaper", "Other windows" }, at(c.through), "terminal ghost kitty transparency transparent translucent blur glass background");
+            m.last().help = switch (c.through) {
+                .wallpaper => "Apps like Ghost Kitty show the wallpaper, also over another window.",
+                .windows => "Apps like Ghost Kitty show the window behind them, blurred.",
+            };
             try m.group("");
             try m.toggle("Show all windows", .overview, c.overview.on, if (c.keys.overview.len == 0) "It has no shortcut. Choose one under Keyboard shortcuts." else try a.print("{s} shows them side by side. Click the one you want.", .{c.keys.overview}), "overview expose mission control switch side by side");
             if (c.spaces.on) {
@@ -886,9 +887,11 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         },
         .mouse => {
             const q = &c.mouse;
+            try m.group("Pointer colour");
+            try m.row(.{ .label = "Pointer colour", .id = .{ .what = .pointer }, .kind = .{ .minis = .{ .names = &.{ "White", "Black" }, .now = at(q.pointer), .of = .pointer } }, .words = "cursor arrow theme color preview" });
+            try m.group("");
             try m.choice("Primary button", .main, &.{ "Left", "Right" }, at(q.main), "left handed switch");
             try m.range("Double-click interval", .double, 200, 800, 50, @floatFromInt(q.double), " ms", "");
-            try m.choice("Pointer colour", .pointer, &.{ "White", "Black" }, at(q.pointer), "cursor arrow theme color");
             try m.range("Pointer speed", .speed, 0, 100, 1, @floatFromInt(q.speed), "%", "sensitivity cursor dpi");
             try m.toggle("Mouse acceleration", .accelerate, !q.constant, "", "constant pointer speed precise gaming");
             try m.range("Scroll speed", .wheel, 0, 100, 1, @floatFromInt(q.scroll), "%", "");

@@ -232,10 +232,10 @@ test "the search finds what is meant" {
     try t.expectEqual(.bell, s.page);
     // The page goes down to it, also when what was there before was short.
     try p.press(.f, .{ .ctrl = true });
-    try p.write("behind see-through");
+    try p.write("menus");
     try p.press(.enter, .{});
     for (0..3) |_| try p.draw();
-    try t.expectEqual(What.through, s.found.?.id.what);
+    try t.expectEqual(What.windows, s.found.?.id.what);
     try t.expect(s.scroll.most > 0 and s.scroll.to > s.scroll.most / 2);
 }
 

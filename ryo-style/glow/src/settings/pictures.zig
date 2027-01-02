@@ -6,6 +6,7 @@ const zui = @import("zui");
 const png = @import("pictures").png;
 const keeper = @import("pictures").keep;
 const cover = keeper.cover;
+const pointer = @import("pointer");
 const turn_copy = @import("turn").copied;
 const walls = @import("walls");
 const shared = @import("../lock/shared.zig");
@@ -131,6 +132,11 @@ fn sorted(file: []const u8) ?struct { u8, Kind } {
 }
 
 pub const Pictures = struct {
+    const Pointer = struct { image: Image, tip: [2]i32 };
+
+    /// Our two pointers, white and black, for the choice between them.
+    pointers: [2]?Pointer = @splat(null),
+    pointer_scale: u32 = 0,
     gpa: Allocator,
     env: sys.Environ,
     /// All there are: the person's own first, the newest of them before the others.
@@ -157,6 +163,7 @@ pub const Pictures = struct {
     const Kept = struct { image: Image, round: u32 };
 
     pub fn deinit(s: *Pictures) void {
+        s.dropPointers();
         if (s.adding) |a| a.end(s.gpa);
         s.waiting.deinit(s.gpa);
         if (s.making) |m| s.gpa.free(m.end(s.gpa));
@@ -165,6 +172,24 @@ pub const Pictures = struct {
         if (s.hidden != null) s.sweep();
         s.walls.deinit(s.gpa);
     }
+    fn dropPointers(s: *Pictures) void {
+        for (&s.pointers) |*p| if (p.*) |*made| {
+            s.gpa.free(made.image.pixels);
+            p.* = null;
+        };
+    }
+    /// Our pointer, drawn for a screen of this scale, in 120ths. It is good until another scale is asked for.
+    pub fn pointerIn(s: *Pictures, body: pointer.Body, scale: u32) ?*const Pointer {
+        if (s.pointer_scale != scale) s.dropPointers();
+        s.pointer_scale = scale;
+        const p = &s.pointers[@backingInt(body)];
+        if (p.* == null) {
+            const made = pointer.Image.draw(s.gpa, .arrow, 0, body, scale) catch return null;
+            p.* = .{ .tip = made.tip, .image = .{ .pixels = made.pixels, .width = made.width, .height = made.height, .id = std.hash.Wyhash.hash(scale, @tagName(body)) | 1 } };
+        }
+        return &p.*.?;
+    }
+
     fn drop(s: *Pictures) void {
         var it = s.have.valueIterator();
         while (it.next()) |k| s.gpa.free(k.image.pixels);

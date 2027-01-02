@@ -16,6 +16,7 @@ const clock = @import("../clock.zig");
 const sky = @import("../lock/sky.zig");
 const people = @import("../face.zig");
 const lock = @import("../lock/places.zig");
+const pointer = @import("pointer");
 const Time = @import("../lock/time.zig").Time;
 const screens = @import("screens.zig");
 const book = @import("book.zig");
@@ -844,6 +845,7 @@ fn minis(v: *View, r: *const Row, start: f32) f32 {
             .mode => modePicture(v, c, i),
             .menus => menuPicture(v, c, i == 0),
             .corner => banner(v, c, i == 1, side),
+            .pointer => pointerOn(v, c, std.enums.values(pointer.Body)[i]),
             .lock => locked(v, c, std.enums.values(@FieldType(prefs.Prefs.Lock, "layout"))[i]),
             else => desktop(v, c, q.of == .place and i == 0, side),
         }
@@ -1007,6 +1009,21 @@ fn desktop(v: *View, c: Rect, aside: bool, side: prefs.Side) void {
         kit.box(v.ui, .{ .x = p.x + p.w * 0.1, .y = y, .w = p.w * part, .h = p.h * 0.05 }, .{ .radius = 2, .fill = v.p.track });
     }
     strip(v, c, side);
+}
+
+/// Our pointer on a small desktop, twice as large as it is, half of it on a window and half beside it.
+fn pointerOn(v: *View, c: Rect, body: pointer.Body) void {
+    desktop(v, c, false, v.s.choices().panel.side);
+    const f = v.ui.info.scale.factor();
+    const made = v.s.pictures.pointerIn(body, @intFromFloat(@round(240 * f))) orelse return;
+    const tip = [2]f32{ @floatFromInt(made.tip[0]), @floatFromInt(made.tip[1]) };
+    kit.elementN(v.ui, "mini pointer", @backingInt(body));
+    v.ui.list.image(.{ .rect = .{
+        .x = kit.onPixel(v.ui, c.x + c.w * 0.68) - tip[0] / f,
+        .y = kit.onPixel(v.ui, c.y + c.h * 0.44) - tip[1] / f,
+        .w = @as(f32, @floatFromInt(made.image.width)) / f,
+        .h = @as(f32, @floatFromInt(made.image.height)) / f,
+    }, .image = made.image }) catch |e| v.ui.fail(e);
 }
 
 /// The panel of a small desktop, and its dock, on what they stand on.

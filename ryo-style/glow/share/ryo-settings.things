@@ -8,7 +8,6 @@ look/turn	Change the wallpaper by itself	Appearance	slideshow rotate automatic s
 look/turn_folder	Folder with wallpapers	Appearance	directory photos pictures album
 look/turn_every	How often the wallpaper changes	Appearance	interval time change hourly daily Every hour Every day At every login
 look/windows	Menus	Appearance	transparency transparent translucent blur glass effects preview See-through Solid
-look/through	Behind see-through apps	Appearance	terminal ghost kitty transparency transparent translucent blur glass background Wallpaper Other windows
 lock	Lock screen		
 lock/lock_dark	After the screen turns off	Lock screen	timeout require password automatically Lock automatically
 lock/lock_sleep	When the computer sleeps	Lock screen	suspend require password Lock automatically
@@ -51,6 +50,7 @@ wins/place	Window placement	Windows	position placement center remember size Open
 wins/forget	Saved window positions	Windows	size location
 wins/focus	Focus windows	Windows	focus follows mouse pointer On click On hover
 wins/snap	Snap to edges	Windows	tile tiling
+wins/through	Behind see-through apps	Windows	terminal ghost kitty transparency transparent translucent blur glass background Wallpaper Other windows
 wins/overview	Show all windows	Windows	overview expose mission control switch side by side
 wins/overview_all	Show windows from	Windows	overview This workspace All workspaces
 apps	Apps		
@@ -134,9 +134,9 @@ shortcuts/keys.13	Maximize window	Keyboard shortcuts	binding keybinding keys hot
 shortcuts/keys.14	Minimize window	Keyboard shortcuts	binding keybinding keys hotkey hide Super + Page Down Windows
 shortcuts/reset_keys	Restore default shortcuts	Keyboard shortcuts	
 mouse	Mouse & Touchpad		
+mouse/pointer	Pointer colour	Mouse & Touchpad	cursor arrow theme color preview Pointer colour White Black
 mouse/main	Primary button	Mouse & Touchpad	left handed switch Left Right
 mouse/double	Double-click interval	Mouse & Touchpad	
-mouse/pointer	Pointer colour	Mouse & Touchpad	cursor arrow theme color White Black
 mouse/speed	Pointer speed	Mouse & Touchpad	sensitivity cursor dpi
 mouse/accelerate	Mouse acceleration	Mouse & Touchpad	constant pointer speed precise gaming
 mouse/wheel	Scroll speed	Mouse & Touchpad	

@@ -294,7 +294,25 @@ pub fn sizeOf(name: Name) f32 {
     };
 }
 
-const Shape = struct { how: @FieldType(Step, "how"), w: f32, points: []const [2]f32, ends: []const u32 };
+const Shape = struct {
+    how: @FieldType(Step, "how"),
+    w: f32,
+    points: []const [2]f32,
+    ends: []const u32,
+
+    fn isLine(s: *const Shape) bool {
+        return switch (s.how) {
+            .ink, .blue, .tint, .cut => false,
+            .line, .blue_line, .faint, .cut_line => true,
+        };
+    }
+};
+
+fn shapesNamed(name: Name) []const Shape {
+    return switch (name) {
+        inline else => |n| shapesOf(n),
+    };
+}
 
 fn shapesOf(comptime name: Name) []const Shape {
     const all = comptime made: {
@@ -322,14 +340,10 @@ pub fn paint(name: Name, px: u32, ink: Color, blue: Color, out: []u32) void {
     var sum: [most_px * most_px][4]f32 = undefined;
     @memset(sum[0 .. px * px], @splat(0));
     var cover: [most_px * most_px]f32 = undefined;
-    const shapes = switch (name) {
-        inline else => |n| shapesOf(n),
-    };
+    const shapes = shapesNamed(name);
+    const fit: Fit = .of(name, k);
     for (shapes) |*s| {
-        switch (s.how) {
-            .ink, .blue, .tint, .cut => covered(s, px, k, false, cover[0 .. px * px]),
-            .line, .blue_line, .faint, .cut_line => covered(s, px, k, true, cover[0 .. px * px]),
-        }
+        covered(s, px, k, &fit, cover[0 .. px * px]);
         if (s.how == .cut or s.how == .cut_line) {
             for (sum[0 .. px * px], cover[0 .. px * px]) |*p, c| for (p) |*v| {
                 v.* *= 1 - c;
@@ -355,23 +369,155 @@ pub fn paint(name: Name, px: u32, ink: Color, blue: Color, out: []u32) void {
     }
 }
 
-/// How much of each pixel one step covers. zui's canvas draws it, whose crossing lines cover what they cover together,
-/// and moves upright and level lines onto the pixels, as thick as they are, so a sign is as clear at 125% as at 100%.
-fn covered(s: *const Shape, px: u32, k: f32, line: bool, cover: []f32) void {
+/// How much of each pixel one step covers. zui's canvas draws it, whose crossing lines cover what they cover together.
+/// Where its points lie, `fit` says.
+fn covered(s: *const Shape, px: u32, k: f32, fit: *const Fit, cover: []f32) void {
     var buffer: [most_px * most_px]u32 = undefined;
     @memset(buffer[0..cover.len], 0);
     var c: draw.Canvas = .init(buffer[0..cover.len], px, px, .argb8888, .one);
     c.tone = .plain;
     c.scratch = scratch;
+    var points: [Outline.most][2]f32 = undefined;
+    for (points[0..s.points.len], s.points) |*to, p| to.* = .{ fit.x.move(p[0]), fit.y.move(p[1]) };
     const side: f32 = @floatFromInt(px);
-    c.symbol(.{ .x = 0, .y = 0, .w = side, .h = side }, .{ side / k, side / k }, s.points, s.ends, .{
+    const line = s.isLine();
+    c.symbol(.{ .x = 0, .y = 0, .w = side, .h = side }, .{ side, side }, points[0..s.points.len], s.ends, .{
         .fill = if (line) .transparent else .white,
         .stroke = if (line) .white else .transparent,
         .stroke_width = if (line) s.w * k else 0,
-        .sharp = 0.5,
     });
     for (cover, buffer[0..cover.len]) |*v, p| v.* = @as(f32, @floatFromInt(p >> 24)) / 255;
 }
+
+/// Where the pieces of a sign go at a size that isn't a whole number of times its own: their upright and level edges
+/// onto whole pixels, so a sign is as clear at 90 or 125 % as at 100 %.
+///
+/// All of a sign is placed at once, not each piece alone. Alone the case of the battery went half a pixel down and what
+/// is in it didn't, and the gap below it was eleven times the one above. So the lengths between the edges are made
+/// whole, and two that are as long as each other in the drawing stay so on the screen.
+const Fit = struct {
+    x: Axis,
+    y: Axis,
+
+    fn of(name: Name, k: f32) Fit {
+        var fit: Fit = .{ .x = .{ .k = k }, .y = .{ .k = k } };
+        // The speaker and its waves are signs of their own, and lie over each other.
+        const all: []const Name = switch (name) {
+            .speaker, .silent, .wave_near, .wave_middle, .wave_far => &.{.sound},
+            else => &.{name},
+        };
+        for (all) |n| for (shapesNamed(n)) |*s| {
+            const half = if (s.isLine()) s.w / 2 else 0;
+            var start: usize = 0;
+            for (s.ends) |end| {
+                const points = s.points[start..end];
+                start = end;
+                for (0..points.len) |i| inline for (.{ &fit.x, &fit.y }, 0..) |axis, a| if (edgeAt(points, i, a)) |at| {
+                    axis.add(at - half);
+                    if (half > 0) axis.add(at + half);
+                };
+            }
+        };
+        fit.x.settle();
+        fit.y.settle();
+        return fit;
+    }
+
+    /// The edge that runs along this point, if one does: a straight side, or the top of a curve, which is as flat as one.
+    /// `a`: 0 for an upright one.
+    fn edgeAt(points: []const [2]f32, i: usize, a: usize) ?f32 {
+        const ring = std.meta.eql(points[0], points[points.len - 1]);
+        var long: f32 = 0;
+        // How far the curve goes each way after it, and the furthest points of it itself.
+        var sides: [2]f32 = .{ 0, 0 };
+        var ends: [2]f32 = @splat(points[i][a]);
+        for ([_]bool{ true, false }, &sides) |on, *side| {
+            var at = i;
+            for (0..points.len) |_| {
+                const last = at == if (on) points.len - 1 else 0;
+                if (last and !ring) break;
+                const next = if (last) (if (on) 1 else points.len - 2) else if (on) at + 1 else at - 1;
+                const off = points[next][a] - points[i][a];
+                if (@abs(off) > 0.08) {
+                    side.* = off;
+                    break;
+                }
+                ends = .{ @min(ends[0], points[next][a]), @max(ends[1], points[next][a]) };
+                long += @abs(points[next][1 - a] - points[at][1 - a]);
+                at = next;
+                if (long > 40) break;
+            }
+        }
+        if (long < 1.2) return null;
+        return if (sides[0] + sides[1] > 0) ends[0] else if (sides[0] + sides[1] < 0) ends[1] else points[i][a];
+    }
+
+    const Axis = struct {
+        k: f32,
+        from: [most]f32 = undefined,
+        to: [most]f32 = undefined,
+        n: usize = 0,
+
+        const most = 24;
+
+        fn add(g: *Axis, at: f32) void {
+            var i: usize = 0;
+            while (i < g.n and g.from[i] < at) i += 1;
+            for ([_]usize{ i, i -% 1 }) |near_| if (near_ < g.n and @abs(g.from[near_] - at) < 0.2) return;
+            if (g.n == most) return;
+            std.mem.copyBackwards(f32, g.from[i + 1 .. g.n + 1], g.from[i..g.n]);
+            g.from[i] = at;
+            g.n += 1;
+        }
+
+        fn settle(g: *Axis) void {
+            if (g.n == 0) return;
+            var whole: [most]f32 = undefined;
+            const lengths = whole[0 .. g.n - 1];
+            var sum: f32 = 0;
+            for (lengths, 0..) |*w, i| {
+                const long = (g.from[i + 1] - g.from[i]) * g.k;
+                // What is there stays there.
+                w.* = if (long >= 0.5) @max(1, @round(long)) else 0;
+                sum += w.*;
+            }
+            // All of it keeps its size. The longest give or take, where one pixel is seen least, and all that are as
+            // long as that together.
+            const all = (g.from[g.n - 1] - g.from[0]) * g.k;
+            var limit = std.math.inf(f32);
+            while (@abs(sum - all) > 0.75) {
+                var longest: f32 = 0;
+                for (0..lengths.len) |i| {
+                    const own = g.from[i + 1] - g.from[i];
+                    if (own < limit) longest = @max(longest, own);
+                }
+                if (longest * g.k < 2.5) break;
+                limit = longest - 0.01;
+                var many: f32 = 0;
+                for (0..lengths.len) |i| many += @floatFromInt(@intFromBool(g.from[i + 1] - g.from[i] > limit and g.from[i + 1] - g.from[i] <= longest));
+                const by: f32 = if (sum < all) 1 else -1;
+                if (@abs(sum + by * many - all) >= @abs(sum - all)) continue;
+                for (lengths, 0..) |*w, i| if (g.from[i + 1] - g.from[i] > limit and g.from[i + 1] - g.from[i] <= longest) {
+                    w.* += by;
+                };
+                sum += by * many;
+            }
+            var at = @floor((g.from[0] + g.from[g.n - 1]) / 2 * g.k - sum / 2 + 0.5);
+            for (g.to[0..g.n], 0..) |*to, i| {
+                to.* = at;
+                if (i < lengths.len) at += lengths[i];
+            }
+        }
+
+        /// What lies between two edges goes as far as they do.
+        fn move(g: *const Axis, v: f32) f32 {
+            if (g.n == 0) return v * g.k;
+            if (v <= g.from[0]) return g.to[0] + (v - g.from[0]) * g.k;
+            for (1..g.n) |i| if (v <= g.from[i]) return g.to[i - 1] + (v - g.from[i - 1]) / (g.from[i] - g.from[i - 1]) * (g.to[i] - g.to[i - 1]);
+            return g.to[g.n - 1] + (v - g.from[g.n - 1]) * g.k;
+        }
+    };
+};
 
 /// Where it is worked out. Two threads can't share it: the programs paint in one, but the tests play scenes in several.
 pub threadlocal var scratch: *draw.canvas.Scratch = &draw.canvas.shared_scratch;
@@ -404,10 +550,12 @@ pub const Kept = struct {
 };
 
 const Outline = struct {
-    points: [160][2]f32 = undefined,
+    points: [most][2]f32 = undefined,
     count: u32 = 0,
     ends: [8]u32 = undefined,
     strokes: u32 = 0,
+
+    const most = 160;
 
     fn add(o: *Outline, p: [2]f32) void {
         o.points[o.count] = p;
@@ -587,13 +735,40 @@ test "level lines lie on whole pixels at every size, as thick as they are" {
     }
 }
 
+test "what is even in the drawing is even on the screen, at every size" {
+    const t = std.testing;
+    var out: [60 * 60]u32 = undefined;
+    for (16..61) |px| {
+        errdefer std.debug.print("{d} pixels\n", .{px});
+        var b: [60]u32 = undefined;
+        // The battery: from above to below through its middle there is the case, a gap, what is left in it, the same gap
+        // and the case.
+        paint(.battery, @intCast(px), .hex(0xffffff), .hex(0xffffff), out[0 .. px * px]);
+        for (b[0..px], 0..) |*to, i| to.* = out[i * px + px * 3 / 8] >> 24;
+        const line = std.mem.trim(u32, b[0..px], &.{0});
+        for (0..line.len / 2) |i| try t.expectApproxEqAbs(@as(f32, @floatFromInt(line[i])), @as(f32, @floatFromInt(line[line.len - 1 - i])), 3);
+        // The panel: its two parts end at the same place on both sides, and it is the same from the left and the right.
+        paint(.panel, @intCast(px), .hex(0xffffff), .hex(0xffffff), out[0 .. px * px]);
+        var ends: ?[2]usize = null;
+        for ([_]usize{ px * 7 / 16, px * 3 / 4 }) |y| {
+            const row = out[y * px ..][0..px];
+            const first = std.mem.findNone(u32, row, &.{0}).?;
+            const last = std.mem.findLastNone(u32, row, &.{0}).?;
+            if (ends) |e| try t.expectEqual(e, .{ first, last });
+            ends = .{ first, last };
+            for (0..last - first + 1) |i| try t.expectApproxEqAbs(@as(f32, @floatFromInt(row[first + i] >> 24)), @as(f32, @floatFromInt(row[last - i] >> 24)), 3);
+        }
+    }
+}
+
 test "crossing lines cover what they cover together" {
     const t = std.testing;
     // Each is one and a half pixels thick between two pixels: three quarters of each of the four in the middle, together
     // fifteen sixteenths. The nearer one alone would leave them at three quarters.
     const s: Shape = .{ .how = .line, .w = 1.5, .points = &.{ .{ 4, 8 }, .{ 12, 8 }, .{ 8, 4 }, .{ 8, 12 } }, .ends = &.{ 2, 4 } };
     var cover: [16 * 16]f32 = undefined;
-    covered(&s, 16, 1, true, &cover);
+    const plain: Fit = .{ .x = .{ .k = 1 }, .y = .{ .k = 1 } };
+    covered(&s, 16, 1, &plain, &cover);
     for ([_]usize{ 7 * 16 + 7, 7 * 16 + 8, 8 * 16 + 7, 8 * 16 + 8 }) |i| try t.expectApproxEqAbs(15.0 / 16.0, cover[i], 0.02);
     try t.expectApproxEqAbs(0.75, cover[7 * 16 + 5], 0.02);
 }
