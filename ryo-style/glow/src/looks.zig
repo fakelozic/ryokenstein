@@ -52,7 +52,10 @@ const Part = struct {
         if (by_name != .eq) return by_name == .lt;
         const by_scene = std.mem.order(u8, a.scene, b.scene);
         if (by_scene != .eq) return by_scene == .lt;
-        return std.mem.order(i32, &a.box, &b.box) == .lt;
+        const by_box = std.mem.order(i32, &a.box, &b.box);
+        if (by_box != .eq) return by_box == .lt;
+        // Two of one name may lie on the same spot. The file has them in its own order, so this has to be said too.
+        return a.look < b.look;
     }
     fn same(a: *const Part, b: *const Part) bool {
         return a.look == b.look and std.mem.eql(i32, &a.box, &b.box);
@@ -265,4 +268,15 @@ fn read(a: Allocator, text: []const u8) ![]Part {
     }
     std.mem.sort(Part, out.items, {}, Part.before);
     return out.items;
+}
+
+test "two parts of one name on the same spot are in one order, whoever comes first" {
+    const box: [4]i32 = .{ 0, 0, 9, 9 };
+    const one: Part = .{ .scene = "s@dark", .name = "page", .box = box, .look = 1 };
+    const two: Part = .{ .scene = "s@dark", .name = "page", .box = box, .look = 2 };
+    for ([_][2]Part{ .{ one, two }, .{ two, one } }) |from| {
+        var parts = from;
+        std.mem.sort(Part, &parts, {}, Part.before);
+        try std.testing.expect(parts[0].look == 1 and parts[1].look == 2);
+    }
 }
