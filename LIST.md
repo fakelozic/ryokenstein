@@ -71,7 +71,7 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (78)
+## Wanted (79)
 
 It is wanted. Most of it has no design yet.
 
@@ -103,6 +103,7 @@ It is wanted. Most of it has no design yet.
 - **Slack, Telegram and Discord, tried with a real login** (Messages). The messages, their pictures and the field to answer are built and tested with made-up messages. Nobody has tried them with a real account yet.
 - **Tried on real computers** (System). Not tried yet: sleep with an NVIDIA card, the Performance mode, a real phone on the cable, Steam, the JetBrains programs, and Windows programs through Wine.
 - **Ghost Kitty: what is missing** (Apps). Opening a link with Ctrl and a click, slanted letters, Chinese, Japanese, Arabic and Hebrew letters, a message when a long command is done, and moving a tab with the mouse.
+- **Files gets so good that nobody needs another file manager** (Files). Right before the alpha. First a study of Windows, Dolphin, Nautilus and Thunar: what they can do that Files can’t, and how they lay out the list. Known already: in a large window the size and the date stand far right, away from the name, so one has to look across an empty gap. They belong near the name. The real icons in the side list were the first step. The other open points for Files are done in the same round.
 - **Save by itself** (Text Editor). What is typed is saved without Ctrl+S. For files that have a name; undo stays.
 - **Rename the whole name** (Text Editor). The same window as for saving, so the ending can change too, for example from .txt to .md.
 - **Spell checking** (Text Editor). A proven dictionary program inside, the look is ours.
@@ -248,11 +249,10 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (39)
+## Later (38)
 
 After the alpha.
 
-- **Files gets so good that nobody needs another file manager** (Files). Right before the alpha. First a study of Windows, Dolphin, Nautilus and Thunar: what they can do that Files can’t, and how they lay out the list. Known already: in a large window the size and the date stand far right, away from the name, so one has to look across an empty gap. They belong near the name. The real icons in the side list were the first step. The other open points for Files are done in the same round.
 - **A big study of everything that uses the network** (System). Comes before the two below. Which language is safest for it, what happens on a bad network, and above all how updates are signed and checked, so that a forged one never gets in. First test on 2 January: Zig’s own code accepts a forged website, while curl, Go and Rust refuse it. None of our programs use it.
 - **The calendar syncs with Google and others** (Apps). After the network study. A small program of its own fetches the entries, and the calendar reads them. If the sync breaks, the calendar still opens.
 - **Google Drive in Files** (Files). After the network study. Your Google Drive shows in the side list of Files, like a cloud drive in Windows. Only Google Drive for now.
