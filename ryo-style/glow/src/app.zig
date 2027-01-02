@@ -421,6 +421,7 @@ pub const App = struct {
     seen: ?Rect = null,
     calendar: @import("calendar.zig").Calendar = .{},
     timer: @import("timer.zig").Timer = .{},
+    agenda: @import("agenda.zig").Agenda = .{},
 
     pub fn init(gpa: Allocator, env: sys.Environ) !App {
         var s: App = .{
@@ -460,6 +461,7 @@ pub const App = struct {
         s.memory.deinit(s.gpa);
         s.calendar.deinit(s.gpa);
         s.timer.deinit(s.gpa);
+        s.agenda.deinit(s.gpa);
         s.turns.deinit(s.gpa);
         s.recents.arena.deinit();
         s.internet.deinit(s.gpa);
@@ -611,6 +613,7 @@ pub const App = struct {
         if (s.ask != null or s.menu != null or s.held != null) return null;
         if (s.open == .launcher) return if (s.launcher.fold.naming) &s.launcher.fold.field else &s.launcher.field;
         if (s.open == .clipboard) return &s.clip.field;
+        if (s.open == .calendar) return if (s.agenda.adding) &s.agenda.field else null;
         return if (s.notes.typing) |i| &s.notes.deck(i).?.field else null;
     }
     /// Something else is in it now.
@@ -698,7 +701,7 @@ pub const App = struct {
     }
 
     pub fn start(s: *App, id: []const u8) void {
-        const app = s.apps.find(id) orelse return;
+        const app = s.apps.find(id) orelse return starts.failed(s, id, starts.missing);
         s.note("start", id);
         if (!s.live) return;
         const pid = apps_mod.start(s.gpa, s.env, app) orelse return starts.failed(s, app.name, starts.missing);
@@ -936,7 +939,10 @@ pub const App = struct {
                 s.end.sleeps.ask(s.env, s.live);
             },
             .memory => s.memory.opened(),
-            .calendar => s.calendar.opened(s.env, s.live),
+            .calendar => {
+                s.calendar.opened(s.env, s.live);
+                s.agenda.opened();
+            },
             .sound => {
                 s.sound.opened();
                 s.quick.until = 0;
@@ -960,6 +966,7 @@ pub const App = struct {
         s.launcher.foot = .none;
         if (s.open == .internet) s.internet.closed();
         if (s.open == .clipboard) s.clip.closed();
+        if (s.open == .calendar) s.agenda.stop(s);
         s.open = .none;
         s.stir();
     }
@@ -971,6 +978,10 @@ pub const App = struct {
     /// What is open stands on what is at the bottom, and grows upwards.
     pub fn popLow(s: *const App) bool {
         return !s.besideDock() and if (s.open == .launcher) s.appsLow() else s.low();
+    }
+    /// As high as it can be.
+    pub fn popRoom(s: *const App) f32 {
+        return s.screen[1] - (if (s.low()) 0 else s.high()) - s.foot() - 2 * look.gap;
     }
     /// How large what is open is, and where on the screen.
     pub fn popRect(s: *App) Rect {

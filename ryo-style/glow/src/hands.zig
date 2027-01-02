@@ -176,6 +176,13 @@ pub fn key(app: *App, k: *const zui.input.KeyEvent) Wants {
         if (move) |m| if (c.key(app, m)) return .nothing;
         return edit(app, k, &c.field);
     }
+    if (app.open == .calendar and app.agenda.adding and app.menu == null) {
+        if (enter) {
+            if (!again) app.agenda.send(app);
+            return .nothing;
+        }
+        return edit(app, k, &app.agenda.field);
+    }
     if (app.open == .power) {
         @import("power.zig").key(app, @import("power.zig").rows(app), &app.way, switch (k.key) {
             .up => .up,
@@ -236,5 +243,7 @@ fn back(app: *App) void {
         app.launcher.foot = .none;
     } else if (app.open == .launcher and app.launcher.fold.open()) {
         app.launcher.fold.shut(app);
+    } else if (app.open == .calendar and app.agenda.adding) {
+        app.agenda.stop(app);
     } else app.close();
 }

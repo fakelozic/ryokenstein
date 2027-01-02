@@ -510,7 +510,9 @@ fn timeFace(app: *App, part: usize) zui.text.Style {
     };
 }
 
-const Time = struct { parts: [4][]const u8, w: f32 };
+/// `from`: where its words begin. Before them is a dot when something was missed.
+const Time = struct { parts: [4][]const u8, from: f32, w: f32 };
+const missed_room = 14;
 fn time(ui: *Ui, app: *App, buf: *[64]u8) Time {
     const c = app.choices().panel;
     const t = app.now;
@@ -525,9 +527,10 @@ fn time(ui: *Ui, app: *App, buf: *[64]u8) Time {
     if (c.seconds) w.print(":{d:0>2}", .{t.second}) catch {};
     out[2] = w.buffered()[from..];
     if (c.twelve) out[3] = if (t.hour < 12) " AM" else " PM";
-    var all: f32 = 0;
+    const from_: f32 = if (app.agenda.missed()) missed_room else 0;
+    var all = from_;
     for (out, 0..) |part, i| all += kit.wide(ui, timeFace(app, i), part);
-    return .{ .parts = out, .w = all };
+    return .{ .parts = out, .from = from_, .w = all };
 }
 
 fn rightWidth(ui: *Ui, app: *App) f32 {
@@ -588,7 +591,8 @@ fn timeAt(ui: *Ui, app: *App, from: f32) void {
     const t = time(ui, app, &buf);
     app.bar.clock = from + (t.w + 18) / 2;
     _ = opener(ui, app, "clock", d.ground(from, t.w + 18), .calendar);
-    var x = from + 9;
+    var x = from + 9 + t.from;
+    if (t.from > 0) kit.circle(ui, from + 9 + 3.5, d.mid(), 3.5, p.note);
     for (t.parts, 0..) |part, i| x += put(ui, timeFace(app, i), part, x, d.mid(), .left, null, if (i == 1) p.ink else if (app.fill(.bar) == .clear) p.ink.withAlpha(0.7) else p.sub);
 }
 

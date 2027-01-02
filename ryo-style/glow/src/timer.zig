@@ -9,10 +9,10 @@ const look = @import("look.zig");
 const clock = @import("clock.zig");
 const App = @import("app.zig").App;
 const Job = @import("job.zig").Job;
+const Folder = @import("folder.zig").Folder;
 const Ui = zui.Ui;
 const Rect = zui.draw.Rect;
 const sys = zui.os.sys;
-const linux = std.os.linux;
 const style = kit.style;
 const put = kit.put;
 
@@ -22,7 +22,7 @@ pub const Word = enum { pause, go, more, stop };
 const most = 16;
 
 pub const Timer = struct {
-    news: News = .{},
+    news: Folder = .{},
     job: Job = .{},
     words: [most]Word = undefined,
     count: usize = 0,
@@ -123,70 +123,6 @@ pub const Timer = struct {
         s.over(app);
         defer s.fresh = false;
         return s.fresh;
-    }
-};
-
-/// The folder the Clock app keeps its things in. It may come later: who never opened the clock has none.
-pub const News = struct {
-    fd: sys.fd_t = -1,
-    folder: ?sys.Path = null,
-    at: i32 = -1,
-    above: i32 = -1,
-
-    pub fn init(env: sys.Environ) News {
-        const folder = (sys.appFolder(env, "XDG_DATA_HOME", ".local/share", "noon") catch return .{}) orelse return .{};
-        var n: News = .{ .folder = folder };
-        n.fd = @intCast(sys.check(linux.inotify_init1(linux.IN.NONBLOCK | linux.IN.CLOEXEC)) catch return .{});
-        _ = n.look();
-        return n;
-    }
-    pub fn deinit(n: *News) void {
-        if (n.fd >= 0) sys.close(n.fd);
-        n.* = .{};
-    }
-
-    /// Listens to the folder, or to the one it will be in. True: it is there since now.
-    fn look(n: *News) bool {
-        const f = &n.folder.?;
-        if (n.at >= 0) return false;
-        // The one above first: what is made in between isn't missed.
-        if (n.above < 0) if (f.parent()) |p| if (sys.Path.from(p)) |up| {
-            n.above = n.watch(&up, linux.IN.CREATE | linux.IN.MOVED_TO);
-        } else |_| {};
-        n.at = n.watch(f, linux.IN.MOVED_TO | linux.IN.CLOSE_WRITE | linux.IN.DELETE | linux.IN.MOVE_SELF);
-        if (n.at < 0) return false;
-        // Much is made beside it that is nothing to us.
-        if (n.above >= 0) _ = linux.inotify_rm_watch(n.fd, n.above);
-        n.above = -1;
-        return true;
-    }
-    fn watch(n: *News, path: *const sys.Path, what: u32) i32 {
-        return @intCast(sys.check(linux.inotify_add_watch(n.fd, path.z(), what | linux.IN.ONLYDIR)) catch return -1);
-    }
-
-    /// True: something in it was written.
-    pub fn take(n: *News) bool {
-        if (n.fd < 0) return false;
-        var any = false;
-        var buf: [4096]u8 align(@alignOf(linux.inotify_event)) = undefined;
-        while (true) {
-            const got = sys.read(n.fd, &buf) catch 0;
-            if (got == 0) break;
-            var i: usize = 0;
-            while (i < got) {
-                const e: *const linux.inotify_event = @ptrCast(@alignCast(&buf[i]));
-                i += @sizeOf(linux.inotify_event) + e.len;
-                if (e.wd != n.at) continue;
-                any = true;
-                // It went away, or has another name now.
-                if (e.mask & (linux.IN.IGNORED | linux.IN.MOVE_SELF) != 0) {
-                    if (e.mask & linux.IN.MOVE_SELF != 0) _ = linux.inotify_rm_watch(n.fd, n.at);
-                    n.at = -1;
-                }
-            }
-        }
-        if (n.at < 0 and n.look()) any = true;
-        return any;
     }
 };
 
@@ -303,40 +239,4 @@ test "what is left is said in minutes, and in seconds at the end" {
     try t.expectEqualStrings("0:07", exact(7, &b));
     try t.expectEqualStrings("59:59", exact(3599, &b));
     try t.expectEqualStrings("1:00:00", exact(3600, &b));
-}
-
-test "the folder of the Clock app is heard, also if it comes later, goes, and comes again" {
-    const t = std.testing;
-    const pf = zui.os.private_file;
-    const dir = try pf.testing_dir.make("glow-timer-news");
-    defer pf.testing_dir.removeTree(dir.slice()) catch {};
-    var b: [5000]u8 = undefined;
-    const env: sys.Environ = .{ .block = &[_:null]?[*:0]const u8{try std.fmt.bufPrintSentinel(&b, "XDG_DATA_HOME={s}", .{dir.slice()}, 0)} };
-    var n: News = .init(env);
-    defer n.deinit();
-    try t.expect(n.fd >= 0 and !n.take());
-    const beside = try sys.Path.join(&.{ dir.slice(), "other" });
-    try pf.replace(beside.slice(), "x");
-    try t.expect(!n.take());
-    const folder = try sys.Path.join(&.{ dir.slice(), "noon" });
-    const file = try sys.Path.join(&.{ dir.slice(), "noon", "state" });
-    for (0..2) |_| {
-        try sys.makePath(folder.slice(), 0o700);
-        try pf.replace(file.slice(), "1");
-        try t.expect(n.take());
-        try t.expect(!n.take());
-        try pf.replace(file.slice(), "2");
-        try t.expect(n.take());
-        try t.expect(!n.take());
-        // Nothing beside it is heard now.
-        try pf.replace(beside.slice(), "y");
-        try t.expect(!n.take());
-        try pf.testing_dir.removeTree(folder.slice());
-        try t.expect(n.take());
-        try t.expect(!n.take());
-    }
-    // Without a place for it nobody listens, and nothing breaks.
-    var none: News = .init(.{ .block = &[_:null]?[*:0]const u8{} });
-    defer none.deinit();
-    try t.expect(none.fd < 0 and !none.take());
 }

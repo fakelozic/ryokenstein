@@ -151,6 +151,11 @@ pub const scenes = [_]Scene{
     .{ .name = "calendar-light", .choices = .{ .mode = .light }, .run = calendarFull },
     .{ .name = "calendar-full", .choices = .{ .panel = .{ .twelve = true } }, .run = calendarFull },
     .{ .name = "calendar-months", .run = calendarMonths },
+    .{ .name = "due", .run = due },
+    .{ .name = "due-light", .choices = .{ .mode = .light, .panel = .{ .twelve = true } }, .run = dueLater },
+    .{ .name = "due-many", .screen = .{ 1280, 720 }, .run = dueMany },
+    .{ .name = "due-typing", .run = dueTyping },
+    .{ .name = "due-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = dueAdded },
     .{ .name = "panel-menu", .run = panelMenu },
     .{ .name = "sound", .run = soundSeen },
     .{ .name = "glass", .soft = true, .run = soundSeen },
@@ -795,6 +800,59 @@ fn calendarMonths(p: *Play) !void {
     try calendar(p);
     try p.click(try p.where(.pop, "month"));
     try p.wait(200);
+}
+/// Seconds since 1970 when the clock here shows that, so many days from the day of these pictures.
+fn momentOf(days: i64, hour: u8, minute: u8) i64 {
+    const want = (clock.number(.{ .year = 2026, .month = 12, .day = 24 }) + days) * 86400 + @as(i64, hour) * 3600 + @as(i64, minute) * 60;
+    const l = clock.local(want);
+    return want - (clock.number(.{ .year = l.year, .month = l.month, .day = l.day }) * 86400 + @as(i64, l.hour) * 3600 + @as(i64, l.minute) * 60 - want);
+}
+/// What ryo-agenda says.
+fn dueSaid(p: *Play, more: usize) !void {
+    var b: [4000]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&b);
+    try w.print("until\t{d}\nmissed\tbins\t1\t{d}\t0\torange\tTake the bins out\n", .{ p.app.wall + 900, momentOf(-1, 20, 0) });
+    try w.print("event\tholidays\t2\t{d}\t1\torange\tWinter holidays\ntodo\tmilk\t3\t{d}\t0\tblue\tBuy milk\nevent\tdinner\t4\t{d}\t0\tpink\tDinner at Noah’s\n", .{ momentOf(-3, 0, 0), momentOf(0, 18, 0), momentOf(0, 19, 30) });
+    for (0..more) |i| try w.print("todo\tmore{d}\t5\t{d}\t1\tgreen\tNumber {d} of many\n", .{ i, momentOf(0, 0, 0), i + 1 });
+    try p.app.agenda.heard(p.app, w.buffered());
+    p.app.stir();
+    try p.wait(50);
+}
+fn dueKey(p: *Play, uid: []const u8) !u64 {
+    for (p.app.agenda.items) |*x| if (std.mem.eql(u8, x.uid, uid)) return x.key();
+    return error.NotFound;
+}
+fn due(p: *Play) !void {
+    try dueSaid(p, 0);
+    try calendar(p);
+    const at = try p.whereN(.pop, "due", try dueKey(p, "bins"));
+    try p.move(at[0], at[1]);
+    try p.wait(200);
+}
+fn dueLater(p: *Play) !void {
+    try dueSaid(p, 0);
+    try calendar(p);
+    try p.click(try p.whereN(.pop, "due ring", try dueKey(p, "milk")));
+    try p.click(try p.whereN(.pop, "due later", try dueKey(p, "bins")));
+    try p.wait(200);
+}
+fn dueMany(p: *Play) !void {
+    try dueSaid(p, 20);
+    try calendar(p);
+}
+fn dueTyping(p: *Play) !void {
+    try dueSaid(p, 0);
+    try calendar(p);
+    try p.click(try p.where(.pop, "due add0"));
+    try p.type_("feed the cat tomorrow");
+    try p.wait(100);
+}
+fn dueAdded(p: *Play) !void {
+    try p.app.agenda.heard(p.app, "until\t4000000000\n");
+    try calendar(p);
+    p.app.agenda.added = .{ .moment = momentOf(1, 17, 0), .whole = false };
+    p.app.stir();
+    try p.wait(100);
 }
 fn memorySeen(p: *Play) !void {
     try p.click(try p.where(.bar, "memory"));
@@ -2024,6 +2082,166 @@ test "the calendar: by months, by years, a day, and back to today" {
     try p.click(try p.whereN(.pop, "clock", 1));
     try t.expect(q.app.open == .none);
     try q.did("start noon");
+}
+
+test "what is due: ticked off and taken back, put off, put away, and written down" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const p = &q.p;
+    const a = &q.app.agenda;
+    // Without the program there is nothing of it, and with it a dot at the clock once something was missed.
+    try calendar(p);
+    try t.expectError(error.NotFound, p.where(.pop, "due add0"));
+    const before = q.app.popRect().h;
+    const clock_at = try p.where(.bar, "clock");
+    try dueSaid(p, 0);
+    try t.expect(q.app.popRect().h > before and a.missed());
+    try p.wait(50);
+    try t.expect(!std.meta.eql(clock_at, try p.where(.bar, "clock")));
+    // Done, and not after all. Meanwhile the program says what is left, and the row stays where it was.
+    try p.click(try p.whereN(.pop, "due ring", try dueKey(p, "bins")));
+    try q.did("agenda --done");
+    try t.expect(!a.missed() and a.items[0].done);
+    try a.heard(&q.app, "until\t4000000000\ntodo\tmilk\t3\t4000000000\t0\tblue\tBuy milk\n");
+    try p.wait(50);
+    try t.expectEqual(2, a.items.len);
+    try p.click(try p.whereN(.pop, "due ring", try dueKey(p, "bins")));
+    try q.did("agenda --open");
+    try t.expect(a.missed());
+    // To tomorrow: it isn't today's any more.
+    try p.click(try p.whereN(.pop, "due later", try dueKey(p, "milk")));
+    // Nothing that can be pressed there touches another.
+    {
+        const h = &p.sheets.get(.pop).?.h;
+        var b: [40]u8 = undefined;
+        const sign = (try h.handle(try std.fmt.bufPrint(&b, "due later{x}", .{try dueKey(p, "milk")}))).rect;
+        for (0..4) |i| {
+            const r = (try h.handle(try std.fmt.bufPrint(&b, "due to{x}", .{i}))).rect;
+            try t.expect(r.y >= sign.bottom() + 4);
+        }
+    }
+    try p.click(try p.whereN(.pop, "due to", 2));
+    try q.did("agenda --later");
+    try t.expectEqual(1, a.items.len);
+    try p.click(try p.whereN(.pop, "due away", try dueKey(p, "bins")));
+    try q.did("agenda --hide");
+    try t.expectEqual(0, a.items.len);
+    // Written down with the keyboard; Escape leaves the field first, and then the calendar.
+    try p.click(try p.where(.pop, "due add0"));
+    try t.expect(q.app.field() == &a.field);
+    try p.type_("feed the cat");
+    try p.key(.enter);
+    try q.did("agenda --add");
+    try t.expect(a.adding and a.field.text().len == 0);
+    try p.key(.escape);
+    try t.expect(!a.adding and q.app.open == .calendar);
+    try p.key(.escape);
+    try t.expectEqual(.none, q.app.open);
+    // What was ticked off is gone when it is opened again. A row opens its app.
+    try dueSaid(p, 0);
+    try calendar(p);
+    try p.click(try p.whereN(.pop, "due ring", try dueKey(p, "milk")));
+    try p.click(.{ 700, 300 });
+    try calendar(p);
+    try t.expectError(error.NotFound, dueKey(p, "milk"));
+    try p.click(try p.whereN(.pop, "due", try dueKey(p, "dinner")));
+    try t.expectEqual(.none, q.app.open);
+    // (It isn't among the apps of these tests, and that is said too.)
+    try q.did("tell Couldn’t open ryo-calendar");
+}
+
+test "what is due never makes the calendar higher than the screen, and the rest is counted" {
+    for ([_][2]f32{ .{ 1280, 720 }, .{ 1024, 600 }, .{ 2560, 1440 } }) |screen| for ([_]prefs.Side{ .dock, .bottom }) |side| {
+        var q: Tried = undefined;
+        try q.init(.{ .panel = .{ .side = side } });
+        defer q.deinit();
+        q.app.screen = screen;
+        try dueSaid(&q.p, 30);
+        try calendar(&q.p);
+        const r = q.app.popRect();
+        try t.expect(r.y >= 0 and r.bottom() <= screen[1]);
+        if (screen[1] < 1000) try q.p.click(try q.p.where(.pop, "due more0"));
+        if (screen[1] < 1000) try q.did("tell Couldn’t open ryo-reminders");
+    };
+}
+
+test "what ryo-agenda says is taken, and what can't be right is left out" {
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const a = &q.app.agenda;
+    try a.heard(&q.app, "until\t-5\ntodo\ta\t1\t2\t0\tplaid\tA\twith a tab\ntodo\t\t1\t2\t0\tblue\tNobody\ntodo\tb\tsoon\t2\t0\tblue\tB\nweather\tc\t1\t2\t0\tblue\tC\ntodo\td\t1\t2\t0\tblue\t\xff\ntodo\te\nmissed\tf\t9223372036854775807\t-9223372036854775808\t1\tblue\t\n");
+    try t.expectEqual(2, a.items.len);
+    try t.expect(a.items[0].tone == .grey and a.until == q.app.wall + 1);
+    try t.expectEqualStrings("A\twith a tab", a.items[0].title);
+    try calendar(&q.p);
+    var all: std.Io.Writer.Allocating = .init(t.allocator);
+    defer all.deinit();
+    for (0..5000) |i| try all.writer.print("todo\t{d}\t1\t2\t0\tblue\tx\n", .{i});
+    try a.heard(&q.app, all.written());
+    try t.expectEqual(40, a.items.len);
+}
+
+test "ryo-agenda is told one thing after the other, and says then what is due" {
+    const pf = zui.os.private_file;
+    var q: Tried = undefined;
+    try q.init(.{});
+    defer q.deinit();
+    const dir = try pf.testing_dir.make("glow-agenda");
+    defer pf.testing_dir.removeTree(dir.slice()) catch {};
+    const program = try sys.Path.join(&.{ dir.slice(), "ryo-agenda" });
+    // What it was told goes into a file, and something due is there until it is done.
+    try pf.replace(program.slice(),
+        \\#!/bin/sh
+        \\cd "$XDG_DATA_HOME" && echo "$@" >> log
+        \\case $1 in
+        \\--today) printf 'until\t4000000000\n'; [ -e done ] || printf 'missed\ta b\t7\t1700000000\t0\tblue\tBins\n';;
+        \\--done) sleep 0.02; : > done;;
+        \\--add) printf 'added\t1700000000\t1\n';;
+        \\--later) exit 1;;
+        \\esac
+        \\
+    );
+    try t.expectEqual(0, std.os.linux.chmod(program.z(), 0o700));
+    var b: [2][5000]u8 = undefined;
+    const was = .{ q.app.env, q.app.live };
+    defer q.app.env, q.app.live = was;
+    q.app.env = .{ .block = &[_:null]?[*:0]const u8{ try std.fmt.bufPrintSentinel(&b[0], "PATH={s}:/usr/bin:/bin", .{dir.slice()}, 0), try std.fmt.bufPrintSentinel(&b[1], "XDG_DATA_HOME={s}", .{dir.slice()}, 0) } };
+    q.app.live = true;
+    const a = &q.app.agenda;
+    a.folder = .init(q.app.env, "calendars", true);
+    const Turn = struct {
+        fn until(app: *App, items: usize) !void {
+            for (0..3000) |_| {
+                var other = false;
+                _ = app.agenda.step(app, sys.monoNs(), &other);
+                const x = &app.agenda;
+                if (x.orders.items.len == 0 and !x.deed.runs() and !x.job.runs() and !x.stale and x.wait == 0 and x.items.len == items) return;
+                sys.sleepNs(std.time.ns_per_ms);
+            }
+            return error.NeverSaid;
+        }
+    };
+    try Turn.until(&q.app, 1);
+    try t.expect(a.there and a.until == 4000000000);
+    try q.p.click(try q.p.where(.bar, "clock"));
+    try q.p.wait(300);
+    try q.p.click(try q.p.whereN(.pop, "due ring", try dueKey(&q.p, "a b")));
+    a.field.set(q.app.gpa, "milk tomorrow; rm -rf \"$HOME\"", 0);
+    a.send(&q.app);
+    try Turn.until(&q.app, 1);
+    try t.expect(a.items[0].done and a.added.?.moment == 1700000000 and a.added.?.whole);
+    // Closed and opened, it is gone.
+    a.opened();
+    try t.expectEqual(0, a.items.len);
+    const log = try pf.readAlloc(t.allocator, (try sys.Path.join(&.{ dir.slice(), "log" })).z(), 4000, null);
+    defer t.allocator.free(log);
+    try t.expectEqualStrings("--today --plan\n--done a b 7\n--add milk tomorrow; rm -rf \"$HOME\"\n--today --plan\n", log);
+    // A calendar that came from elsewhere.
+    try sys.makePath((try sys.Path.join(&.{ dir.slice(), "calendars", "home" })).slice(), 0o700);
+    sys.removeIfThere((try sys.Path.join(&.{ dir.slice(), "done" })).z()) catch {};
+    try Turn.until(&q.app, 1);
 }
 
 test "with many apps nothing on the panel lies over something else" {
@@ -3814,7 +4032,7 @@ test "the Clock app is told one word after the other, and has the last word itse
     const s = &q.app.timer;
     const c = &q.app.calendar;
     c.asked = true;
-    s.news = .init(q.app.env);
+    s.news = .init(q.app.env, "noon", false);
     const Turn = struct {
         fn until(a: *App, paused: ?i64, timer: ?i64) !void {
             for (0..3000) |_| {

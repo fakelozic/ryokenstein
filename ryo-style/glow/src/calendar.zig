@@ -1,6 +1,6 @@
 //! What opens from the clock: the time with its seconds, a calendar, and what the Clock app knows: the cities somebody
 //! chose there, the next alarm and a timer that runs. The app tells it itself, when it is asked (`noon --next`), so another
-//! clock that says the same would do as well.
+//! clock that says the same would do as well. Below it is what is due (agenda.zig).
 
 const std = @import("std");
 const zui = @import("zui");
@@ -11,6 +11,7 @@ const app_mod = @import("app.zig");
 const Job = @import("job.zig").Job;
 const App = app_mod.App;
 const Timer = @import("timer.zig").Timer;
+const agenda = @import("agenda.zig");
 const Name = app_mod.Name;
 const Rect = zui.draw.Rect;
 const sys = zui.os.sys;
@@ -135,8 +136,15 @@ pub const Calendar = struct {
 };
 
 pub fn sizeOf(app: *const App) [2]f32 {
+    const own = ownHigh(app);
+    const due = agenda.heightOf(app, app.popRoom() - own);
+    const foot: f32 = if (due == 0 and app.calendar.rows(app) == 0) 4 else 0;
+    return .{ wide, own + due + foot };
+}
+/// Without what is due.
+fn ownHigh(app: *const App) f32 {
     const n: f32 = @floatFromInt(app.calendar.rows(app));
-    return .{ wide, now_high + head + days_high + day_high + if (n > 0) 6 + n * row + 6 else 4 };
+    return now_high + head + days_high + day_high + if (n > 0) 6 + n * row + 6 else 0;
 }
 
 pub fn view(ui: *zui.Ui, app: *App, r: Rect) void {
@@ -223,7 +231,9 @@ pub fn view(ui: *zui.Ui, app: *App, r: Rect) void {
     const said = if (away == 0) "Today" else std.fmt.bufPrint(&words, "{s} {d} {s}", .{ clock.weekdays[clock.weekdayOf(day)], day.day, clock.months[day.month - 1] }) catch "";
     _ = put(ui, style(.medium, 13), said, r.x + pad, y, .left, r.w - 2 * pad - right - 8, p.txt);
 
-    if (c.rows(app) == 0) return;
+    const own = ownHigh(app);
+    agenda.view(ui, app, .{ .x = r.x, .y = r.y + own, .w = r.w, .h = r.h - own });
+    if (app.open != .calendar or c.rows(app) == 0) return;
     kit.level(ui, r.x, top + days_high + day_high, r.w, p.hair);
     var line: Rect = .{ .x = r.x + 4, .y = top + days_high + day_high + 6, .w = r.w - 8, .h = row };
     // So many seconds this PC is ahead of the time without a zone.

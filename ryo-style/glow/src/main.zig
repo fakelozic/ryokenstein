@@ -387,6 +387,13 @@ const Main = struct {
             app.stir();
         }
         if (app.timer.step(app)) m.tick = now;
+        {
+            var other = false;
+            if (app.agenda.step(app, now, &other)) |at| loop.wakeAt(at);
+            if (other) app.stir();
+        }
+        app.agenda.job.wait(loop);
+        app.agenda.deed.wait(loop);
         app.calendar.job.wait(loop);
         app.timer.job.wait(loop);
         // The login screen shows the new one too.
@@ -549,6 +556,7 @@ const Main = struct {
         if (Timer.next(app)) |ms| m.tick = @min(m.tick, now + @as(u64, @intCast(ms)) * std.time.ns_per_ms);
         const timer = app.timer.other(app);
         app.timer.over(app);
+        app.agenda.ticked(app);
         const was = app.memory.low;
         if (watch != .never or app.open == .memory) {
             var buf: [4096]u8 = undefined;
@@ -745,8 +753,10 @@ pub fn main(init: std.process.Init.Minimal) !void {
     app.grabs.helpers = m.helpers;
     m.moved = .init("/etc");
     if (m.moved.fd >= 0) try m.hear(m.moved.fd);
-    app.timer.news = .init(app.env);
+    app.timer.news = .init(app.env, "noon", false);
     if (app.timer.news.fd >= 0) try m.hear(app.timer.news.fd);
+    app.agenda.folder = .init(app.env, "calendars", true);
+    if (app.agenda.folder.fd >= 0) try m.hear(app.agenda.folder.fd);
     if (app.trail.fd >= 0) try m.hear(app.trail.fd);
     for ([_]sys.fd_t{ loud.fd, letters.fd, copies.fd, behind.fd, waiting.fd(), if (power.conn) |*c| c.fd else -1 }) |fd| if (fd >= 0) try m.hear(fd);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
@@ -801,6 +811,8 @@ test {
     _ = @import("memory.zig");
     _ = @import("energy.zig");
     _ = @import("timer.zig");
+    _ = @import("agenda.zig");
+    _ = @import("folder.zig");
     _ = @import("pins.zig");
     _ = @import("stats.zig");
     _ = @import("sound.zig");

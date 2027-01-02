@@ -27,6 +27,8 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `sound.zig` | sound and microphone; asks the part [`sound`](../../ryo-cage/parts/README.md) |
 | `energy.zig` | the power mode, and the switch that keeps the screen on; the sign for both on the panel |
 | `timer.zig` | a timer of the Clock app in the bar: what is left, and Pause, a minute more and Stop. It hears from the app's folder that something changed, asks `noon --next`, and says `noon --timer WORD` |
+| `agenda.zig` | what is due, under the calendar: reminders that were missed or are for today, and the entries of today. [`ryo-agenda`](https://github.com/fakelozic/ryos) knows them and does what is pressed here; without it nothing of this is there |
+| `folder.zig` | hears that something changed in a folder of another program of ours, and in the folders in it |
 | `chimes.zig` | when the desktop makes a sound: a new message, the volume after a change, the start of the computer; the part [`chime`](../../ryo-cage/parts/README.md) plays it |
 | `tray.zig` | apps in the background, on the panel or behind its arrow, and their menus; asks the part [`tray`](../../ryo-cage/parts/README.md) |
 | `plugged.zig` | the message when a stick, a phone or a camera comes or goes; the kernel tells it |
