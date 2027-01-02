@@ -620,11 +620,11 @@ pub const Scene = struct {
             try v.lock.collect(v, list);
             return v.rest.collect(v, list);
         }
-        if (v.still.holds()) if (v.still.window(v)) |w| {
-            // It shows the whole screen as it was. What lies below it goes on unseen, and costs nothing.
-            try s.addWindow(v, w, list);
+        if (try v.still.collect(v, list)) {
+            // What goes on below it costs nothing.
+            if (v.still.window(v)) |w| try s.addWindow(v, w, list);
             return v.rest.collect(v, list);
-        };
+        }
         try s.addWall(v, list);
         s.tidy();
         const drag = v.focus.drag;

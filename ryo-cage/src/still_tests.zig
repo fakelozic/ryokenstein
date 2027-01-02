@@ -94,7 +94,7 @@ pub const Taker = struct {
             c.client = k.app.client;
         };
         other.conn.ended = true;
-        k.id = try k.app.bind(S, 1);
+        k.id = try k.app.bind(S, 2);
         try k.app.sync(d);
     }
     /// Meta+Shift+S, and the program is there.
@@ -102,8 +102,14 @@ pub const Taker = struct {
         press(d, &.{ key.meta, key.shift, key.s });
         try k.steps(d);
         d.turn();
-        try k.app.sync(d);
+        try k.asks(d);
         try testing.expect(d.server.still.holds());
+    }
+    /// It wants the pixels too.
+    pub fn asks(k: *Taker, d: *Desk) !void {
+        try k.app.sync(d);
+        try S.screen(&k.app.conn, k.id);
+        try k.app.sync(d);
     }
     pub fn shows(k: *Taker, d: *Desk) !void {
         k.plate = try .ask(&k.app, k.shell, .{ .level = 3, .on = 15, .zone = -1, .keys = .always, .color = blue });
@@ -126,11 +132,16 @@ pub const Taker = struct {
         const to = k.buf[k.len..];
         k.len += (switch (e) {
             .wanted => |x| try std.fmt.bufPrint(to, "way{d}{s} ", .{ x.way, if (x.at_once != 0) "!" else "" }),
-            .screen => |x| screen: {
+            .moment => |x| moment: {
                 testing.allocator.free(k.screen.pixels);
-                k.screen = try pixelsOf(x.picture, x.width, x.height);
-                break :screen try std.fmt.bufPrint(to, "screen{d}x{d}/{d} ", .{ x.width, x.height, x.scale });
+                k.screen = .{ .size = .{ x.width, x.height } };
+                break :moment try std.fmt.bufPrint(to, "moment{d}x{d}/{d} ", .{ x.width, x.height, x.scale });
             },
+            .screen => |x| screen: {
+                k.screen = try pixelsOf(x.picture, k.screen.size[0], k.screen.size[1]);
+                break :screen try std.fmt.bufPrint(to, "screen ", .{});
+            },
+            .no_screen => try std.fmt.bufPrint(to, "noscreen ", .{}),
             .room => |x| try std.fmt.bufPrint(to, "room{d},{d},{d}x{d} ", .{ x.x, x.y, x.width, x.height }),
             .pointer => |x| arrow: {
                 testing.allocator.free(k.arrow.pixels);
@@ -184,7 +195,7 @@ fn handOver(card: ?*Card) !void {
     const tip = (try v.cursorImage()).?.tip;
 
     try k.freeze(&d);
-    try k.expect(&d, "way1 screen1000x600/120 room0,0,1000x600 arrow{d},{d} window{d}:{d},{d},{d}x{d}:3 .", .{ 400 - tip[0], 300 - tip[1], n, r.x0, r.y0, r.width(), r.height() });
+    try k.expect(&d, "way1 moment1000x600/120 room0,0,1000x600 arrow{d},{d} window{d}:{d},{d},{d}x{d}:3 . screen", .{ 400 - tip[0], 300 - tip[1], n, r.x0, r.y0, r.width(), r.height() });
     // The app lost the keys, and what it draws from now on is in no picture.
     try testing.expect(v.focus.keys_on == null and v.focus.under == null);
     a.paper.fill(.of(0, 0, 200, 200), green);
@@ -195,6 +206,10 @@ fn handOver(card: ?*Card) !void {
     try testing.expectEqual(red, k.screen.pixels[150 * 1000 + 150]);
     try testing.expectEqual(t.background | 0xff000000, k.screen.pixels[590 * 1000 + 990]);
     try testing.expect(k.arrow.size[0] > 4 and std.mem.findNone(u32, k.arrow.pixels, &.{0}) != null);
+    // The screen stands still already, without the program. Its pixels are there once.
+    try testing.expectEqual(red, d.at(150, 150));
+    try S.screen(&k.app.conn, k.id);
+    try k.expect(&d, "noscreen", .{});
 
     // Now only the program is seen, and has the mouse and the keys.
     try k.shows(&d);
@@ -275,8 +290,10 @@ test "at once: nobody is held up, the light of the last one isn't in the next, a
         press(&d, &.{ key.shift, key.print });
         try k.steps(&d);
         d.turn();
-        try k.app.sync(&d);
-        try testing.expect(std.mem.startsWith(u8, k.buf[0..k.len], "way3! screen"));
+        try k.asks(&d);
+        try testing.expect(std.mem.startsWith(u8, k.buf[0..k.len], "way3! moment") and std.mem.endsWith(u8, k.buf[0..k.len], ". screen "));
+        // Nobody chooses in it, so nothing of it is kept.
+        try testing.expect(v.still.kept.?.shot == null and v.still.kept.?.plate == null);
         k.len = 0;
         try testing.expect(!v.still.holds() and v.focus.keyClient() == a.app.client);
         try testing.expectEqual(t.background | 0xff000000, k.screen.pixels[590 * 1000 + 990]);
@@ -515,10 +532,10 @@ test "without memory it is told that there is no picture, and all goes on" {
         const own = d.server.still.gpa;
         d.server.still.gpa = failing.allocator();
         d.turn();
-        try k.app.sync(&d);
+        try k.asks(&d);
         const heard = k.buf[0..k.len];
-        try testing.expect(std.mem.startsWith(u8, heard, "way1 ") and std.mem.endsWith(u8, heard, ". "));
-        try testing.expect((std.mem.find(u8, heard, "screen") == null) == failing.has_induced_failure);
+        try testing.expect(std.mem.startsWith(u8, heard, "way1 ") and std.mem.find(u8, heard, ". ") != null);
+        try testing.expect(std.mem.endsWith(u8, heard, if (failing.has_induced_failure) ". noscreen " else ". screen "));
         try k.leaves(&d);
         d.server.still.gpa = own;
         if (!failing.has_induced_failure) break;

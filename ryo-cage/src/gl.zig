@@ -157,6 +157,7 @@ pub const Functions = struct {
     glScissor: *const fn (i32, i32, i32, i32) callconv(.c) void,
     glClearColor: *const fn (f32, f32, f32, f32) callconv(.c) void,
     glClear: *const fn (u32) callconv(.c) void,
+    glColorMask: *const fn (u8, u8, u8, u8) callconv(.c) void,
     glBlitFramebuffer: *const fn (i32, i32, i32, i32, i32, i32, i32, i32, u32, u32) callconv(.c) void,
     glReadPixels: *const fn (i32, i32, i32, i32, u32, u32, ?*anyopaque) callconv(.c) void,
     glMapBufferRange: *const fn (u32, isize, isize, u32) callconv(.c) ?*const anyopaque,

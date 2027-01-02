@@ -435,21 +435,20 @@ fn write(b: *const objects.Buffer, r: Rect, pixels: []const u32, blue_first: boo
     const at = m.offset + @as(usize, @intCast(r.y0)) * m.stride;
     const joined = m.stride == b.width * 4;
     const len = if (joined) rows * b.width else b.width;
-    for (0..if (joined) 1 else rows) |i| {
-        const from = pixels[i * b.width ..][0..len];
-        const to = at + i * m.stride;
-        if (blue_first) {
-            try writeAll(m.pool.fd, std.mem.sliceAsBytes(from), to);
-            continue;
-        }
-        var some: [4096]u32 = undefined;
-        var done: usize = 0;
-        while (done < len) {
-            const part = some[0..@min(some.len, len - done)];
-            for (part, from[done..][0..part.len]) |*d, s| d.* = s & 0xff00ff00 | (s >> 16 & 0xff) | (s & 0xff) << 16;
-            try writeAll(m.pool.fd, std.mem.sliceAsBytes(part), to + done * 4);
-            done += part.len;
-        }
+    for (0..if (joined) 1 else rows) |i| try writePixels(m.pool.fd, at + i * m.stride, pixels[i * b.width ..][0..len], blue_first);
+}
+
+/// What the card printed, into a file in memory, blue first. Faster than through a mapping: a new one has to be made page by
+/// page, and is filled with nothing before.
+pub fn writePixels(fd: sys.fd_t, to: usize, pixels: []const u32, blue_first: bool) card_mod.Error!void {
+    if (blue_first) return writeAll(fd, std.mem.sliceAsBytes(pixels), to);
+    var some: [4096]u32 = undefined;
+    var done: usize = 0;
+    while (done < pixels.len) {
+        const part = some[0..@min(some.len, pixels.len - done)];
+        for (part, pixels[done..][0..part.len]) |*d, s| d.* = s & 0xff00ff00 | (s >> 16 & 0xff) | (s & 0xff) << 16;
+        try writeAll(fd, std.mem.sliceAsBytes(part), to + done * 4);
+        done += part.len;
     }
 }
 

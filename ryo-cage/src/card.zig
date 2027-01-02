@@ -1008,6 +1008,21 @@ pub const Card = struct {
         if (f.glGetError() != 0) return error.Refused;
     }
 
+    /// Nothing of a framebuffer is see-through from now on.
+    pub fn close(card: *Card, framebuffer: u32) void {
+        const f = &card.f;
+        f.glBindFramebuffer(gl.framebuffer, framebuffer);
+        f.glDisable(gl.scissor_test);
+        f.glColorMask(0, 0, 0, 1);
+        f.glClearColor(0, 0, 0, 1);
+        f.glClear(gl.color_buffer);
+        f.glColorMask(1, 1, 1, 1);
+    }
+    /// The card begins with all that was asked of it, and nobody waits.
+    pub fn begin(card: *Card) void {
+        card.f.glFlush();
+    }
+
     /// What was printed: `count` pixels, good until `putAway`. Red comes first in them unless `blue_first`.
     pub fn printed(card: *Card, q: *const Print, count: usize) ?[]const u32 {
         if (q.generation != card.generation or q.room < count * 4) return null;

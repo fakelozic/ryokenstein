@@ -177,6 +177,8 @@ a playing video too. The apps go on behind it, and nothing of them is lost. With
   screen by itself, or lie over the frozen one.
 - **It gets what was there, once:** the picture, the mouse pointer beside it, where each window was, and a window alone if it asks for that
   one, also where others covered it ([`protocols/ryo-still-v1.xml`](protocols/ryo-still-v1.xml)).
+- **It is seen at once.** While the person chooses, the screen shows the kept moment by itself, out of the graphics card. The program draws only what
+  lies over it, and asks for the pixels afterwards.
 - **It can't lock anybody out.** While the person chooses it has the mouse and the keys. It must begin within five seconds, and answer Escape
   within two. If it doesn't, it is ended, and the desktop is there again. The lock screen always comes first.
 - **An app asks the desktop portal.** The panel passes that on (`shoot` in `ryo-desk-v1`), and the program answers the panel over a pipe.

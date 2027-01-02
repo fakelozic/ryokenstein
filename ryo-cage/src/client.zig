@@ -85,7 +85,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &more.ryo_desk_v1.interface, 13 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
     // Only for the one that takes screenshots.
-    .{ &more.ryo_still_v1.interface, 1 },
+    .{ &more.ryo_still_v1.interface, 2 },
     // Only while the card draws.
     .{ &more.zwp_linux_dmabuf_v1.interface, 5 },
     .{ &more.wp_linux_drm_syncobj_manager_v1.interface, 1 },

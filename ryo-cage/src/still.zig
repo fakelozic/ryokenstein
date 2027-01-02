@@ -14,6 +14,9 @@ const linux = std.os.linux;
 const Allocator = std.mem.Allocator;
 const S = @import("more").ryo_still_v1;
 const Rect = @import("region.zig").Rect;
+const Region = @import("region.zig").Region;
+const paint = @import("paint.zig");
+const Plate = @import("objects.zig").Plate;
 const card_mod = @import("card.zig");
 const Shot = card_mod.Shot;
 const Server = @import("server.zig").Server;
@@ -22,11 +25,13 @@ const Request = @import("wire.zig").Request;
 const Window = @import("window.zig").Window;
 const toScreen = @import("scene.zig").toScreen;
 const op = @import("wire.zig").op;
+const writePixels = @import("film.zig").writePixels;
 const panel = @import("panel.zig");
 
 pub const Error = card_mod.Error;
 pub const Way = enum(u32) { area = S.Way.area, window = S.Way.window, screen = S.Way.screen, colour = S.Way.colour };
 
+const nothing_new: Region = .{};
 /// So long it may take to begin, and to answer, in milliseconds.
 const begins_within = 5000;
 const answers_within = 2000;
@@ -49,16 +54,19 @@ const Pane = struct { number: u32, place: Rect, round: bool, in_use: bool, shot:
 
 const Arrow = struct { pixels: []u32, size: [2]u32, at: [2]i32 };
 
-/// What was on the screen, until it is handed over.
+/// What was on the screen. Empty: there is no picture of it.
 const Kept = struct {
     size: [2]u32,
     shot: ?Shot = null,
     /// The same without a card.
-    pixels: []u32 = &.{},
+    plate: ?Plate = null,
     arrow: ?Arrow = null,
     panes: std.ArrayList(Pane) = .empty,
-    /// The screen in memory that can be handed over. Made while the program still starts, so that it doesn't wait.
-    ready: ?wl.Fd = null,
+    /// Its pixels, which the card brings into memory by itself while the program still starts. We don't wait for that, or the
+    /// program would stand at a closed door.
+    print: card_mod.Print = .{},
+    printed: bool = false,
+    given: bool = false,
 
     fn deinit(k: *Kept, gpa: Allocator) void {
         k.dropScreen(gpa);
@@ -66,12 +74,14 @@ const Kept = struct {
         k.panes.deinit(gpa);
     }
     fn dropScreen(k: *Kept, gpa: Allocator) void {
-        if (k.ready) |fd| sys.close(@backingInt(fd));
-        k.ready = null;
-        if (k.shot) |*s| s.deinit();
+        if (k.shot) |*s| {
+            s.card.dropPrint(&k.print);
+            s.deinit();
+        }
+        k.printed = false;
         k.shot = null;
-        gpa.free(k.pixels);
-        k.pixels = &.{};
+        if (k.plate) |*q| q.deinit(gpa);
+        k.plate = null;
         if (k.arrow) |a| gpa.free(a.pixels);
         k.arrow = null;
     }
@@ -97,6 +107,8 @@ pub const Still = struct {
     over: bool = false,
     /// It has to have shown by then that it is there.
     until: ?u32 = null,
+    /// Of the moment, in the lists of what is drawn.
+    key: u64 = 0,
 
     pub fn deinit(s: *Still) void {
         s.drop();
@@ -117,6 +129,17 @@ pub const Still = struct {
     pub fn window(s: *const Still, v: *const Server) ?*Window {
         for (v.layers.items) |w| if (w.shown and w.surface.client == s.client) return w;
         return null;
+    }
+
+    /// The moment itself: that is what the screen shows while the person chooses, and the program draws only what lies over it.
+    /// False: it isn't there, or not yet.
+    pub fn collect(s: *Still, v: *Server, list: *paint.List) Allocator.Error!bool {
+        if (!s.holds()) return false;
+        const k = &(s.kept orelse return false);
+        if (s.key == 0) s.key = v.nextKey();
+        const o: paint.List.Own = .{ .key = s.key, .rect = .of(0, 0, @intCast(k.size[0]), @intCast(k.size[1])), .solid = true, .fresh = &nothing_new };
+        if (k.shot) |*shot| try list.addShot(shot, o) else if (k.plate) |*q| try list.addPlate(q, o) else return false;
+        return true;
     }
 
     // ── beginning and ending ─────────────────────────────────────────────────────────────────
@@ -162,6 +185,7 @@ pub const Still = struct {
         var number: [16]u8 = undefined;
         var own: [5]spawn.Var = undefined;
         const args: []const [*:0]const u8 = if (answer == null) &.{program.path} else &.{ program.path, "--answer" };
+        // AFTER ZUI 0.5.0: this takes 4 to 12 ms, as fork copies the lists of all our memory. zui's newer `spawn` doesn't.
         const pid = try spawn.spawn(program.path, args, .{
             .environ = program.environ,
             .stdout = answer orelse 1,
@@ -267,10 +291,7 @@ pub const Still = struct {
             v.focus.captureBegan(v);
             if (v.shell) |*shell| shell.pressed(null);
         }
-        if (s.id != 0) return s.give(v);
-        // It is on its way. What goes wrong here is tried again when it asks.
-        const k = &s.kept.?;
-        if (k.size[0] > 0) k.ready = s.screenOf(v, k) catch null;
+        if (s.id != 0) s.give(v);
     }
 
     fn keep(s: *Still, v: *Server) Error!void {
@@ -280,8 +301,18 @@ pub const Still = struct {
         const k = &s.kept.?;
         if (v.screen.card) |card| {
             k.shot = try card.makeShot(k.size[0], k.size[1], false);
-            try card.shootOn(&k.shot.?, &painter.list, all, true, painter.background | 0xff000000);
-        } else k.pixels = try s.gpa.dupe(u32, painter.pixels);
+            const shot = &k.shot.?;
+            try card.shootOn(shot, &painter.list, all, true, painter.background | 0xff000000);
+            // Nothing of the screen is see-through, whatever was drawn.
+            card.close(shot.framebuffer);
+            // Without it the pixels are fetched when they are asked for.
+            if (card.print(&k.print, shot.framebuffer, all)) k.printed = true else |_| {}
+            card.begin();
+        } else {
+            k.plate = try .init(s.gpa, &v.scene.pen.total, k.size[0], k.size[1], true);
+            k.plate.?.fresh.clear();
+            for (k.plate.?.picture.pixels, painter.pixels) |*to, pixel| to.* = pixel | 0xff000000;
+        }
         if (try v.cursorImage()) |image| k.arrow = .{
             .pixels = try s.gpa.dupe(u32, image.pixels),
             .size = .{ image.width, image.height },
@@ -297,11 +328,10 @@ pub const Still = struct {
     /// Both are there, the moment and who wants it.
     fn give(s: *Still, v: *Server) void {
         const k = &(s.kept orelse return);
-        defer k.dropScreen(s.gpa);
         s.until = null;
         s.say(.{ .wanted = .{ .way = @backingInt(s.way), .at_once = @intFromBool(s.at_once) } });
-        if (k.size[0] > 0) if (s.screenOf(v, k)) |fd| {
-            s.say(.{ .screen = .{ .picture = fd, .width = k.size[0], .height = k.size[1], .scale = v.screen.scale } });
+        if (k.size[0] > 0) {
+            s.say(.{ .moment = .{ .width = k.size[0], .height = k.size[1], .scale = v.screen.scale } });
             const r = toScreen(v.yard(), v.screen.scale);
             s.say(.{ .room = .{ .x = r.x0, .y = r.y0, .width = r.width(), .height = r.height() } });
             if (k.arrow) |a| if (memoryWith(a.pixels)) |p| s.say(.{ .pointer = .{ .picture = p, .width = a.size[0], .height = a.size[1], .x = a.at[0], .y = a.at[1] } }) else |_| {};
@@ -313,19 +343,34 @@ pub const Still = struct {
                 .height = q.place.height(),
                 .flags = @as(u32, if (q.in_use) S.Flags.in_use else 0) | @as(u32, if (q.round) S.Flags.round else 0),
             } });
-        } else |err| if (v.log) |log| log(if (err == error.OutOfMemory) "no memory for a picture of the screen" else "the graphics card gave no picture of the screen");
+        }
         s.say(.{ .done = .{} });
     }
-    fn screenOf(_: *Still, v: *Server, k: *Kept) Error!wl.Fd {
-        if (k.ready) |fd| {
-            k.ready = null;
-            return fd;
+    /// It asks for the pixels.
+    fn giveScreen(s: *Still, v: *Server) void {
+        const k = &(s.kept orelse return);
+        defer if (!s.holds()) k.dropScreen(s.gpa);
+        if (k.given or k.size[0] == 0) return s.say(.{ .no_screen = .{} });
+        k.given = true;
+        if (s.screenOf(v, k)) |fd| return s.say(.{ .screen = .{ .picture = fd } }) else |err| {
+            if (v.log) |log| log(if (err == error.OutOfMemory) "no memory for a picture of the screen" else "the graphics card gave no picture of the screen");
+            s.say(.{ .no_screen = .{} });
         }
-        var m: Memory = try .init(@as(usize, k.size[0]) * k.size[1]);
+    }
+    fn screenOf(_: *Still, v: *Server, k: *Kept) Error!wl.Fd {
+        const count = @as(usize, k.size[0]) * k.size[1];
+        if (k.printed) if (v.screen.card) |card| if (card.printed(&k.print, count)) |pixels| {
+            defer card.putAway();
+            const fd = sys.sharedMemory("ryo-still", count * 4) catch return error.OutOfMemory;
+            errdefer sys.close(fd);
+            try writePixels(fd, 0, pixels, card.blue_first);
+            return @fromBackingInt(fd);
+        };
+        var m: Memory = try .init(count);
         defer m.deinit();
         if (k.shot) |*shot| {
             try (v.screen.card orelse return error.Lost).readShot(shot, m.pixels());
-        } else @memcpy(m.pixels(), k.pixels);
+        } else @memcpy(m.pixels(), k.plate.?.picture.pixels);
         // Nothing of the screen is see-through, whatever the card says.
         for (m.pixels()) |*pixel| pixel.* |= 0xff000000;
         return m.take();
@@ -355,6 +400,7 @@ pub const Still = struct {
         if (s.client != c or s.id != r.id) return;
         if (r.opcode == op(S, "destroy")) return s.forget(v);
         if (r.opcode == op(S, "here") and !s.over) s.until = null;
+        if (r.opcode == op(S, "screen")) return s.giveScreen(v);
         if (r.opcode != op(S, "picture")) return;
         const k = &(s.kept orelse return);
         for (k.panes.items) |*q| if (q.number == r.uint(0)) {
