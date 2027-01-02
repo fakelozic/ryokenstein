@@ -4,7 +4,7 @@ const std = @import("std");
 const zui = @import("zui");
 const tray = @import("tray");
 
-pub const std_options: std.Options = .{ .signal_stack_size = zui.os.signal_stack_size };
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false, .signal_stack_size = zui.os.signal_stack_size };
 
 var part: tray.Part = undefined;
 

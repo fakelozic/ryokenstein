@@ -32,6 +32,7 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | What a person can choose, and what it is without a choice | `ryo-style/glow/src/prefs.zig` |
 | Rows of Settings | `ryo-style/glow/src/settings/pages.zig` |
 | What Search finds of Settings | The same file: `zig build test-settings -Dmeant=things` writes `glow/share/ryo-settings.things` out of its rows |
+| What counts as broken, and what of it is told | `ryo-cage/parts/faults`. How long the log is kept: `os/files/etc/systemd` in RyOS |
 | The pointer: its shapes, its two colours, how it is painted | `ryo-cage/parts/pointer`: the screen, the cursor theme and Settings take it from there |
 | The small signs, and how they fit onto pixels | `ryo-style/glow/src/signs.zig` (`Fit`): all pieces of a sign are placed at once |
 | Where windows go side by side (Super + W) | `ryo-cage/src/spread.zig` (`lay`) |

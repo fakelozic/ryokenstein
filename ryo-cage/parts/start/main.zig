@@ -15,6 +15,8 @@ const parts = [_]start.Part{
     .{ .name = "notify", .when = .always },
 };
 
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false };
+
 pub fn main(init: std.process.Init.Minimal) u8 {
     const stop = zui.os.signals.block() catch return fail("can't listen for signals");
     zui.os.signals.ignorePipe();

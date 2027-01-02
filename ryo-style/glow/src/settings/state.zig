@@ -288,9 +288,6 @@ pub const Settings = struct {
     clocked: bool = false,
     size: [2]f32 = .{ 1080, 820 },
     active: bool = true,
-    /// Words for the clipboard, or wanted from it.
-    copied: std.ArrayList(u8) = .empty,
-    copy: bool = false,
 
     pub const Net = struct {
         ready: bool = false,
@@ -322,7 +319,6 @@ pub const Settings = struct {
         s.field.deinit(gpa);
         s.edit.deinit(gpa);
         s.stops.deinit(gpa);
-        s.copied.deinit(gpa);
         s.forget();
         s.widgets.deinit(gpa);
         s.rows.deinit();

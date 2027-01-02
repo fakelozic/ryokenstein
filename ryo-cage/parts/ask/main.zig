@@ -6,6 +6,8 @@ const line = @import("line");
 const ask = @import("ask");
 const sys = zui.os.sys;
 
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false };
+
 pub fn main(init: std.process.Init.Minimal) u8 {
     zui.os.signals.ignorePipe();
     var arena: std.heap.ArenaAllocator = .init(std.heap.c_allocator);

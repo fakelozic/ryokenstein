@@ -5,7 +5,7 @@ const zui = @import("zui");
 const clipboard = @import("clipboard");
 const sys = zui.os.sys;
 
-pub const std_options: std.Options = .{ .signal_stack_size = zui.os.signal_stack_size };
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false, .signal_stack_size = zui.os.signal_stack_size };
 
 var part: clipboard.Part = undefined;
 

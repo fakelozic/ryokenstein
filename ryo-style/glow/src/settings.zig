@@ -42,7 +42,7 @@ const ms = std.time.ns_per_ms;
 const second = std.time.ns_per_s;
 
 /// Less memory in every thread (see `zui.os.signal_stack_size`).
-pub const std_options: std.Options = .{ .signal_stack_size = zui.os.signal_stack_size };
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false, .signal_stack_size = zui.os.signal_stack_size };
 
 const app_id = "ryo-settings";
 /// The most of a paste that is looked at.

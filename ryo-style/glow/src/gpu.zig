@@ -68,7 +68,7 @@ pub const Gpu = struct {
         const pair = try sys.socketPair();
         errdefer sys.close(pair[0]);
         defer sys.close(pair[1]);
-        const pid = try spawn.spawn(path, &.{ "ryo-panel", word }, .{ .environ = env, .stdin = pair[1], .stdout = pair[1] });
+        const pid = try spawn.spawn(path, &.{ "ryo-panel", word }, .{ .environ = env, .stdin = pair[1], .stdout = pair[1], .stderr = 2 });
         return .{ .from = .{ .helper = .{ .pid = pid, .fd = pair[0] } } };
     }
 

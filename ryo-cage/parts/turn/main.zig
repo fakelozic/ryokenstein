@@ -10,6 +10,8 @@ const turn = @import("turn");
 const sys = zui.os.sys;
 const linux = std.os.linux;
 
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false };
+
 pub fn main(init: std.process.Init.Minimal) u8 {
     return run(init) catch |e| {
         var b: [200]u8 = undefined;

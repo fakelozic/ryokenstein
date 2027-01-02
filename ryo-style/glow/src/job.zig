@@ -42,7 +42,7 @@ pub const Job = struct {
         const path = if (std.mem.findScalar(u8, name, '/') != null) sys.Path.from(name) catch return false else spawn.onPath(env, name) orelse return false;
         const pair = sys.socketPair() catch return false;
         defer sys.close(pair[1]);
-        j.pid = spawn.spawn(path.z(), argv, .{ .environ = env, .stdin = pair[1], .stdout = pair[1], .own_session = true, .set = set, .keep = keep }) catch {
+        j.pid = spawn.spawn(path.z(), argv, .{ .environ = env, .stdin = pair[1], .stdout = pair[1], .stderr = 2, .own_session = true, .set = set, .keep = keep }) catch {
             sys.close(pair[0]);
             return false;
         };

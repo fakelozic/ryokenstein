@@ -58,6 +58,8 @@ pub const App = struct {
     offers: []const Offer = &.{},
     /// It lives in a box of its own, and can't be given more rights.
     flatpak: bool,
+    /// What it complains of goes where our own complaints go: the log. Others say too much there, and what isn't ours to keep.
+    logs: bool = false,
     /// It is a terminal itself.
     emulator: bool = false,
     /// Which of a few large groups it belongs to.
@@ -270,6 +272,7 @@ fn parse(a: std.mem.Allocator, id: []const u8, file: []const u8, text: []const u
         .another = anotherOf(a, text) catch "",
         .offers = offersOf(a, text, exec) catch &.{},
         .flatpak = entry(text, "X-Flatpak") != null,
+        .logs = yes(text, "X-Ryokenstein-Log"),
         .emulator = std.mem.find(u8, entry(text, "Categories") orelse "", "TerminalEmulator") != null,
         .kind = .of(entry(text, "Categories") orelse ""),
     };
@@ -488,7 +491,7 @@ fn startWith(gpa: std.mem.Allocator, env: sys.Environ, app: *const App, file: ?F
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const argv = commandWith(arena.allocator(), env, app, file) orelse return null;
-    return spawned(env, argv, app.in, "", if (app.flatpak) &(always ++ for_qt) else &always);
+    return spawned(env, argv, app.in, "", if (app.flatpak) &(always ++ for_qt) else &always, if (app.logs) 2 else null);
 }
 
 /// Opens one more window of an app that is open already.
@@ -558,9 +561,9 @@ const always = [_][]const u8{ "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID" };
 const for_qt = [_][]const u8{ "QT_QPA_PLATFORMTHEME", "KDE_SESSION_VERSION" };
 /// `token`: lets its window come to the front.
 pub fn runWith(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8, token: []const u8) ?spawn.pid_t {
-    return spawned(env, argv, in, token, &always);
+    return spawned(env, argv, in, token, &always, null);
 }
-fn spawned(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8, token: []const u8, without: []const []const u8) ?spawn.pid_t {
+fn spawned(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8, token: []const u8, without: []const []const u8, errors: ?sys.fd_t) ?spawn.pid_t {
     if (argv.len == 0 or argv.len > 63) return null;
     const first = std.mem.span(argv[0]);
     const path: sys.Path = if (std.mem.findScalar(u8, first, '/') != null) sys.Path.from(first) catch return null else spawn.onPath(env, first) orelse return null;
@@ -570,7 +573,7 @@ fn spawned(env: sys.Environ, argv: []const [*:0]const u8, in: []const u8, token:
     const dir = sys.Path.from(if (in.len > 0 and in[0] == '/') in else env.folder("HOME") orelse "/") catch return null;
     _ = linux.chdir(dir.z());
     defer _ = linux.fchdir(here);
-    return spawn.spawn(path.z(), argv, .{ .environ = env, .own_session = true, .remove = without, .set = if (token.len > 0) &.{.{ .name = "XDG_ACTIVATION_TOKEN", .value = token }} else &.{} }) catch null;
+    return spawn.spawn(path.z(), argv, .{ .environ = env, .own_session = true, .stderr = errors, .remove = without, .set = if (token.len > 0) &.{.{ .name = "XDG_ACTIVATION_TOKEN", .value = token }} else &.{} }) catch null;
 }
 
 const testing = std.testing;

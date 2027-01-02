@@ -36,6 +36,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`tray`](tray) | Which apps go on in the background, their icons and their menus. | `ryo-tray` |
 | [`notify`](notify) | Keeps the messages of apps until somebody is done with them, and tells the app what was pressed. It is there from the start, also while nobody shows them. | `ryo-notify` |
 | [`clipboard`](clipboard) | Keeps what was copied, and puts it back when it is chosen. It has a line of its own to the shell, which nobody else can call: passwords may be in it. The window program starts it (`--clipboard`), not `ryo-start`. | `ryo-clipboard` |
+| [`faults`](faults) | What broke in the last month, and when, out of the log Linux keeps anyway. It runs when somebody asks, and ends. | `ryo-faults` (systemd's journal) |
 
 ## How they fit together
 
@@ -71,6 +72,16 @@ it out by hand; `ryo-part` lists who does what. A program called `ryo-NAME.WORD`
 4. It rests when nothing happens: no timers without a reason, no asking again and again.
 5. What others can send it is bounded, and tested with nonsense. It never trusts an app.
 6. It has tests (`zig build test-NAME`), and `bench.zig` says how fast it is and how much memory it takes (`zig build bench-NAME`).
+
+## What goes wrong is said
+
+- What goes wrong is told to whoever waits for it. What nobody waits for goes to stderr, in one line that begins with the
+  program's name. In RyOS that is the system's log, and `ryo-faults` counts it.
+- What a person wrote, copied or named (a file, a window, a message) stands in quotation marks. `ryo-faults` leaves out what is
+  in them, and every place outside the system's own folders.
+- What is no complaint gets the mark of systemd for a notice, `<5>`, or isn't said at all.
+- Every program has `std_options` without Zig's handler for crashes: the system notes them with the place. Programs are
+  given away with the names of their functions (`ready.sh`), so that the place has a name.
 
 ## Look into one
 

@@ -10,6 +10,8 @@ const passwd = @import("passwd");
 const sys = zui.os.sys;
 const linux = std.os.linux;
 
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false };
+
 pub fn main(init: std.process.Init.Minimal) u8 {
     // Nobody looks into us, and nothing of us is written to the disk if we crash.
     _ = linux.prctl(@backingInt(linux.PR.SET_DUMPABLE), 0, 0, 0, 0);

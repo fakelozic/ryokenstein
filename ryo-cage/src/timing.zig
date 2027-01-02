@@ -2,6 +2,7 @@
 //! the file is written at the end.
 
 const std = @import("std");
+const note = @import("tell.zig").note;
 const zui = @import("zui");
 const sys = zui.os.sys;
 const Allocator = std.mem.Allocator;
@@ -70,16 +71,14 @@ pub const Timing = struct {
     }
 
     pub fn tell(t: *const Timing, late: *const Late) void {
-        if (t.card_count > 0) std.debug.print("ryo-cage: the card was done after {d:.2} ms, {d:.2} ms the slowest\n", .{ ms(t.card_sum / t.card_count), ms(t.card_worst) });
+        if (t.card_count > 0) note("the card was done after {d:.2} ms, {d:.2} ms the slowest", .{ ms(t.card_sum / t.card_count), ms(t.card_worst) });
         const usage = std.posix.getrusage(std.os.linux.rusage.SELF);
         const cpu = (usage.utime.sec + usage.stime.sec) * 1000 + @divTrunc(usage.utime.usec + usage.stime.usec, 1000);
-        std.debug.print(
-            \\ryo-cage: {d} pictures, {d:.2} ms each, {d:.2} ms the slowest; {d} ms of processor time, {d} MB at most
-            \\ryo-cage: on the screen {d:.2} ms after drawing began; {d} came late; room before the beat {d:.2} ms
-            \\
-        , .{
-            t.count,                                ms(t.sum / @max(1, t.count)), ms(t.worst),     cpu, @divTrunc(usage.maxrss, 1024),
-            ms(t.seen_sum / @max(1, t.seen_count)), late.late,                    ms(late.margin),
+        note("{d} pictures, {d:.2} ms each, {d:.2} ms the slowest; {d} ms of processor time, {d} MB at most", .{
+            t.count, ms(t.sum / @max(1, t.count)), ms(t.worst), cpu, @divTrunc(usage.maxrss, 1024),
+        });
+        note("on the screen {d:.2} ms after drawing began; {d} came late; room before the beat {d:.2} ms", .{
+            ms(t.seen_sum / @max(1, t.seen_count)), late.late, ms(late.margin),
         });
     }
 

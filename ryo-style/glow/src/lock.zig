@@ -32,7 +32,7 @@ const POLL = linux.POLL;
 const max_outputs = @typeInfo(@FieldType(surface.lock.Lock, "slots")).array.len;
 
 /// Less memory in every thread (see `zui.os.signal_stack_size`).
-pub const std_options: std.Options = .{ .signal_stack_size = zui.os.signal_stack_size };
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false, .signal_stack_size = zui.os.signal_stack_size };
 
 /// One screen: the same on each.
 const Screen = struct {

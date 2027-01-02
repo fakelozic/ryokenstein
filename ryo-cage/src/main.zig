@@ -18,6 +18,8 @@ const Timing = @import("timing.zig").Timing;
 const keyboard = @import("keyboard.zig");
 const Wishes = @import("wishes.zig").Wishes;
 const clock = @import("clock.zig");
+const tell = @import("tell.zig");
+const say = tell.complain;
 const act = @import("act.zig");
 const wallpaper = @import("wallpaper.zig");
 const Panel = @import("panel.zig").Panel;
@@ -26,7 +28,9 @@ const no_parent = @import("panel.zig").no_parent;
 const session = @import("panel.zig").session;
 const Host = @import("x11_host.zig").Host;
 
-pub const std_options: std.Options = .{ .signal_stack_size = zui.os.signal_stack_size };
+/// Zig's own handler would print an address and abort: the log then says "aborted" of what was a wrong address. Without
+/// it the system notes what happened, and where. It is the same in every program of ours.
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false, .signal_stack_size = zui.os.signal_stack_size };
 
 const max_apps = options_mod.max_apps;
 
@@ -37,10 +41,6 @@ pub fn main(init: std.process.Init) u8 {
         return 1;
     };
     return 0;
-}
-
-fn say(comptime fmt: []const u8, args: anytype) void {
-    std.debug.print("ryo-cage: " ++ fmt ++ "\n", args);
 }
 
 fn sayEnded(reason: []const u8) void {
@@ -110,7 +110,7 @@ fn run(init: std.process.Init) !void {
         };
         errdefer card_store.deinit();
         try card_store.makeCanvases(2, screen.width, screen.height, null);
-        say("{s} draws", .{card_store.name()});
+        tell.note("{s} draws", .{card_store.name()});
         screen.card = &card_store;
     }
     defer if (in_memory) card_store.deinit();
@@ -170,7 +170,7 @@ fn run(init: std.process.Init) !void {
         } };
         running += 1;
     }
-    say("open at {s}", .{socket.name()});
+    tell.note("open at {s}", .{socket.name()});
     const Own = std.EnumArray(Is, ?Panel);
     var own_paths: std.EnumArray(Is, sys.Path) = .initUndefined();
     var own: Own = .initFill(null);
@@ -406,7 +406,7 @@ fn run(init: std.process.Init) !void {
         try writePicture(gpa, &server, path);
         for (server.windows.items) |w| {
             const at = w.place();
-            say("window \"{s}\" ({s}): {d}x{d} at {d}, {d}", .{ w.title, w.app_id, at.width(), at.height(), at.x0, at.y0 });
+            tell.note("window \"{s}\" ({s}): {d}x{d} at {d}, {d}", .{ w.title, w.app_id, at.width(), at.height(), at.x0, at.y0 });
         }
     }
 }
@@ -549,7 +549,7 @@ const Frame = struct {
         try server.reshape(to);
         server.changed();
         const now = screen.shape();
-        say("the screen: {d}x{d} at {d}.{d:0>3} Hz, {d}%", .{ now.width, now.height, now.mhz / 1000, now.mhz % 1000, now.scale * 100 / 120 });
+        tell.note("the screen: {d}x{d} at {d}.{d:0>3} Hz, {d}%", .{ now.width, now.height, now.mhz / 1000, now.mhz % 1000, now.scale * 100 / 120 });
         return !std.meta.eql(before, now);
     }
 };

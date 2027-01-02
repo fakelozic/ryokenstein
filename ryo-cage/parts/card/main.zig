@@ -4,6 +4,8 @@
 const std = @import("std");
 const card = @import("card");
 
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false };
+
 pub fn main(init: std.process.Init.Minimal) u8 {
     var args = init.args.iterate();
     _ = args.skip();

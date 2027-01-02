@@ -47,6 +47,7 @@ const parts = [_]Part{
     .{ .name = "tray", .uses = &.{ "line", "bus", "apps", "pictures", "markup" } },
     .{ .name = "notify", .uses = &.{ "line", "bus", "apps", "pictures", "markup" } },
     .{ .name = "clipboard", .uses = &.{ "line", "bus", "pictures" }, .protocols = &.{ "ext-data-control-v1", "ryo-clipboard-v1" } },
+    .{ .name = "faults", .uses = &.{"line"}, .apart = true },
     .{ .name = "start", .uses = &.{"line"} },
     .{ .name = "ask", .uses = &.{ "line", "start" } },
     .{ .name = "part", .uses = &.{ "line", "start" }, .bench = false },
@@ -84,7 +85,7 @@ pub fn build(b: *std.Build) void {
             }
         };
         const made = modules[0 .. module - &modules[0]];
-        const options: std.Build.Module.CreateOptions = .{ .target = target, .optimize = optimize, .strip = strip, .link_libc = true, .stack_protector = if (release) true else null };
+        const options: std.Build.Module.CreateOptions = .{ .target = target, .optimize = optimize, .strip = strip, .error_tracing = !release, .link_libc = true, .stack_protector = if (release) true else null };
         const main = b.fmt("{s}.zig", .{part.name});
         const spoken = if (part.protocols.len == 0) null else made: {
             const files = b.allocator.alloc(std.Build.LazyPath, part.protocols.len) catch @panic("OOM");

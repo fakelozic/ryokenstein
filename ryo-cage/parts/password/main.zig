@@ -11,6 +11,8 @@ const linux = std.os.linux;
 const Entry = extern struct { name: ?[*:0]const u8 };
 extern "c" fn getpwuid(uid: linux.uid_t) ?*const Entry;
 
+pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false };
+
 pub fn main() u8 {
     // Nobody looks into us, and nothing of us is written to the disk if we crash.
     _ = linux.prctl(@backingInt(linux.PR.SET_DUMPABLE), 0, 0, 0, 0);

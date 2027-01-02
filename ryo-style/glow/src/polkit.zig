@@ -428,7 +428,7 @@ const Talk = struct {
             const pair = try sys.socketPair();
             k.fd = pair[0];
             defer sys.close(pair[1]);
-            k.pid = try spawn.spawn(program, &.{ program, try std.fmt.bufPrintSentinel(&b, "{s}", .{login}, 0) }, .{ .environ = env, .stdin = pair[1], .stdout = pair[1] });
+            k.pid = try spawn.spawn(program, &.{ program, try std.fmt.bufPrintSentinel(&b, "{s}", .{login}, 0) }, .{ .environ = env, .stdin = pair[1], .stdout = pair[1], .stderr = 2 });
         }
         try sys.writeAll(k.fd, cookie);
         try sys.writeAll(k.fd, "\n");

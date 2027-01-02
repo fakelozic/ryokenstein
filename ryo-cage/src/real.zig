@@ -2,6 +2,8 @@
 //! when another text screen is shown for a while.
 
 const std = @import("std");
+const tell = @import("tell.zig");
+const say = tell.complain;
 const zui = @import("zui");
 const sys = zui.os.sys;
 const linux = std.os.linux;
@@ -95,7 +97,7 @@ pub const Real = struct {
         };
         errdefer real.input.deinit();
         const m = &real.monitor;
-        say("{s} on {s}: {d}x{d} at {d}.{d:0>3} Hz, cursor {s}, {d} keyboards and mice", .{
+        tell.note("{s} on {s}: {d}x{d} at {d}.{d:0>3} Hz, cursor {s}, {d} keyboards and mice", .{
             m.name(),                                                      m.driver(),       m.mode.hdisplay, m.mode.vdisplay, m.mode.mhz() / 1000, m.mode.mhz() % 1000,
             if (m.layer != null) "on its own layer" else "in the picture", real.input.count,
         });
@@ -118,7 +120,7 @@ pub const Real = struct {
             say("the screen takes no pictures ({s})", .{@errorName(err)});
             return error.Told;
         };
-        say("the processor draws", .{});
+        tell.note("the processor draws", .{});
     }
 
     fn tryCard(real: *Real, forced: bool) !void {
@@ -137,7 +139,7 @@ pub const Real = struct {
         if (card.pretend and !forced) return error.Pretend;
         try m.useCard(card);
         card.cursor_room = m.cursorRoom();
-        say("{s} draws, {d} kinds of pictures from apps, {s}", .{ card.name(), card.formats.items.len, if (card.timelines) "with timelines" else "without timelines" });
+        tell.note("{s} draws, {d} kinds of pictures from apps, {s}", .{ card.name(), card.formats.items.len, if (card.timelines) "with timelines" else "without timelines" });
     }
 
     fn openCard(real: *Real, o: Options) !void {
@@ -236,7 +238,7 @@ pub const Real = struct {
                 real.old = true;
                 real.again = 0;
                 server.rest.wakes(server);
-                say("awake again", .{});
+                tell.note("awake again", .{});
             },
         };
     }
@@ -415,10 +417,6 @@ pub const Real = struct {
         server.changed();
     }
 };
-
-fn say(comptime fmt: []const u8, args: anytype) void {
-    std.debug.print("ryo-cage: " ++ fmt ++ "\n", args);
-}
 
 test "what logind said while an answer was awaited is done at once, also when nothing else comes" {
     const t = std.testing;
