@@ -18,6 +18,7 @@ const site = @import("site");
 const sites = @import("sites.zig");
 const screens = @import("screens.zig");
 const lamps = @import("../lamps.zig");
+const privacy = @import("privacy.zig");
 const walls = @import("walls");
 const fonts = @import("../fonts.zig");
 const Families = @import("families.zig").Families;
@@ -32,15 +33,15 @@ pub const sign = page_names.sign;
 pub const parent = page_names.parent;
 /// The list at the left: the desktop, what the apps do, what is connected, the system. A line lies before each.
 pub const list = [_]struct { page: Page, line: bool = false }{
-    .{ .page = .look },                .{ .page = .panel },
-    .{ .page = .wins },                .{ .page = .lock },
-    .{ .page = .apps, .line = true },  .{ .page = .bell },
-    .{ .page = .clip },                .{ .page = .net, .line = true },
-    .{ .page = .bt },                  .{ .page = .sound },
-    .{ .page = .screen },              .{ .page = .keys },
-    .{ .page = .mouse },               .{ .page = .power },
-    .{ .page = .users, .line = true }, .{ .page = .time },
-    .{ .page = .info },
+    .{ .page = .look },               .{ .page = .panel },
+    .{ .page = .wins },               .{ .page = .lock },
+    .{ .page = .apps, .line = true }, .{ .page = .bell },
+    .{ .page = .clip },               .{ .page = .privacy },
+    .{ .page = .net, .line = true },  .{ .page = .bt },
+    .{ .page = .sound },              .{ .page = .screen },
+    .{ .page = .keys },               .{ .page = .mouse },
+    .{ .page = .power },              .{ .page = .users, .line = true },
+    .{ .page = .time },               .{ .page = .info },
 };
 /// Whether this PC, as it is now, has anything on it.
 pub fn there(s: *const Settings, p: Page) bool {
@@ -185,6 +186,14 @@ pub const What = enum {
     clip_stay,
     clip_secrets,
     clip_clear,
+    // Privacy
+    camera,
+    camera_app,
+    microphone,
+    microphone_app,
+    records,
+    recent,
+    recent_clear,
     // Keyboard and mouse
     layout,
     delay,
@@ -292,6 +301,10 @@ pub const Row = struct {
     face: ?prefs.Prefs.Me = null,
     /// An app: its picture stands before the name.
     app: ?struct { icon: []const u8, name: []const u8 } = null,
+    /// It is the head of its section, and what follows belongs to it.
+    strong: bool = false,
+    /// It is happening now: in the accent colour, before its switch.
+    now: []const u8 = "",
 
     pub fn alone(r: *const Row) []const u8 {
         return r.full orelse r.label;
@@ -828,6 +841,62 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
             m.last().kind.button.ready = s.copies > 0;
             m.last().words = "delete copied";
         },
+        .privacy => {
+            const q = &s.privacy;
+            for (std.enums.values(privacy.Device)) |d| {
+                try m.group("");
+                const on = q.on(d);
+                const words = switch (d) {
+                    .camera => "webcam video permission allow block",
+                    .microphone => "mic record listen permission allow block",
+                };
+                const all: What = switch (d) {
+                    .camera => .camera,
+                    .microphone => .microphone,
+                };
+                // Where cameras can't be turned off as a whole, there is no switch that would do nothing.
+                const can = d == .microphone or q.cameras != null;
+                try m.row(.{
+                    .label = if (d == .camera) "Camera" else "Microphone",
+                    .id = .{ .what = all },
+                    .kind = if (can) .{ .toggle = on } else .{ .value = "" },
+                    .sign = if (d == .camera) .camera else .mic,
+                    .words = words,
+                    .strong = true,
+                });
+                const each: What = switch (d) {
+                    .camera => .camera_app,
+                    .microphone => .microphone_app,
+                };
+                const used = try q.apps(a, d);
+                for (used) |*u| {
+                    try app(s, m, each, u.key, u.may);
+                    const r = m.last();
+                    r.off = !on;
+                    r.words = words;
+                    if (u.now and on) r.now = "In use now" else if (u.last) |last_time| r.help = try lately(a, last_time, s.app.now, c.panel.twelve);
+                    if (!u.direct) continue;
+                    // A switch that can't keep its word isn't shown.
+                    r.kind = .{ .value = "" };
+                    r.help = if (can) "It takes the camera without asking, so it can’t be turned off alone. Only the switch above stops it." else "It takes the camera without asking, so it can’t be turned off here.";
+                }
+                if (used.len == 0 and on) try m.row(.{ .label = "", .id = .{ .what = .value, .n = @backingInt(d) }, .kind = .{ .note = "No app has used it yet." } });
+            }
+            try m.group("");
+            try m.row(.{ .label = "Screen", .id = .{ .what = .value, .n = kit.hash("screen") }, .kind = .{ .value = "" }, .sign = .screen, .strong = true, .words = "share record capture" });
+            const films = try q.films(a);
+            for (films) |id| {
+                const x = s.app.apps.owner(id);
+                const name = if (x) |o| o.name else if (id.len == 0) "Apps without a name" else id;
+                try m.row(.{ .label = name, .id = .{ .what = .records, .n = kit.hash(id) }, .kind = .{ .button = .{ .words = "Ask again" } }, .help = "May record the screen without asking again.", .words = "share record capture permission", .app = .{ .icon = if (x) |o| o.icon else id, .name = name } });
+            }
+            try m.row(.{ .label = if (films.len == 0) "All apps" else "All other apps", .id = .{ .what = .value, .n = kit.hash("others") }, .kind = .{ .value = "" }, .help = "They ask before they record the screen." });
+            try m.group("");
+            try m.row(.{ .label = "Recent files", .id = .{ .what = .value, .n = kit.hash("recent") }, .kind = .{ .value = "" }, .sign = .time, .strong = true });
+            try m.toggle("Remember recent files", .recent, c.recent, "For the menus in the dock, and the apps that opened them.", "history documents opened");
+            try m.button("Clear what was remembered", .recent_clear, "Clear…", "The files themselves stay.");
+            m.last().words = "recent files history documents delete";
+        },
         .keys => {
             const k = &c.keyboard;
             const all = s.layoutsNow();
@@ -974,6 +1043,17 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
 }
 
 /// "26 December, 14:02"
+/// When an app used something last: "Last used yesterday, 18:20". The older it is, the less exact.
+fn lately(a: Allocator, then: i64, now: clock.Local, twelve: bool) ![]const u8 {
+    const t = clock.local(then);
+    const days = clock.number(.{ .year = now.year, .month = now.month, .day = now.day }) - clock.number(.{ .year = t.year, .month = t.month, .day = t.day });
+    var b: [16]u8 = undefined;
+    const hour = clock.time(t.hour, t.minute, twelve, &b);
+    if (days == 0) return a.print("Last used today, {s}", .{hour});
+    if (days == 1) return a.print("Last used yesterday, {s}", .{hour});
+    if (days > 1 and days < 7) return a.print("Last used on {s}", .{clock.long_weekdays[t.weekday]});
+    return a.print("Last used on {d} {s}", .{ t.day, clock.months[t.month - 1] });
+}
 pub fn moment(a: Allocator, at_: i64, twelve: bool) ![]const u8 {
     const t = clock.local(at_);
     const day = clock.months[t.month - 1];

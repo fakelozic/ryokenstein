@@ -33,6 +33,8 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | Rows of Settings | `ryo-style/glow/src/settings/pages.zig` |
 | What Search finds of Settings | The same file: `zig build test-settings -Dmeant=things` writes `glow/share/ryo-settings.things` out of its rows |
 | What counts as broken, and what of it is told | `ryo-cage/parts/faults`. How long the log is kept: `os/files/etc/systemd` in RyOS |
+| What an app may see and hear | the permission store every Linux desktop has (tables `devices` and `screencast`). Settings only writes it (`ryo-style/glow/src/settings/rights.zig`), WirePlumber obeys it (`ryo-cage/parts/uses/wireplumber/microphone.lua`). All cameras at once: `os/files/usr/lib/ryo/camera` in RyOS |
+| Whether opened files are remembered | `recent` in `style.zon`. Told to GTK's programs in `outside.zig`, to KDE's and ours in `qt.zig` |
 | The pointer: its shapes, its two colours, how it is painted | `ryo-cage/parts/pointer`: the screen, the cursor theme and Settings take it from there |
 | The small signs, and how they fit onto pixels | `ryo-style/glow/src/signs.zig` (`Fit`): all pieces of a sign are placed at once |
 | Where windows go side by side (Super + W) | `ryo-cage/src/spread.zig` (`lay`) |

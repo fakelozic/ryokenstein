@@ -22,7 +22,7 @@ const Writer = std.Io.Writer;
 const folder = "ryo/looks";
 
 /// All of it that a choice changes.
-pub const Look = struct { light: bool, accent: prefs.Accent, text: *const prefs.Prefs.Text };
+pub const Look = struct { light: bool, accent: prefs.Accent, text: *const prefs.Prefs.Text, recent: bool = true };
 
 /// The grounds of a program, from the window's frame inwards, and the words on them.
 const Tones = struct {
@@ -133,6 +133,8 @@ fn globals(w: *Writer, l: *const Look) !void {
     try font(w, "smallestReadableFont", l.text.font, 9 * l.text.factor());
     try font(w, "fixed", l.text.mono, points);
     try w.print("\n[Icons]\nTheme={s}\n", .{iconsOf(l.accent)});
+    // KDE's programs look here before they write down which file was opened, and so do ours (apps/shared/recent.zig in RyOS).
+    if (!l.recent) try w.writeAll("\n[RecentDocuments]\nUseRecent=false\n");
 }
 /// The icon theme that belongs to the colours: Ember, or the one with the same drawings in quiet colours.
 pub fn iconsOf(accent: prefs.Accent) [:0]const u8 {

@@ -13,6 +13,8 @@ const parts = [_]start.Part{
     .{ .name = "lamp" },
     // Apps write before anybody asks for what they wrote.
     .{ .name = "notify", .when = .always },
+    // And they use a camera before anybody asks who did.
+    .{ .name = "uses", .when = .always },
 };
 
 pub const std_options: std.Options = .{ .enable_segfault_handler = false, .allow_stack_tracing = false };

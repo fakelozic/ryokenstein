@@ -27,6 +27,9 @@ const screens = @import("screens.zig");
 const Lamps = @import("../lamps.zig").Lamps;
 const bus = @import("bus.zig");
 const Accounts = @import("accounts.zig").Accounts;
+const privacy = @import("privacy.zig");
+const Privacy = privacy.Privacy;
+const recent = @import("recent");
 const Change = @import("change.zig").Change;
 const Tint = @import("pal.zig").Tint;
 const Pc = @import("pc.zig").Pc;
@@ -93,7 +96,7 @@ const marked: [*:0]const u8 = "printf '\\006'; exec \"$@\"";
 const press_them = "Press a key combination.";
 
 pub const Dialog = struct {
-    what: enum { display, forget, keys, reset_keys, wifi, admin, password, clear },
+    what: enum { display, forget, keys, reset_keys, wifi, admin, password, clear, clear_recent },
     title: Name,
     words: Name = .{},
     yes: []const u8,
@@ -230,6 +233,7 @@ pub const Settings = struct {
     bus: bus.Bus,
     /// Who has an account here, once somebody looks.
     accounts: Accounts,
+    privacy: Privacy,
     /// Another password, while the question for it is open.
     change_password: Change = .{},
     lists: std.heap.ArenaAllocator,
@@ -308,6 +312,7 @@ pub const Settings = struct {
             .pictures = .{ .gpa = gpa, .env = env },
             .bus = .init(gpa),
             .accounts = .init(gpa),
+            .privacy = .{ .rights = .{ .gpa = gpa } },
             .lists = .init(gpa),
             .families = .{ .arena = .init(gpa) },
         };
@@ -329,6 +334,7 @@ pub const Settings = struct {
         s.order.deinit(gpa);
         s.bus.deinit();
         s.accounts.deinit();
+        s.privacy.deinit(gpa);
         s.change_password.end();
         s.change_password.job.deinit(gpa);
         for (s.screens.items) |*o| o.deinit(gpa);
@@ -552,6 +558,7 @@ pub const Settings = struct {
             .info, .back => s.lookBack(),
             .wins => s.places = files.places(s.app.gpa, s.app.env),
             .clip => s.recount(),
+            .privacy => s.privacy.look(s.app.env),
             .look => if (s.families.sans.len == 0) s.families.look(s.app.env),
             .type => s.families.look(s.app.env),
             .net, .wired => {
@@ -1221,6 +1228,25 @@ pub const Settings = struct {
             .clip_stay => p.clip.stay = v.on,
             .clip_secrets => p.clip.secrets = !v.on,
             .clip_clear => return s.open(.{ .what = .clear, .title = .of("Clear clipboard and history?"), .words = .of("This can’t be undone."), .yes = "Clear all" }),
+            .camera, .microphone => {
+                if (!s.privacy.setAll(s.app.env, s.app.live, if (id.what == .camera) .camera else .microphone, v.on)) return s.say("Couldn’t change that. Try again.", .{});
+                return s.stir();
+            },
+            .camera_app, .microphone_app => {
+                const device: privacy.Device = if (id.what == .camera_app) .camera else .microphone;
+                var arena: std.heap.ArenaAllocator = .init(s.app.gpa);
+                defer arena.deinit();
+                for (s.privacy.apps(arena.allocator(), device) catch return) |*u| if (kit.hash(u.key) == id.n) s.privacy.rights.set(device, u.key, v.on);
+                return s.stir();
+            },
+            .records => {
+                var arena: std.heap.ArenaAllocator = .init(s.app.gpa);
+                defer arena.deinit();
+                for (s.privacy.films(arena.allocator()) catch return) |app_| if (kit.hash(app_) == id.n) s.privacy.rights.askAgain(app_);
+                return s.stir();
+            },
+            .recent => p.recent = v.on,
+            .recent_clear => return s.open(.{ .what = .clear_recent, .title = .of("Clear recent files?"), .words = .of("The list of files you opened is emptied, in all apps. The files themselves stay."), .yes = "Clear" }),
             .layout => p.keyboard.layout = s.layoutsNow()[v.pick].name,
             .delay => p.keyboard.delay = rounded(u16, v),
             .repeat => p.keyboard.rate = rounded(u8, v),
@@ -1593,6 +1619,10 @@ pub const Settings = struct {
                 s.change(p);
                 s.copies = 0;
             },
+            .clear_recent => if (yes) {
+                if (s.app.live and !recent.clear(s.app.env)) return s.say("Couldn’t clear the list. Try again.", .{});
+                s.say("Cleared", .{});
+            },
             .wifi => {
                 if (yes) {
                     d.ask.state = .trying;
@@ -1783,6 +1813,7 @@ pub const Settings = struct {
     /// Takes what the other programs said, and lets the next one begin.
     pub fn step(s: *Settings) void {
         s.sight();
+        if (s.privacy.step(s.app.gpa)) s.stir();
         if (s.families.step(s.app.gpa)) if (s.field.text().len > 0) s.searched() else s.stir();
         if (s.job.step(s.app.gpa)) |good| s.ended(good);
         if (s.sites.step(s.app.gpa)) |end| s.siteEnd(end);

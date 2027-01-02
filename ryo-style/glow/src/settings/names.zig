@@ -2,7 +2,7 @@
 
 const Sign = @import("../signs.zig").Name;
 
-pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, sites, net, wired, bt, sound, mixer, ways, screen, power, bell, clip, keys, shorts, shortcuts, mouse, touchpad, users, time, info, back };
+pub const Page = enum { look, lock, effects, type, panel, dock, tray, wins, apps, startup, sites, net, wired, bt, sound, mixer, ways, screen, power, bell, clip, keys, shorts, shortcuts, mouse, touchpad, users, time, info, back, privacy };
 
 pub fn title(p: Page) []const u8 {
     return switch (p) {
@@ -36,6 +36,7 @@ pub fn title(p: Page) []const u8 {
         .time => "Time",
         .info => "About",
         .back => "Snapshots",
+        .privacy => "Privacy",
     };
 }
 pub fn sign(p: Page) Sign {
@@ -60,6 +61,7 @@ pub fn sign(p: Page) Sign {
         .users => .person,
         .time, .back => .time,
         .info => .info,
+        .privacy => .eye,
     };
 }
 /// The page it hangs under.

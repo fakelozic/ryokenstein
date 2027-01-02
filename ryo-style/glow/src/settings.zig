@@ -25,6 +25,7 @@ const one_mod = @import("settings/one.zig");
 const Icons = @import("pictures").icons.Icons;
 const sound = @import("sound");
 const lamp = @import("lamp");
+const uses = @import("uses");
 const Settings = state.Settings;
 
 const text = zui.text;
@@ -72,6 +73,8 @@ const Main = struct {
     loud: ?sound.Client = null,
     /// And how bright the displays are.
     bright: ?lamp.Client = null,
+    /// And who uses the camera and the microphone.
+    uses: ?uses.Client = null,
     late_fonts: text.desktop.Late,
     fonts: *text.Fonts,
     loaded: Loaded,
@@ -104,6 +107,7 @@ const Main = struct {
     slots: struct {
         store: ?usize = null,
         accounts: ?usize = null,
+        rights: ?usize = null,
         apps: ?usize = null,
         icons: ?usize = null,
         net: ?usize = null,
@@ -300,6 +304,7 @@ const Main = struct {
         s.job.wait(loop);
         s.families.job.wait(loop);
         s.sites.job.wait(loop);
+        s.privacy.job.wait(loop);
         s.change_password.job.wait(loop);
         s.app.reap();
         try m.asked(loop, now);
@@ -417,6 +422,15 @@ const Main = struct {
             s.lamps.look(if (s.page == .screen and s.active) s.visit else null);
             loop.wakeAt(l.deadline());
         }
+        if (m.uses == null and s.page == .privacy) if (uses.Client.init(m.gpa, app.env, uses.name) catch null) |c| {
+            m.uses = c;
+            s.privacy.line = &m.uses.?;
+            _ = try loop.add(c.fd, POLL.IN);
+        };
+        if (m.uses) |*l| {
+            if (s.privacy.take(now)) s.stir();
+            loop.wakeAt(l.deadline());
+        }
         app.chimes.listen(app);
         loop.wakeAt(app.chimes.deadline(app));
 
@@ -449,6 +463,14 @@ const Main = struct {
             s.say("{s}", .{words});
         }
         try listen(loop, &m.slots.accounts, if (s.accounts.conn) |*c| c.fd else -1, if (s.accounts.conn) |*c| c.pollEvents() else 0);
+
+        const r = &s.privacy.rights;
+        if (r.step(came(loop, m.slots.rights))) s.stir();
+        if (r.trouble) |words| {
+            r.trouble = null;
+            s.say("{s}", .{words});
+        }
+        try listen(loop, &m.slots.rights, if (r.conn) |*c| c.fd else -1, if (r.conn) |*c| c.pollEvents() else 0);
 
         if (came(loop, m.slots.adding) != 0) if (s.pictures.news()) |got| s.added(&got);
 
@@ -759,6 +781,8 @@ test {
     _ = @import("settings/pc.zig");
     _ = @import("settings/bus.zig");
     _ = @import("settings/accounts.zig");
+    _ = @import("settings/rights.zig");
+    _ = @import("settings/privacy.zig");
     _ = @import("settings/change.zig");
     _ = @import("settings/talk.zig");
     _ = @import("settings/screens.zig");

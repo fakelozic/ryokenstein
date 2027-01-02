@@ -59,6 +59,7 @@ const steps = .{
     .after = .{ small, .{Step{ .how = .line, .d = "m6 4 4 4-4 4" }} },
     .close = .{ small, .{Step{ .how = .line, .d = "m4 4 8 8M12 4l-8 8" }} },
     // The panel's.
+    .camera = .{ usual, .{ Step{ .how = .line, .d = rect(2.6, 5, 10.4, 10, 2.2) }, Step{ .how = .blue_line, .d = "M13.2 9.2l4-2.3v6.2l-4-2.3" } } },
     .mic = .{ usual, .{ Step{ .how = .ink, .d = mic_body }, Step{ .how = .blue_line, .d = mic_foot } } },
     .mic_off = .{ usual, .{ Step{ .how = .ink, .d = mic_body }, Step{ .how = .line, .d = mic_foot }, strike[0], strike[1] } },
     .sound = .{ usual, .{ cone, near, middle, far } },

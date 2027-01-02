@@ -88,6 +88,8 @@ pub const Prefs = struct {
     /// Tried out for a moment: it counts more than the one with its name in `displays`.
     trial: ?Display = null,
     clip: Clip = .{},
+    /// Files that were opened are remembered, for the menus in the dock and in apps. Other programs are told (outside.zig, qt.zig).
+    recent: bool = true,
 
     pub const Windows = enum { glass, solid };
     pub const Spaces = struct {

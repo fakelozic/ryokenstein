@@ -1055,8 +1055,9 @@ pub const App = struct {
                 m.add(.{ .deed = .beside, .words = "Show in folder", .off = o.path.len == 1 });
                 m.add(.{ .deed = .pin, .words = "Unpin", .line = true });
             } else if (s.apps.find(i)) |app| {
-                if (s.live) s.recents.look(s.gpa, s.env, app);
-                const files = s.recents.all.len;
+                const remembers = s.choices().recent;
+                if (s.live and remembers) s.recents.look(s.gpa, s.env, app);
+                const files = if (remembers) s.recents.all.len else 0;
                 for (0..files) |n| m.add(.{ .deed = .recent, .words = "", .nth = @intCast(n) });
                 // One that has a single window is opened, or it is there.
                 if (!s.has(i)) m.add(.{ .deed = .open, .words = "Open" }) else if (!app.single) m.add(.{ .deed = .new_window, .words = "New window" });

@@ -160,3 +160,8 @@ info/value	RyOS	About
 info/name	Device name	About	hostname computer Device
 back	Snapshots	About	go back undo update restore rollback 
 back/snapshot	RyOS as it is now	Snapshots	create make new save
+privacy	Privacy		
+privacy/camera	Camera	Privacy	webcam video permission allow block
+privacy/microphone	Microphone	Privacy	mic record listen permission allow block
+privacy/recent	Remember recent files	Privacy	history documents opened
+privacy/recent_clear	Clear what was remembered	Privacy	recent files history documents delete

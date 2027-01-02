@@ -47,6 +47,7 @@ const parts = [_]Part{
     .{ .name = "tray", .uses = &.{ "line", "bus", "apps", "pictures", "markup" } },
     .{ .name = "notify", .uses = &.{ "line", "bus", "apps", "pictures", "markup" } },
     .{ .name = "clipboard", .uses = &.{ "line", "bus", "pictures" }, .protocols = &.{ "ext-data-control-v1", "ryo-clipboard-v1" } },
+    .{ .name = "uses", .uses = &.{ "line", "apps" } },
     .{ .name = "faults", .uses = &.{"line"}, .apart = true },
     .{ .name = "start", .uses = &.{"line"} },
     .{ .name = "ask", .uses = &.{ "line", "start" } },

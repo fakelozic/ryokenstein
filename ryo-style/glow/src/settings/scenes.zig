@@ -257,6 +257,16 @@ pub fn pretend(s: *Settings) !void {
         .{ .number = 11, .at = 1798102500, .words = .of("Taken by you"), .version = .of("0.1.297"), .next = false },
         .{ .number = 9, .at = 1797585900, .words = .of("Before an update"), .version = .of("0.1.297"), .next = false },
     });
+    s.privacy.cameras = true;
+    for ([_]@import("uses").One{
+        .{ .device = .camera, .app = .of("org.telegram.desktop"), .last = 1797930000 },
+        .{ .device = .camera, .app = .of("obs"), .last = 1798033920, .direct = true },
+        .{ .device = .microphone, .app = .of("com.discordapp.Discord"), .last = 1798102500, .now = true },
+        .{ .device = .microphone, .app = .of("firefox"), .last = 1798102500 },
+        .{ .device = .microphone, .app = .of("obs"), .last = 1795600000 },
+    }) |o| _ = s.privacy.hear(.{ .one = o });
+    _ = s.privacy.hear(.done);
+    s.privacy.rights.pretend(&.{.{ .device = .microphone, .app = .of("obs"), .may = false }}, &.{"obs"});
     // Nobody real: these are seen in pictures.
     s.itself = false;
     s.renames = true;
@@ -619,6 +629,18 @@ const moments = [_]struct { []const u8, *const fn (*Play) anyerror!void }{
         fn f(p: *Play) !void {
             @constCast(&p.s.backs.?[1]).next = true;
             p.s.go(.back);
+        }
+    }.f },
+    .{ "privacy", struct {
+        fn f(p: *Play) !void {
+            p.s.go(.privacy);
+        }
+    }.f },
+    .{ "privacy-off", struct {
+        fn f(p: *Play) !void {
+            p.s.privacy.cameras = false;
+            p.s.privacy.rights.set(.microphone, "*", false);
+            p.s.go(.privacy);
         }
     }.f },
     .{ "narrow", struct {

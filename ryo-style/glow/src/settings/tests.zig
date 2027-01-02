@@ -1345,7 +1345,7 @@ test "a narrow window: the list closes, and the search box opens over the page" 
     try p.clickAt(400, 690);
     try t.expect(s.focus == null and s.scroll.area.y == top);
     // Wide again: all of it is back.
-    try p.h.resize(.{ 1080, 820 });
+    try p.h.resize(@import("view.zig").start_size);
     try p.draw();
     try t.expect(s.scroll.area.x == 252 and rail.words.target == 1);
 }
@@ -1549,7 +1549,7 @@ test "every page in every size and look: nothing outside the window, and a part 
     defer done(p);
     const s = &p.s;
     scenes.radio(s);
-    for ([_][2]u32{ .{ 1080, 820 }, .{ 600, 480 }, .{ 900, 1400 } }) |size| {
+    for ([_][2]u32{ @import("view.zig").start_size, .{ 600, 480 }, .{ 900, 1400 } }) |size| {
         try p.h.resize(size);
         for (std.enums.values(Page)) |page| {
             if (!pages.there(s, page)) continue;
@@ -1968,4 +1968,56 @@ test "a place nobody knows is none, and a page this computer hasn't is said to b
     p.s.bring("shortcuts/keys.999");
     try t.expectEqual(.shortcuts, p.s.page);
     try t.expectEqual(null, p.s.found);
+}
+
+test "privacy: what an app may is said to the store, and one that can't be stopped alone has no switch" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.privacy);
+    try p.draw();
+    const key = @import("../kit.zig").hash;
+    const q = &s.privacy.rights;
+    // One that takes the camera by itself says so in place of a switch.
+    const obs = try rowOf(p, .camera_app, key("obs"));
+    try t.expect(obs.kind == .value and std.mem.find(u8, obs.help, "can’t be turned off alone") != null);
+    const call = try rowOf(p, .microphone_app, key("com.discordapp.Discord"));
+    try t.expect(call.kind.toggle and call.now.len > 0 and call.help.len == 0);
+    try p.click(call.id);
+    try t.expectEqual(false, q.of(.microphone, "com.discordapp.Discord"));
+    // All of them: theirs stay as they are, and are grey.
+    try p.click(.{ .what = .microphone });
+    try t.expectEqual(false, q.of(.microphone, "*"));
+    try p.draw();
+    try t.expect((try rowOf(p, .microphone_app, key("firefox"))).off and (try rowOf(p, .microphone_app, key("firefox"))).kind.toggle);
+    try t.expect((try rowOf(p, .microphone_app, key("com.discordapp.Discord"))).now.len == 0);
+    try p.click(.{ .what = .camera });
+    try t.expectEqual(false, s.privacy.cameras);
+    // A PC on which cameras can't be turned off as a whole has no switch that does nothing.
+    s.privacy.cameras = null;
+    s.stir();
+    try p.draw();
+    try t.expect((try row(p, .camera)).kind == .value);
+    try t.expectEqualStrings("It takes the camera without asking, so it can’t be turned off here.", (try rowOf(p, .camera_app, key("obs"))).help);
+}
+
+test "privacy: who may record the screen is asked again, and files aren't remembered any more" {
+    const p = try play();
+    defer done(p);
+    const s = &p.s;
+    s.go(.privacy);
+    try p.draw();
+    try p.click((try row(p, .records)).id);
+    try t.expectEqual(0, s.privacy.rights.film_count);
+    try p.draw();
+    try t.expectError(error.NoSuchRow, rowOf(p, .records, null));
+    try p.click(.{ .what = .recent });
+    try t.expect(!s.choices().recent);
+    try p.click(.{ .what = .recent_clear });
+    try p.draw();
+    try t.expectEqual(.clear_recent, s.dialog.?.what);
+}
+fn rowOf(p: *Play, what: What, n: ?u64) !*const pages.Row {
+    for (p.s.rowsNow()) |g| for (g.rows) |*r| if (r.id.what == what and (n == null or r.id.n == n.?)) return r;
+    return error.NoSuchRow;
 }

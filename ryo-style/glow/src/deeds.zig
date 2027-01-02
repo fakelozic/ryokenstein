@@ -70,6 +70,7 @@ pub const Deed = union(enum) {
                 .users => "account username name password picture person login",
                 .time => "date clock timezone",
                 .info => "version system device name",
+                .privacy => "camera webcam microphone mic permissions recent files record screen",
                 .back => "go back undo update restore rollback backup",
             },
         };

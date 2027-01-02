@@ -34,8 +34,8 @@ const Color = draw.Color;
 const second = std.time.ns_per_s;
 
 /// The window as it opens, and how small it can be made: as low as a screen 540 high has room for, between the panel
-/// and the dock. It never gets wider than it opens.
-pub const start_size = [2]u32{ 1080, 820 };
+/// and the dock. It never gets wider than it opens. All pages of the list are in sight then, so its height comes from them.
+pub const start_size = [2]u32{ 1080, 20 * (std.math.divCeil(u32, list_high, 20) catch unreachable) };
 pub const min_size = [2]u32{ 600, 420 };
 /// Narrower than this only the signs of the list are left.
 const narrow = 760;
@@ -46,6 +46,18 @@ const search_room = 43;
 
 pub const head = pal.head;
 const nav_step = 38;
+/// The list lies between the search box and the window's edge, with this much free above and below its pages.
+const nav_from = head + 52;
+const nav_end = 6;
+const nav_room = 4;
+/// Before a line, the line, and after it.
+const nav_line = 13;
+/// As high as the window has to be for every page of the list.
+const list_high = blk: {
+    var high: u32 = nav_from + nav_end + 2 * nav_room;
+    for (pages.list) |q| high += nav_step + if (q.line) nav_line else 0;
+    break :blk high;
+};
 
 pub fn build(ui: *Ui, s: *Settings) void {
     s.stops.clearRetainingCapacity();
@@ -267,24 +279,24 @@ fn list(v: *View) void {
     var first = true;
     for (pages.list) |q| {
         const shown = pages.there(s, q.page);
-        if (q.line and !first) high += 13;
+        if (q.line and !first) high += nav_line;
         if (shown) {
             if (q.page == now) here = high;
             high += nav_step;
             first = false;
         }
     }
-    const area: Rect = .{ .x = 0, .y = head + 52, .w = v.rail, .h = v.h - head - 52 - 6 };
+    const area: Rect = .{ .x = 0, .y = nav_from, .w = v.rail, .h = v.h - nav_from - nav_end };
     if (s.nav_seen.page != now or s.nav_seen.high != area.h) {
         const n = &s.nav;
-        n.to = std.math.clamp(n.to, here + nav_step + 4 - area.h, here - 4);
+        n.to = std.math.clamp(n.to, here + nav_step + nav_room - area.h, here - nav_room);
         // As the window opens it is there already.
-        if (s.nav_seen.page == null) n.at.jump(std.math.clamp(n.to, 0, @max(0, high + 4 - area.h))) catch {};
+        if (s.nav_seen.page == null) n.at.jump(std.math.clamp(n.to, 0, @max(0, high + nav_room - area.h))) catch {};
         s.nav_seen = .{ .page = now, .high = area.h };
     }
-    const off = s.nav.begin(v.ui, v.app, area, high + 4);
+    const off = s.nav.begin(v.ui, v.app, area, high + nav_room);
     defer s.nav.end(v.ui, v.app);
-    var y = area.y + 4 - off;
+    var y = area.y + nav_room - off;
     var act = if (s.stop(.{ .what = .nav }, .{ .x = 9, .y = area.y, .w = v.rail - 18, .h = 36 })) |a| a else null;
     if (act == .press) act = null;
     var before: ?pages.Page = null;
@@ -296,7 +308,7 @@ fn list(v: *View) void {
         if (!pages.there(s, q.page)) continue;
         if (line and before != null) {
             kit.level(v.ui, 19, y + 5, v.rail - 38, v.t.rule);
-            y += 13;
+            y += nav_line;
         }
         line = false;
         const r: Rect = .{ .x = 9, .y = y, .w = v.rail - 18, .h = 36 };
@@ -520,7 +532,8 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const lined = !r.sub and !first;
     const t: f32 = if (lined) 1 else 0;
     var high: f32 = if (r.sub) (if (next_sub) 46 else 52) else if (g.low) 52 + t else 54 + t;
-    const in: f32 = if (r.sub) 26 else if (r.app != null or r.face != null) 34 else if (jump and r.sign != null) 32 else 0;
+    const signed = (jump and !r.sub or r.strong) and r.sign != null;
+    const in: f32 = if (r.sub) 26 else if (r.app != null or r.face != null) 34 else if (signed) 32 else 0;
     var mid = y + if (r.sub) 23 else (high + t) / 2;
     var name = mid;
     const room = v.right - controlWidth(v, r) - 20 - v.left - in;
@@ -560,8 +573,8 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const seen = v.app.seen == null or (y < v.app.seen.?.bottom() and y + high > v.app.seen.?.y);
     if (r.app) |a| if (seen) kit.icon(v.ui, v.app, a.icon, a.name, v.left + 11, mid, 22, v.dim);
     if (r.face) |*f| people.draw(v.ui, v.app, f, r.label, v.left + 12, mid, 24, v.dim);
-    if (jump and !r.sub) if (r.sign) |g_| v.sign(g_, v.left + 10, mid, v.p.sub);
-    const wide = v.put(faces.label, r.label, x, name, .left, if (r.kind == .value or jump) null else room, v.t.key);
+    if (signed) if (r.sign) |g_| v.sign(g_, v.left + 10, mid, v.p.sub);
+    const wide = v.put(if (r.strong) faces.head else faces.label, r.label, x, name, .left, if (r.kind == .value or jump) null else room, v.t.key);
     {
         // Why it can't be changed is to be read, whatever else is grey.
         const grey = v.dim;
@@ -570,6 +583,8 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
         for (out[0..n], 0..) |l, i| _ = v.put(faces.help, l, x, y + t + 41 + 18 * @as(f32, @floatFromInt(i)), .left, null, v.p.sub);
     }
     const rest = v.right - x - wide - 24;
+
+    if (r.now.len > 0) _ = v.put(faces.help, r.now, v.right - controlWidth(v, r) - 14, mid, .right, null, v.p.hot);
 
     switch (r.kind) {
         .toggle => |on| v.toggle(r.id, v.right, mid, on, r.off),
@@ -1359,7 +1374,7 @@ fn dialog(v: *View) void {
             .reset_keys => .{ .sign = .again },
             .wifi => .{ .sign = .wifi },
             .admin, .password => .{ .sign = .padlock },
-            .clear => .{ .sign = .trash },
+            .clear, .clear_recent => .{ .sign = .trash },
         },
         .title = d.title.slice(),
         .words = d.words.slice(),

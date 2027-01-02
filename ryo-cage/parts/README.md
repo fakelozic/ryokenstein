@@ -37,6 +37,7 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`notify`](notify) | Keeps the messages of apps until somebody is done with them, and tells the app what was pressed. It is there from the start, also while nobody shows them. | `ryo-notify` |
 | [`clipboard`](clipboard) | Keeps what was copied, and puts it back when it is chosen. It has a line of its own to the shell, which nobody else can call: passwords may be in it. The window program starts it (`--clipboard`), not `ryo-start`. | `ryo-clipboard` |
 | [`faults`](faults) | What broke in the last month, and when, out of the log Linux keeps anyway. It runs when somebody asks, and ends. | `ryo-faults` (systemd's journal) |
+| [`uses`](uses) | Which app uses a camera or the microphone, now and last. It always runs, and rests. In its folder `wireplumber` are two scripts for the sound system: one writes down who used something through it, the other keeps the microphone from apps that may not have it. `wireplumber/try.sh` tries both in a closed box. | `ryo-uses` |
 
 ## How they fit together
 

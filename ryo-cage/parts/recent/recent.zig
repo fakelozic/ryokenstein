@@ -8,6 +8,7 @@ const zui = @import("zui");
 pub const list = @import("list.zig");
 const sys = zui.os.sys;
 const sync = zui.os.sync;
+const linux = std.os.linux;
 const Allocator = std.mem.Allocator;
 
 /// More than this isn't a list of files.
@@ -124,6 +125,31 @@ pub fn of(gpa: Allocator, a: Allocator, env: sys.Environ, who: Who, most: usize,
     return out;
 }
 
+/// Nothing is remembered any more, by any program: the list all of them share, and the links KDE's write beside it. False: it
+/// can't be.
+pub fn clear(env: sys.Environ) bool {
+    const at = (sys.appFolder(env, "XDG_DATA_HOME", ".local/share", "recently-used.xbel") catch null) orelse return false;
+    if (sys.stat(at.z(), false)) |_| zui.os.private_file.replace(at.slice(), list.head) catch return false else |_| {}
+    const links = (sys.appFolder(env, "XDG_DATA_HOME", ".local/share", "RecentDocuments") catch null) orelse return false;
+    const folder = sys.open(links.z(), .{ .DIRECTORY = true }, 0) catch return true;
+    defer sys.close(folder);
+    var all = true;
+    var buf: [4096]u8 align(8) = undefined;
+    while (true) {
+        const n = sys.check(linux.getdents64(folder, &buf, buf.len)) catch return false;
+        if (n == 0) return all;
+        var i: usize = 0;
+        while (i < n) {
+            const e: *align(1) linux.dirent64 = @ptrCast(&buf[i]);
+            const name = std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&buf[i + @offsetOf(linux.dirent64, "name")])), 0);
+            i += e.reclen;
+            if (std.mem.endsWith(u8, name, ".desktop")) _ = sys.check(linux.unlinkat(folder, name.ptr, 0)) catch {
+                all = false;
+            };
+        }
+    }
+}
+
 const t = std.testing;
 
 test {
@@ -181,4 +207,29 @@ test "the newest of one app, those that are there, and a disk that doesn't answe
     try t.expect(sys.monoNs() - before < std.time.ns_per_s);
     const pipe = sys.open(at.z(), .{ .ACCMODE = .RDWR, .NONBLOCK = true }, 0) catch return;
     sys.close(pipe);
+}
+
+test "what was remembered is gone, and nothing else" {
+    const files = zui.os.private_file;
+    const dir = try files.testing_dir.make("ryo-recent-clear");
+    defer files.testing_dir.removeTree(dir.slice()) catch {};
+    var words: [300]u8 = undefined;
+    const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&words, "XDG_DATA_HOME={s}", .{dir.slice()}, 0)).ptr};
+    const env: sys.Environ = .{ .block = &block };
+    // Nothing was ever remembered: no list is made for that.
+    try t.expect(clear(env));
+    const at: sys.Path = try .join(&.{ dir.slice(), "recently-used.xbel" });
+    try t.expectError(error.NotFound, sys.stat(at.z(), true));
+    var first: std.heap.ArenaAllocator = .init(t.allocator);
+    defer first.deinit();
+    try files.replace(at.slice(), (try list.with(first.allocator(), "", .{ .path = "/h/a.txt", .kind = "text/plain", .app = "folio", .exec = "folio", .when = 1 })) orelse unreachable);
+    const links: sys.Path = try .join(&.{ dir.slice(), "RecentDocuments" });
+    try sys.makePath(links.slice(), 0o700);
+    for ([_][]const u8{ "a.txt.desktop", "mine.txt" }) |n| try files.replace((try sys.Path.join(&.{ links.slice(), n })).slice(), "x");
+    try t.expect(clear(env));
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    try t.expectEqual(0, (try list.parse(arena.allocator(), try files.readAlloc(arena.allocator(), at.z(), 1 << 20, null))).len);
+    try t.expectError(error.NotFound, sys.stat((try sys.Path.join(&.{ links.slice(), "a.txt.desktop" })).z(), true));
+    _ = try sys.stat((try sys.Path.join(&.{ links.slice(), "mine.txt" })).z(), true);
 }

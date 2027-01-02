@@ -76,6 +76,7 @@ const Main = struct {
     dressed: ?outside.Dress = null,
     /// And how all looked when it was written down for Qt.
     painted: ?looks.Look = null,
+    remembers: bool = true,
     scopes: *Scopes,
     bus: *Bus,
     waiting: *Teller,
@@ -504,11 +505,13 @@ const Main = struct {
     /// Light or dark, which may come with the hour, and the pointer.
     fn dressOthers(m: *Main) void {
         const all: looks.Look = .of(m.app);
-        if (m.painted == null or !std.meta.eql(m.painted.?, all)) {
+        const remembers = m.app.choices().recent;
+        if (m.painted == null or !std.meta.eql(m.painted.?, all) or m.remembers != remembers) {
+            m.remembers = remembers;
             m.painted = all;
-            qt.dress(m.app.env, .{ .light = m.app.pal.light, .accent = m.app.choices().accent, .text = &m.app.choices().text });
+            qt.dress(m.app.env, .{ .light = m.app.pal.light, .accent = m.app.choices().accent, .text = &m.app.choices().text, .recent = remembers });
         }
-        const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer, .icons = qt.iconsOf(m.app.choices().accent) };
+        const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer, .icons = qt.iconsOf(m.app.choices().accent), .recent = remembers };
         if (m.dressed) |was| if (std.meta.eql(was, as)) return;
         m.dressed = as;
         if (outside.dress(m.app.env, as)) |pid| m.app.started(pid, "gsettings");
