@@ -118,6 +118,8 @@ icon, a title and those three buttons is wasted space.
 - So it has to work small. Look at it at 16, 22, 32, 48 and 128, on dark and on light.
 - The small signs in a window (side list, title bar) are thin lines in one colour with a soft fill in their bodies, the same
   set in every app: `ryos/apps/shared/signs.zig`. They don't take the accent; only what is chosen does.
+  The one exception is the side list of Files: folders and disks are real icons in colour there, 18, 22 or 28 pixels with the
+  size of the window, as they are the things themselves.
 - The signs beside the words of a menu are thin lines too, with one part in the accent colour.
 - A sign that stands in a circle is as wide as it is high, or it never looks centred.
 - Every app has a shape and a colour of its own. What makes them a family is how they are made: colour from light to deep, a
