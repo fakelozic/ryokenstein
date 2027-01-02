@@ -59,6 +59,12 @@ Something is wrong. The cause is named where it is known.
 - **A click in a long text goes to the wrong letter** (Clock). After zui 0.5.0. In the search for a city and the name of an alarm, once the text is so long that it has moved to the left. The text field of zui solves it; a note at the place in the code says so.
 - **Small faults from the zui review of 27 December** (System). After zui 0.5.0, because all of them are in zui. First check which are still there: dragging can wait up to a quarter second for a silent system service, comparing very large changed pictures needs a limit, a small leak when a transfer fails, and rounding when the memory of the graphics card is counted.
 
+## Being built (1)
+
+Somebody works on it now.
+
+- **Crash log** (System). A small program of ours lists what crashed or went wrong in the last month: how often, when, and in which RyOS. It reads the log Linux keeps anyway and writes nothing itself. File names, and what you typed or copied, are left out.
+
 ## Designed (9)
 
 The look is settled, not built yet.
@@ -81,7 +87,7 @@ It is wanted. Most of it has no design yet.
 - **The window program tells an app when to paint** (Windows). So that less time passes between a click and the picture. First measured: how long it is today.
 - **Temporary files in memory or on the disk** (System). The installer asks where temporary files go: in memory, which is quick but fills up, or on the disk, which has more room. The same switch is in Settings, for later.
 - **A theme for the whole system** (Desktop). One choice in Settings, and the panel, the windows and all our apps wear Tokyo Night, Nord or another. The colours are ready in one place. How it looks is drawn first.
-- **Crash log** (System). For the alpha, right after the panel is split into small programs, so that each of them has one. Our own programs write down what went wrong and where. Kept for one month, and never what you typed or copied.
+- **An app for crashes and errors** (Apps). Shows what the crash log found, and copies it for a report. It is drawn first, like the five other new apps.
 - **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
 - **Screenshots: paint with the graphics card** (Apps). After zui 0.5.0. The processor paints it today and the picture gets copied, so pulling an area on a 1440p screen shows about 85 steps a second where the old one had 143. Measured again afterwards.
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
