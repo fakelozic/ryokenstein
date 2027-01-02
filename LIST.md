@@ -44,11 +44,14 @@ Last change: 2 January 2027.
 - [x] **Ghost Kitty: Alt+1, Alt+2 … go to a tab** (Apps), 27 December. Alt+1 to Alt+8 go to that tab, Alt+9 to the last one.
 - [x] **Image Viewer names itself wrongly in a message** (Apps), 27 December. It says “This kind of picture can’t be shown”.
 
-## What you want it to be (1)
+## What you want it to be (3)
 
 Not features. What everything we build has to live up to.
 
 - **An app store where nothing has to be feared** (Apps, System). People install, update and remove without the fear that something might break. The design is near-final (ryos/apps/store/design). “App manager” and “A button to roll back an app” belong to it.
+
+- **Faster than any other desktop, because all layers are ours** (System). “We should optimize as much as possible with our OS because we control the rendering engine, the UI framework, the Wayland compositor, and the style engine we have on top of it, the shell.” zui itself stays open: “If it runs Wayland, it should run.” Whoever has trouble on Hyprland or another desktop opens an issue, and it is fixed quickly.
+- **Under 800 MB of memory on the first boot** (System). On a real computer with an NVIDIA card. “500, maybe no, maybe yes”: no fixed goal, but every find shaves off some, perhaps 50 MB at a time. Note: not measured on a real computer yet. That comes first, and always counted the same way.
 
 ## To fix (2)
 
@@ -71,10 +74,12 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (81)
+## Wanted (83)
 
 It is wanted. Most of it has no design yet.
 
+- **One zui in memory for all our apps** (System). Each app carries its own copy today. First measured: how much it saves with ten apps open, and what it costs when an app starts.
+- **The window program tells an app when to paint** (Windows). So that less time passes between a click and the picture. First measured: how long it is today.
 - **A theme for the whole system** (Desktop). One choice in Settings, and the panel, the windows and all our apps wear Tokyo Night, Nord or another. The colours are ready in one place. How it looks is drawn first.
 - **Crash log** (System). For the alpha, right after the panel is split into small programs, so that each of them has one. Our own programs write down what went wrong and where. Kept for one month, and never what you typed or copied.
 - **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
