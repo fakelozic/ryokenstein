@@ -63,24 +63,17 @@ Something is wrong. The cause is named where it is known.
 
 Somebody works on it now.
 
-- **Crash log** (System). A small program of ours lists what crashed or went wrong in the last month: how often, when, and in which RyOS. It reads the log Linux keeps anyway and writes nothing itself. File names, and what you typed or copied, are left out.
+- **Parts like Lego (step 2 of 0.1.5)** (System). The work pauses here on 2 January and begins here again, thoroughly. Apart already: messages, clipboard, crash log, who uses the camera, your settings, the network, how busy the computer is, Bluetooth. Still in one piece with the panel: colours shared with the window program, accounts, starting programs, the services for other apps. Then clean code, then speed and memory, measured, then release 0.1.5.
 
-## Designed (10)
+## Designed (3)
 
 The look is settled, not built yet.
 
-- **An app for crashes and errors** (Apps). Shows what the crash log found, and copies it for a report. It is called Crashes, and its icon is a red warning triangle. Drawn and chosen on 2 January, and built together with the five other new apps.
-- **Reminders app** (Apps). Write down what to do and when, and a message comes at that time, also when the app is closed. Lists, repeats, done. What has a date shows in the calendar too, and what is due shows in the top bar until you dismiss it there. Drawn together with the calendar, then you choose. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
-- **Calendar app** (Apps). Its own app: months, weeks, days, and entries with reminders. Everything stays on this computer first; syncing with Google comes later. The dates also show in the clock window and as messages. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
-- **Disk utility** (Apps). Every drive and stick: how full, how healthy, erase and format, check and repair, write an image onto a stick. What erases something always names the drive and asks. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
-- **In-depth system information** (Apps, System). Like System Information on the Mac: every part of this computer with all its details, which driver runs it, and a report to copy or save. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
-- **Tips: find what RyOS can do** (Apps). A small app to look up features and how things are done, with a button that takes you there. Also found from Search. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
-- **One page for privacy** (Settings). Which apps may use the camera, the microphone and the screen, with a switch for each. Linux can’t block every app this way, so the page says which ones it can’t. “Take back Don’t ask again” goes in here. The look was chosen on 2 January: by device, so one card each for camera, microphone and screen.
 - **All grey, with muted pastels** (Look). Everything in quiet grey, folders and icons too, on a nearly black ground with soft white text. The colours are few and dusty, such as olive, moss, clay and a quiet purple, as in a calm code editor. One more look to choose in Settings, beside the others. Windows are grey already: new are grey folders and icons, and the pastels. You said yes to the third drawing on 2 January. Folders and app icons keep a dusty colour of their own. It is seen in the test machine before it goes in.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (83)
+## Wanted (81)
 
 It is wanted. Most of it has no design yet.
 
@@ -88,7 +81,6 @@ It is wanted. Most of it has no design yet.
 - **The window program tells an app when to paint** (Windows). So that less time passes between a click and the picture. First measured: how long it is today.
 - **Temporary files in memory or on the disk** (System). The installer asks where temporary files go: in memory, which is quick but fills up, or on the disk, which has more room. The same switch is in Settings, for later.
 - **A theme for the whole system** (Desktop). One choice in Settings, and the panel, the windows and all our apps wear Tokyo Night, Nord or another. The colours are ready in one place. How it looks is drawn first.
-- **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
 - **Screenshots: paint with the graphics card** (Apps). After zui 0.5.0. The processor paints it today and the picture gets copied, so pulling an area on a 1440p screen shows about 85 steps a second where the old one had 143. Measured again afterwards.
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
 - **Steam looks at home** (Games). It works: two games were installed and one played.
@@ -104,7 +96,6 @@ It is wanted. Most of it has no design yet.
 - **Which side the window buttons are on** (Settings). Not confirmed: apps read it from GNOME’s button-layout, GTK’s and ours both. Newest GNOME shows only the close button from the start, so RyOS must set it, or those windows have no minimize and maximize.
 - **Study Bazaar, the store of Bazzite** (Apps). Before our own app store gets built. Its code: https://gitlab.gnome.org/World/bazaar. It is GPL-3.0, so we read and learn, and copy nothing.
 - **The text field of zui in the apps** (Apps). Clock first: the search for a city and the name of an alarm. Then the other apps, once it feels right there. The same waits for the smooth scrolling that Clock has since 1 January.
-- **Apps follow 12 or 24 hours** (Clock, Settings). Settings has the choice for the panel’s clock, but Clock goes by the language of the PC. With US English the panel can say 23:01 and Clock 11:01 PM. One choice should hold for both. Found while trying the timer.
 - **Menus joined or apart** (Settings). A choice: a menu and the one that opens beside it as one shape with curves, or as two that touch. zui has both since 1 January. The choice comes to Settings when all apps move to zui 0.5.0: before that it would change nothing in them.
 - **The menus and tips of zui in the apps** (Apps). In zui since 1 January 2027: they go past the edge of the window, open menus in menus and work with the keyboard. Files, Text Editor and the others draw their own inside the window today, and swap them when they move to the newest zui. Buzz grows its menus open in a tenth of a second, zui’s are there at once.
 - **All our apps onto zui 0.5.0** (System). It is out since 2 January. First comes 0.1.5, and that on your drive. Then one app at a time, never all at once. When an app has a fault and it is proven to come from zui, it is reported there, the move pauses, and goes on with the mended zui. Along the way: Files, Search and System Monitor let zui paint their icons and no longer need two large libraries for it. Small symbols that mean the same look the same in every app. The desktop tells its apps that it draws the window edges itself (ZUI_EDGES=desktop), before they move. The apps take RyOS's colours from ryo-style/look. The lock screen and Settings can use zui's own password field. Screenshots lets the graphics card paint (on a 4K screen the edge of an area follows the mouse 85 times a second today, 143 before), and the window program reads the pictures of apps without a copy.
@@ -263,10 +254,13 @@ Good enough for now. Another round comes later.
 - **The desktop keeps its size when the screen changes** (Screen). In a virtual machine it takes the size of the window at login, not later. The same piece of work as a monitor that is swapped while RyOS runs.
 - **The moving background without a graphics card** (Log in). On the login screen it takes about two thirds of a processor core while nobody does anything. It could stand still there.
 
-## Later (38)
+## Later (41)
 
 After the alpha.
 
+- **Sections as clean as in a Mac window you like** (Look). Each section has a quiet ground of its own, and one fine line divides them. Kept as inspiration for our apps.
+- **Calendar: move an entry with the mouse, and take it along** (Apps). Drag an entry to another day or hour, save entries as a file, and a click on a day under the clock shows that day.
+- **Disks: sticks with a password** (Apps). Make and open encrypted sticks.
 - **A big study of everything that uses the network** (System). Comes before the two below. Which language is safest for it, what happens on a bad network, and above all how updates are signed and checked, so that a forged one never gets in. First test on 2 January: Zig’s own code accepts a forged website, while curl, Go and Rust refuse it. None of our programs use it.
 - **The calendar syncs with Google and others** (Apps). After the network study. A small program of its own fetches the entries, and the calendar reads them. If the sync breaks, the calendar still opens.
 - **Google Drive in Files** (Files). After the network study. Your Google Drive shows in the side list of Files, like a cloud drive in Windows. Only Google Drive for now.
