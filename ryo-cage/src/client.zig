@@ -69,7 +69,7 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &more.zwp_pointer_constraints_v1.interface, 1 },
     .{ &more.wp_presentation.interface, 2 },
     .{ &p.zwlr_layer_shell_v1.interface, 4 },
-    .{ &more.ryo_frost_manager_v1.interface, 2 },
+    .{ &more.ryo_frost_manager_v1.interface, 3 },
     .{ &more.ryo_display_v1.interface, 1 },
     .{ &more.zwp_keyboard_shortcuts_inhibit_manager_v1.interface, 1 },
     .{ &more.ext_idle_notifier_v1.interface, 2 },
@@ -1636,6 +1636,12 @@ pub const Client = struct {
                 if (most - least < 0.05) return bad(r, c);
                 next.glass.least = least;
                 next.glass.most = most;
+            },
+            op(I, "set_source") => next.through = switch (r.uint(0)) {
+                I.Source.below => .below,
+                I.Source.desktop => .desktop,
+                2 => null,
+                else => return bad(r, c),
             },
             op(I, "set_glass") => next.glass = .{
                 .least = next.glass.least,

@@ -504,6 +504,23 @@ test "through an app's window one sees the wallpaper, or the window behind it, a
     d.server.changed();
     d.turn();
     try testing.expectEqual(try Look.at(&r, 0x00ffffff), try Look.at(&r, 0x00000000));
+    // This app's own settings say otherwise, one way and the other, and then nothing any more.
+    const frosts = try a.bind(more.ryo_frost_manager_v1, 3);
+    const own = try more.ryo_frost_manager_v1.get_frost(&a.conn, frosts, k.win.surface);
+    for ([_]struct { u32, bool, bool }{ .{ 0, false, true }, .{ 1, true, false }, .{ 2, true, true }, .{ 2, false, false } }) |c| {
+        try more.ryo_frost_v1.set_source(&a.conn, own, c[0]);
+        try t.present(a, k.win.surface, &k.paper);
+        try a.sync(d);
+        d.server.scene.style.glass.from = if (c[1]) .below else .desktop;
+        d.server.changed();
+        d.turn();
+        const through = try Look.at(&r, 0x00ffffff) != try Look.at(&r, 0x00000000);
+        try testing.expectEqual(c[2], through);
+    }
+    t.reason_len = 0;
+    try more.ryo_frost_v1.set_source(&a.conn, own, 3);
+    try a.sync(d);
+    try testing.expect(std.mem.find(u8, t.reason_buf[0..t.reason_len], "makes no sense") != null);
 }
 
 test "two effects for one surface, two kinds of content, or a blur for one that is gone end the app" {

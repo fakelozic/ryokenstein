@@ -1441,7 +1441,7 @@ pub const Focus = struct {
         const y: i32 = @intFromFloat(@round(std.math.clamp(at[1] - m.grip[1], -1e6, 1e6)));
         const area = v.work();
         var buf: [32]Rect = undefined;
-        const stuck = arrange.stick(.of(x, y, r.width(), r.height()), area, buf[0..v.placesOf(w, &buf)]);
+        const stuck = arrange.stick(.of(x, y, r.width(), r.height()), area, buf[0..v.placesOf(w, &buf)], @intFromBool(v.scene.style.shadow.line));
         const to = arrange.reachable(.of(stuck[0], stuck[1], r.width(), r.height()), area);
         const drop = if (f.snaps and w.resizable()) arrange.dropAt(at[0], at[1], area) else null;
         if (to[0] == w.x and to[1] == w.y and std.meta.eql(drop, m.drop)) return;

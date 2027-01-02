@@ -4,7 +4,7 @@
     Part of ryo-cage, the window program of RyOS.
   </copyright>
 
-  <interface name="ryo_frost_manager_v1" version="2">
+  <interface name="ryo_frost_manager_v1" version="3">
     <description summary="glass that softens what lies behind it">
       Any app may ask for it. Without a graphics card there is none, and an app draws a solid ground.
     </description>
@@ -33,7 +33,7 @@
     </event>
   </interface>
 
-  <interface name="ryo_frost_v1" version="2">
+  <interface name="ryo_frost_v1" version="3">
     <description summary="the glass of one surface">
       It lies under the surface's picture. All that is said here counts with the surface's next commit.
       Lengths are in surface units.
@@ -70,6 +70,13 @@
       </description>
       <arg name="least" type="fixed"/>
       <arg name="most" type="fixed"/>
+    </request>
+    <request name="set_source" since="3">
+      <description summary="only what shines through the window">
+        For a window that asks for its blur the standard way (ext_background_effect_v1). How strong that is stays the window
+        program's; this says what is seen through it, whatever the person chose for all apps. 2: as they chose.
+      </description>
+      <arg name="source" type="uint"/>
     </request>
   </interface>
   <interface name="ryo_desk_v1" version="13">

@@ -24,6 +24,8 @@ pub const Frost = struct {
     radius: f32 = 0,
     exponent: f32 = 2,
     glass: Glass = .{},
+    /// What shines through a window that asks for its blur the standard way. Null: as the person chose for all apps.
+    through: ?Glass.From = null,
 };
 
 pub const Glass = struct {

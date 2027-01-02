@@ -154,8 +154,10 @@ pub fn meets(tile: Edges, sides: Edges) bool {
 /// So near, a dragged window sticks to the screen's edge or to another window.
 const sticky = 10;
 
-/// Where a window dragged to `r` really goes.
-pub fn stick(r: Rect, area: Rect, others: []const Rect) [2]i32 {
+/// Where a window dragged to `r` really goes. `line`: so wide is the line around every window. It lies outside of it, so there has
+/// to be room: at the screen's edge for its own, and between two windows for one that is both of theirs.
+pub fn stick(r: Rect, whole: Rect, others: []const Rect, line: i32) [2]i32 {
+    const area: Rect = .{ .x0 = whole.x0 +| line, .y0 = whole.y0 +| line, .x1 = whole.x1 -| line, .y1 = whole.y1 -| line };
     var x: Best = .{ .at = r.x0 };
     var y: Best = .{ .at = r.y0 };
     x.offer(area.x0, r.x0);
@@ -165,12 +167,12 @@ pub fn stick(r: Rect, area: Rect, others: []const Rect) [2]i32 {
     for (others) |o| {
         // Only one that is beside it, not somewhere far above or below.
         if (r.y0 < o.y1 +| sticky and o.y0 < r.y1 +| sticky) {
-            x.offer(o.x1, r.x0);
-            x.offer(o.x0 -| r.width(), r.x0);
+            x.offer(o.x1 +| line, r.x0);
+            x.offer(o.x0 -| line -| r.width(), r.x0);
         }
         if (r.x0 < o.x1 +| sticky and o.x0 < r.x1 +| sticky) {
-            y.offer(o.y1, r.y0);
-            y.offer(o.y0 -| r.height(), r.y0);
+            y.offer(o.y1 +| line, r.y0);
+            y.offer(o.y0 -| line -| r.height(), r.y0);
         }
     }
     return .{ x.at, y.at };
@@ -290,13 +292,19 @@ test "two halves share the line between them" {
 
 test "a dragged window sticks to edges and neighbours, and can't get lost" {
     const area: Rect = .of(0, 0, 1000, 600);
-    try t.expectEqual([2]i32{ 0, 0 }, stick(.of(7, -9, 200, 100), area, &.{}));
-    try t.expectEqual([2]i32{ 800, 500 }, stick(.of(805, 492, 200, 100), area, &.{}));
-    try t.expectEqual([2]i32{ 11, 300 }, stick(.of(11, 300, 200, 100), area, &.{}));
+    try t.expectEqual([2]i32{ 0, 0 }, stick(.of(7, -9, 200, 100), area, &.{}, 0));
+    try t.expectEqual([2]i32{ 800, 500 }, stick(.of(805, 492, 200, 100), area, &.{}, 0));
+    // With a line around every window it is seen whole at the edge, and two windows have one between them.
+    try t.expectEqual([2]i32{ 1, 1 }, stick(.of(7, -9, 200, 100), area, &.{}, 1));
+    try t.expectEqual([2]i32{ 799, 499 }, stick(.of(805, 492, 200, 100), area, &.{}, 1));
+    try t.expectEqual([2]i32{ 11, 300 }, stick(.of(11, 300, 200, 100), area, &.{}, 0));
     const other: Rect = .of(400, 200, 100, 100);
-    try t.expectEqual([2]i32{ 500, 250 }, stick(.of(508, 250, 200, 100), area, &.{other}));
+    try t.expectEqual([2]i32{ 500, 250 }, stick(.of(508, 250, 200, 100), area, &.{other}, 0));
+    try t.expectEqual([2]i32{ 501, 250 }, stick(.of(508, 250, 200, 100), area, &.{other}, 1));
+    try t.expectEqual([2]i32{ 199, 250 }, stick(.of(195, 250, 200, 100), area, &.{other}, 1));
+    try t.expectEqual([2]i32{ 420, 99 }, stick(.of(420, 97, 200, 100), area, &.{other}, 1));
     // Far below it, it doesn't.
-    try t.expectEqual([2]i32{ 508, 450 }, stick(.of(508, 450, 200, 100), area, &.{other}));
+    try t.expectEqual([2]i32{ 508, 450 }, stick(.of(508, 450, 200, 100), area, &.{other}, 0));
     try t.expectEqual([2]i32{ -100, 570 }, reachable(.of(-5000, 5000, 200, 100), area));
     try t.expectEqual([2]i32{ 900, -70 }, reachable(.of(5000, -5000, 200, 100), area));
 }

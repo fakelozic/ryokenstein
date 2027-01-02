@@ -144,6 +144,62 @@ test "the keys of KDE send a window to halves, quarters, everything and back" {
     try d.checkRedraw();
 }
 
+test "windows pulled together have one line between them, and at the screen's edge theirs is seen whole" {
+    // In every size the magnets count in units and the line is a pixel.
+    for ([_]u32{ 120, 150, 180, 240 }) |scale| {
+        var d: Desk = try .init(testing.allocator, 1000 * scale / 120, 600 * scale / 120, scale);
+        defer d.deinit();
+        d.server.scene.style.shadow.line = true;
+        const Dragged = struct {
+            fn to(k: *Person, desk: *Desk, x: i32, y: i32) !void {
+                const w = windowOf(k);
+                // The hand moves in pixels, and the windows are in units.
+                const per = @as(f64, @floatFromInt(desk.server.screen.scale)) / 120;
+                go(desk, @as(f64, @floatFromInt(w.x + 100)) * per, @as(f64, @floatFromInt(w.y + 50)) * per);
+                down(desk, left);
+                try k.app.sync(desk);
+                try p.xdg_toplevel.move(&k.app.conn, k.win.toplevel, k.hands.seat, k.hands.press);
+                try k.app.sync(desk);
+                go(desk, @as(f64, @floatFromInt(x + 100)) * per, @as(f64, @floatFromInt(y + 50)) * per);
+                up(desk, left);
+                try k.app.sync(desk);
+                try desk.checkRedraw();
+            }
+        };
+        var a: Person = undefined;
+        try a.init(&d, 300, 200, 300, 200, 0xff0000);
+        defer a.deinit();
+        var b: Person = undefined;
+        try b.init(&d, 50, 250, 200, 150, 0x0000ff);
+        defer b.deinit();
+        errdefer std.debug.print("scale {d}, {f}\n", .{ scale, std.json.fmt(windowOf(&b).place(), .{}) });
+        const row = 300 * scale / 120;
+        const edge = struct {
+            /// Where this colour begins in the row, and its last pixel there.
+            fn of(desk: *Desk, y: usize, colour: u32) [2]usize {
+                var out: ?[2]usize = null;
+                for (0..desk.server.screen.width) |x| if (desk.at(x, y) & 0xffffff == colour) {
+                    if (out) |*o| o[1] = x else out = .{ x, x };
+                };
+                return out orelse .{ 0, 0 };
+            }
+        }.of;
+        const unit = (scale + 119) / 120;
+        // Beside the other one: between blue and red there is the line, and nothing of red lies under it.
+        const whole = edge(&d, row, 0xff0000)[0];
+        try Dragged.to(&b, &d, 104, 250);
+        const blue = edge(&d, row, 0x0000ff);
+        const red = edge(&d, row, 0xff0000);
+        errdefer std.debug.print("blue {any}, red {any}, red before {d}\n", .{ blue, red, whole });
+        try testing.expectEqual(whole, red[0]);
+        try testing.expect(red[0] - blue[1] >= 2 and red[0] - blue[1] <= 1 + unit);
+        // At the left edge the line is the first thing there is.
+        try Dragged.to(&b, &d, -4, 250);
+        const at = edge(&d, row, 0x0000ff)[0];
+        try testing.expect(at >= 1 and at <= unit);
+    }
+}
+
 test "a window let go at an edge snaps there, and comes off again in its old size" {
     var d: Desk = try .init(testing.allocator, 1000, 600, 120);
     defer d.deinit();
