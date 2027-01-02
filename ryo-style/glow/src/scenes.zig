@@ -21,8 +21,7 @@ const words_mod = @import("markup");
 const tray_mod = @import("tray.zig");
 const tray_part = @import("tray");
 const clip_tests = @import("clip_tests.zig");
-const clip_picture = @import("clip_picture.zig");
-const clip_file = @import("clip_file.zig");
+const pretend = @import("clipboard").pretend;
 const clock = @import("clock.zig");
 const dock_mod = @import("dock.zig");
 
@@ -180,22 +179,22 @@ pub const scenes = [_]Scene{
     .{ .name = "net-off", .run = netOff },
     .{ .name = "net-ask", .run = netAsk },
     .{ .name = "message", .run = message },
-    .{ .name = "messages", .run = messages },
+    .{ .name = "messages", .run = messagesSeen },
     .{ .name = "memory-low", .run = memoryLow },
     .{ .name = "memory-low-light", .choices = .{ .mode = .light }, .run = memoryLow },
     .{ .name = "memory-put-away", .run = memoryPutAway },
-    .{ .name = "messages-light", .choices = .{ .mode = .light }, .run = messages },
-    .{ .name = "messages-green", .choices = .{ .accent = .green }, .run = messages },
+    .{ .name = "messages-light", .choices = .{ .mode = .light }, .run = messagesSeen },
+    .{ .name = "messages-green", .choices = .{ .accent = .green }, .run = messagesSeen },
     .{ .name = "messages-open", .run = messagesOpen },
     .{ .name = "messages-bottom", .choices = .{ .panel = .{ .side = .bottom } }, .run = messagesOpen },
     .{ .name = "messages-top-right", .choices = .{ .notify = .{ .place = .top_right } }, .run = messagesOpen },
-    .{ .name = "messages-2x", .scale = double, .screen = .{ 1200, 700 }, .run = messages },
+    .{ .name = "messages-2x", .scale = double, .screen = .{ 1200, 700 }, .run = messagesSeen },
     .{ .name = "messages-1.25x", .scale = fine, .screen = .{ 1536, 864 }, .run = messagesOpen },
     .{ .name = "messages-low", .screen = .{ 1280, 420 }, .run = messagesOpen },
     .{ .name = "messages-beside", .run = messagesBeside },
     .{ .name = "plugged", .run = plugged },
     .{ .name = "plugged-light", .choices = .{ .mode = .light }, .run = plugged },
-    .{ .name = "messages-secret", .choices = .{ .notify = .{ .words = false } }, .run = messages },
+    .{ .name = "messages-secret", .choices = .{ .notify = .{ .words = false } }, .run = messagesSeen },
     .{ .name = "message-rich", .run = messageRich },
     .{ .name = "message-answer", .run = messageAnswer },
     .{ .name = "bell", .run = bell },
@@ -321,11 +320,25 @@ pub const Play = struct {
     grabbed: ?*One = null,
     /// The power modes, without a service behind them.
     power: @import("settings/bus.zig").Bus = undefined,
+    /// The part that keeps what was copied, once a scene has to do with it.
+    clips: ?*clip_tests.Stage = null,
 
     const One = struct { h: Harness, app: *App, kind: Kind, what: u8, place: view_mod.Place, version: u64 = 0, moved: u64 = 0 };
 
     fn deinit(p: *Play) void {
         for (std.enums.values(Kind)) |k| p.drop(k);
+        const s = p.clips orelse return;
+        p.app.clip.line = null;
+        s.deinit();
+        p.gpa.destroy(s);
+    }
+    pub fn copies(p: *Play) !*clip_tests.Stage {
+        if (p.clips) |s| return s;
+        const s = try p.gpa.create(clip_tests.Stage);
+        errdefer p.gpa.destroy(s);
+        try s.init(p.gpa, p.app);
+        p.clips = s;
+        return s;
     }
     fn drop(p: *Play, k: Kind) void {
         const s = p.sheets.get(k) orelse return;
@@ -383,7 +396,9 @@ pub const Play = struct {
         _ = @import("menu.zig").step(p.app);
         _ = p.app.asking();
         _ = p.app.tray.due(p.app);
-        for (0..12) |_| {
+        // What the part answers is drawn, and that may be what makes us ask for the next thing.
+        for (0..if (p.clips == null) 12 else 60) |_| {
+            if (p.clips) |s| try s.still(p.app);
             try p.arrange();
             var any = false;
             for (std.enums.values(Kind)) |k| if (p.sheets.get(k)) |s| {
@@ -553,7 +568,6 @@ pub const Said = struct {
     icon: []const u8 = "",
     face: bool = false,
     default: bool = false,
-    sender: []const u8 = "",
     expire: i32 = -1,
     transient: bool = false,
     id: u32 = 0,
@@ -576,14 +590,12 @@ pub fn say(p: *Play, s: Said) !u32 {
         .transient = s.transient,
     };
     n.app = try a.dupe(u8, s.app);
-    n.said = n.app;
     n.name = if (it) |q| q.name else n.app;
     n.icon = if (it) |q| q.icon else try a.dupe(u8, s.icon);
     n.title = try words_mod.bold(a, try words_mod.plain(a, s.title, 300));
     n.body = try words_mod.read(a, s.body, 2000);
-    n.sender = try a.dupe(u8, s.sender);
     if (s.reply) n.reply = .{};
-    if (s.default) n.default = .{ .key = "default" };
+    n.tells = s.default;
     const list = try a.alloc(@import("notify.zig").Action, s.actions.len);
     for (list, s.actions) |*o, w| o.* = .{ .key = w, .label = w };
     n.actions = list;
@@ -602,30 +614,34 @@ fn message(p: *Play) !void {
     _ = try say(p, .{ .title = "Maya in #design", .body = "The new icons are in the folder. Can you have a look before four?" });
     try p.wait(400);
 }
-fn messages(p: *Play) !void {
+/// Two of one app: gives back the number of the one that is seen.
+fn messages(p: *Play) !u32 {
     try message(p);
     _ = try say(p, .{ .title = "Sam", .body = "Build is green again." });
     try p.wait(100);
-    _ = try say(p, .{ .title = "#general", .body = "Lunch at one, the usual place." });
+    const seen = try say(p, .{ .title = "#general", .body = "Lunch at one, the usual place." });
     try p.wait(100);
     _ = try say(p, .{ .app = "org.telegram.desktop", .title = "Aunt Rosa", .body = "Are you coming on Friday? I need to know how much to cook." });
     try p.wait(400);
+    return seen;
 }
 /// Where a message is, wherever it shows.
 fn cardOf(p: *Play, id: u32) ![2]f32 {
     const i = p.app.notes.deckOf(id) orelse return error.NotShown;
     return p.whereN(([_]Kind{ .deck_a, .deck_b, .deck_c })[i], "card", id);
 }
+fn messagesSeen(p: *Play) !void {
+    _ = try messages(p);
+}
 fn messagesOpen(p: *Play) !void {
-    try messages(p);
-    const c = try cardOf(p, 3);
+    const c = try cardOf(p, try messages(p));
     try p.move(c[0], c[1] - 20);
     try p.wait(400);
 }
 fn messagesBeside(p: *Play) !void {
     try p.click(try p.where(.bar, "clock"));
     try p.wait(200);
-    try messages(p);
+    _ = try messages(p);
 }
 /// A stick, and a phone.
 fn plugged(p: *Play) !void {
@@ -666,11 +682,12 @@ fn bell(p: *Play) !void {
     try p.click(try p.where(.bar, "bell"));
     try p.wait(400);
 }
+/// The fifth that came.
 fn bellOpen(p: *Play) !void {
     try bell(p);
     try p.click(try p.whereN(.pop, "fold", kit.hash("slack")));
     try p.wait(400);
-    const c = try p.whereN(.pop, "message", 5);
+    const c = try p.whereN(.pop, "message", @import("notify").last_id + 5);
     try p.move(c[0], c[1]);
 }
 fn bellFull(p: *Play) !void {
@@ -1269,23 +1286,16 @@ fn crowded(p: *Play) !void {
 // ── what was copied ──────────────────────────────────────────────────────────────────────────
 
 /// The oldest first. "shot": a picture.
-fn copied(p: *Play, list: []const struct { []const u8, i64 }) !void {
-    const app = p.app;
-    app.clip.ready = true;
-    const now = app.wall;
-    defer app.wall = now;
-    for (list) |q| {
-        app.wall = now - q[1] * 60;
-        if (!std.mem.eql(u8, q[0], "shot")) {
-            try clip_tests.copy(app, q[0]);
-            continue;
-        }
-        try shot(p, 640, 360, @intCast(q[1]));
+fn copied(p: *Play, all: []const struct { []const u8, i64 }) !void {
+    const list = (try p.copies()).list();
+    for (all) |q| {
+        list.wall = p.app.wall - q[1] * 60;
+        if (std.mem.eql(u8, q[0], "shot")) try shot(p, 640, 360, @intCast(q[1])) else try pretend.copy(list, q[0]);
     }
+    list.wall = p.app.wall;
 }
-/// A picture of a screen, one like no other. Its preview is there at once.
+/// A picture of a screen, one like no other.
 fn shot(p: *Play, w: u32, h: u32, other: u32) !void {
-    const app = p.app;
     const rgba = try p.gpa.alloc(u8, w * h * 4);
     defer p.gpa.free(rgba);
     for (0..h) |y| for (0..w) |x| {
@@ -1295,14 +1305,7 @@ fn shot(p: *Play, w: u32, h: u32, other: u32) !void {
     };
     const bytes = try zui.draw.png.encode(p.gpa, w, h, rgba);
     defer p.gpa.free(bytes);
-    const seen = clip_picture.read(p.gpa, .png, bytes).?;
-    defer p.gpa.free(seen.preview.?);
-    app.clip.heard(app, .there);
-    app.clip.made(app, app.clip.turn, try clip_tests.thing(p.gpa, .picture, bytes, .{ .kind = .preview, .bytes = seen.preview.? }));
-    for (app.clip.items.items) |i| if (i.facts.what == .picture and i.preview.state == .none) {
-        const size = [2]u32{ app.pixels(clip_picture.wide), app.pixels(clip_picture.high) };
-        i.preview = .{ .state = .there, .w = size[0], .h = size[1], .pixels = clip_picture.drawn(p.gpa, seen.preview.?, size[0], size[1]).?, .id = @import("pictures").named.newId() };
-    };
+    try pretend.picture((try p.copies()).list(), bytes);
 }
 fn clip(p: *Play) !void {
     // As in the design.
@@ -1351,7 +1354,7 @@ fn clipNothing(p: *Play) !void {
     try p.type_("nowhere");
 }
 fn clipNone(p: *Play) !void {
-    p.app.clip.ready = true;
+    _ = try p.copies();
     try p.click(try p.where(.bar, "clip"));
     try p.wait(300);
 }
@@ -1367,13 +1370,10 @@ fn clipKinds(p: *Play) !void {
     try shot(p, 300, 700, 1);
     try shot(p, 40, 40, 2);
     try shot(p, 640, 400, 3);
-    const app = p.app;
-    app.clip.heard(app, .there);
-    app.clip.made(app, app.clip.turn, try clip_tests.thing(p.gpa, .files, "file:///home/me/A%20report.pdf\r\nfile:///home/me/Photos/IMG_2041.jpg\r\nfile:///home/me/Photos/IMG_2042.jpg", null));
+    const list = (try p.copies()).list();
+    try pretend.give(list, try pretend.thing(p.gpa, .files, "file:///home/me/A%20report.pdf\r\nfile:///home/me/Photos/IMG_2041.jpg\r\nfile:///home/me/Photos/IMG_2042.jpg", null));
     // One too large for a preview.
-    app.clip.heard(app, .there);
-    app.clip.made(app, app.clip.turn, try clip_tests.thing(p.gpa, .picture, "\x89PNG and more", null));
-    app.clip.items.items[0].facts.px = .{ 20000, 9000 };
+    try pretend.hugePicture(list, .{ 20000, 9000 });
     try p.click(try p.where(.bar, "clip"));
     try p.wait(300);
 }
@@ -3434,7 +3434,9 @@ test "the clipboard: ready to type, the keys, the mouse, and closing" {
     const p = &q.p;
     const c = &q.app.clip;
     try clip(p);
-    try t.expectEqual(17, c.found.items.len);
+    // As the part has it, also while the window is closed.
+    const list = &p.clips.?.list().items;
+    try t.expectEqual(17, c.items.items.len);
     // The words begin as far from the left as the time ends from the right.
     const card = q.app.popRect();
     const row = (try p.sheets.get(.pop).?.h.handle(try std.fmt.bufPrint(&q.name, "copied{x}", .{c.items.items[0].number}))).rect;
@@ -3443,12 +3445,12 @@ test "the clipboard: ready to type, the keys, the mouse, and closing" {
     const at = try p.where(.bar, "clip");
     try t.expect(at[0] < (try p.where(.bar, "mic"))[0] and @abs(card.x + card.w / 2 - at[0]) <= 1);
     try p.type_("AR");
-    try t.expectEqual(1, c.found.items.len);
+    try t.expectEqual(1, c.items.items.len);
     try p.key(.backspace);
     try p.key(.backspace);
     // Pictures are found too.
     try p.type_("screen");
-    try t.expectEqual(3, c.found.items.len);
+    try t.expectEqual(3, c.items.items.len);
     for (0..6) |_| try p.key(.backspace);
     try t.expectEqual(null, c.pick);
     try p.key(.down);
@@ -3458,19 +3460,19 @@ test "the clipboard: ready to type, the keys, the mouse, and closing" {
     // Out of the list; the next one is picked, and it stays open.
     try p.key(.delete);
     try t.expect(c.pick == 2 and c.items.items.len == 16 and q.app.open == .clipboard);
-    try t.expectEqualStrings("const now = std.time.nanoTimestamp();", c.found.items[2].words);
+    try t.expectEqualStrings("const now = std.time.nanoTimestamp();", c.items.items[2].words);
     try p.key(.enter);
     try t.expectEqual(.none, q.app.open);
     try q.asked(.paste, 1);
-    try t.expectEqualStrings("const now = std.time.nanoTimestamp();", c.items.items[0].words);
-    try t.expect(c.offered == c.items.items[0] and c.items.items[0].at == q.app.wall);
+    try t.expectEqualStrings("const now = std.time.nanoTimestamp();", list.items[0].words);
+    try t.expect(p.clips.?.list().offered == list.items[0] and list.items[0].at == q.app.wall);
     // It opens clean again. Without a pick, Enter takes the first; Delete is for the field.
     try p.click(at);
     try t.expect(c.pick == null and c.field.text().len == 0);
     try p.type_("git");
     try p.key(.delete);
     try p.key(.enter);
-    try t.expectEqualStrings("git switch main", c.items.items[0].words);
+    try t.expectEqualStrings("git switch main", list.items[0].words);
     // The mouse.
     try p.click(at);
     try p.wait(200);
@@ -3479,7 +3481,7 @@ test "the clipboard: ready to type, the keys, the mouse, and closing" {
     try t.expect(c.items.items.len == 15 and q.app.open == .clipboard);
     const third = c.items.items[2].number;
     try p.click(try p.whereN(.pop, "copied", third));
-    try t.expect(c.items.items[0].number == third and q.app.open == .none);
+    try t.expect(list.items[0].number == third and q.app.open == .none);
     // To the end, and it is in sight; the wheel goes back.
     try p.click(at);
     for (0..4) |_| try p.key(.page_down);
@@ -3490,23 +3492,24 @@ test "the clipboard: ready to type, the keys, the mouse, and closing" {
     try p.wheel(card.x + 50, card.y + 200, -50);
     try t.expectEqual(0, c.scroll.to);
     // Something is copied while it is open: it comes on top, and what was picked stays picked.
-    const was = c.found.items[c.pick.?];
+    const was = c.items.items[c.pick.?].number;
     try copied(p, &.{.{ "new", 0 }});
     try p.frame();
-    try t.expect(c.found.items[c.pick.?] == was and c.found.items[0].words.len == 3);
+    try t.expect(c.items.items[c.pick.?].number == was and c.items.items[0].words.len == 3);
     try p.key(.escape);
     try t.expectEqual(.none, q.app.open);
-    for (c.items.items) |i| try t.expectEqual(.none, i.preview.state);
+    // Nothing of it stays here.
+    try t.expect(c.items.items.len == 0 and list.items.len == 16);
     // Off, or without pictures.
     q.app.store.now.clip.pictures = false;
     try p.click(at);
-    for (c.found.items) |i| try t.expect(i.facts.what != .picture);
+    for (c.items.items) |i| try t.expect(i.what != .picture);
     try p.key(.escape);
     q.app.store.now.clip.on = false;
     try p.click(at);
     try p.key(.enter);
     try p.key(.down);
-    try t.expect(c.found.items.len == 0 and q.app.open == .clipboard);
+    try t.expect(c.items.items.len == 0 and q.app.open == .clipboard);
 }
 
 test "anything in any order" {

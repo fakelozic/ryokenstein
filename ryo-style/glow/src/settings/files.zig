@@ -299,7 +299,7 @@ pub fn places(gpa: Allocator, env: sys.Environ) usize {
 }
 /// So many things are in the clipboard's list, as the panel tells it.
 pub fn copies(env: sys.Environ) usize {
-    const p = @import("../clip.zig").countPath(env) orelse return 0;
+    const p = @import("clipboard").countPath(env) orelse return 0;
     var b: [32]u8 = undefined;
     const text = zui.os.private_file.read(p.z(), &b) catch return 0;
     return std.fmt.parseInt(usize, std.mem.trim(u8, text, " \n"), 10) catch 0;

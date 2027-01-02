@@ -31,7 +31,8 @@ pub fn Server(comptime Asked: type, comptime Mine: type) type {
 
         gpa: Allocator,
         name: []const u8,
-        listener: sys.fd_t,
+        /// Null: nobody can come by themselves, all are brought (`bring`).
+        listener: ?sys.fd_t,
         /// Readable when there is something to do.
         fd: sys.fd_t,
         /// Kept for the day there are no numbers left for files: with it a guest can still be turned away.
@@ -71,6 +72,10 @@ pub fn Server(comptime Asked: type, comptime Mine: type) type {
         pub fn init(gpa: Allocator, env: sys.Environ, name: []const u8) place.Error!Self {
             return with(gpa, name, try place.listen(env, name));
         }
+        /// Without a socket: what it says is for those alone whom somebody brings.
+        pub fn closed(gpa: Allocator, name: []const u8) sys.Error!Self {
+            return .{ .gpa = gpa, .name = name, .listener = null, .fd = @intCast(try sys.check(linux.epoll_create1(linux.EPOLL.CLOEXEC))), .spare = null };
+        }
         /// `listener` belongs to it from now on.
         pub fn with(gpa: Allocator, name: []const u8, listener: sys.fd_t) sys.Error!Self {
             errdefer sys.close(listener);
@@ -89,7 +94,7 @@ pub fn Server(comptime Asked: type, comptime Mine: type) type {
             s.guests.deinit(s.gpa);
             sys.close(s.fd);
             if (s.spare) |fd| sys.close(fd);
-            sys.close(s.listener);
+            if (s.listener) |fd| sys.close(fd);
         }
         fn free(s: *Self, g: *Guest) void {
             g.wire.deinit();
@@ -162,9 +167,20 @@ pub fn Server(comptime Asked: type, comptime Mine: type) type {
                 // No number is left for it. It would wait, and wake us again and again.
                 sys.close(s.spare orelse return null);
                 if (s.let()) |fd| sys.close(fd) else |_| {}
-                s.spare = another(s.listener);
+                s.spare = another(s.listener.?);
                 return null;
             };
+            return s.seat(fd);
+        }
+        /// Somebody whose line was made elsewhere. It belongs to us from now on.
+        pub fn bring(s: *Self, fd: sys.fd_t) ?*Guest {
+            sys.setNonblocking(fd, true) catch {
+                sys.close(fd);
+                return null;
+            };
+            return s.seat(fd);
+        }
+        fn seat(s: *Self, fd: sys.fd_t) ?*Guest {
             if (s.guests.items.len == most_guests) {
                 sys.close(fd);
                 return null;
@@ -186,7 +202,7 @@ pub fn Server(comptime Asked: type, comptime Mine: type) type {
             return g;
         }
         fn let(s: *Self) sys.Error!sys.fd_t {
-            return @intCast(try sys.check(linux.accept4(s.listener, null, null, linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK)));
+            return @intCast(try sys.check(linux.accept4(s.listener.?, null, null, linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK)));
         }
         fn gone(s: *Self, g: *Guest) Event {
             _ = s.guests.swapRemove(std.mem.findScalar(*Guest, s.guests.items, g).?);

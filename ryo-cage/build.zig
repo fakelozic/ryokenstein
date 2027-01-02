@@ -14,6 +14,7 @@ const more = [_][]const u8{
     "ext-image-capture-source-v1",            "ext-image-copy-capture-v1",
     // Our own, and the one of the X11 server.
     "ryo-desk-v1",
+    "ryo-clipboard-v1",
     "ryo-still-v1",                           "xwayland-shell-v1",
 };
 

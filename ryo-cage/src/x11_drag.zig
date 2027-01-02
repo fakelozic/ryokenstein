@@ -166,7 +166,7 @@ pub const Drag = struct {
         const h = if (v.focus.haul) |*h| h else return null;
         if (h.source == null) return null;
         const s = h.over orelse return null;
-        if (!s.client.is_x11) return null;
+        if (s.client.who != .x11) return null;
         const w = s.topWindow() orelse return null;
         return .{ h, w.xwin orelse return null };
     }
@@ -271,7 +271,7 @@ pub const Drag = struct {
         // Only with the button down on it: then it has the mouse.
         const f = &m.server.focus;
         const s = f.under orelse return;
-        if (f.button_count == 0 or !s.client.is_x11 or f.click.client != s.client) return;
+        if (f.button_count == 0 or s.client.who != .x11 or f.click.client != s.client) return;
         const x = (s.topWindow() orelse return).xwin orelse return;
         if (!m.conn.sameApp(x.id, owner)) return;
         g.in = .{ .owner = owner, .button = f.click.code };
@@ -291,7 +291,7 @@ pub const Drag = struct {
             .held => {
                 if (v.lock.on or v.still.holds()) return g.endIn(m);
                 const at = v.pointerUnits();
-                const on_x11 = if (v.pick(at[0], at[1])) |hit| hit.surface.client.is_x11 else false;
+                const on_x11 = if (v.pick(at[0], at[1])) |hit| hit.surface.client.who == .x11 else false;
                 g.cover(m, !on_x11);
                 if (in.haul) |*h| if (in.inside) h.aim(v, v.time);
             },

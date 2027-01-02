@@ -35,6 +35,7 @@ const door = @import("door.zig");
 const film = @import("film.zig");
 const layer_mod = @import("layer.zig");
 const Shell = @import("shell.zig").Shell;
+const Keeper = @import("keeper.zig").Keeper;
 const Still = @import("still.zig").Still;
 const X11 = @import("x11_wm.zig").Manager;
 
@@ -82,7 +83,9 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &p.ext_session_lock_manager_v1.interface, 1 },
     .{ &more.wp_security_context_manager_v1.interface, 1 },
     // Only for the panel.
-    .{ &more.ryo_desk_v1.interface, 13 },
+    .{ &more.ryo_desk_v1.interface, 14 },
+    // Only for the one that keeps the clipboard.
+    .{ &more.ryo_clipboard_v1.interface, 1 },
     .{ &more.ext_data_control_manager_v1.interface, 1 },
     // Only for the one that takes screenshots.
     .{ &more.ryo_still_v1.interface, 2 },
@@ -98,12 +101,26 @@ pub const globals = [_]struct { *const wl.Interface, u32 }{
     .{ &more.ext_foreign_toplevel_list_v1.interface, 1 },
 };
 
+/// What a program is to us. All but an app were started by us for that, over a line of their own.
+pub const Who = enum {
+    app,
+    panel,
+    lock,
+    /// It keeps what was copied.
+    clipboard,
+    /// It takes a picture of the screen.
+    still,
+    /// The X11 server, for all older apps together.
+    x11,
+};
+
 /// Whether this app may see it, and the screen can do what it promises.
 pub fn offeredTo(c: *const Client, interface: *const wl.Interface) bool {
     if (film.offers(c.sees, interface)) |yes| return yes and offered(c.server, interface);
-    if (interface == &more.ryo_desk_v1.interface or interface == &more.ext_data_control_manager_v1.interface) return c.is_panel;
-    if (interface == &more.ryo_still_v1.interface) return c.is_still;
-    if (interface == &more.xwayland_shell_v1.interface) return c.is_x11;
+    if (interface == &more.ryo_desk_v1.interface) return c.who == .panel;
+    if (interface == &more.ryo_clipboard_v1.interface or interface == &more.ext_data_control_manager_v1.interface) return c.who == .clipboard;
+    if (interface == &more.ryo_still_v1.interface) return c.who == .still;
+    if (interface == &more.xwayland_shell_v1.interface) return c.who == .x11;
     if (c.boxed and door.kept(interface)) return false;
     return offered(c.server, interface);
 }
@@ -142,12 +159,7 @@ pub const Client = struct {
     busy: bool = false,
     /// What it cost this turn.
     spent: u64 = 0,
-    /// We started it to be the panel.
-    is_panel: bool = false,
-    /// We started it to lock the screen.
-    is_lock: bool = false,
-    /// We started it to take a picture of the screen.
-    is_still: bool = false,
+    who: Who = .app,
     /// When it came, as `Server.time`.
     since: u32 = 0,
     /// It runs in a sandbox, and doesn't get all that others do.
@@ -156,7 +168,6 @@ pub const Client = struct {
     sees: ?film.Sight = null,
     /// It is the X11 server that shows the windows of older apps, and this is their window manager.
     x11: ?*X11 = null,
-    is_x11: bool = false,
     /// So many of its units are 120 of ours: X11 apps count in the screen's pixels.
     own: u32 = 120,
 
@@ -182,6 +193,9 @@ pub const Client = struct {
         c.server.rest.forget(c, null);
         c.server.lock.gone(c);
         c.server.still.gone(c);
+        if (c.server.keeper) |k| if (k.client == c) {
+            c.server.keeper = null;
+        };
         if (c.server.shell) |s| if (s.client == c) {
             c.server.shell = null;
             // What it kept awake for other apps went with it.
@@ -306,6 +320,7 @@ pub const Client = struct {
             .{ p.wp_fractional_scale_v1, onFractional },
             .{ p.zxdg_output_manager_v1, onXdgOutputs },
             .{ more.ryo_desk_v1, Shell.onDesk },
+            .{ more.ryo_clipboard_v1, Keeper.onKeeper },
             .{ more.ryo_still_v1, Still.onStill },
             .{ more.xwayland_shell_v1, onX11Shell },
             .{ more.xwayland_surface_v1, onX11Surface },
@@ -409,6 +424,7 @@ pub const Client = struct {
             c.conn.send(p.wl_seat, id, .{ .name = .{ .name = "seat0" } });
         }
         if (interface == &more.ryo_desk_v1.interface) Shell.begin(c, id);
+        if (interface == &more.ryo_clipboard_v1.interface) Keeper.begin(c, id);
         if (interface == &more.ryo_still_v1.interface) Still.bound(c, id);
         if (interface == &more.ext_foreign_toplevel_list_v1.interface) film.tellWindow(c, id);
         if (interface == &more.ryo_frost_manager_v1.interface) {
@@ -476,7 +492,7 @@ pub const Client = struct {
 
     /// X11 apps make themselves larger.
     fn wholeScale(c: *const Client) i32 {
-        return if (c.is_x11) 1 else c.server.screen.wholeScale();
+        return if (c.who == .x11) 1 else c.server.screen.wholeScale();
     }
 
     /// The screen has another size or scale: the app hears of it, and which pictures are sharp now.
@@ -496,7 +512,7 @@ pub const Client = struct {
     }
 
     fn saySize(c: *Client, id: u32) void {
-        const area: Rect = if (c.is_x11) .of(0, 0, @intCast(c.server.screen.width), @intCast(c.server.screen.height)) else c.server.screen.logical();
+        const area: Rect = if (c.who == .x11) .of(0, 0, @intCast(c.server.screen.width), @intCast(c.server.screen.height)) else c.server.screen.logical();
         c.conn.send(p.zxdg_output_v1, id, .{ .logical_size = .{ .width = area.width(), .height = area.height() } });
     }
 
@@ -1106,15 +1122,15 @@ pub const Client = struct {
         } else s.unref();
     }
 
-    // ── what the panel remembers ─────────────────────────────────────────────────────────────
+    // ── what the keeper of the clipboard does ─────────────────────────────────────────────────────────────
 
-    // Only the panel ever has one of these (`offeredTo`), so nobody asks here who has the keyboard.
+    // Only the keeper ever has one of these (`offeredTo`), so nobody asks here who has the keyboard.
 
     fn onControl(c: *Client, r: *Request) Allocator.Error!void {
         const I = more.ext_data_control_manager_v1;
-        if (r.opcode == op(I, "create_data_source")) return c.conn.setData(r.newId(0), .{ .source = try .create(c.gpa(), .{ .panel = .{ .client = c, .id = r.newId(0) } }, .copied) });
+        if (r.opcode == op(I, "create_data_source")) return c.conn.setData(r.newId(0), .{ .source = try .create(c.gpa(), .{ .keeper = .{ .client = c, .id = r.newId(0) } }, .copied) });
         if (r.opcode != op(I, "get_data_device") or !try c.note(&c.watching, r.newId(0))) return;
-        c.server.clipboard.tellPanel(c, r.newId(0));
+        c.server.clipboard.tellKeeper(c, r.newId(0));
     }
 
     fn onKept(c: *Client, r: *Request) Allocator.Error!void {
@@ -1138,10 +1154,10 @@ pub const Client = struct {
         const source: ?*Source = if (c.conn.get(r.object(0))) |o| o.data.source else null;
         if (source) |s| if (s.used) return c.conn.fail(r.id, I.Error.used_source, "it was on the clipboard before", .{});
         const v = c.server;
-        if (v.shell) |*shell| if (shell.filling) {
-            shell.filling = false;
+        if (v.keeper) |*k| if (k.filling) {
+            k.filling = false;
             // Something was copied while it was on its way: that is newer.
-            if (v.clipboard.source) |now| if (now.from != .panel) {
+            if (v.clipboard.source) |now| if (now.from != .keeper) {
                 const s = source orelse return;
                 s.used = true;
                 return s.cancel();
@@ -1407,7 +1423,7 @@ pub const Client = struct {
         // Copying the same thing twice breaks a rule, but Firefox does it, and nobody forbids it.
         // Only the app in use may copy. What was taken of the screen is copied when it is ready, and then the person is in
         // an app again.
-        if (r.opcode == op(I, "set_selection") and (c.is_still or c.server.focus.keyClient() == c)) return c.server.clipboard.set(c.server, source);
+        if (r.opcode == op(I, "set_selection") and (c.who == .still or c.server.focus.keyClient() == c)) return c.server.clipboard.set(c.server, source);
         if (r.opcode == op(I, "start_drag")) {
             const icon = c.surfaceOf(r.object(2));
             if (icon) |s| {

@@ -1,13 +1,13 @@
 //! The messages of apps: which there are, which show for a moment at the edge of the screen (in decks, one
-//! for each app), and what happens to them. The bus brings them (notify_bus.zig) and hears what became of
-//! them; notify_view.zig draws them. Every app can send anything, so everything here has a limit.
+//! for each app), and what happens to them. The part `notify` keeps them and talks with the apps: mail.zig brings
+//! them from there and tells it what became of them; notify_view.zig draws them.
 
 const std = @import("std");
 const zui = @import("zui");
 const look = @import("look.zig");
 const words_mod = @import("notify_words.zig");
 const markup = @import("markup");
-const file = @import("notify_file.zig");
+const part = @import("notify");
 const app_mod = @import("app.zig");
 const App = app_mod.App;
 const Name = app_mod.Name;
@@ -15,13 +15,11 @@ const Track = zui.motion.Track;
 const Rect = zui.draw.Rect;
 const Allocator = std.mem.Allocator;
 const Image = zui.draw.canvas.Image;
-const sys = zui.os.sys;
 const second = std.time.ns_per_s;
 const ms = std.time.ns_per_ms;
 
-/// So many are kept. The app with the most loses its oldest first.
-pub const most = 100;
-pub const most_actions = 8;
+/// So many are kept, ours among them. The app with the most loses its oldest first.
+pub const most = part.most;
 /// So many decks show at once, and so many older ones in an open deck.
 pub const most_decks = 3;
 pub const most_older = 4;
@@ -33,22 +31,23 @@ const aim = 400 * ms;
 /// The picture a message is about is so large.
 pub const picture_size = 36;
 
-pub const Urgency = enum { low, normal, critical };
-
-/// What an action is called with, for apps in a Flatpak.
-pub const Target = union(enum) { none, words: []const u8, number: struct { sig: u8, bits: u64 } };
-pub const Action = struct { key: []const u8, label: []const u8 = "", target: Target = .none };
+pub const Urgency = part.Urgency;
+/// A button. `key`: what one of our own does.
+pub const Action = struct { key: []const u8 = "", label: []const u8 };
 pub const Reply = struct { hint: []const u8 = "Reply", send: []const u8 = "Send" };
 
 pub const Note = struct {
     /// All its words are in here.
     arena: std.heap.ArenaAllocator,
+    /// Our own are counted from `part.last_id` on.
     id: u32 = 0,
+    /// The part's number for it. 0: it doesn't keep it, or not yet.
+    part: u32 = 0,
+    /// What the part knows of it.
+    told: struct { up: ?bool = null, unread: bool = true } = .{},
     /// The app it is from: the name of its .desktop file, or what it calls itself.
     app: []const u8 = "",
     name: []const u8 = "",
-    /// What its sender called itself.
-    said: []const u8 = "",
     /// The app's own picture. `foreign`: only a name or a file the sender told us.
     icon: []const u8 = "",
     foreign: bool = false,
@@ -57,8 +56,8 @@ pub const Note = struct {
     /// What it is about: a face, a cover. Either the picture itself, or the name of a file.
     picture: ?Image = null,
     picture_file: []const u8 = "",
-    /// A click on it. Null: it only brings the app to the front.
-    default: ?Action = null,
+    /// A click on it tells its app something. Otherwise it only brings the app to the front.
+    tells: bool = false,
     actions: []const Action = &.{},
     reply: ?Reply = null,
     urgency: Urgency = .normal,
@@ -76,10 +75,6 @@ pub const Note = struct {
     expire: i32 = -1,
     /// Seconds since 1970.
     at: i64 = 0,
-    /// Who sent it on the bus, for as long as they are there.
-    sender: []const u8 = "",
-    /// It came through the portal: the app, and its own name for this one.
-    portal: ?@import("notify_portal.zig").Place = null,
     /// It is ours: the sign in place of an app's picture.
     sign: ?@import("signs.zig").Name = null,
     /// It was waiting at the edge of the screen when we ended by accident (`comeBack`).
@@ -91,7 +86,7 @@ pub const Note = struct {
     /// It wants to be in the list only.
     listed: bool = false,
     /// What of it the lock screen may show, as its app wishes: all of it, only that there is one, or nothing.
-    on_lock: enum { all, count, nothing } = .all,
+    on_lock: part.OnLock = .all,
     /// The app wasn't looked at since.
     unread: bool = true,
     /// Where its lines are: title and words, at the edge of the screen and in the list.
@@ -100,6 +95,10 @@ pub const Note = struct {
     /// It wants to be seen until somebody did something.
     pub fn waits(n: *const Note) bool {
         return n.urgency == .critical or n.expire == 0;
+    }
+
+    pub fn ours(n: *const Note) bool {
+        return n.id > part.last_id;
     }
 
     pub fn make(gpa: Allocator) error{OutOfMemory}!*Note {
@@ -113,16 +112,15 @@ pub const Note = struct {
     }
 };
 
-/// Why one is gone, as the protocol counts.
-pub const Reason = enum(u32) { expired = 1, dismissed = 2, closed = 3 };
+pub const Reason = part.Why;
 
-/// For the bus to tell.
+/// For the part to hear (mail.zig), with its number for the message.
 pub const Out = struct {
-    note: *const Note,
+    id: u32,
     what: union(enum) {
         closed: Reason,
         /// A button of it, or the message itself. `go`: then its window should come to the front.
-        action: struct { act: Action, go: bool },
+        pressed: struct { button: ?u8, go: bool, app: Name },
         reply: []const u8,
     },
 };
@@ -161,9 +159,6 @@ pub const Deck = struct {
 /// Whether an app's messages are all shown in the list.
 pub const Group = struct { app: Name, open: bool = false, fold: Track = .{} };
 
-/// An app that wants no messages shown, a film for example.
-pub const Hush = struct { number: u32, sender: Name };
-
 pub const Notes = struct {
     gpa: Allocator,
     /// The newest first.
@@ -171,7 +166,7 @@ pub const Notes = struct {
     /// Gone, but still in the last picture (`bury`).
     dead: std.ArrayList(*Note) = .empty,
     out: std.ArrayList(Out) = .empty,
-    next: u32 = 1,
+    next: u32 = part.last_id + 1,
     decks: [most_decks]Deck = @splat(.{}),
     /// The decks from the panel on: the newest first.
     order: [most_decks]u8 = undefined,
@@ -181,12 +176,9 @@ pub const Notes = struct {
     over: ?u8 = null,
     typing: ?u8 = null,
     groups: std.ArrayList(Group) = .empty,
-    hushes: std.ArrayList(Hush) = .empty,
-    /// The apps that ever sent one.
-    heard: std.ArrayList([]const u8) = .empty,
-    /// When the list on the disk is written next.
-    save_at: ?u64 = null,
-    heard_new: bool = false,
+    /// So many apps want no messages shown, a film for example. `loud`: that doesn't count any more, says somebody.
+    hushes: u16 = 0,
+    loud: bool = false,
     quiet: Track = .{},
     grouped: Track = .{},
     scroll: @import("kit.zig").Scroll = .{},
@@ -197,16 +189,13 @@ pub const Notes = struct {
         for (s.all.items) |n| n.destroy(s.gpa);
         for (s.dead.items) |n| n.destroy(s.gpa);
         for (&s.decks) |*d| d.field.deinit(s.gpa);
-        for (s.heard.items) |h| s.gpa.free(h);
         s.all.deinit(s.gpa);
         s.dead.deinit(s.gpa);
         s.out.deinit(s.gpa);
         s.groups.deinit(s.gpa);
-        s.hushes.deinit(s.gpa);
-        s.heard.deinit(s.gpa);
     }
 
-    /// Those that are gone are let go of. Only between two pictures, and when the bus has told it all.
+    /// Those that are gone are let go of. Only between two pictures, and when the part has heard it all.
     pub fn bury(s: *Notes) void {
         if (s.out.items.len > 0) return;
         for (s.dead.items) |n| n.destroy(s.gpa);
@@ -228,7 +217,7 @@ pub const Notes = struct {
     pub fn newId(s: *Notes) u32 {
         while (true) {
             const id = s.next;
-            s.next = if (s.next == std.math.maxInt(u32)) 1 else s.next + 1;
+            s.next = if (s.next == std.math.maxInt(u32)) part.last_id + 1 else s.next + 1;
             if (s.find(id) == null) return id;
         }
     }
@@ -236,14 +225,21 @@ pub const Notes = struct {
     /// Do not disturb: because somebody chose it, or because an app asked for it. And what everybody in a call
     /// can see is no place for messages.
     pub fn hushed(s: *const Notes, app: *const App) bool {
-        return app.choices().notify.quiet or s.hushes.items.len > 0 or app.shares.wholeScreen() and !app.shares.loud;
+        return s.hushes > 0 or quietHere(s, app);
+    }
+    /// And without what apps asked for.
+    pub fn quietHere(_: *const Notes, app: *const App) bool {
+        return app.choices().notify.quiet or app.shares.wholeScreen() and !app.shares.loud;
     }
     /// Whether a message of this app stays in the list, with no banner and no sound.
     fn withheld(s: *const Notes, app: *const App, id: []const u8) bool {
         return s.hushed(app) and !app_mod.holds(app.choices().notify.through, id);
     }
     pub fn setQuiet(s: *Notes, app: *App, on: bool) void {
-        if (!on) s.hushes.clearRetainingCapacity();
+        if (!on) {
+            s.hushes = 0;
+            s.loud = true;
+        }
         app.shares.loud = !on;
         var next = app.choices().*;
         next.notify.quiet = on;
@@ -262,17 +258,9 @@ pub const Notes = struct {
         const w = app.desk.active() orelse return;
         if (s.all.items.len == 0 or app.away) return;
         const id = app.ownerOf(w);
-        for (s.all.items) |n| if (n.unread and std.mem.eql(u8, n.app, id)) {
+        for (s.all.items) |n| if (std.mem.eql(u8, n.app, id)) {
             n.unread = false;
-            s.save(app.time);
         };
-    }
-
-    fn save(s: *Notes, now: u64) void {
-        s.saveIn(now, file.rest);
-    }
-    fn saveIn(s: *Notes, now: u64, rest: u64) void {
-        s.save_at = @min(s.save_at orelse never, now + rest);
     }
 
     // ── coming ───────────────────────────────────────────────────────────────────────────────
@@ -285,7 +273,6 @@ pub const Notes = struct {
         n.id = s.newId();
         n.app = who;
         n.name = who;
-        n.said = who;
         n.sign = sign;
         n.title = try markup.bold(a, try a.dupe(u8, title));
         n.body = .{ .text = try a.dupe(u8, body) };
@@ -312,7 +299,6 @@ pub const Notes = struct {
     fn accept(s: *Notes, app: *App, n: *Note) error{OutOfMemory}!void {
         try s.all.ensureUnusedCapacity(s.gpa, 1);
         try s.dead.ensureUnusedCapacity(s.gpa, 2 + s.all.items.len);
-        if (!n.answers) try s.hear(n);
         const p = &app.choices().notify;
         const at_work = if (app.away) false else if (app.desk.active()) |w| std.mem.eql(u8, app.ownerOf(w), n.app) else false;
         n.unread = !at_work;
@@ -330,8 +316,6 @@ pub const Notes = struct {
         }
         s.all.insertAssumeCapacity(0, n);
         while (s.all.items.len > most) s.remove(app, s.surplus(), .expired);
-        // A new one is soon on the disk: if we end by accident, it is there again. How far a copy is can wait.
-        s.saveIn(app.time, if (again and !n.transient) file.soon else file.rest);
 
         if (was) |i| {
             if (again) s.shift(app, s.placeOf(i));
@@ -350,7 +334,25 @@ pub const Notes = struct {
         if (old == null and !at_work) app.chimes.came(app, n);
     }
 
-    /// We are there again, on the same bus: what was waiting for somebody waits on.
+    /// One that was there before us. It has its place by its age, and doesn't show.
+    pub fn found(s: *Notes, n: *Note) error{OutOfMemory}!void {
+        try s.dead.ensureUnusedCapacity(s.gpa, 2 + s.all.items.len);
+        const at = for (s.all.items, 0..) |q, i| {
+            if (q.at <= n.at) break i;
+        } else s.all.items.len;
+        try s.all.insert(s.gpa, at, n);
+    }
+    /// The part has told all there are: what it doesn't keep any more is gone.
+    pub fn keep(s: *Notes, app: *App, there: []const u32) void {
+        var i = s.all.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (i >= s.all.items.len) continue;
+            const n = s.all.items[i];
+            if (n.part != 0 and std.mem.findScalar(u32, there, n.part) == null) s.forget(app, n);
+        }
+    }
+    /// What was waiting at the edge of the screen for somebody when we ended by accident waits there on.
     pub fn comeBack(s: *Notes, app: *App) void {
         // The oldest first, as they came.
         var i = s.all.items.len;
@@ -359,10 +361,9 @@ pub const Notes = struct {
             const n = s.all.items[i];
             if (!n.back) continue;
             n.back = false;
-            if (n.urgency != .critical) n.expire = 0;
             if (app.open != .bell and !s.withheld(app, n.app) and (!app.desk.covered() or n.urgency == .critical)) s.show(app, n);
+            app.stir();
         }
-        app.stir();
     }
 
     /// The oldest one of the app that has the most.
@@ -382,21 +383,6 @@ pub const Notes = struct {
             }
         }
         return best;
-    }
-
-    fn hear(s: *Notes, n: *const Note) error{OutOfMemory}!void {
-        const id = n.app;
-        // What it was called before it was an app of this computer: it would stand there twice.
-        if (!n.foreign and !std.mem.eql(u8, n.name, id)) for (s.heard.items, 0..) |h, i| if (std.mem.eql(u8, h, n.name)) {
-            s.gpa.free(s.heard.orderedRemove(i));
-            s.heard_new = true;
-            break;
-        };
-        if (id.len == 0 or id.len > 200 or s.heard.items.len >= file.most_heard or app_mod.holds(s.heard.items, id)) return;
-        const mine = try s.gpa.dupe(u8, id);
-        errdefer s.gpa.free(mine);
-        try s.heard.append(s.gpa, mine);
-        s.heard_new = true;
     }
 
     // ── at the edge of the screen ────────────────────────────────────────────────────────────
@@ -549,7 +535,6 @@ pub const Notes = struct {
             next = @min(next, d.until);
             k += 1;
         }
-        if (s.save_at) |at| next = @min(next, at);
         return if (next == never) null else next;
     }
 
@@ -557,7 +542,7 @@ pub const Notes = struct {
 
     /// One goes from everywhere, and its sender hears why.
     pub fn remove(s: *Notes, app: *App, n: *Note, why: Reason) void {
-        s.tell(.{ .note = n, .what = .{ .closed = why } });
+        s.tell(n, .{ .closed = why });
         s.forget(app, n);
     }
     fn forget(s: *Notes, app: *App, n: *Note) void {
@@ -572,7 +557,6 @@ pub const Notes = struct {
             d.len -= 1;
             if (d.len == 0) s.leave(app, k, .expired) else s.shift(app, s.placeOf(k));
         }
-        s.save(app.time);
         app.stir();
     }
     pub fn removeApp(s: *Notes, app: *App, id: []const u8) void {
@@ -587,9 +571,8 @@ pub const Notes = struct {
         while (s.all.items.len > 0) s.remove(app, s.all.items[s.all.items.len - 1], .dismissed);
     }
 
-    fn tell(s: *Notes, o: Out) void {
-        if (o.note.sender.len == 0 and o.note.portal == null and o.what == .closed) return;
-        s.out.append(s.gpa, o) catch {};
+    fn tell(s: *Notes, n: *const Note, what: @FieldType(Out, "what")) void {
+        if (n.part != 0) s.out.append(s.gpa, .{ .id = n.part, .what = what }) catch {};
     }
 
     /// A click on it: what it is about comes to the front. `with`: so do all others of its deck go.
@@ -597,8 +580,8 @@ pub const Notes = struct {
         if (n.kind == .memory) return app.memory.card.press(app, null);
         if (n.kind == .plugged and n.actions.len > 0) return s.press(app, n, 0);
         const id: Name = .of(n.app);
-        const tells = n.default != null and (n.sender.len > 0 or n.portal != null);
-        if (tells) s.tell(.{ .note = n, .what = .{ .action = .{ .act = n.default.?, .go = true } } });
+        const tells = n.tells and n.part != 0;
+        if (tells) s.tell(n, .{ .pressed = .{ .button = null, .go = true, .app = id } });
         app.close();
         if (with) |i| if (s.deck(i)) |d| {
             const ids = d.ids;
@@ -609,7 +592,7 @@ pub const Notes = struct {
         for (s.all.items) |q| if (std.mem.eql(u8, q.app, id.slice())) {
             q.unread = false;
         };
-        // The app brings its window itself. If it doesn't, we do (notify_bus.zig).
+        // The app brings its window itself. If it doesn't, we do (mail.zig).
         if (!tells and (app.has(id.slice()) or app.apps.find(id.slice()) != null)) app.goTo(id.slice());
         app.note("message", id.slice());
     }
@@ -622,7 +605,7 @@ pub const Notes = struct {
             app.goTo("buzz");
             return s.answered(app, n);
         }
-        s.tell(.{ .note = n, .what = .{ .action = .{ .act = n.actions[i], .go = false } } });
+        s.tell(n, .{ .pressed = .{ .button = @intCast(i), .go = false, .app = .of(n.app) } });
         s.answered(app, n);
     }
     /// What is in the field goes to the one who wrote.
@@ -633,7 +616,7 @@ pub const Notes = struct {
         const words = std.mem.trim(u8, d.field.text(), " \t\n");
         if (n.reply == null or words.len == 0) return;
         const mine = n.arena.allocator().dupe(u8, words) catch return;
-        s.tell(.{ .note = n, .what = .{ .reply = mine } });
+        s.tell(n, .{ .reply = mine });
         d.field.set(s.gpa, "", 0);
         s.type_(app, null);
         app.note("reply", mine);
@@ -652,7 +635,6 @@ pub const Notes = struct {
         s.leaveAll(app);
         s.scroll = .{};
         s.groups.clearRetainingCapacity();
-        s.save(app.time);
     }
 
     pub fn group(s: *Notes, id: []const u8) ?*Group {
@@ -660,28 +642,5 @@ pub const Notes = struct {
         if (s.groups.items.len == most_groups) return null;
         s.groups.append(s.gpa, .{ .app = .of(id) }) catch return null;
         return &s.groups.items[s.groups.items.len - 1];
-    }
-
-    // ── asking for quiet ─────────────────────────────────────────────────────────────────────
-
-    /// Null: too many already.
-    pub fn hush(s: *Notes, app: *App, sender: []const u8) ?u32 {
-        if (s.hushes.items.len == 32) return null;
-        var number: u32 = 1;
-        for (s.hushes.items) |h| number = @max(number, h.number +| 1);
-        s.hushes.append(s.gpa, .{ .number = number, .sender = .of(sender) }) catch return null;
-        app.stir();
-        return number;
-    }
-    pub fn unhush(s: *Notes, app: *App, number: ?u32, sender: []const u8) void {
-        var i = s.hushes.items.len;
-        while (i > 0) {
-            i -= 1;
-            const h = &s.hushes.items[i];
-            if (std.mem.eql(u8, h.sender.slice(), sender) and (number == null or number.? == h.number)) {
-                _ = s.hushes.orderedRemove(i);
-                app.stir();
-            }
-        }
     }
 };

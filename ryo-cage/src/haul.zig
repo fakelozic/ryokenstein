@@ -120,7 +120,7 @@ pub const Haul = struct {
     pub fn aim(h: *Haul, v: *Server, time: u32) void {
         const at = v.pointerUnits();
         const hit = v.pick(at[0], at[1]);
-        const to = if (hit) |x| if (if (h.theirs) !x.surface.client.is_x11 else h.source != null or x.surface.client == h.from) x.surface else null else null;
+        const to = if (hit) |x| if (if (h.theirs) x.surface.client.who != .x11 else h.source != null or x.surface.client == h.from) x.surface else null else null;
         if (to != h.over) {
             h.leave(v);
             if (to) |s| h.enter(v, s, .{ hit.?.x, hit.?.y });
@@ -230,7 +230,7 @@ pub const Haul = struct {
     pub fn give(h: *Haul, v: *Server) bool {
         const s = h.over orelse return false;
         if (h.deal()) |d| if (!d.takes or d.does == 0) return false;
-        if (s.client.is_x11 and h.source != null) {
+        if (s.client.who == .x11 and h.source != null) {
             const m = v.x11 orelse return false;
             if (!m.drag.drop(m)) return false;
         } else for (s.client.data_devices.items) |id| s.client.conn.send(D, id, .{ .drop = .{} });

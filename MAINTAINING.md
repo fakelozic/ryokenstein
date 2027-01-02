@@ -37,6 +37,8 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | Where windows go side by side (Super + W) | `ryo-cage/src/spread.zig` (`lay`) |
 | The line around a window: its colour, and how wide it is | `ryo-cage/src/trim.zig` (`edge`, `lineOf`). It is always there and nothing shines through; the one in use has the cool colour, and side by side it gets wider (`spread.zig`, `thick`) |
 | Magnets between windows and at the screen's edge | `ryo-cage/src/arrange.zig` (`stick`) |
+| Which messages of apps there are, and what an app hears of them | `ryo-cage/parts/notify`. How and how long they show: `ryo-style/glow/src/notify.zig` |
+| What was copied, what is kept of it and for how long | `ryo-cage/parts/clipboard`. The window that shows it: `ryo-style/glow/src/clip.zig` and `clip_view.zig` |
 | Short words that grow | When: `ryo-cage/src/grow.zig`. Which: `settings.zon`, written by `settings/shorts.zig` |
 | How a picture becomes a wallpaper or a face | `ryo-cage/parts/pictures/keep.zig`: Settings and `ryo-turn` both use it |
 | What Qt's, KDE's and GTK's programs look like | `ryo-style/glow/src/qt.zig`, `outside.zig`, and `looks_portal.zig`, which tells them when it changes |

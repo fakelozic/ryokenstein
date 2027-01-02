@@ -1275,7 +1275,7 @@ pub const Manager = struct {
         };
         m.* = .{ .server = v, .client = client, .conn = .init(v.gpa, fd) };
         client.x11 = m;
-        client.is_x11 = true;
+        client.who = .x11;
         client.own = v.screen.scale;
         v.x11 = m;
         // Sent right behind the first words; it reads them when it is ready.
@@ -1695,7 +1695,7 @@ pub const Manager = struct {
         const x = m.openMenu() orelse return;
         const f = &m.server.focus;
         // By now the hand is there, and clicks go where they should.
-        if (f.under) |s| if (s.client.is_x11) return;
+        if (f.under) |s| if (s.client.who == .x11) return;
         f.clickBeside(m.server, x.window.?.surface, .{ -x.at[0], -x.at[1] });
     }
 
@@ -1714,7 +1714,7 @@ pub const Manager = struct {
     pub fn settle(m: *Manager) void {
         if (!m.ready or m.conn.ended) return m.conn.flush();
         for (m.windows.values()) |x| x.follow();
-        if (m.in_corner) if (m.server.focus.under) |s| if (s.client.is_x11) {
+        if (m.in_corner) if (m.server.focus.under) |s| if (s.client.who == .x11) {
             m.in_corner = false;
             m.conn.request(op.configure_window, 0, &.{ m.nobody, 1 | 2, @bitCast(@as(i32, -10)), @bitCast(@as(i32, -10)) });
         };

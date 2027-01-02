@@ -11,7 +11,7 @@ system that comes with it. It is written in Zig, and has two sides: the machiner
 The colours our apps share, and the light some of them have, are in [ryo-style/look](ryo-style/look/README.md): apps take them from
 here, beside zui. [AGENTS.md](AGENTS.md) shows how this repo, zui, the apps and RyOS hang together.
 
-The split is new. Sound and the apps in the background are parts already; messages, the clipboard, the network and the rest are
+The split is under way. Sound, the apps in the background, messages and the clipboard are parts already; the network and the rest are
 still inside Glow and move out one by one.
 
 Apps see only the protocols and services every Linux desktop has. What works in KDE or GNOME is meant to work here.

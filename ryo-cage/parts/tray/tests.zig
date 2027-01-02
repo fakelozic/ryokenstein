@@ -65,7 +65,7 @@ const Guest = struct {
                             g.menus += 1;
                         },
                         .only_menu => |m| g.only_menu = m.item,
-                        .picture => |q| g.picture = .{ .id = q.id, .px = q.px, .points = tray.pointsOf(a, q.px, q.points) },
+                        .picture => |q| g.picture = .{ .id = q.id, .px = q.px, .points = @import("pictures").named.pointsOf(a, q.px, q.points) },
                     },
                 }
             }

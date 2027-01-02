@@ -34,6 +34,8 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`cast`](cast) | Passes one film, of the screen or of one window, on to PipeWire, where calls and recorders get it. The panel starts one for each, once the person said yes. | `ryo-cast` (PipeWire, GBM) |
 | [`lamp`](lamp) | How bright the light behind each display is: a monitor's over its cable (DDC/CI), a laptop's through logind. It ends when nobody listens. | `ryo-lamp` |
 | [`tray`](tray) | Which apps go on in the background, their icons and their menus. | `ryo-tray` |
+| [`notify`](notify) | Keeps the messages of apps until somebody is done with them, and tells the app what was pressed. It is there from the start, also while nobody shows them. | `ryo-notify` |
+| [`clipboard`](clipboard) | Keeps what was copied, and puts it back when it is chosen. It has a line of its own to the shell, which nobody else can call: passwords may be in it. The window program starts it (`--clipboard`), not `ryo-start`. | `ryo-clipboard` |
 
 ## How they fit together
 

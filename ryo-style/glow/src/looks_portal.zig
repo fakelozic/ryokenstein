@@ -6,8 +6,8 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const Bus = @import("notify_bus.zig").Bus;
-const portal = @import("notify_portal.zig");
+const Bus = @import("session.zig").Bus;
+const portal = @import("session.zig").portal;
 const wire = zui.dbus.wire;
 const bus = zui.dbus.bus;
 const eql = std.mem.eql;
@@ -173,15 +173,15 @@ pub fn changed(s: *Bus, old: Look, new: Look) void {
 /// they stayed as they were when the app was started. On this signal, which KDE's settings give out for new icons, each
 /// open app reads them anew.
 fn reread(s: *Bus) void {
-    var w = s.conn.signalTo(null, "/KIconLoader", "org.kde.KIconLoader", "iconChanged", "i");
+    var w = s.link.conn.signalTo(null, "/KIconLoader", "org.kde.KIconLoader", "iconChanged", "i");
     w.int32(0);
-    _ = s.conn.send(&w);
+    _ = s.link.conn.send(&w);
 }
 
 fn tell(s: *Bus, key: Key, look: Look) void {
-    var w = s.conn.signalTo(null, portal.path, its, "SettingChanged", "ssv");
+    var w = s.link.conn.signalTo(null, portal.path, its, "SettingChanged", "ssv");
     w.string(key.in());
     w.string(@tagName(key));
     key.write(&w, look);
-    _ = s.conn.send(&w);
+    _ = s.link.conn.send(&w);
 }

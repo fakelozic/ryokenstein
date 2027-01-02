@@ -1,10 +1,10 @@
-//! The line to the clipboard: the window program tells the panel, and nobody else, what is copied, and takes
-//! from it what is to be there. Which bytes that are is no business of this file.
+//! The line to the clipboard: the window program tells us, and nobody else, what is copied, and takes
+//! from us what is to be there. Which bytes that are is no business of this file.
 
 const std = @import("std");
 const zui = @import("zui");
-const file = @import("clip_file.zig");
-const wire = @import("desk");
+const file = @import("file.zig");
+const wire = @import("spoken");
 const wl = zui.wl;
 const sys = zui.os.sys;
 const linux = std.os.linux;
@@ -12,6 +12,8 @@ const Manager = wire.ext_data_control_manager_v1;
 const Device = wire.ext_data_control_device_v1;
 const OfferLine = wire.ext_data_control_offer_v1;
 const Source = wire.ext_data_control_source_v1;
+const Keeper = wire.ryo_clipboard_v1;
+const p = wl.protocol;
 
 /// Password managers and browsers offer this beside a password, and it says "secret".
 const hint = "x-kde-passwordManagerHint";
@@ -51,6 +53,12 @@ pub const Event = union(enum) {
     send: struct { kind: file.Kind, fd: sys.fd_t },
     /// What we put there isn't there any more.
     cancelled,
+    /// An app emptied it itself. Said just before `nothing`.
+    emptied,
+    /// A line to the shell. Who takes this closes it.
+    shell: sys.fd_t,
+    /// The window program has done all we asked for up to this number.
+    done: u32,
 };
 
 pub const Line = struct {
@@ -58,28 +66,51 @@ pub const Line = struct {
     conn: ?*wl.Conn = null,
     manager: u32 = 0,
     device: u32 = 0,
-    /// The panel's own line to the window program.
-    desk: u32 = 0,
+    keeper: u32 = 0,
     offers: [4]Offer = @splat(.{}),
     there: Offer = .{},
     source: u32 = 0,
+    /// The last question whether all is done.
+    question: u32 = 0,
     mark: [mark_start.len + 16]u8 = undefined,
 
-    pub fn init(display: *zui.surface.Display, seat: u32, desk: u32) !Line {
-        var l: Line = .{ .desk = desk };
-        const conn = &display.conn;
-        l.manager = try display.bindRange(Manager, 1, 1) orelse return l;
-        if (seat == 0) return l;
+    pub const Error = wl.Error || error{NotTheKeeper};
+
+    /// `conn` is the line the window program gave us when it started us: on any other there is none of this.
+    pub fn init(conn: *wl.Conn) Error!Line {
+        var globals: wl.Globals = .{};
+        try globals.listen(conn);
+        const Hear = struct {
+            g: *wl.Globals,
+            pub const HandleError = wl.Error;
+            pub fn handle(h: *@This(), m: wl.Message) wl.Error!void {
+                _ = try h.g.handle(m);
+            }
+        };
+        var hear: Hear = .{ .g = &globals };
+        try conn.roundtrip(&hear);
+        var l: Line = .{};
+        l.keeper = try globals.bind(conn, Keeper, 1) orelse return error.NotTheKeeper;
+        l.manager = try globals.bind(conn, Manager, 1) orelse return error.NotTheKeeper;
+        const seat = try globals.bind(conn, p.wl_seat, 1) orelse return error.NotTheKeeper;
         l.device = try Manager.get_data_device(conn, l.manager, seat);
         l.conn = conn;
         var random: u64 = undefined;
-        _ = try sys.check(linux.getrandom(std.mem.asBytes(&random), 8, 0));
+        _ = sys.check(linux.getrandom(std.mem.asBytes(&random), 8, 0)) catch return error.Failed;
         _ = std.fmt.bufPrint(&l.mark, "{s}{x:0>16}", .{ mark_start, random }) catch unreachable;
         return l;
     }
 
     pub fn handle(l: *Line, m: wl.Message) !?Event {
         const conn = l.conn orelse return null;
+        if (try m.as(Keeper)) |e| return switch (e) {
+            .emptied => .emptied,
+            .shell => |q| .{ .shell = @backingInt(q.line) },
+        };
+        if (l.question != 0 and m.id == l.question) {
+            l.question = 0;
+            return .{ .done = m.id };
+        }
         if (m.id == 0) return null;
         if (m.id == l.device) {
             switch (try m.decode(Device)) {
@@ -160,10 +191,16 @@ pub const Line = struct {
         const new = try Manager.create_data_source(conn, l.manager);
         for (forms) |f| for (f.kind.names()) |n| try Source.offer(conn, new, n);
         try Source.offer(conn, new, &l.mark);
-        if (how == .if_empty and l.desk != 0) try wire.ryo_desk_v1.filling(conn, l.desk);
+        if (how == .if_empty) try Keeper.filling(conn, l.keeper);
         try Device.set_selection(conn, l.device, new);
         if (l.source != 0) try Source.destroy(conn, l.source);
         l.source = new;
+    }
+    /// The number that `Event.done` comes with once all we said is done. Null: nobody does anything (tests).
+    pub fn whenDone(l: *Line) !?u32 {
+        const conn = l.conn orelse return null;
+        l.question = try p.wl_display.sync(conn, 1);
+        return l.question;
     }
     /// Takes away what we put there.
     pub fn clear(l: *Line) !void {

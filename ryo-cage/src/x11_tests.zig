@@ -1720,7 +1720,7 @@ test "an X11 app drags something onto another app's window" {
     try q.pull();
     // It looks for an X11 window there, and finds ours. Its button is still down for it.
     try testing.expect(q.caught());
-    try testing.expect(q.d.server.focus.under.?.client.is_x11);
+    try testing.expect(q.d.server.focus.under.?.client.who == .x11);
     try q.to("XdndEnter", .{ 5 << 24, uris, try f.atomOf("UTF8_STRING"), 0 });
     try q.to("XdndPosition", .{ 0, two(320, 620), 1234, copy });
     try q.heard("text/plain;charset=utf-8 text/uri-list can1 over{d}:20,20", .{q.k.win.surface});
@@ -1884,7 +1884,7 @@ test "the picture of something that is dragged doesn't catch the mouse" {
     try f.setAtoms(0x40000a, "_NET_WM_WINDOW_TYPE", &.{"_NET_WM_WINDOW_TYPE_DND"});
     _ = try f.loose(0x40000a, .of(600, 300, 50, 50), 0x0000ff00);
     try q.run();
-    try testing.expect(!q.d.server.pick(620, 320).?.surface.client.is_x11);
+    try testing.expect(q.d.server.pick(620, 320).?.surface.client.who != .x11);
     try testing.expect(q.caught());
     q.button(false);
 }

@@ -79,7 +79,7 @@
       <arg name="source" type="uint"/>
     </request>
   </interface>
-  <interface name="ryo_desk_v1" version="13">
+  <interface name="ryo_desk_v1" version="14">
     <description summary="what a panel needs to know and to do">
       Offered only to the program ryo-cage starts itself (--panel), over a socket nobody else has.
 
@@ -158,9 +158,9 @@
       <arg name="how" type="uint" enum="how"/>
     </request>
     <request name="filling" since="2">
-      <description summary="what comes next only fills an empty clipboard">
-        Said right before `ext_data_control_device_v1.set_selection`. An app may have copied something that
-        the panel hasn't heard of yet: that stays, and the panel's source is cancelled.
+      <description summary="does nothing since 14">
+        The clipboard is kept by a program of its own (`ryo_clipboard_v1`). It stays here so that what comes after it has
+        the same number: while RyOS is being updated, the panel and the window program can be of two versions.
       </description>
     </request>
     <enum name="way" since="3">
@@ -330,8 +330,8 @@
       <arg name="bright" type="uint" enum="edge"/>
     </event>
     <event name="emptied" since="2">
-      <description summary="an app emptied the clipboard itself">
-        Not because it ended: it wants nothing to be there. Said right before the clipboard is told.
+      <description summary="is never sent since 14">
+        See `filling`.
       </description>
     </event>
     <request name="shoot" since="13">
@@ -345,5 +345,12 @@
       <arg name="at_once" type="uint" summary="1: nobody is asked, it is taken as it is"/>
       <arg name="answer" type="fd"/>
     </request>
+    <event name="clipboard" since="14">
+      <description summary="a line to the program that keeps the clipboard">
+        The other end is given to that program (`ryo_clipboard_v1.shell`) at the same moment. A new one comes whenever one of
+        the two began anew, and the old one doesn't count any more. What is said on it is in parts/clipboard/words.zig.
+      </description>
+      <arg name="line" type="fd"/>
+    </event>
   </interface>
 </protocol>

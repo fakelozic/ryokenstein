@@ -50,7 +50,7 @@ pub const Guard = struct {
     /// `ours`: the desktop started it.
     pub fn init(g: *Guard, d: *Desk, ours: bool) !void {
         g.* = .{ .app = try .init(d), .hands = undefined, .manager = undefined };
-        g.app.client.is_lock = ours;
+        g.app.client.who = if (ours) .lock else .app;
         try g.hands.init(&g.app, 9);
         g.manager = try g.app.bind(Manager, 1);
         try g.hands.forget(d);
@@ -784,7 +784,7 @@ test "our own program is started only while it is locked, killed when it hangs, 
     try testing.expect(v.lock.want(v));
     try testing.expectEqual(null, q.work(v, now));
     const c = v.clients.items[v.clients.items.len - 1];
-    try testing.expect(q.running != null and c.is_lock and !c.is_panel);
+    try testing.expect(q.running != null and c.who == .lock and c.who != .panel);
     try testing.expectEqual(@as(?u64, now + 5 * now_ns), q.next(v));
     now += 5 * now_ns - 1;
     try testing.expectEqual(null, q.work(v, now));

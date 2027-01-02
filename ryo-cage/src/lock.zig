@@ -176,7 +176,7 @@ pub const Lock = struct {
     /// Somebody pressed a key or a button. Nothing would happen if the program hangs, and nobody could get in.
     pub fn knock(l: *Lock, v: *Server) void {
         const h = l.holder orelse return;
-        if (!h.client.is_lock or l.closing.number != null or phaseOf(h.client, h.id) != .locked) return;
+        if (h.client.who != .lock or l.closing.number != null or phaseOf(h.client, h.id) != .locked) return;
         const number = v.nextSerial();
         if (h.client.ping(number)) l.closing.ask(number, v.time);
     }
@@ -268,7 +268,7 @@ pub const Lock = struct {
         const l = &v.lock;
         const id = r.newId(0);
         // Ours comes only when it was called. Perhaps it isn't needed any more.
-        const may = if (l.on) l.holder == null and (c.is_lock or !l.own_program) else !c.is_lock;
+        const may = if (l.on) l.holder == null and (c.who == .lock or !l.own_program) else c.who != .lock;
         setPhase(c, id, if (may) .asked else .refused);
         if (!may) return c.conn.send(L, id, .{ .finished = .{} });
         l.holder = .{ .client = c, .id = id };

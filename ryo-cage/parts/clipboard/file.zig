@@ -38,7 +38,7 @@ pub const Kind = enum(u8) {
     }
 };
 
-pub const What = enum(u8) { text, files, picture };
+pub const What = @import("words.zig").What;
 
 pub const Form = struct { kind: Kind, at: u64, len: u64 };
 pub const most_forms = 4;
@@ -244,6 +244,10 @@ pub fn readIndex(gpa: Allocator, b: []const u8) error{OutOfMemory}!?Index {
 pub fn folderOf(env: sys.Environ) ?sys.Path {
     const state = (sys.appFolder(env, "XDG_STATE_HOME", ".local/state", "ryo") catch return null) orelse return null;
     return sys.Path.join(&.{ state.slice(), "clipboard" }) catch null;
+}
+/// Where Settings reads how many there are: a number, and nothing of what was copied.
+pub fn countPath(env: sys.Environ) ?sys.Path {
+    return sys.Path.join(&.{ env.folder("XDG_RUNTIME_DIR") orelse return null, "ryo-clipboard" }) catch null;
 }
 pub fn pathOf(folder: *const sys.Path, number: u64) ?sys.Path {
     var b: [16]u8 = undefined;

@@ -36,9 +36,11 @@ pub fn toUs(own: *[5]spawn.Var, buf: *[16]u8, display: []const u8, line: sys.fd_
     return own;
 }
 
+pub const Is = enum { parts, panel, clipboard, lock };
+
 pub const Panel = struct {
     /// What it is for.
-    is: enum { panel, lock, parts } = .panel,
+    is: Is = .panel,
     path: [*:0]const u8,
     environ: sys.Environ,
     /// Where other programs find us: those it starts need it.
@@ -88,7 +90,12 @@ pub const Panel = struct {
         {
             errdefer sys.close(pair[1]);
             const c = try server.connect(pair[0]);
-            if (q.is == .panel) c.is_panel = true else c.is_lock = true;
+            c.who = switch (q.is) {
+                .panel => .panel,
+                .clipboard => .clipboard,
+                .lock => .lock,
+                .parts => unreachable,
+            };
         }
         defer sys.close(pair[1]);
         try q.launch(now, pair[1]);
@@ -160,7 +167,7 @@ test "a panel that ends is started again, later each time" {
     for (0..3) |i| {
         try t.expectEqual(null, q.work(&server, now));
         try t.expectEqual(i + 1, server.clients.items.len);
-        try t.expect(server.clients.items[i].is_panel);
+        try t.expect(server.clients.items[i].who == .panel);
         var fds = [_]std.os.linux.pollfd{.{ .fd = q.running.?.fd, .events = std.os.linux.POLL.IN, .revents = 0 }};
         try sys.poll(&fds, 5 * std.time.ns_per_s);
         // Not started twice.

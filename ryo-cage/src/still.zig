@@ -200,7 +200,7 @@ pub const Still = struct {
             _ = spawn.wait(pid) catch {};
         }
         s.children.appendAssumeCapacity(.{ .pid = pid, .fd = try spawn.exitFd(pid), .client = c });
-        c.is_still = true;
+        c.who = .still;
         s.client = c;
         s.id = 0;
     }

@@ -1,8 +1,8 @@
 //! Copy and paste. The app that copies says which kinds of data it has (a source). The app with the
 //! keyboard is shown that list (an offer), asks for one kind and gives a pipe; the first app writes
-//! into the pipe. What is copied never passes through us, and only the app in use can ask, and the panel.
+//! into the pipe. What is copied never passes through us, and only the app in use can ask, and the keeper.
 //!
-//! The panel remembers what was copied (`ext_data_control_v1`, a line nobody else is offered): it is
+//! The keeper (parts/clipboard) remembers what was copied (`ext_data_control_v1`, a line nobody else is offered): it is
 //! shown each copy, may ask for it at any time, and puts one of its own there when a person picks it, or
 //! when the app that copied has ended. Of the marked text it hears nothing.
 //!
@@ -30,8 +30,8 @@ pub const From = union(enum) {
     nobody,
     /// An app, by its `wl_data_source` or the same for marked text.
     app: Object,
-    /// The panel, by its `ext_data_control_source_v1`.
-    panel: Object,
+    /// The keeper of the clipboard (`keeper.zig`), by its `ext_data_control_source_v1`.
+    keeper: Object,
     /// Whoever doesn't speak Wayland.
     other: Other,
 
@@ -90,7 +90,7 @@ pub const Source = struct {
             .app => |o| switch (s.kind) {
                 inline else => |k| o.client.conn.send(Names(k).Source, o.id, .{ .send = .{ .mime_type = kind, .fd = @fromBackingInt(fd) } }),
             },
-            .panel => |o| o.client.conn.send(more.ext_data_control_source_v1, o.id, .{ .send = .{ .mime_type = kind, .fd = @fromBackingInt(fd) } }),
+            .keeper => |o| o.client.conn.send(more.ext_data_control_source_v1, o.id, .{ .send = .{ .mime_type = kind, .fd = @fromBackingInt(fd) } }),
             .other => |o| o.ask(o.data, kind, fd),
         }
     }
@@ -123,7 +123,7 @@ pub const Source = struct {
             .app => |o| switch (s.kind) {
                 inline else => |k| o.client.conn.send(Names(k).Source, o.id, .{ .cancelled = .{} }),
             },
-            .panel => |o| o.client.conn.send(more.ext_data_control_source_v1, o.id, .{ .cancelled = .{} }),
+            .keeper => |o| o.client.conn.send(more.ext_data_control_source_v1, o.id, .{ .cancelled = .{} }),
             .other => |o| o.cancel(o.data),
         }
     }
@@ -152,7 +152,7 @@ fn Names(comptime kind: Kind) type {
         },
     };
 }
-const Panel = struct {
+const Keeper = struct {
     const Device = more.ext_data_control_device_v1;
     const Offer = more.ext_data_control_offer_v1;
 };
@@ -163,7 +163,7 @@ pub const Clipboard = struct {
 
     /// Null empties it. Whoever had it before hears that its copy isn't needed any more.
     pub fn set(b: *Clipboard, v: *Server, source: ?*Source) void {
-        if (source == null and b.source != null and b.kind == .copied) if (v.shell) |*s| s.emptied();
+        if (source == null and b.source != null and b.kind == .copied) if (v.keeper) |*k| k.emptied();
         if (b.source) |old| {
             if (old != source) old.cancel();
             old.unref();
@@ -187,7 +187,7 @@ pub const Clipboard = struct {
 
     fn changed(b: *const Clipboard, v: *Server) void {
         if (v.focus.keyClient()) |c| b.tell(c);
-        if (b.kind == .copied) for (v.clients.items) |c| for (c.watching.items) |id| b.tellPanel(c, id);
+        if (b.kind == .copied) for (v.clients.items) |c| for (c.watching.items) |id| b.tellKeeper(c, id);
     }
 
     /// Shows an app what is there. It must have the keyboard, or get it right after this.
@@ -203,8 +203,8 @@ pub const Clipboard = struct {
         }
     }
 
-    pub fn tellPanel(b: *const Clipboard, c: *Client, device: u32) void {
-        b.tellAs(Panel, c, device);
+    pub fn tellKeeper(b: *const Clipboard, c: *Client, device: u32) void {
+        b.tellAs(Keeper, c, device);
     }
 
     fn tellAs(b: *const Clipboard, comptime N: type, c: *Client, device: u32) void {

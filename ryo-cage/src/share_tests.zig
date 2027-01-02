@@ -1,4 +1,4 @@
-//! What the panel hears of the clipboard and may do with it, and that nobody else can. `input_tests.zig`
+//! What the keeper of the clipboard hears of it and may do with it, and that nobody else can. `input_tests.zig`
 //! has copying and pasting between apps.
 
 const std = @import("std");
@@ -18,6 +18,7 @@ const copy = @import("input_tests.zig").copy;
 const go = @import("input_tests.zig").go;
 const click = @import("input_tests.zig").click;
 const Plate = @import("layer_tests.zig").Plate;
+const Shown = @import("shell_tests.zig").Panel;
 const wt = @import("window_tests.zig");
 const windowOf = wt.windowOf;
 
@@ -25,9 +26,10 @@ const M = more.ext_data_control_manager_v1;
 const D = more.ext_data_control_device_v1;
 const S = more.ext_data_control_source_v1;
 const O = more.ext_data_control_offer_v1;
+const K = more.ryo_clipboard_v1;
 const Line = more.ryo_desk_v1;
 
-/// The panel's clipboard, and what it heard, as text.
+/// The program that keeps the clipboard, and what it heard, as text.
 pub const Keeper = struct {
     app: App,
     line: u32,
@@ -35,21 +37,24 @@ pub const Keeper = struct {
     manager: u32,
     device: u32,
     offer: u32 = 0,
+    /// Its line to the shell.
+    shell: ?sys.fd_t = null,
     buf: [1024]u8 = undefined,
     len: usize = 0,
 
     /// In place.
     fn init(k: *Keeper, d: *Desk) !void {
         k.* = .{ .app = try .init(d), .line = undefined, .seat = undefined, .manager = undefined, .device = undefined };
-        k.app.client.is_panel = true;
+        k.app.client.who = .clipboard;
         k.app.keeper = k;
-        k.line = try k.app.bind(Line, 2);
+        k.line = try k.app.bind(K, 1);
         k.seat = try k.app.bind(p.wl_seat, 9);
         k.manager = try k.app.bind(M, 1);
         k.device = try M.get_data_device(&k.app.conn, k.manager, k.seat);
         try k.app.sync(d);
     }
     fn deinit(k: *Keeper) void {
+        if (k.shell) |fd| sys.close(fd);
         k.app.deinit();
     }
 
@@ -76,7 +81,13 @@ pub const Keeper = struct {
             },
             .cancelled => k.say("cancelled", .{}),
         };
-        if (try m.as(Line)) |e| if (e == .emptied) k.say("emptied", .{});
+        if (try m.as(K)) |e| switch (e) {
+            .emptied => k.say("emptied", .{}),
+            .shell => |x| {
+                if (k.shell) |fd| sys.close(fd);
+                k.shell = @backingInt(x.line);
+            },
+        };
     }
     fn expect(k: *Keeper, d: *Desk, want: []const u8) !void {
         try k.app.sync(d);
@@ -105,7 +116,7 @@ fn expectRead(fd: sys.fd_t, want: []const u8) !void {
     try testing.expectEqual(@as(usize, 0), try sys.read(fd, &buf));
 }
 
-test "only the panel is offered the line to the clipboard" {
+test "only its keeper is offered the clipboard" {
     var d: Desk = try .init(testing.allocator, 100, 80, 120);
     defer d.deinit();
     const client = @import("client.zig");
@@ -114,7 +125,7 @@ test "only the panel is offered the line to the clipboard" {
         var a: App = try .init(&d);
         defer a.deinit();
         for (client.globals) |g| {
-            const secret = std.mem.find(u8, g[0].name, "data_control") != null or g[0] == &Line.interface;
+            const secret = std.mem.find(u8, g[0].name, "data_control") != null or g[0] == &Line.interface or g[0] == &K.interface;
             if (secret) try testing.expect(!client.offeredTo(a.client, g[0]));
         }
         // And knowing its number doesn't help: that ends the app.
@@ -266,7 +277,7 @@ test "what the panel puts back never takes the place of a newer copy" {
     try a.hands.forget(&d);
     _ = try copy(&a);
     try a.hands.forget(&d);
-    try Line.filling(&k.app.conn, k.line);
+    try K.filling(&k.app.conn, k.line);
     _ = try k.put(&.{"old"});
     try k.expect(&d, "nothing text/plain text/html there cancelled");
     try a.hands.expect(&d, "", .{});
@@ -276,11 +287,11 @@ test "what the panel puts back never takes the place of a newer copy" {
     try k.expect(&d, "picked there");
     try a.hands.expect(&d, "cancelled picked paste", .{});
     // Its own may be replaced, and an empty one filled.
-    try Line.filling(&k.app.conn, k.line);
+    try K.filling(&k.app.conn, k.line);
     _ = try k.put(&.{"next"});
     try k.expect(&d, "cancelled next there");
     try D.set_selection(&k.app.conn, k.device, 0);
-    try Line.filling(&k.app.conn, k.line);
+    try K.filling(&k.app.conn, k.line);
     _ = try k.put(&.{"last"});
     try k.app.sync(&d);
     try testing.expectEqualStrings("last", d.server.clipboard.source.?.kinds.items[0]);
@@ -361,16 +372,20 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     var k: Keeper = undefined;
     try k.init(&d);
     defer k.deinit();
-    const shell = try k.app.bind(p.zwlr_layer_shell_v1, 3);
+    var panel: Shown = undefined;
+    try panel.initAs(&d, 13);
+    defer panel.deinit();
+    const shell = try panel.app.bind(p.zwlr_layer_shell_v1, 3);
     const nb = windowOf(&b).number;
     const Pick = struct {
         /// The pop-up opens, something is picked in it, and it closes.
-        fn pick(q: *Keeper, desk: *Desk, layers: u32, window: u32, how: u32) !void {
+        fn pick(q: *Shown, by: *Keeper, desk: *Desk, layers: u32, window: u32, how: u32) !void {
             var pop: Plate = try .show(&q.app, desk, layers, .{ .size = .{ 50, 50 }, .on = 0, .keys = .always });
             defer pop.deinit();
             try testing.expect(desk.server.focus.keyClient() == q.app.client);
-            _ = try q.put(&.{"kept"});
-            try Line.paste(&q.app.conn, q.line, window, how);
+            _ = try by.put(&.{"kept"});
+            try by.app.sync(desk);
+            try Line.paste(&q.app.conn, q.id, window, how);
             // While it is open nothing is pressed.
             try q.app.sync(desk);
             try testing.expectEqual(desk.server.in_use.?.number == window, desk.server.focus.pasting != null);
@@ -379,7 +394,7 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     };
     try b.hands.forget(&d);
     try a.hands.forget(&d);
-    try Pick.pick(&k, &d, shell, nb, Line.How.usual);
+    try Pick.pick(&panel, &k, &d, shell, nb, Line.How.usual);
     const w = b.win.surface;
     try b.hands.expect(&d, "nokeys{d} kept paste keys{d}:0 mods0/0", .{ w, w });
     try rested(&d, &b);
@@ -388,7 +403,7 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     // Once.
     d.turn();
     try b.hands.expect(&d, "", .{});
-    try Pick.pick(&k, &d, shell, nb, Line.How.terminal);
+    try Pick.pick(&panel, &k, &d, shell, nb, Line.How.terminal);
     try b.hands.expect(&d, "nokeys{d} kept paste keys{d}:0 mods0/0", .{ w, w });
     try rested(&d, &b);
     try b.hands.expect(&d, "down29 mods4/0 down42 mods5/0 down47 up47 up42 mods4/0 up29 mods0/0", .{});
@@ -396,18 +411,18 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     try testing.expectEqual(@as(usize, 0), v.focus.down_count);
 
     // Not to a window that isn't in use, nor to one that is gone, nor too late.
-    try Pick.pick(&k, &d, shell, windowOf(&a).number, Line.How.usual);
+    try Pick.pick(&panel, &k, &d, shell, windowOf(&a).number, Line.How.usual);
     try b.hands.expect(&d, "nokeys{d} kept paste keys{d}:0 mods0/0", .{ w, w });
     try a.hands.expect(&d, "", .{});
     try testing.expect(v.focus.pasting == null);
-    try Line.paste(&k.app.conn, k.line, 9999, 0);
-    try k.app.sync(&d);
+    try Line.paste(&panel.app.conn, panel.id, 9999, 0);
+    try panel.app.sync(&d);
     try testing.expect(v.focus.pasting == null);
     // Shift is held: it waits until that is let go.
     wt.hold(&d, wt.key.shift);
     try b.hands.forget(&d);
-    try Line.paste(&k.app.conn, k.line, nb, 0);
-    try k.app.sync(&d);
+    try Line.paste(&panel.app.conn, panel.id, nb, 0);
+    try panel.app.sync(&d);
     try b.hands.expect(&d, "", .{});
     wt.let(&d, wt.key.shift);
     try b.hands.expect(&d, "up42 mods0/0", .{});
@@ -415,8 +430,8 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     try b.hands.expect(&d, "down29 mods4/0 down47 up47 up29 mods0/0", .{});
     // An app that is busy gets them once it answers, not a moment before; another's answer isn't its own.
     b.app.answers = false;
-    try Line.paste(&k.app.conn, k.line, nb, 0);
-    try k.app.sync(&d);
+    try Line.paste(&panel.app.conn, panel.id, nb, 0);
+    try panel.app.sync(&d);
     try rested(&d, &b);
     try b.hands.expect(&d, "", .{});
     try testing.expectEqual(null, v.focus.due(v.time));
@@ -431,13 +446,13 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     // The panel takes the keyboard once more meanwhile: nothing turns in circles, and it is asked again.
     b.app.answers = true;
     {
-        var pop: Plate = try .show(&k.app, &d, shell, .{ .size = .{ 50, 50 }, .on = 0, .keys = .always });
+        var pop: Plate = try .show(&panel.app, &d, shell, .{ .size = .{ 50, 50 }, .on = 0, .keys = .always });
         defer pop.deinit();
         v.time += 25;
         d.turn();
         try testing.expectEqual(null, v.focus.due(v.time));
         try b.hands.expect(&d, "nokeys{d}", .{w});
-        try pop.close(&k.app, &d);
+        try pop.close(&panel.app, &d);
     }
     try b.hands.forget(&d);
     try rested(&d, &b);
@@ -445,8 +460,8 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     // Somebody types on, or clicks, or it takes too long: it is forgotten.
     for (0..3) |how| {
         wt.hold(&d, wt.key.shift);
-        try Line.paste(&k.app.conn, k.line, nb, 0);
-        try k.app.sync(&d);
+        try Line.paste(&panel.app.conn, panel.id, nb, 0);
+        try panel.app.sync(&d);
         try testing.expect(v.focus.pasting != null);
         switch (how) {
             0 => wt.press(&d, &.{30}),
@@ -462,9 +477,61 @@ test "the app in use gets the keys for pasting, once, after what was picked" {
     }
     // Its window ends meanwhile.
     wt.hold(&d, wt.key.shift);
-    try Line.paste(&k.app.conn, k.line, nb, 0);
-    try k.app.sync(&d);
+    try Line.paste(&panel.app.conn, panel.id, nb, 0);
+    try panel.app.sync(&d);
     v.focus.forgetWindow(windowOf(&b));
     try testing.expect(v.focus.pasting == null);
     wt.let(&d, wt.key.shift);
+}
+
+test "the shell and the keeper get two ends of one line, and new ones when one of them begins anew" {
+    var d: Desk = try .init(testing.allocator, 100, 80, 120);
+    defer d.deinit();
+    var k: Keeper = undefined;
+    try k.init(&d);
+    defer k.deinit();
+    // There is no shell yet: nobody to talk to.
+    try testing.expectEqual(null, k.shell);
+    for (0..2) |_| {
+        // The one before is gone, and that is known.
+        d.turn();
+        var panel: Shown = undefined;
+        try panel.initAs(&d, 14);
+        defer panel.deinit();
+        try k.app.sync(&d);
+        const end = panel.clipboard.?;
+        defer sys.close(end);
+        try sys.writeAll(end, "hello");
+        var buf: [8]u8 = undefined;
+        try testing.expectEqualStrings("hello", buf[0..try sys.read(k.shell.?, &buf)]);
+        try sys.writeAll(k.shell.?, "you");
+        try testing.expectEqualStrings("you", buf[0..try sys.read(end, &buf)]);
+    }
+    // A panel of the version before gets none, and hears nothing it doesn't know.
+    {
+        d.turn();
+        const had = k.shell.?;
+        var panel: Shown = undefined;
+        try panel.initAs(&d, 13);
+        defer panel.deinit();
+        try k.app.sync(&d);
+        try testing.expectEqual(null, panel.clipboard);
+        try testing.expectEqual(had, k.shell.?);
+    }
+    // The keeper ended and is there again.
+    d.turn();
+    var panel: Shown = undefined;
+    try panel.initAs(&d, 14);
+    defer panel.deinit();
+    const before = panel.clipboard.?;
+    defer sys.close(before);
+    panel.clipboard = null;
+    var other: Keeper = undefined;
+    try other.init(&d);
+    defer other.deinit();
+    try panel.app.sync(&d);
+    defer sys.close(panel.clipboard.?);
+    try sys.writeAll(panel.clipboard.?, "again");
+    var buf: [8]u8 = undefined;
+    try testing.expectEqualStrings("again", buf[0..try sys.read(other.shell.?, &buf)]);
 }

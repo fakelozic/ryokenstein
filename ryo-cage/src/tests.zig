@@ -1082,6 +1082,8 @@ fn scribble(rnd: std.Random, c: *Client, out: *std.ArrayList(u8), fds: *std.Arra
     const opcode = rnd.uintLessThan(usize, interface.requests.len);
     const info = &interface.requests[opcode];
     if (info.since > o.version) return;
+    // The panel may end any app, also the good one. That has a test of its own.
+    if (interface == &more.ryo_desk_v1.interface and std.mem.eql(u8, info.name, "end")) return;
     // Destroying too eagerly leaves nothing to play with.
     if (info.destructor and rnd.uintLessThan(u32, 12) != 0) return;
     const at = out.items.len;
@@ -1177,6 +1179,15 @@ fn scribble(rnd: std.Random, c: *Client, out: *std.ArrayList(u8), fds: *std.Arra
                 }
                 const real: sys.fd_t = if (std.mem.eql(u8, info.name, "add")) (if (some_planes) |planes| planes.fds[0] else -1) else if (std.mem.eql(u8, info.name, "import_timeline")) some_timeline else -1;
                 try fds.append(gpa, if (real >= 0 and !wild) sync.dup(real).? else try sys.sharedMemory("fuzz", 1 << 14));
+                continue;
+            },
+            // A list: some bytes.
+            'a' => {
+                const n = rnd.uintLessThan(u32, 5) * 4;
+                var len: [4]u8 = undefined;
+                std.mem.writeInt(u32, &len, n, .little);
+                try out.appendSlice(gpa, &len);
+                rnd.bytes(try out.addManyAsSlice(gpa, n));
                 continue;
             },
             else => unreachable,
@@ -1489,10 +1500,14 @@ pub fn anyMessage(card: ?*Card, rounds: usize, full: bool) !void {
         var a: App = try .init(&d);
         defer a.deinit();
         const client = a.client;
-        // Every other one is the panel.
-        if (round % 2 == 0) {
-            client.is_panel = true;
-            _ = try a.bind(more.ryo_desk_v1, 6);
+        // Every third one is the panel, and every third keeps the clipboard.
+        if (round % 3 == 1) {
+            client.who = .panel;
+            _ = try a.bind(more.ryo_desk_v1, 14);
+        }
+        if (round % 3 == 2) {
+            client.who = .clipboard;
+            _ = try a.bind(more.ryo_clipboard_v1, 1);
             const manager = try a.bind(more.ext_data_control_manager_v1, 1);
             _ = try more.ext_data_control_manager_v1.get_data_device(&a.conn, manager, try a.bind(p.wl_seat, 9));
             for (0..3) |_| _ = try more.ext_data_control_manager_v1.create_data_source(&a.conn, manager);
@@ -1643,8 +1658,8 @@ fn story(d: *Desk) !void {
     try a.sync(d);
     // Without memory for what it did last its line may be gone by now.
     if (std.mem.findScalar(@TypeOf(a.client), v.clients.items, a.client) == null) return error.Closed;
-    // It is the panel too, and keeps what was copied.
-    a.client.is_panel = true;
+    // It keeps what was copied too.
+    a.client.who = .clipboard;
     const manager = try a.bind(more.ext_data_control_manager_v1, 1);
     const watch = try more.ext_data_control_manager_v1.get_data_device(&a.conn, manager, try a.bind(p.wl_seat, 9));
     const kept = try more.ext_data_control_manager_v1.create_data_source(&a.conn, manager);

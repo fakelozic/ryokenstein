@@ -4,8 +4,8 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const Bus = @import("notify_bus.zig").Bus;
-const portal = @import("notify_portal.zig");
+const Bus = @import("session.zig").Bus;
+const portal = @import("session.zig").portal;
 const Name = @import("app.zig").Name;
 const dbus = zui.dbus;
 const wire = dbus.wire;
@@ -90,7 +90,7 @@ pub const Awake = struct {
             for (k.listeners.items, 0..) |*l, i| if (eql(u8, l.handle.slice(), m.path)) {
                 if (!eql(u8, l.sender.slice(), m.sender)) return false;
                 _ = k.listeners.swapRemove(i);
-                if (m.wantsReply()) s.conn.replyEmpty(m);
+                if (m.wantsReply()) s.link.conn.replyEmpty(m);
                 return true;
             };
             return false;
@@ -99,7 +99,7 @@ pub const Awake = struct {
         for (k.all.items) |*q| if (q.handle.items.len > 0 and eql(u8, q.handle.items, m.path)) {
             if (!eql(u8, q.sender.slice(), m.sender)) return false;
             k.drop(s, m.sender, q.number);
-            if (m.wantsReply()) s.conn.replyEmpty(m);
+            if (m.wantsReply()) s.link.conn.replyEmpty(m);
             return true;
         };
         return false;
@@ -124,13 +124,13 @@ pub const Awake = struct {
         for (k.listeners.items) |*l| k.tell(s, l);
     }
     fn tell(k: *Awake, s: *Bus, l: *const Listener) void {
-        var w = s.conn.signalTo(l.sender.slice(), portal.path, its, "StateChanged", "oa{sv}");
+        var w = s.link.conn.signalTo(l.sender.slice(), portal.path, its, "StateChanged", "oa{sv}");
         w.string(l.handle.slice());
         const a = w.beginArray(8);
         w.entry("screensaver-active", "b", false);
         w.entry("session-state", "u", @backingInt(k.state));
         w.endArray(a);
-        _ = s.conn.send(&w);
+        _ = s.link.conn.send(&w);
     }
 };
 

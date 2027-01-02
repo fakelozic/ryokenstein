@@ -217,7 +217,7 @@ pub const Tray = struct {
             // Some know only their menu.
             .only_menu => |m| if (s.wanted == null) if (s.find(m.item)) |i| menuOf(app, i, app.bar.middleOfTray(app, i.is.number), null),
             .picture => |q| for (s.points.items) |*p| if (p.id == q.id and p.image == null) {
-                if (part.pointsOf(s.gpa, q.px, q.points)) |got| p.image = .{ .pixels = got, .width = q.px, .height = q.px, .id = @import("pictures").named.newId() } else p.none = true;
+                if (@import("pictures").named.pointsOf(s.gpa, q.px, q.points)) |got| p.image = .{ .pixels = got, .width = q.px, .height = q.px, .id = @import("pictures").named.newId() } else p.none = true;
                 app.stir();
             },
         }

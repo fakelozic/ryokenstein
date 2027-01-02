@@ -13,7 +13,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const capture = @import("capture");
+const capture = @import("spoken");
 const line = @import("line");
 const pipe_mod = @import("pipe.zig");
 const picture_mod = @import("picture.zig");

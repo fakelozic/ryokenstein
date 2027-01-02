@@ -27,6 +27,7 @@ const Scene = @import("scene.zig").Scene;
 const trim = @import("trim.zig");
 const layer_mod = @import("layer.zig");
 const Shell = @import("shell.zig").Shell;
+const Keeper = @import("keeper.zig").Keeper;
 const Track = @import("zui").motion.Track;
 const Still = @import("still.zig").Still;
 const Rest = @import("rest.zig").Rest;
@@ -91,6 +92,7 @@ pub const Server = struct {
     bare: bool = false,
     /// The line to the panel, if there is one.
     shell: ?Shell = null,
+    keeper: ?Keeper = null,
     /// The night light: how warm the picture is, and whether the display can be made so at all.
     warm: Track = .{ .spring = .{ .duration = 500 * std.time.ns_per_ms } },
     can_warm: bool = false,

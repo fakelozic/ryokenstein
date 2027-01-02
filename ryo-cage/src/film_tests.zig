@@ -285,7 +285,7 @@ test "only a program that was let in is offered films, and nothing beside them" 
     for ([_]bool{ false, true }) |panel| {
         var b: App = try .init(&d);
         defer b.deinit();
-        b.client.is_panel = panel;
+        b.client.who = if (panel) .panel else .app;
         _ = try b.bind(Manager, 1);
         try b.sync(&d);
         try testing.expect(std.mem.find(u8, t.reason_buf[0..t.reason_len], "no global") != null);

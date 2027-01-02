@@ -5,15 +5,16 @@
 const std = @import("std");
 const zui = @import("zui");
 const png = @import("pictures").png;
-const file = @import("clip_file.zig");
+const file = @import("file.zig");
+const words = @import("words.zig");
 const load = zui.os.load;
 const Allocator = std.mem.Allocator;
 
-/// In units, and what is kept is twice that. A row of the list, up to where its time stands.
-pub const wide = 255;
+/// What is kept is twice that.
+pub const wide = words.preview_wide;
 /// Until 27 December 2026 the list was wider. What was kept then is drawn a little cut at its sides.
 const wide_before = 322;
-pub const high = 84;
+pub const high = words.preview_high;
 
 /// No screen is larger, not even three beside each other.
 const most_side = 16384;

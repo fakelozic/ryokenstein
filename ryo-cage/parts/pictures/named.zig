@@ -421,6 +421,32 @@ pub fn pathOf(a: Allocator, name: []const u8) ?[]const u8 {
     return out[0..n];
 }
 
+// ── in a line of text ────────────────────────────────────────────────────────────────────────
+
+/// Points as parts say them to each other: base64, four bytes for each.
+pub fn textOf(gpa: std.mem.Allocator, pixels: []const u32) error{OutOfMemory}![]const u8 {
+    const encoder = std.base64.standard.Encoder;
+    const bytes = std.mem.sliceAsBytes(pixels);
+    return encoder.encode(try gpa.alloc(u8, encoder.calcSize(bytes.len)), bytes);
+}
+/// And back, a picture of `px` × `px`. Null: it isn't a whole one.
+pub fn pointsOf(gpa: std.mem.Allocator, px: u16, text: []const u8) ?[]u32 {
+    const n = @as(usize, px) * px;
+    if (n == 0 or text.len != std.base64.standard.Encoder.calcSize(n * 4)) return null;
+    const out = gpa.alloc(u32, n) catch return null;
+    if (pointsInto(out, text) == n) return out;
+    gpa.free(out);
+    return null;
+}
+/// Some of them, into `out`: how many. Null: they don't fit, or it isn't whole points.
+pub fn pointsInto(out: []u32, text: []const u8) ?usize {
+    const decoder = std.base64.standard.Decoder;
+    const n = decoder.calcSizeForSlice(text) catch return null;
+    if (n % 4 != 0 or n / 4 > out.len) return null;
+    decoder.decode(std.mem.sliceAsBytes(out[0 .. n / 4]), text) catch return null;
+    return n / 4;
+}
+
 const t = std.testing;
 
 test "pixels from the bus: too few, too large or too narrow is nothing, and colours are where they belong" {
@@ -523,4 +549,15 @@ test "files: a picture, no picture, a pipe, a device, and no more than a few kep
         _ = try waitFor(&s, dir.slice(), "face-symbolic", @intCast(1 + i % 200), 0);
         try t.expect(s.list.items.len <= most);
     }
+}
+
+test "a picture comes out of a line as it went in, and half a one is none" {
+    const a = std.testing.allocator;
+    const these = [_]u32{ 0xff010203, 0, 0x80ffffff, 7 };
+    const text = try textOf(a, &these);
+    defer a.free(text);
+    const got = pointsOf(a, 2, text).?;
+    defer a.free(got);
+    try std.testing.expectEqualSlices(u32, &these, got);
+    for ([_]?[]u32{ pointsOf(a, 3, text), pointsOf(a, 2, text[4..]), pointsOf(a, 0, ""), pointsOf(a, 2, "????????????????????????????????") }) |q| try std.testing.expectEqual(null, q);
 }

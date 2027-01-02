@@ -27,11 +27,10 @@ const Scopes = @import("scopes.zig").Scopes;
 const net = @import("net.zig");
 const sound = @import("sound");
 const tray = @import("tray");
-const Bus = @import("notify_bus.zig").Bus;
+const Bus = @import("session.zig").Bus;
+const mail = @import("mail.zig");
 const Tickets = @import("notify_ticket.zig").Tickets;
-const notify_file = @import("notify_file.zig");
-const clip_file = @import("clip_file.zig");
-const ClipLine = @import("clip_line.zig").Line;
+const Copies = @import("clip.zig").Client;
 const Teller = @import("waiting.zig").Teller;
 const shared = @import("lock/shared.zig");
 const Carry = @import("carry.zig").Carry;
@@ -78,11 +77,11 @@ const Main = struct {
     /// And how all looked when it was written down for Qt.
     painted: ?looks.Look = null,
     scopes: *Scopes,
-    messages: *Bus,
+    bus: *Bus,
     waiting: *Teller,
     shared: shared.Teller = .{},
     tickets: *Tickets,
-    slots: struct { store: ?usize = null, apps: ?usize = null, icons: ?usize = null, clipboard: usize = 0, stats: usize = 0, admin: ?usize = null, agent: [2]?usize = .{ null, null }, bus: ?usize = null, net: ?usize = null, usb: ?usize = null, ping: ?usize = null, messages: ?usize = null, helpers: ?usize = null, end: ?usize = null } = .{},
+    slots: struct { store: ?usize = null, apps: ?usize = null, icons: ?usize = null, clipboard: usize = 0, stats: usize = 0, admin: ?usize = null, agent: [2]?usize = .{ null, null }, bus: ?usize = null, net: ?usize = null, usb: ?usize = null, ping: ?usize = null, session: ?usize = null, helpers: ?usize = null, end: ?usize = null } = .{},
     /// The threads for pictures and for the clipboard, and the parts, in one place: the loop has only so many.
     /// -1: none.
     helpers: sys.fd_t = -1,
@@ -118,7 +117,7 @@ const Main = struct {
                     app.stir();
                 },
                 .elsewhere => app.close(),
-                .emptied => app.clip.emptied = true,
+                .clipboard => |fd| app.clip.line.?.bring(fd),
                 .woke => {
                     _ = app.internet.net.look();
                     m.minute = 99;
@@ -161,7 +160,6 @@ const Main = struct {
             _ = try s.layer.handle(msg);
         };
         try m.tickets.handle(msg);
-        if (try app.clip.line.handle(msg)) |e| return app.clip.heard(app, e);
         if (try m.seat.handle(msg)) |event| try m.take(event);
         try m.clipboard.handle(msg);
         if (m.clipboard.takeDrag()) |e| try m.carry.carried(app, e, if (e == .over) m.kindOf(e.over.surface) else null);
@@ -340,6 +338,10 @@ const Main = struct {
         };
         app.chimes.listen(app);
         loop.wakeAt(app.chimes.deadline(app));
+        app.mail.take(app);
+        loop.wakeAt(app.mail.deadline());
+        app.clip.take(app);
+        loop.wakeAt(app.clip.deadline());
         app.tray.take(app);
         loop.wakeAt(app.tray.deadline());
         m.connected(loop, now);
@@ -363,18 +365,15 @@ const Main = struct {
                 app.stir();
             }
             if (app.pictures.take()) app.stir();
-            if (app.clip.take(app)) app.stir();
             app.trail.heard(now);
         }
         if (app.trail.at) |at| if (now >= at) app.follow() else loop.wakeAt(at);
-        if (app.clip.step(app)) |at| loop.wakeAt(at);
         if (app.asking()) |at| loop.wakeAt(at);
         app.end.wait(loop);
         // The portal tells Qt's programs to look again: what they find has to be there before.
         m.dressOthers();
-        m.messages.step(app, loop, &m.slots.messages);
+        m.bus.step(app, loop, &m.slots.session);
         if (app.notes.step(app)) |at| loop.wakeAt(at);
-        notify_file.step(app, m.messages.before.slice(), false);
         if (app.away or came(loop, m.slots.helpers)) m.waiting.step(app);
         const counted = came(loop, m.slots.stats);
         if (counted) {
@@ -435,9 +434,10 @@ const Main = struct {
         // A view may have begun something that is to be waited for from now on.
         if (app.version != before) loop.wakeAt(now);
         // What was pressed goes out now.
-        if (m.messages.due()) |at| loop.wakeAt(at);
+        if (m.bus.due()) |at| loop.wakeAt(at);
+        loop.wakeAt(app.mail.due(app));
         loop.wakeAt(app.tray.due(app));
-        if (m.messages.works) m.messages.conn.flush() catch {};
+        m.bus.flush();
         for (std.enums.values(Kind)) |k| if (view_mod.deckOf(k)) |i| if (m.sheets.get(k)) |s| try s.keys(app.notes.typing == i);
         // Its thread begins with the first picture.
         if (!m.pictures and app.pictures.fd() >= 0) {
@@ -475,7 +475,7 @@ const Main = struct {
     fn chosen(m: *Main) void {
         const app = m.app;
         app.dress();
-        app.clip.chosen(app);
+        app.clip.agree(app);
         if (app.desk.count != app.choices().desks()) app.desk.setCount(app.choices().desks());
         const t = &app.choices().text;
         const want: fonts_mod.Loaded = .of(t);
@@ -676,19 +676,20 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer behind.deinit();
     app.tray.line = &behind;
     app.tray.tickets = &tickets;
+    var letters: mail.Client = try .init(gpa, env, "notify");
+    defer letters.deinit();
+    app.mail.line = &letters;
+    app.mail.tickets = &tickets;
+    // Nobody can call it by a name: the window program brings the line (`Main.handle`).
+    var copies: Copies = try .init(gpa, env, null);
+    defer copies.deinit();
+    app.clip.line = &copies;
     var waiting: Teller = .init(gpa, env);
     defer waiting.deinit();
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    const before = notify_file.load(&app, arena.allocator());
-    var messages: Bus = undefined;
-    messages.init(gpa, env);
-    defer messages.deinit();
-    messages.app = &app;
-    messages.tickets = &tickets;
-    messages.before = .of(before);
-    arena.deinit();
-    // What was there when we end is there again when we begin.
-    defer notify_file.step(&app, messages.before.slice(), true);
+    var session: Bus = undefined;
+    session.init(gpa, env);
+    defer session.deinit();
+    session.app = &app;
     app.settings_at = @import("job.zig").ours(env, "ryo-settings");
     var m: Main = .{
         .gpa = gpa,
@@ -702,7 +703,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         .admin = &admin,
         .agent = &agent,
         .scopes = &scopes,
-        .messages = &messages,
+        .bus = &session,
         .waiting = &waiting,
         .tickets = &tickets,
         .late_fonts = loaded.late,
@@ -712,7 +713,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     };
     m.carry = .{ .clipboard = &m.clipboard, .display = &display, .share = .{ .gpa = gpa, .env = env } };
     defer m.deinit();
-    if (try display.bindRange(wire.ryo_desk_v1, 1, 13)) |id| {
+    if (try display.bindRange(wire.ryo_desk_v1, 1, 14)) |id| {
         app.desk.id = id;
         app.desk.conn = &display.conn;
         app.desk.setCount(app.choices().desks());
@@ -744,13 +745,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     app.timer.news = .init(app.env);
     if (app.timer.news.fd >= 0) try m.hear(app.timer.news.fd);
     if (app.trail.fd >= 0) try m.hear(app.trail.fd);
-    // Only the window program that started us has this line.
-    const line: ClipLine = try .init(&display, seat.id, app.desk.id);
-    if (line.conn != null) {
-        app.clip.start(clip_file.folderOf(env), line) catch {};
-        if (app.clip.work) |w| try m.hear(w.done.fd);
-    }
-    for ([_]sys.fd_t{ loud.fd, behind.fd, waiting.fd(), if (power.conn) |*c| c.fd else -1 }) |fd| if (fd >= 0) try m.hear(fd);
+    for ([_]sys.fd_t{ loud.fd, letters.fd, copies.fd, behind.fd, waiting.fd(), if (power.conn) |*c| c.fd else -1 }) |fd| if (fd >= 0) try m.hear(fd);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     // Not again when only the panel had to be started anew.
     if (std.mem.eql(u8, env.get("RYO_JUST_BEGAN") orelse "", "1")) {
@@ -775,21 +770,17 @@ test {
     _ = @import("entries.zig");
     _ = outside;
     _ = @import("notify_words.zig");
-    _ = @import("notify_file.zig");
     _ = @import("starts.zig");
     _ = @import("deeds.zig");
-    _ = @import("notify_portal.zig");
     _ = looks;
     _ = qt;
     _ = @import("notify_ticket.zig");
-    _ = @import("notify_bus.zig");
+    _ = @import("session.zig");
+    _ = @import("mail.zig");
     _ = @import("notify_tests.zig");
     _ = @import("share_tests.zig");
     _ = @import("grabs_tests.zig");
     _ = @import("clip.zig");
-    _ = @import("clip_file.zig");
-    _ = @import("clip_picture.zig");
-    _ = @import("clip_work.zig");
     _ = @import("clip_view.zig");
     _ = @import("tray.zig");
     _ = @import("tray_tests.zig");

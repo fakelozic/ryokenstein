@@ -10,8 +10,8 @@ const line = @import("line");
 const Say = @import("cast_words").Say;
 const app_mod = @import("app.zig");
 const job_mod = @import("job.zig");
-const portal = @import("notify_portal.zig");
-const Bus = @import("notify_bus.zig").Bus;
+const portal = @import("session.zig").portal;
+const Bus = @import("session.zig").Bus;
 const Job = job_mod.Job;
 const App = app_mod.App;
 const Name = app_mod.Name;
@@ -170,7 +170,7 @@ pub const Shares = struct {
             }
         } else if (!whole) return false;
         // One that ended by itself is closed all the same.
-        if (m.wantsReply()) s.conn.replyEmpty(m);
+        if (m.wantsReply()) s.link.conn.replyEmpty(m);
         return true;
     }
 
@@ -306,11 +306,11 @@ pub const Shares = struct {
         q.job.stop();
         q.state = .idle;
         q.question = .{};
-        if (!s.works) return;
-        var w = q.caller.reply(&s.conn, "ua{sv}");
+        if (!s.link.works) return;
+        var w = q.caller.reply(&s.link.conn, "ua{sv}");
         w.uint32(@backingInt(what));
         w.endArray(w.beginArray(8));
-        _ = s.conn.send(&w);
+        _ = s.link.conn.send(&w);
         q.caller = .{};
     }
 
@@ -351,8 +351,8 @@ pub const Shares = struct {
     fn tell(k: *Shares, s: *Bus, q: *Share, node: u32, serial: u64, px: [2]u32) void {
         const app = s.app;
         q.question = .{};
-        if (!s.works) return;
-        var w = q.caller.reply(&s.conn, "ua{sv}");
+        if (!s.link.works) return;
+        var w = q.caller.reply(&s.link.conn, "ua{sv}");
         w.uint32(@backingInt(Answer.yes));
         const all = w.beginArray(8);
         w.beginStruct();
@@ -389,7 +389,7 @@ pub const Shares = struct {
             w.string(q.title.slice());
         }
         w.endArray(all);
-        _ = s.conn.send(&w);
+        _ = s.link.conn.send(&w);
         q.caller = .{};
     }
     fn pairOf(w: *wire.Writer, key: []const u8, v: [2]i32) void {
@@ -410,9 +410,9 @@ pub const Shares = struct {
     /// The app is told that it is over.
     fn end(k: *Shares, s: *Bus, q: *Share) void {
         if (q.state == .begins) k.settle(s, q, .cancelled);
-        if (s.works) {
-            var w = s.conn.signalTo(q.sender.slice(), q.path.slice(), session, "Closed", "");
-            _ = s.conn.send(&w);
+        if (s.link.works) {
+            var w = s.link.conn.signalTo(q.sender.slice(), q.path.slice(), session, "Closed", "");
+            _ = s.link.conn.send(&w);
         }
         k.drop(s.app, q);
     }

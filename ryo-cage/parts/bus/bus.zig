@@ -186,11 +186,11 @@ pub fn Crowd(comptime Known: type) type {
 }
 
 /// A name on the bus is never longer.
-const Unique = struct {
+pub const Unique = struct {
     buf: [255]u8 = undefined,
     len: u8 = 0,
 
-    fn of(name: []const u8) Unique {
+    pub fn of(name: []const u8) Unique {
         var u: Unique = .{ .len = @intCast(@min(name.len, 255)) };
         @memcpy(u.buf[0..u.len], name[0..u.len]);
         return u;

@@ -4,7 +4,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const capture = @import("capture");
+const capture = @import("spoken");
 const pipe = @import("pipe.zig");
 const sys = zui.os.sys;
 const wl = zui.wl;

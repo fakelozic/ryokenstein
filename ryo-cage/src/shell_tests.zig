@@ -28,6 +28,8 @@ pub const Panel = struct {
     buf: [1024]u8 = undefined,
     len: usize = 0,
     bright: ?u32 = null,
+    /// Its line to the keeper of the clipboard. Whoever asks for version 14 closes it.
+    clipboard: ?i32 = null,
 
     fn init(q: *Panel, d: *Desk) !void {
         return q.initAs(d, 1);
@@ -35,7 +37,7 @@ pub const Panel = struct {
 
     pub fn initAs(q: *Panel, d: *Desk, version: u32) !void {
         q.* = .{ .app = try .init(d), .id = undefined };
-        q.app.client.is_panel = true;
+        q.app.client.who = .panel;
         q.id = try q.app.bind(D, version);
         q.app.panel = q;
         try q.app.sync(d);
@@ -61,9 +63,12 @@ pub const Panel = struct {
                 break :wall q.buf[q.len..q.len];
             },
             .dock => |x| try std.fmt.bufPrint(q.buf[q.len..], "dock{s}{s} ", .{ if (x.covered != 0) "+" else "-", if (x.near != 0) "near" else "" }),
-            .emptied => try std.fmt.bufPrint(q.buf[q.len..], "emptied ", .{}),
-            // Gone since 13.
-            .capture, .captured => return error.Gone,
+            .clipboard => |x| line: {
+                q.clipboard = @backingInt(x.line);
+                break :line q.buf[q.len..q.len];
+            },
+            // Gone since 13 and 14.
+            .capture, .captured, .emptied => return error.Gone,
         }).len;
     }
 
@@ -352,7 +357,7 @@ test "only the panel gets the line, once" {
     {
         var other: App = try .init(&d);
         defer other.deinit();
-        other.client.is_panel = true;
+        other.client.who = .panel;
         _ = try other.bind(D, 1);
         try other.sync(&d);
         try testing.expect(std.mem.find(u8, t.reason_buf[0..t.reason_len], "a panel already") != null);

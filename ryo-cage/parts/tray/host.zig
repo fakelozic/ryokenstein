@@ -601,11 +601,9 @@ pub const Part = struct {
             if (p.open) |*o| if (o.rows) |*r| if (r.picture(number)) |q| break :found q;
             break :found &.{};
         };
-        const encoder = std.base64.standard.Encoder;
-        const bytes = std.mem.sliceAsBytes(points);
-        const text = p.gpa.alloc(u8, encoder.calcSize(bytes.len)) catch return;
+        const text = @import("pictures").named.textOf(p.gpa, points) catch return;
         defer p.gpa.free(text);
-        g.say(words.Said{ .picture = .{ .id = number, .px = @intCast(std.math.sqrt(points.len)), .points = encoder.encode(text, bytes) } });
+        g.say(words.Said{ .picture = .{ .id = number, .px = @intCast(std.math.sqrt(points.len)), .points = text } });
     }
 
     // ── what is said to an app ───────────────────────────────────────────────────────────────

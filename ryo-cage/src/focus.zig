@@ -507,7 +507,7 @@ pub const Focus = struct {
         f.toPointers(.{ .motion = .{ .time = time, .surface_x = own(s, x), .surface_y = own(s, y) } });
         // Xwayland has two mice, one for each kind of news, and tells its apps only of the second that it left.
         // So that one moves with every step, also when no hand did it.
-        if (s.client.is_x11 and !f.frame_due) f.moved(time, .{ 0, 0 });
+        if (s.client.who == .x11 and !f.frame_due) f.moved(time, .{ 0, 0 });
         f.frame();
     }
 
@@ -594,7 +594,7 @@ pub const Focus = struct {
             } else if (f.under) |s| if (s.topWindow()) |w| if (w.kind == .layer) v.clickLayer(w);
         }
         // Older apps hear only of clicks on their own windows.
-        if (first and !(send and f.under.?.client.is_x11)) if (v.x11) |m| m.letGo();
+        if (first and !(send and f.under.?.client.who == .x11)) if (v.x11) |m| m.letGo();
         f.buttons[f.button_count] = .{ .code = code, .sent = send };
         f.button_count += 1;
         if (grab) |w| {

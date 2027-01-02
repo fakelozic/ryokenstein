@@ -4,8 +4,8 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const file = @import("clip_file.zig");
-const picture = @import("clip_picture.zig");
+const file = @import("file.zig");
+const picture = @import("picture.zig");
 const sys = zui.os.sys;
 const linux = std.os.linux;
 const Allocator = std.mem.Allocator;
@@ -296,6 +296,12 @@ pub const Work = struct {
         w.lock.lock();
         defer w.lock.unlock();
         return if (w.news.items.len > 0) w.news.orderedRemove(0) else null;
+    }
+    /// Nothing that was asked for is still on its way.
+    pub fn still(w: *Work) bool {
+        w.lock.lock();
+        defer w.lock.unlock();
+        return w.owed == 0 and w.jobs.items.len == 0 and w.news.items.len == 0;
     }
     fn tell(w: *Work, n: News) void {
         w.lock.lock();

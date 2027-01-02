@@ -21,6 +21,7 @@ const clock = @import("clock.zig");
 const act = @import("act.zig");
 const wallpaper = @import("wallpaper.zig");
 const Panel = @import("panel.zig").Panel;
+const Is = @import("panel.zig").Is;
 const no_parent = @import("panel.zig").no_parent;
 const session = @import("panel.zig").session;
 const Host = @import("x11_host.zig").Host;
@@ -170,28 +171,31 @@ fn run(init: std.process.Init) !void {
         running += 1;
     }
     say("open at {s}", .{socket.name()});
-    var own_paths: [3]sys.Path = undefined;
-    // What starts the parts, the panel, and the lock.
-    var own: [3]?Panel = .{ null, null, null };
-    for (&own, &own_paths, [_]?[]const u8{ o.parts, o.panel, o.lock }, 0..) |*q, *path, maybe, i| {
+    const Own = std.EnumArray(Is, ?Panel);
+    var own_paths: std.EnumArray(Is, sys.Path) = .initUndefined();
+    var own: Own = .initFill(null);
+    for (std.enums.values(Is)) |is| {
+        const maybe = switch (is) {
+            .parts => o.parts,
+            .panel => o.panel,
+            .clipboard => o.clipboard,
+            .lock => o.lock,
+        };
         const name = maybe orelse continue;
+        const path = own_paths.getPtr(is);
         path.* = try pathOf(env, name);
-        q.* = .{ .is = switch (i) {
-            0 => .parts,
-            1 => .panel,
-            else => .lock,
-        }, .path = path.z(), .environ = env, .display = socket.name(), .older = display };
+        own.set(is, .{ .is = is, .path = path.z(), .environ = env, .display = socket.name(), .older = display });
     }
     var still_path: sys.Path = undefined;
     if (o.screenshots) |name| {
         still_path = try pathOf(env, name);
         server.still.program = .{ .path = still_path.z(), .environ = env, .display = socket.name(), .older = display };
     }
-    server.lock.own_program = own[2] != null;
+    server.lock.own_program = own.get(.lock) != null;
     server.lock.way = .of(env);
     if (o.login) server.lock.beginLogin(&server);
     // The parts last: the panel asks them until its end.
-    defer for ([_]usize{ 2, 1, 0 }) |i| if (own[i]) |q| if (q.running) |r| endApps(&.{.{ .pid = r.pid, .fd = r.fd }});
+    defer for ([_]Is{ .lock, .panel, .clipboard, .parts }) |is| if (own.get(is)) |q| if (q.running) |r| endApps(&.{.{ .pid = r.pid, .fd = r.fd }});
 
     var hands: ?act.Script = if (real == null) if (o.hands) |path| try readHands(gpa, path) else null else null;
     defer if (hands) |*h| h.deinit(gpa);
@@ -212,7 +216,7 @@ fn run(init: std.process.Init) !void {
     if (real) |it| try it.news(&server);
     while (true) {
         const began = sys.monoNs();
-        for (&own) |*maybe| if (maybe.*) |*q| if (q.work(&server, began)) |err| say("the {t} didn't start: {s}", .{ q.is, @errorName(err) });
+        for (&own.values) |*maybe| if (maybe.*) |*q| if (q.work(&server, began)) |err| say("the {t} didn't start: {s}", .{ q.is, @errorName(err) });
         server.time = @truncate(began / std.time.ns_per_ms);
         server.scene.now = @max(server.scene.now, seenAt(last_seen, server.screen.period, began));
         if (real) |it| try it.renew(&server);
@@ -268,7 +272,7 @@ fn run(init: std.process.Init) !void {
         if (wishes.due(now)) |at| wake = @min(wake, at);
         if (server.pause.on(now)) wake = @min(wake, server.pause.until);
         if (wishes.followsClock()) wake = @min(wake, now + @as(u64, clock.now().left) * std.time.ns_per_s);
-        for (&own) |*maybe| if (maybe.*) |*q| if (q.next(&server)) |at| {
+        for (&own.values) |*maybe| if (maybe.*) |*q| if (q.next(&server)) |at| {
             wake = @min(wake, at);
         };
         const wait: ?u64 = if (busy) 0 else if (wake == std.math.maxInt(u64)) null else wake -| now;
@@ -284,7 +288,7 @@ fn run(init: std.process.Init) !void {
         try fds.append(gpa, .{ .fd = server.scene.wall.bell, .events = linux.POLL.IN, .revents = 0 });
         try fds.append(gpa, .{ .fd = server.scene.pen.faces.bell(), .events = linux.POLL.IN, .revents = 0 });
         const own_at = fds.items.len;
-        for (own) |maybe| try fds.append(gpa, .{ .fd = if (maybe) |q| (if (q.running) |r| r.fd else -1) else -1, .events = linux.POLL.IN, .revents = 0 });
+        for (own.values) |maybe| try fds.append(gpa, .{ .fd = if (maybe) |q| (if (q.running) |r| r.fd else -1) else -1, .events = linux.POLL.IN, .revents = 0 });
         const still_at = fds.items.len;
         try server.still.polls(gpa, &fds);
         const doors_at = fds.items.len;
@@ -368,7 +372,7 @@ fn run(init: std.process.Init) !void {
         };
         server.doors.work(&server, fds.items[doors_at..older_at]);
         if (server.still.heard(fds.items[still_at..doors_at])) say("the program for pictures of the screen ended badly", .{});
-        for (&own, fds.items[own_at..][0..own.len]) |*maybe, fd| if (fd.revents != 0) {
+        for (&own.values, fds.items[own_at..][0..own.values.len]) |*maybe, fd| if (fd.revents != 0) {
             const q = &maybe.*.?;
             if (q.ended(sys.monoNs())) |exit| if (q.is != .lock or !exit.success()) say("the {t} ended: {f}", .{ q.is, exit });
         };

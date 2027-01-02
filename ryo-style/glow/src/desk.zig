@@ -42,8 +42,8 @@ pub const News = union(enum) {
     key: struct { press: Press, down: bool },
     /// The mouse was pressed on something that isn't ours.
     elsewhere,
-    /// An app emptied the clipboard itself.
-    emptied,
+    /// A line to the part that keeps what was copied. It is whoever's that takes this.
+    clipboard: zui.os.sys.fd_t,
     /// The computer slept: the clock and the network are not what they were.
     woke,
 };
@@ -117,7 +117,9 @@ pub const Desk = struct {
             .elsewhere => return .elsewhere,
             .dock => |e| d.dock_is = .{ .covered = e.covered != 0, .near = e.near != 0 },
             .wall => |e| d.bright = @bitCast(@as(u8, @truncate(e.bright))),
-            .emptied => return .emptied,
+            .clipboard => |e| return .{ .clipboard = @backingInt(e.line) },
+            // Only from a window program before 14.
+            .emptied => {},
             .woke => return .woke,
             // Only from a window program before 13.
             .capture => {},

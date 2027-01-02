@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="ryo_clipboard_v1">
+  <copyright>
+    Part of ryo-cage, the window program of RyOS.
+  </copyright>
+
+  <interface name="ryo_clipboard_v1" version="1">
+    <description summary="what the keeper of the clipboard needs beside ext_data_control_v1">
+      Only the program that keeps the clipboard is offered it, and only it and no app is offered ext_data_control_v1.
+    </description>
+    <request name="destroy" type="destructor"/>
+    <request name="filling">
+      <description summary="what comes next only fills an empty clipboard">
+        Said right before `ext_data_control_device_v1.set_selection`. An app may have copied something that
+        the keeper hasn't heard of yet: that stays, and the keeper's source is cancelled.
+      </description>
+    </request>
+    <event name="emptied">
+      <description summary="an app emptied the clipboard itself">
+        Not because it ended: it wants nothing to be there. Said right before the clipboard is told.
+      </description>
+    </event>
+    <event name="shell">
+      <description summary="a line to the shell">
+        The other end is given to the panel (`ryo_desk_v1.clipboard`) at the same moment. What is said on it is between the
+        two: what somebody copied is nobody else's business, so there is no name under which others could ask. A new one
+        comes whenever one of the two began anew, and the old one doesn't count any more.
+      </description>
+      <arg name="line" type="fd"/>
+    </event>
+  </interface>
+</protocol>

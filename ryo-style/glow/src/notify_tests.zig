@@ -1,23 +1,22 @@
-//! Messages, from an app on the bus to what somebody sees and presses, and back. The bus is a pretend one, and so
-//! are the hands.
+//! Messages, from an app on the bus to what somebody sees and presses, and back: with the real part `notify` between
+//! them, over a real line. The bus is a pretend one, and so are the hands.
 
 const std = @import("std");
 const zui = @import("zui");
 const scenes = @import("scenes.zig");
 const kit = @import("kit.zig");
 const notify = @import("notify.zig");
-const file = @import("notify_file.zig");
-const portal = @import("notify_portal.zig");
+const part = @import("notify");
+const mail = @import("mail.zig");
+const portal = @import("session.zig").portal;
 const fonts_mod = @import("fonts.zig");
 const prefs = @import("prefs.zig");
 const look = @import("look.zig");
 const App = @import("app.zig").App;
-const bus_mod = @import("notify_bus.zig");
-const Bus = bus_mod.Bus;
+const bus_mod = part.standard;
+const Bus = @import("session.zig").Bus;
 const wire = zui.dbus.wire;
 const loads = @import("loads.zig");
-const finds = @import("finds.zig");
-const copy = @import("clip_tests.zig").copy;
 const FakeBus = zui.dbus.testing.FakeBus;
 const sys = zui.os.sys;
 const second = std.time.ns_per_s;
@@ -30,6 +29,9 @@ pub const Stage = struct {
     p: scenes.Play,
     bus: Bus,
     fake: FakeBus,
+    /// The part, and apps that send it messages on a bus of its own.
+    mail: part.pretend.Stage,
+    line: mail.Client,
     /// What apps were told, one line each.
     told: std.ArrayList(u8),
     /// The last answer to a call, and its error.
@@ -47,48 +49,75 @@ pub const Stage = struct {
         s.answer_len = 0;
         s.turns = 0;
         s.draws = 1;
-        try scenes.begin(&s.p, &s.app, t.allocator, .{ .name = "", .choices = choices }, &s.fonts, null);
-        errdefer scenes.finish(&s.p);
-        s.bus.init(t.allocator, s.app.env);
-        s.bus.app = &s.app;
-        s.bus.quiet_log = true;
-        try s.bus.prepare();
-        s.fake = .{};
-        try s.fake.start(&s.bus.conn, .{ .in = s.bus.in, .out = s.bus.out, .scratch = s.bus.scratch });
-        s.bus.works = true;
-        s.bus.begin();
-        try s.turn();
+        const here = comptime here: {
+            var all: [scenes.installed.len]part.pretend.App = undefined;
+            for (&all, scenes.installed) |*o, a| o.* = .{ .id = a.id, .name = a.name, .icon = a.icon };
+            break :here all;
+        };
+        try s.mail.init(&here);
+        errdefer s.mail.deinit();
+        try s.begin(choices);
         return s;
     }
     pub fn deinit(s: *Stage) void {
-        s.fake.stop(&s.bus.conn);
-        s.bus.works = false;
-        s.bus.deinit();
-        scenes.finish(&s.p);
+        s.end();
+        s.mail.deinit();
         s.told.deinit(t.allocator);
         t.allocator.destroy(s);
+    }
+    /// The panel begins, and ends: without a word.
+    fn begin(s: *Stage, choices: prefs.Prefs) !void {
+        try scenes.begin(&s.p, &s.app, t.allocator, .{ .name = "", .choices = choices }, &s.fonts, null);
+        errdefer scenes.finish(&s.p);
+        s.line = try .init(t.allocator, s.mail.env(), part.name);
+        errdefer s.line.deinit();
+        s.app.mail.line = &s.line;
+        s.bus.init(t.allocator, s.app.env);
+        s.bus.app = &s.app;
+        const l = &s.bus.link;
+        try l.prepare();
+        s.fake = .{};
+        try s.fake.start(&l.conn, .{ .in = l.in, .out = l.out, .scratch = l.scratch });
+        l.works = true;
+        l.again = null;
+        s.bus.begin();
+        try s.turn();
+    }
+    fn end(s: *Stage) void {
+        s.fake.stop(&s.bus.link.conn);
+        s.bus.link.works = false;
+        s.bus.deinit();
+        s.line.deinit();
+        scenes.finish(&s.p);
     }
 
     /// Everybody does what there is to do, until all are still.
     pub fn turn(s: *Stage) !void {
         s.turns += 1;
         s.app.time = s.p.now;
+        s.mail.now = s.p.now;
         for (0..20) |_| {
             var still = true;
+            while (try s.mail.turn()) still = false;
+            s.app.mail.take(&s.app);
             while (try s.fake.pending()) {
                 still = false;
                 const m = try s.fake.receive();
                 if (eql(u8, m.member, "GetConnectionUnixProcessID")) s.fake.failWith(&m, "org.freedesktop.DBus.Error.UnixProcessIdUnknown", "no") else if (!s.fake.serveBus(&m)) try s.heard(&m);
             }
-            var fds = [_]std.os.linux.pollfd{s.bus.conn.pollfd()};
+            const conn = &s.bus.link.conn;
+            var fds = [_]std.os.linux.pollfd{conn.pollfd()};
             try sys.poll(&fds, 0);
             if (fds[0].revents != 0) still = false;
-            try s.bus.conn.pump(fds[0].revents);
+            try conn.pump(fds[0].revents);
             try s.bus.take(sys.monoNs() + second);
             if (s.turns % s.draws == 0) try s.p.frame();
             _ = s.bus.due();
-            try s.bus.conn.flush();
-            if (still and !try s.fake.pending()) return;
+            _ = s.app.mail.due(&s.app);
+            try conn.flush();
+            try s.told.appendSlice(t.allocator, s.mail.told.items);
+            s.mail.told.clearRetainingCapacity();
+            if (still and !try s.fake.pending() and !try s.mail.turn()) return;
         }
     }
     /// A long time in which nothing moves: few pictures of it.
@@ -142,72 +171,21 @@ pub const Stage = struct {
         return wire.parse(s.answer[0..s.answer_len]);
     }
 
-    const Sent = struct {
-        from: []const u8 = ":1.20",
-        name: []const u8 = "Pretend",
-        replaces: u32 = 0,
-        icon: []const u8 = "",
-        title: []const u8 = "Hello",
-        body: []const u8 = "",
-        actions: []const []const u8 = &.{},
-        hint: []const u8 = "",
-        urgency: ?u8 = null,
-        transient: bool = false,
-        resident: bool = false,
-        value: ?i32 = null,
-        silent: bool = false,
-        sound: []const u8 = "",
-        sound_file: []const u8 = "",
-        expire: i32 = -1,
-        picture: ?[6]i32 = null,
-        picture_bytes: usize = 0,
-    };
+    const Sent = part.pretend.Stage.Sent;
     /// An app sends one. Gives back the number it gets, or an error.
     fn send(s: *Stage, q: Sent) !u32 {
-        try s.post(q);
+        s.mail.now = s.p.now;
+        s.mail.post(q);
         try s.turn();
-        const m = try s.reply();
-        if (m.kind == .failure) return error.Refused;
-        var r = m.body();
-        return r.uint32();
-    }
-    fn post(s: *Stage, q: Sent) !void {
-        var serial: u32 = 0;
-        var w = s.fake.callFrom(q.from, bus_mod.path, bus_mod.name, "Notify", "susssasa{sv}i", &serial);
-        w.string(q.name);
-        w.uint32(q.replaces);
-        w.string(q.icon);
-        w.string(q.title);
-        w.string(q.body);
-        const a = w.beginArray(4);
-        for (q.actions) |x| w.string(x);
-        w.endArray(a);
-        const h = w.beginArray(8);
-        if (q.hint.len > 0) w.entry("desktop-entry", "s", q.hint);
-        if (q.urgency) |u| w.entry("urgency", "y", u);
-        if (q.transient) w.entry("transient", "b", true);
-        if (q.resident) w.entry("resident", "b", true);
-        if (q.value) |v| w.entry("value", "i", v);
-        if (q.silent) w.entry("suppress-sound", "b", true);
-        if (q.sound.len > 0) w.entry("sound-name", "s", q.sound);
-        if (q.sound_file.len > 0) w.entry("sound-file", "s", q.sound_file);
-        if (q.picture) |i| {
-            w.beginStruct();
-            w.string("image-data");
-            w.variant("(iiibiiay)");
-            w.beginStruct();
-            for (i[0..3]) |v| w.int32(v);
-            w.boolean(i[3] != 0);
-            for (i[4..6]) |v| w.int32(v);
-            const bytes = w.beginArray(1);
-            for (0..q.picture_bytes) |k| w.byte(@truncate(k));
-            w.endArray(bytes);
-        }
-        w.endArray(h);
-        w.int32(q.expire);
-        s.fake.send(&w);
+        return s.mail.numbered();
     }
     pub fn call(s: *Stage, from: []const u8, path: []const u8, interface: []const u8, member: []const u8, comptime signature: []const u8, args: anytype) !wire.Message {
+        for ([_][]const u8{ bus_mod.name, part.portal.interface }) |its| if (eql(u8, interface, its)) {
+            s.mail.now = s.p.now;
+            const got = try s.mail.call(from, path, interface, member, signature, args);
+            try s.turn();
+            return got;
+        };
         var serial: u32 = 0;
         var w = s.fake.callFrom(from, path, interface, member, signature, &serial);
         inline for (0..args.len) |k| w.value(signature[k .. k + 1], args[k]);
@@ -224,6 +202,7 @@ pub const Stage = struct {
         w.string(unique);
         w.string("");
         s.fake.send(&w);
+        try s.mail.leaves(unique);
         try s.turn();
     }
     fn card(s: *Stage, id: u32) ![2]f32 {
@@ -483,13 +462,13 @@ test "the list: groups, one open, none, one gone, all gone" {
 }
 
 /// An app says how far it is with a download, as browsers do.
-fn loaded(s: *Stage, sender: []const u8, app: []const u8, part: ?f64, seen: bool) !void {
+fn loaded(s: *Stage, sender: []const u8, app: []const u8, done: ?f64, seen: bool) !void {
     var w = s.fake.signal(sender, "/com/canonical/unity/launcherentry/7", loads.interface, "Update", "sa{sv}");
     w.string(app);
     const list = w.beginArray(8);
     // What isn't ours is stepped over.
     w.entry("count", "x", @as(i64, 3));
-    if (part) |v| w.entry("progress", "d", v);
+    if (done) |v| w.entry("progress", "d", v);
     w.entry("progress-visible", "b", seen);
     w.endArray(list);
     s.fake.send(&w);
@@ -646,63 +625,8 @@ test "an app that may comes through while it is quiet, and the others wait" {
     try t.expectEqual(3, n.all.items.len);
 }
 
-test "messages through the portal" {
-    const s = try Stage.init(.{});
-    defer s.deinit();
-    const n = &s.app.notes;
-    // An app that has a name on the bus is asked itself, for any other the portal hears of it.
-    for ([_][3][]const u8{
-        .{ "com.discordapp.Discord", "Discord", "com.discordapp.Discord ActivateAction open\n" },
-        .{ "slack", "Slack", " ActionInvoked slack mine app.open\n" },
-    }) |c| {
-        var serial: u32 = 0;
-        var w = s.fake.callFrom(":1.50", portal.path, "org.freedesktop.impl.portal.Notification", "AddNotification", "ssa{sv}", &serial);
-        w.string(c[0]);
-        w.string("mine");
-        const a = w.beginArray(8);
-        w.entry("title", "s", @as([]const u8, "Hello"));
-        w.entry("body", "s", @as([]const u8, "a <b>b"));
-        w.entry("default-action", "s", @as([]const u8, "app.open"));
-        w.entry("default-action-target", "s", @as([]const u8, "here"));
-        w.endArray(a);
-        s.fake.send(&w);
-        try s.turn();
-        try t.expectEqual(1, n.all.items.len);
-        const q = n.all.items[0];
-        try t.expectEqualStrings(c[1], q.name);
-        // Here nothing is a mark.
-        try t.expectEqualStrings("a <b>b", q.body.text);
-        try s.wait(500);
-        try s.click(try s.card(q.id));
-        try s.expect(c[2]);
-        // It takes back one that wasn't clicked.
-        w = s.fake.callFrom(":1.50", portal.path, "org.freedesktop.impl.portal.Notification", "AddNotification", "ssa{sv}", &serial);
-        w.string(c[0]);
-        w.string("mine");
-        w.endArray(w.beginArray(8));
-        s.fake.send(&w);
-        try s.turn();
-        try t.expectEqual(1, n.all.items.len);
-        _ = try s.call(":1.50", portal.path, "org.freedesktop.impl.portal.Notification", "RemoveNotification", "ss", .{ c[0], @as([]const u8, "mine") });
-        try t.expectEqual(0, n.all.items.len);
-        s.told.clearRetainingCapacity();
-    }
-}
-
-test "an app says what of its message the locked screen may show, and that is still known after a crash" {
-    const s = try Stage.init(.{});
-    defer s.deinit();
-    const dirs = zui.os.private_file.testing_dir;
-    const dir = try dirs.make("ryo-notes");
-    defer dirs.removeTree(dir.slice()) catch {};
-    var b: [4200]u8 = undefined;
-    const block = [_:null]?[*:0]const u8{(try std.fmt.bufPrintSentinel(&b, "XDG_STATE_HOME={s}", .{dir.slice()}, 0)).ptr};
-    s.app.env = .{ .block = &block };
-    var arena: std.heap.ArenaAllocator = .init(t.allocator);
-    defer arena.deinit();
-    const n = &s.app.notes;
-    s.app.store.now.lock.previews = true;
-    for ([_]struct { []const []const u8, @FieldType(notify.Note, "on_lock"), [2]usize }{
+test "an app says what of its message the locked screen may show, and that is still known after an accident" {
+    for ([_]struct { []const []const u8, part.OnLock, [2]usize }{
         .{ &.{}, .all, .{ 1, 1 } },
         .{ &.{"hide-content-on-lockscreen"}, .count, .{ 1, 0 } },
         .{ &.{"hide-on-lockscreen"}, .nothing, .{ 0, 0 } },
@@ -710,32 +634,21 @@ test "an app says what of its message the locked screen may show, and that is st
         // Only for the list: nobody is to be stopped by it, here neither.
         .{ &.{"tray"}, .all, .{ 0, 0 } },
     }) |c| {
-        var serial: u32 = 0;
-        var w = s.fake.callFrom(":1.50", portal.path, "org.freedesktop.impl.portal.Notification", "AddNotification", "ssa{sv}", &serial);
-        w.string("slack");
-        w.string("mine");
-        const a = w.beginArray(8);
-        w.entry("title", "s", @as([]const u8, "Hello"));
-        w.beginStruct();
-        w.string("display-hint");
-        w.variant("as");
-        const hints = w.beginArray(4);
-        for (c[0]) |h| w.string(h);
-        w.endArray(hints);
-        w.endArray(a);
-        s.fake.send(&w);
+        const s = try Stage.init(.{ .lock = .{ .previews = true } });
+        defer s.deinit();
+        try s.mail.portalSends("slack", "mine", "Hello", "", "", c[0]);
         try s.turn();
-        try t.expectEqual(1, n.all.items.len);
-        try t.expectEqual(c[1], n.all.items[0].on_lock);
-        var count: Counts = .{};
-        @import("waiting.zig").say(&s.app, &count);
-        try t.expectEqual(c[2], .{ count.all, count.ones });
-        file.step(&s.app, ":1.1", true);
-        n.clear(&s.app);
-        _ = file.load(&s.app, arena.allocator());
-        try t.expectEqual(1, n.all.items.len);
-        try t.expectEqual(c[1], n.all.items[0].on_lock);
-        _ = try s.call(":1.50", portal.path, "org.freedesktop.impl.portal.Notification", "RemoveNotification", "ss", .{ @as([]const u8, "slack"), @as([]const u8, "mine") });
+        for (0..2) |k| {
+            const n = &s.app.notes;
+            try t.expectEqual(1, n.all.items.len);
+            try t.expectEqual(c[1], n.all.items[0].on_lock);
+            var count: Counts = .{};
+            @import("waiting.zig").say(&s.app, &count);
+            try t.expectEqual(c[2], .{ count.all, count.ones });
+            if (k == 1) continue;
+            s.end();
+            try s.begin(.{ .lock = .{ .previews = true } });
+        }
     }
 }
 const Counts = struct {
@@ -873,105 +786,6 @@ test "a flood, and things that make no sense" {
     }
     try s.click(try s.p.where(.bar, "bell"));
     try s.wait(500);
-}
-
-test "random bytes in a message of the right kind" {
-    const s = try Stage.init(.{});
-    defer s.deinit();
-    var random: std.Random.DefaultPrng = .init(t.random_seed);
-    errdefer std.debug.print("seed {d}\n", .{t.random_seed});
-    const r = random.random();
-    s.draws = 50;
-    for (0..1500) |i| {
-        // A good message with a few bytes changed. The library may refuse it, we may, but nothing breaks.
-        var serial: u32 = 0;
-        const which = i % 2;
-        var w = if (which == 0) s.fake.callFrom(":1.20", bus_mod.path, bus_mod.name, "Notify", "susssasa{sv}i", &serial) else s.fake.callFrom(":1.20", portal.path, "org.freedesktop.impl.portal.Notification", "AddNotification", "ssa{sv}", &serial);
-        const start = w.len;
-        if (which == 0) {
-            w.string("Pretend");
-            w.uint32(0);
-            w.string("icon");
-            w.string("title");
-            w.string("some <b>words</b> &amp; more");
-            const a = w.beginArray(4);
-            w.string("default");
-            w.string("Open");
-            w.endArray(a);
-        }
-        if (which == 1) {
-            w.string("slack");
-            w.string("id");
-        }
-        const h = w.beginArray(8);
-        w.entry("urgency", "y", @as(u8, 1));
-        w.entry("title", "s", @as([]const u8, "words"));
-        w.entry("image-path", "s", @as([]const u8, "x"));
-        w.endArray(h);
-        if (which == 0) w.int32(-1);
-        for (0..r.uintLessThan(usize, 4)) |_| w.buf[start + r.uintLessThan(usize, w.len - start)] = r.int(u8);
-        // The whole of it is checked when it is read; a broken one ends the connection. So only those that
-        // are whole are sent.
-        wire.finish(&w);
-        const m = wire.parse(w.buf[0..w.len]) catch continue;
-        var body = m.body();
-        if (body.skip(m.signature)) |_| {} else |_| continue;
-        try s.fake.writeAll(w.buf[0..w.len]);
-        s.p.now += 60 * std.time.ns_per_ms;
-        try s.turn();
-    }
-    s.draws = 1;
-    try s.turn();
-    s.told.clearRetainingCapacity();
-}
-
-test "the list is there again after a restart" {
-    const dirs = zui.os.private_file.testing_dir;
-    const dir = try dirs.make("ryo-notes");
-    defer dirs.removeTree(dir.slice()) catch {};
-    var b: [4200]u8 = undefined;
-    const state = try std.fmt.bufPrintSentinel(&b, "XDG_STATE_HOME={s}", .{dir.slice()}, 0);
-    const block = [_:null]?[*:0]const u8{state.ptr};
-    {
-        const s = try Stage.init(.{});
-        defer s.deinit();
-        s.app.env = .{ .block = &block };
-        _ = try s.send(.{ .hint = "slack", .title = "One", .body = "<b>a</b> <a href=\"https://x.org\">b</a>", .actions = &.{ "default", "" } });
-        _ = try s.send(.{ .title = "Two" });
-        _ = try s.send(.{ .title = "Gone", .transient = true });
-        // Not at once: the disk is spared.
-        file.step(&s.app, "a", false);
-        try t.expectError(error.NotFound, sys.open(try pathIn(dir, "ryo/notifications.zon"), .{}, 0));
-        file.step(&s.app, "a", true);
-    }
-    const s = try Stage.init(.{});
-    defer s.deinit();
-    s.app.env = .{ .block = &block };
-    var arena: std.heap.ArenaAllocator = .init(t.allocator);
-    defer arena.deinit();
-    try t.expectEqualStrings("a", file.load(&s.app, arena.allocator()));
-    const n = &s.app.notes;
-    try t.expectEqual(2, n.all.items.len);
-    try t.expectEqualStrings("Two", n.all.items[0].title.text);
-    const one = n.all.items[1];
-    try t.expect(eql(u8, one.name, "Slack") and one.body.runs.len == 3 and eql(u8, one.body.links[0], "https://x.org") and one.default != null and n.any());
-    try t.expect(eql(u8, n.heard.items[0], "slack") and n.next == 1004);
-    try s.click(try s.p.where(.bar, "bell"));
-    try s.wait(200);
-    // A file somebody wrote by hand.
-    for ([_][]const u8{ "", ".{", ".{ .notes = .{ .{ .id = 1, .app = \"x\", .body = \"ab\", .runs = .{ .{ 9, 1 } } } } }", ".{ .notes = .{ .{ .id = 5, .app = \"x\", .links = .{ \"file:///x\" } } } }" }) |bad| {
-        try zui.os.private_file.replace((try sys.Path.join(&.{ dir.slice(), "ryo/notifications.zon" })).slice(), bad);
-        n.clear(&s.app);
-        _ = file.load(&s.app, arena.allocator());
-        for (n.all.items) |q| try t.expect(q.id != 1 and q.id != 5);
-    }
-}
-fn pathIn(dir: sys.Path, leaf: []const u8) ![*:0]const u8 {
-    const S = struct {
-        var kept: sys.Path = .{};
-    };
-    S.kept = try sys.Path.join(&.{ dir.slice(), leaf });
-    return S.kept.z();
 }
 
 test "apps keep the screen on or the computer awake, until they take it back or leave" {
@@ -1205,55 +1019,6 @@ test "one nearer the edge doesn't go while the mouse is on another, and crosses 
     try t.expect(n.shown == 0);
 }
 
-test "an accident: what waited at the edge of the screen waits there again, with its buttons" {
-    const dirs = zui.os.private_file.testing_dir;
-    const dir = try dirs.make("ryo-notes-again");
-    defer dirs.removeTree(dir.slice()) catch {};
-    var b: [4200]u8 = undefined;
-    const state = try std.fmt.bufPrintSentinel(&b, "XDG_STATE_HOME={s}", .{dir.slice()}, 0);
-    const block = [_:null]?[*:0]const u8{state.ptr};
-    {
-        const s = try Stage.init(.{});
-        defer s.deinit();
-        s.app.env = .{ .block = &block };
-        _ = try s.send(.{ .title = "Battery low", .urgency = 2, .actions = &.{ "default", "", "sleep", "Sleep" } });
-        _ = try s.send(.{ .title = "Seen", .urgency = 2 });
-        _ = try s.send(.{ .name = "Other", .title = "Only news" });
-        s.app.notes.leave(&s.app, s.app.notes.deckOf(3).?, .expired);
-        try s.wait(900);
-        file.step(&s.app, "a", false);
-        try t.expectError(error.NotFound, sys.open(try pathIn(dir, "ryo/notifications.zon"), .{}, 0));
-        try s.wait(200);
-        file.step(&s.app, "a", false);
-        // And here it ends, without a word.
-    }
-    for ([_]bool{ true, false }) |bus_same| {
-        const s = try Stage.init(.{});
-        defer s.deinit();
-        s.app.env = .{ .block = &block };
-        var arena: std.heap.ArenaAllocator = .init(t.allocator);
-        defer arena.deinit();
-        try t.expectEqualStrings("a", file.load(&s.app, arena.allocator()));
-        const n = &s.app.notes;
-        if (!bus_same) for (n.all.items) |q| {
-            q.back = false;
-        };
-        n.comeBack(&s.app);
-        try s.turn();
-        try t.expectEqual(3, n.all.items.len);
-        try t.expectEqual(bus_same, n.deckOf(1) != null);
-        try t.expect(n.deckOf(3) == null);
-        // A number an app still knows is never given to another message.
-        try t.expectEqual(1004, try s.send(.{ .name = "Third", .title = "x" }));
-        if (!bus_same) continue;
-        const one = n.find(1).?;
-        try t.expect(one.actions.len == 1 and eql(u8, one.actions[0].label, "Sleep") and one.urgency == .critical);
-        n.press(&s.app, one, 0);
-        try s.turn();
-        try t.expect(std.mem.find(u8, s.told.items, "ActionInvoked 1 sleep") != null);
-    }
-}
-
 test "the locked screen is told what waits, and no more than may be read there" {
     const talk = @import("line");
     const waiting = @import("waiting.zig");
@@ -1401,88 +1166,92 @@ test "the list of messages is as wide with a dock at the side as without one, an
     try t.expectEqual(wide[0], wide[2]);
 }
 
-/// The search asks for what was copied. What the panel says: numbers and texts, or an error.
-fn asked(s: *Stage, from: []const u8, member: []const u8, words: []const []const u8, out: *std.ArrayList(u8)) ![]const u8 {
-    var serial: u32 = 0;
-    var w = s.fake.callFrom(from, finds.path, finds.interface.name, member, "as", &serial);
-    const a = w.beginArray(4);
-    for (words) |x| w.string(x);
-    w.endArray(a);
-    s.fake.send(&w);
-    s.answer_len = 0;
-    try s.turn();
-    out.clearRetainingCapacity();
-    const m = try s.reply();
-    if (m.kind == .failure) return m.error_name;
-    var r = m.body();
-    const end = try r.arrayEnd(4);
-    while (r.pos < end) {
-        if (eql(u8, m.signature, "as")) {
-            try out.print(t.allocator, "{s} ", .{try r.string()});
-            continue;
-        }
-        const last = try r.arrayEnd(8);
-        while (r.pos < last) {
-            try r.alignTo(8);
-            const key = try r.string();
-            const sig = try r.variant();
-            if (eql(u8, key, "name")) try out.print(t.allocator, "{s}; ", .{try r.string()}) else try r.skip(sig);
-        }
-    }
-    return out.items;
-}
-
-test "the search is told what was copied, by all its words, and has it pasted; nobody else is" {
+test "the panel ends by accident: what waited at the edge of the screen waits there again, with its buttons" {
     const s = try Stage.init(.{});
     defer s.deinit();
-    const a = &s.app;
-    a.clip = .init(t.allocator, a.choices());
-    a.clip.ready = true;
-    for ([_][]const u8{ "the red mouse", "a blue mouse", "Red door", "mouse pad" }) |w| try copy(a, w);
-    var b: std.ArrayList(u8) = .empty;
-    defer b.deinit(t.allocator);
-    const denied = "org.freedesktop.DBus.Error.AccessDenied";
-    try t.expectEqualStrings(denied, try asked(s, ":1.50", "GetInitialResultSet", &.{"mouse"}, &b));
-    try t.expectEqualStrings(denied, try asked(s, ":1.50", "GetResultMetas", &.{"1"}, &b));
-
-    s.bus.finds.anybody = true;
-    try t.expectEqualStrings("4 2 1 ", try asked(s, ":1.51", "GetInitialResultSet", &.{"MOUSE"}, &b));
-    try t.expectEqualStrings("1 ", try asked(s, ":1.51", "GetInitialResultSet", &.{ "red", "mouse" }, &b));
-    try t.expectEqualStrings("", try asked(s, ":1.51", "GetInitialResultSet", &.{ "red", "pad" }, &b));
-    try t.expectEqualStrings("", try asked(s, ":1.51", "GetInitialResultSet", &.{" "}, &b));
-    try t.expectEqualStrings("the red mouse; ", try asked(s, ":1.51", "GetResultMetas", &.{ "1", "99", "x" }, &b));
-    // It was let in, not everybody.
-    s.bus.finds.anybody = false;
-    try t.expectEqualStrings(denied, try asked(s, ":1.52", "GetResultMetas", &.{"1"}, &b));
-    try t.expectEqualStrings(denied, try asked(s, ":1.52", "GetInitialResultSet", &.{"mouse"}, &b));
-    try t.expectEqualStrings("3 ", try asked(s, ":1.51", "GetInitialResultSet", &.{"door"}, &b));
-
-    var serial: u32 = 0;
-    for ([_][]const u8{ ":1.52", ":1.51" }, [_][]const u8{ "mouse pad", "the red mouse" }) |from, first| {
-        var w = s.fake.callFrom(from, finds.path, finds.interface.name, "ActivateResult", "sasu", &serial);
-        w.string("1");
-        w.endArray(w.beginArray(4));
-        w.uint32(0);
-        s.fake.send(&w);
-        try s.turn();
-        try t.expectEqualStrings(first, a.clip.items.items[0].words);
-    }
-    // It left the bus; whoever gets its name is looked at again. And without a history there is nothing to find.
-    try s.leaves(":1.51");
-    try t.expectEqualStrings(denied, try asked(s, ":1.51", "GetInitialResultSet", &.{"mouse"}, &b));
-    s.bus.finds.anybody = true;
-    a.store.now.clip.on = false;
-    try t.expectEqualStrings("", try asked(s, ":1.51", "GetInitialResultSet", &.{"mouse"}, &b));
+    _ = try s.send(.{ .title = "Battery low", .urgency = 2, .actions = &.{ "default", "", "sleep", "Sleep" } });
+    _ = try s.send(.{ .title = "Seen", .urgency = 2 });
+    _ = try s.send(.{ .name = "Other", .title = "Only news" });
+    _ = try s.send(.{ .hint = "firefox", .title = "Looked at" });
+    // Three apps have room there: a fourth would push out the one that waits.
+    s.app.notes.leave(&s.app, s.app.notes.deckOf(3).?, .expired);
+    try s.app.notes.answer(&s.app, .moon, "Couldn’t go to sleep", "Another program is still working.");
+    try s.turn();
+    s.end();
+    // While nobody draws them, one more comes, and one is taken back.
+    s.mail.post(.{ .name = "Mail", .title = "New" });
+    _ = try s.mail.call(":1.20", bus_mod.path, bus_mod.name, "CloseNotification", "u", .{@as(u32, 2)});
+    try s.mail.still();
+    s.mail.told.clearRetainingCapacity();
+    try s.begin(.{});
+    const n = &s.app.notes;
+    try t.expectEqual(5, n.all.items.len);
+    // In their order: the newest first.
+    for ([_][]const u8{ "New", "Couldn’t go to sleep", "Looked at", "Only news", "Battery low" }, n.all.items) |title, q| try t.expectEqualStrings(title, q.title.text);
+    try t.expectEqual(.moon, n.all.items[1].sign);
+    try t.expect(n.all.items[1].answers);
+    // The new one shows, and the one that waits for somebody. What was only news had its time.
+    try t.expect(n.deckOf(1) != null);
+    try t.expect(n.deckOf(n.all.items[0].id) != null);
+    try t.expectEqual(2, n.shown);
+    try t.expectEqual(0, n.unreadOf("firefox"));
+    try t.expectEqual(1, n.unreadOf("Other"));
+    const one = n.find(1).?;
+    try t.expectEqual(1, one.actions.len);
+    try t.expectEqualStrings("Sleep", one.actions[0].label);
+    try t.expectEqual(.critical, one.urgency);
+    n.press(&s.app, one, 0);
+    try s.turn();
+    try s.expect(":1.20 ActionInvoked 1 sleep\n:1.20 NotificationClosed 1 2\n");
 }
 
-test "an app that got its own name isn't among those heard of twice" {
+test "the part ends by accident: all the panel has stays on the screen, and what was closed meanwhile stays closed" {
     const s = try Stage.init(.{});
     defer s.deinit();
     const n = &s.app.notes;
-    for ([_][]const u8{ "Slack", "Other" }) |was| try n.heard.append(n.gpa, try n.gpa.dupe(u8, was));
-    _ = try s.send(.{ .title = "One", .hint = "slack" });
-    _ = try s.send(.{ .title = "Two", .hint = "slack" });
-    try t.expectEqual(2, n.heard.items.len);
-    try t.expectEqualStrings("Other", n.heard.items[0]);
-    try t.expectEqualStrings("slack", n.heard.items[1]);
+    _ = try s.send(.{ .title = "Stays", .urgency = 2, .actions = &.{ "sleep", "Sleep" } });
+    _ = try s.send(.{ .name = "Other", .title = "Goes", .urgency = 2 });
+    try s.wait(1500);
+    s.mail.stop();
+    s.app.time = s.p.now;
+    s.app.mail.take(&s.app);
+    try t.expect(n.all.items.len == 2 and n.shown == 2);
+    n.remove(&s.app, n.find(2).?, .dismissed);
+    // And one of our own comes.
+    try n.answer(&s.app, .moon, "Couldn’t go to sleep", "");
+    _ = s.app.mail.due(&s.app);
+    try s.mail.start();
+    try s.wait(100);
+    try s.turn();
+    try t.expectEqual(2, s.mail.part.kept.all.items.len);
+    try t.expect(n.all.items.len == 2 and n.find(1) != null and n.deckOf(1) != null and n.find(2) == null);
+    for (n.all.items) |q| try t.expect(q.part != 0);
+    s.told.clearRetainingCapacity();
+    n.press(&s.app, n.find(1).?, 0);
+    try s.turn();
+    try s.expect(":1.20 ActionInvoked 1 sleep\n:1.20 NotificationClosed 1 2\n");
+}
+
+test "a click while there is no part brings the app's window all the same" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const a = try s.send(.{ .hint = "folio", .actions = &.{ "default", "" } });
+    s.mail.stop();
+    s.app.mail.take(&s.app);
+    s.app.desk.asked = .{};
+    s.app.notes.go(&s.app, s.app.notes.find(a).?, null);
+    _ = s.app.mail.due(&s.app);
+    try t.expectEqual(.raise, s.app.desk.asked.what);
+    try s.mail.start();
+}
+
+test "what the panel says itself can be turned off like the messages of any app" {
+    const s = try Stage.init(.{});
+    defer s.deinit();
+    const n = try s.app.notes.ours(&s.app, "System", .stick, "USB drive connected", "");
+    n.transient = true;
+    s.app.notes.take(&s.app, n);
+    try s.turn();
+    try t.expectEqual(0, s.mail.part.kept.all.items.len);
+    try t.expectEqualStrings("System", s.mail.part.kept.heard.items[0]);
 }

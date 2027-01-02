@@ -9,7 +9,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const Bus = @import("notify_bus.zig").Bus;
+const Bus = @import("session.zig").Bus;
 const Name = @import("app.zig").Name;
 const share = @import("share.zig");
 const links = @import("links.zig");
@@ -48,7 +48,7 @@ pub const Grabs = struct {
         const q = if (k.now) |*q| q else return false;
         if (!m.is(request, "Close") or !eql(u8, m.sender, s.front.slice()) or !eql(u8, q.question.slice(), m.path)) return false;
         k.tell(s, .cancelled);
-        if (m.wantsReply()) s.conn.replyEmpty(m);
+        if (m.wantsReply()) s.link.conn.replyEmpty(m);
         return true;
     }
 
@@ -78,8 +78,8 @@ pub const Grabs = struct {
     fn tell(k: *Grabs, s: *Bus, got: Got) void {
         const q = &k.now.?;
         defer k.clear();
-        if (!s.works) return;
-        var w = q.caller.reply(&s.conn, "ua{sv}");
+        if (!s.link.works) return;
+        var w = q.caller.reply(&s.link.conn, "ua{sv}");
         w.uint32(@backingInt(@as(Answer, switch (got) {
             .colour, .file => .yes,
             .cancelled => .cancelled,
@@ -103,7 +103,7 @@ pub const Grabs = struct {
             .cancelled, .failed => {},
         }
         w.endArray(all);
-        _ = s.conn.send(&w);
+        _ = s.link.conn.send(&w);
     }
 };
 

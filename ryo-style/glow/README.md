@@ -32,10 +32,10 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `plugged.zig` | the message when a stick, a phone or a camera comes or goes; the kernel tells it |
 | `net.zig`, `internet.zig`, `job.zig` | the connection, its speed, DNS and Wi-Fi (through NetworkManager's `nmcli`); running other programs |
 | `admin.zig`, `scopes.zig` | opening an app with sudo; one group per app for systemd |
-| `clip.zig`, `clip_view.zig` | the clipboard history: its list and what may be in it; drawing it |
-| `clip_line.zig`, `clip_work.zig` | what ryo-cage says is copied; a thread that reads it from the apps, keeps it and hands it out again |
-| `clip_file.zig`, `clip_picture.zig` | the files in `~/.local/state/ryo/clipboard`, for this account only; the small picture of a large one |
-| `notify.zig`, `notify_view.zig` | messages from apps: which are shown, which are kept; drawing them |
+| `clip.zig`, `clip_view.zig` | the window of the clipboard history: what it asks the part [`clipboard`](../../ryo-cage/parts/clipboard) and what it was told, only while it is open; drawing it |
+| `notify.zig`, `notify_view.zig` | messages from apps: which show at the edge of the screen and for how long, and the list behind the bell; drawing them |
+| `mail.zig` | the line to the part [`notify`](../../ryo-cage/parts/README.md), which keeps the messages and talks with the apps |
+| `session.zig` | the panel's place on the session bus: what only whoever draws the desktop can answer. Each of those services is a file of its own |
 | `behind.zig` | apps from Flatpak that want to start with the computer or go on without a window: they ask the portal (`org.freedesktop.impl.portal.Background`), and this answers |
 | `waiting.zig` | the line on which the panel tells the lock screen which messages wait: with previews off never their words |
 | `grabs.zig` | apps that want a picture of the screen or a colour from it: they ask the portal (`org.freedesktop.impl.portal.Screenshot`). The panel has the program for screenshots started, and hands on what it answers |

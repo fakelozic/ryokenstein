@@ -25,7 +25,9 @@ pub fn Client(comptime Said: type) type {
 
         gpa: Allocator,
         env: sys.Environ,
-        name: []const u8,
+        /// Null: it can't be called, somebody brings a line to it (`bring`).
+        name: ?[]const u8,
+        brought: ?sys.fd_t = null,
         /// Always the same one, whether there is a line or not, for the loop: readable when there is news.
         fd: sys.fd_t,
         wire: ?Wire = null,
@@ -44,19 +46,34 @@ pub fn Client(comptime Said: type) type {
             ended,
         };
 
-        pub fn init(gpa: Allocator, env: sys.Environ, name: []const u8) sys.Error!Self {
+        /// `name`: null if its lines are brought.
+        pub fn init(gpa: Allocator, env: sys.Environ, name: ?[]const u8) sys.Error!Self {
             return .{ .gpa = gpa, .env = env, .name = name, .fd = @intCast(try sys.check(linux.epoll_create1(linux.EPOLL.CLOEXEC))) };
         }
         pub fn deinit(c: *Self) void {
             if (c.wire) |*w| w.deinit();
+            if (c.brought) |fd| sys.close(fd);
             sys.close(c.fd);
+        }
+        /// A line that was made elsewhere, in place of the one there is. It belongs to us from now on.
+        pub fn bring(c: *Self, fd: sys.fd_t) void {
+            if (c.brought) |old| sys.close(old);
+            sys.setNonblocking(fd, true) catch {
+                c.brought = null;
+                return sys.close(fd);
+            };
+            c.brought = fd;
         }
 
         /// What happened, until there is nothing more. What was said is valid until the next call.
         pub fn next(c: *Self, now: u64) ?Event {
             if (c.wire == null) {
-                if (now < c.due or !c.call(now)) return null;
+                if (c.brought == null and (c.name == null or now < c.due) or !c.call(now)) return null;
                 return .began;
+            }
+            if (c.brought != null) {
+                c.drop(now);
+                return .ended;
             }
             const w = &c.wire.?;
             while (true) {
@@ -79,13 +96,15 @@ pub fn Client(comptime Said: type) type {
         }
         /// When `next` is to be asked though nothing came.
         pub fn deadline(c: *const Self) ?u64 {
-            return if (c.wire == null) c.due else null;
+            if (c.brought != null) return 0;
+            return if (c.wire == null and c.name != null) c.due else null;
         }
 
         fn call(c: *Self, now: u64) bool {
             c.due = now + waits[@min(c.fails, waits.len - 1)] * std.time.ns_per_ms;
             c.fails += 1;
-            const fd = place.call(c.env, c.name) catch return false;
+            const fd = c.brought orelse place.call(c.env, c.name.?) catch return false;
+            c.brought = null;
             var event: linux.epoll_event = .{ .events = linux.EPOLL.IN, .data = .{ .fd = fd } };
             _ = sys.check(linux.epoll_ctl(c.fd, linux.EPOLL.CTL_ADD, fd, &event)) catch {
                 sys.close(fd);

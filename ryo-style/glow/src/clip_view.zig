@@ -6,7 +6,7 @@ const kit = @import("kit.zig");
 const look = @import("look.zig");
 const words_mod = @import("notify_words.zig");
 const field = @import("field.zig");
-const picture = @import("clip_picture.zig");
+const part = @import("clipboard");
 const Item = @import("clip.zig").Item;
 const App = @import("app.zig").App;
 
@@ -26,7 +26,7 @@ const gap = 12;
 const time_wide = 46;
 comptime {
     // A preview ends where the words do.
-    std.debug.assert(picture.wide == row_wide - 2 * in - gap - time_wide);
+    std.debug.assert(part.preview_wide == row_wide - 2 * in - gap - time_wide);
 }
 /// A colour, in front of its words.
 const swatch = 16;
@@ -44,11 +44,11 @@ fn roomOf(i: *const Item) f32 {
 }
 /// Whether the preview is shown; a picture too large for one is only named.
 fn shot(i: *const Item) bool {
-    return i.facts.what == .picture and i.facts.form(.preview) != null and i.preview.state != .broken;
+    return i.what == .picture and i.shows and i.preview.state != .broken;
 }
 fn highOf(app: *App, i: *Item) f32 {
-    if (shot(i)) return picture.high + 16;
-    if (i.facts.what == .picture) return 34;
+    if (shot(i)) return part.preview_high + 16;
+    if (i.what == .picture) return 34;
     const lay = i.lay.of(app.fonts.?, &i.seen, size, roomOf(i), 2);
     return @max(34, @ceil(@as(f32, @floatFromInt(lay.count)) * line + 14));
 }
@@ -56,7 +56,7 @@ fn highOf(app: *App, i: *Item) f32 {
 /// Where a row begins and ends in the list.
 pub fn placeOf(app: *App, k: usize) [2]f32 {
     var y: f32 = 0;
-    for (app.clip.found.items, 0..) |i, n| {
+    for (app.clip.items.items, 0..) |i, n| {
         const h = highOf(app, i);
         if (n == k) return .{ y, y + h + between };
         y += h + between;
@@ -69,16 +69,18 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     const p = &app.pal;
     _ = field.view(ui, app, .{ .x = r.x + 8, .y = r.y + 8, .w = r.w - 16, .h = 34 }, "Search what you copied", &c.field, .{});
     const area: Rect = .{ .x = r.x, .y = r.y + field_high, .w = r.w, .h = r.h - field_high };
-    if (c.found.items.len == 0) {
+    if (c.items.items.len == 0) {
+        // What isn't known yet isn't nothing. It is a matter of some thousandths of a second.
+        if (app.choices().clip.on and c.works() and !c.answered) return;
         kit.element(ui, "none");
-        const says = if (!app.choices().clip.on) "Clipboard history is off." else if (c.searching()) "No matching items." else "Nothing copied yet.";
+        const says = if (!app.choices().clip.on) "Clipboard history is off." else if (!c.works()) "The clipboard history isn’t running." else if (c.searching()) "No matching items." else "Nothing copied yet.";
         _ = put(ui, style(.text, size), says, r.x + r.w / 2, area.y + 34 + line / 2, .middle, null, p.sub);
         return;
     }
     var whole: f32 = side;
-    for (c.found.items) |i| whole += highOf(app, i) + between;
+    for (c.items.items) |i| whole += highOf(app, i) + between;
     var y = area.y - c.scroll.begin(ui, app, area, whole);
-    for (c.found.items, 0..) |i, k| {
+    for (c.items.items, 0..) |i, k| {
         const h = highOf(app, i);
         defer y += h + between;
         if (y + h < area.y) continue;
@@ -116,15 +118,15 @@ fn row(ui: *Ui, app: *App, i: *Item, k: usize, r: Rect) bool {
     var x = r.x + in;
     if (shot(i)) {
         const scale = ui.info.scale.factor();
-        const w: u32 = @intFromFloat(@round(picture.wide * scale));
-        const tall: u32 = @intFromFloat(@round(picture.high * scale));
+        const w: u32 = @intFromFloat(@round(part.preview_wide * scale));
+        const tall: u32 = @intFromFloat(@round(part.preview_high * scale));
         const q: Rect = .{ .x = kit.onPixel(ui, x), .y = kit.onPixel(ui, r.y + 8), .w = @as(f32, @floatFromInt(w)) / scale, .h = @as(f32, @floatFromInt(tall)) / scale };
         kit.box(ui, q, .{ .radius = 4, .exponent = look.exponent, .fill = p.flat });
         if (c.previewOf(i, w, tall)) |image| ui.list.image(.{ .rect = q, .image = image, .radius = 4, .exponent = look.exponent }) catch |e| ui.fail(e);
         kit.box(ui, q, .{ .radius = 4, .exponent = look.exponent, .border = .{ .width = kit.thin(ui), .color = p.hair } });
-    } else if (i.facts.what == .picture) {
+    } else if (i.what == .picture) {
         var b: [48]u8 = undefined;
-        _ = put(ui, style(.text, size), std.fmt.bufPrint(&b, "Picture, {d} × {d}", .{ i.facts.px[0], i.facts.px[1] }) catch "Picture", x, mid, .left, roomOf(i), p.ink);
+        _ = put(ui, style(.text, size), std.fmt.bufPrint(&b, "Picture, {d} × {d}", .{ i.px[0], i.px[1] }) catch "Picture", x, mid, .left, roomOf(i), p.ink);
     } else {
         if (i.color) |v| {
             const q: Rect = .{ .x = x, .y = kit.onPixel(ui, mid - swatch / 2), .w = swatch, .h = swatch };

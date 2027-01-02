@@ -15,7 +15,7 @@ pub fn build(b: *std.Build) void {
     const line = b.path("../../ryo-cage/protocols/ryo-desk-v1.xml");
     // Settings hears every key while a shortcut is chosen, and the window for choosing a file is hung on it; the panel hears
     // of all that is copied.
-    const desk = zui_build.protocols(b, zui, &.{ line, b.path("../../ryo-cage/protocols/keyboard-shortcuts-inhibit-unstable-v1.xml"), b.path("../../ryo-cage/protocols/ext-data-control-v1.xml"), b.path("../../ryo-cage/protocols/alpha-modifier-v1.xml"), b.path("../../ryo-cage/protocols/xdg-foreign-unstable-v2.xml") });
+    const desk = zui_build.protocols(b, zui, &.{ line, b.path("../../ryo-cage/protocols/keyboard-shortcuts-inhibit-unstable-v1.xml"), b.path("../../ryo-cage/protocols/alpha-modifier-v1.xml"), b.path("../../ryo-cage/protocols/xdg-foreign-unstable-v2.xml") });
 
     const Make = struct {
         fn module(o: *std.Build, root: []const u8, t: std.Build.ResolvedTarget, m: std.lang.Optimize, strip: bool, lib: *std.Build.Module, extra: *std.Build.Module) *std.Build.Module {
@@ -30,7 +30,7 @@ pub fn build(b: *std.Build) void {
             mod.addImport("zui", lib);
             mod.addImport("desk", extra);
             const parts = o.dependency("parts", .{ .target = t, .optimize = m });
-            for ([_][]const u8{ "line", "sound", "chime", "music", "lamp", "tray", "apps", "pictures", "turn", "recent", "walls", "accent", "keys", "markup", "pointer", "site", "cast_words" }) |name| mod.addImport(name, parts.module(name));
+            for ([_][]const u8{ "line", "sound", "chime", "music", "lamp", "tray", "notify", "clipboard", "bus", "apps", "pictures", "turn", "recent", "walls", "accent", "keys", "markup", "pointer", "site", "cast_words" }) |name| mod.addImport(name, parts.module(name));
             return mod;
         }
     };

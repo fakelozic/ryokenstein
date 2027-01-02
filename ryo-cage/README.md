@@ -126,7 +126,8 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `x11.zig`, `x11_wm.zig` | our line to it, in X11's own language; what older windows are and want, joined with ours |
 | `x11_share.zig` | copy and paste between older apps and all others |
 | `haul.zig`, `x11_drag.zig` | dragging things from one app to another; the same between older apps and all others |
-| `share.zig` | copy and paste, and the panel's line to the clipboard |
+| `share.zig` | copy and paste, and the line of whoever keeps what was copied |
+| `keeper.zig` | gives the clipboard part and the shell a line to each other that nobody else can reach |
 | `still.zig` | the screen as it was at the press of a key, for the program that takes screenshots |
 | `film.zig` | films of the screen, or of one window, for a program the panel let in |
 | `parts/pointer` | Flick, our mouse pointer: its shapes, and how they are painted at the size the screen needs. Settings shows the same one |
@@ -140,8 +141,8 @@ Rules it keeps:
   breaks a rule is told why and cut off.
 - **An app's memory is never mapped, only read.** An app that makes its file shorter can't crash us.
 - **Drawing a part gives the same pixels as drawing all.** A test holds it to that.
-- **What is typed or copied stays between the person and the app in use.** Other apps can't read it, and we keep none of it. The panel alone
-  is told what is copied, for the clipboard history, and a test holds us to that; what is only marked stays between the apps.
+- **What is typed or copied stays between the person and the app in use.** Other apps can't read it, and we keep none of it. The part
+  [`clipboard`](parts/README.md) alone is told what is copied, for the clipboard history, and a test holds us to that; what is only marked stays between the apps.
   Older apps are the exception, but only among themselves (see [below](#older-apps-x11)).
 - **Short words that grow are the one thing that reads along, and it is here so that nobody else has to.** It holds the word that is being
   typed, in memory only, and nothing at all for a person who has no such words. It is silent in the lock screen, the panel, games

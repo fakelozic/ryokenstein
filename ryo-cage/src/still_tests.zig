@@ -72,7 +72,7 @@ pub const Taker = struct {
 
     pub fn init(k: *Taker, d: *Desk) !void {
         k.* = .{ .app = try .init(d), .shell = undefined };
-        k.app.client.is_still = true;
+        k.app.client.who = .still;
         k.app.taker = k;
         k.shell = try k.app.bind(p.zwlr_layer_shell_v1, 4);
         try k.app.sync(d);

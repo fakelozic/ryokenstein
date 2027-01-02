@@ -20,7 +20,7 @@ const Part = struct {
     uses: []const []const u8 = &.{},
     /// Files in C of its own.
     c: []const []const u8 = &.{},
-    /// What it speaks with the window program beside zui's own set, from ../protocols. It is called `capture`.
+    /// What it speaks with the window program beside zui's own set, from ../protocols. It is called `spoken`.
     protocols: []const []const u8 = &.{},
     /// Others only read what it says: they get its words.zig as NAME_words, and none of what it needs.
     apart: bool = false,
@@ -45,6 +45,8 @@ const parts = [_]Part{
     .{ .name = "music", .uses = &.{ "line", "bus" } },
     .{ .name = "lamp", .uses = &.{ "line", "bus" } },
     .{ .name = "tray", .uses = &.{ "line", "bus", "apps", "pictures", "markup" } },
+    .{ .name = "notify", .uses = &.{ "line", "bus", "apps", "pictures", "markup" } },
+    .{ .name = "clipboard", .uses = &.{ "line", "bus", "pictures" }, .protocols = &.{ "ext-data-control-v1", "ryo-clipboard-v1" } },
     .{ .name = "start", .uses = &.{"line"} },
     .{ .name = "ask", .uses = &.{ "line", "start" } },
     .{ .name = "part", .uses = &.{ "line", "start" }, .bench = false },
@@ -68,12 +70,12 @@ pub fn build(b: *std.Build) void {
     var modules: [parts.len]*std.Build.Module = undefined;
     for (parts, &modules) |part, *module| {
         const Make = struct {
-            fn from(o: *std.Build, file: []const u8, with_c: bool, options: std.Build.Module.CreateOptions, z: *std.Build.Module, p: Part, capture: ?*std.Build.Module, made: []const *std.Build.Module) *std.Build.Module {
+            fn from(o: *std.Build, file: []const u8, with_c: bool, options: std.Build.Module.CreateOptions, z: *std.Build.Module, p: Part, spoken: ?*std.Build.Module, made: []const *std.Build.Module) *std.Build.Module {
                 var with = options;
                 with.root_source_file = o.path(o.fmt("{s}/{s}", .{ p.name, file }));
                 const m = o.createModule(with);
                 m.addImport("zui", z);
-                if (capture) |x| m.addImport("capture", x);
+                if (spoken) |x| m.addImport("spoken", x);
                 // Only what is the part itself has it: a program gets it with that.
                 if (with_c) for (p.c) |name| m.addCSourceFile(.{ .file = o.path(o.fmt("{s}/{s}", .{ p.name, name })), .flags = &.{ "-std=c11", "-D_GNU_SOURCE", "-Wall" } });
                 for (p.needs) |name| m.linkSystemLibrary(name, .{});
@@ -84,25 +86,25 @@ pub fn build(b: *std.Build) void {
         const made = modules[0 .. module - &modules[0]];
         const options: std.Build.Module.CreateOptions = .{ .target = target, .optimize = optimize, .strip = strip, .link_libc = true, .stack_protector = if (release) true else null };
         const main = b.fmt("{s}.zig", .{part.name});
-        const capture = if (part.protocols.len == 0) null else spoken: {
+        const spoken = if (part.protocols.len == 0) null else made: {
             const files = b.allocator.alloc(std.Build.LazyPath, part.protocols.len) catch @panic("OOM");
             for (part.protocols, files) |name, *file| file.* = b.path(b.fmt("../protocols/{s}.xml", .{name}));
-            break :spoken zui_build.protocols(b, zui_dep, files);
+            break :made zui_build.protocols(b, zui_dep, files);
         };
         // What others build in keeps its symbols if they keep theirs: Zig 0.17.1 crashes on a program with only some of them.
         var others = options;
         others.strip = null;
-        module.* = Make.from(b, main, true, others, zui, part, capture, made);
+        module.* = Make.from(b, main, true, others, zui, part, spoken, made);
         b.modules.put(b.allocator, part.name, module.*) catch @panic("OOM");
         if (part.apart) _ = b.addModule(b.fmt("{s}_words", .{part.name}), .{ .root_source_file = b.path(b.fmt("{s}/words.zig", .{part.name})), .target = target, .optimize = optimize });
 
-        const tests = b.addTest(.{ .name = b.fmt("test-{s}", .{part.name}), .root_module = Make.from(b, main, true, .{ .target = target, .optimize = optimize, .link_libc = true }, zui, part, capture, made), .filters = filters });
+        const tests = b.addTest(.{ .name = b.fmt("test-{s}", .{part.name}), .root_module = Make.from(b, main, true, .{ .target = target, .optimize = optimize, .link_libc = true }, zui, part, spoken, made), .filters = filters });
         const run = b.addRunArtifact(tests);
         b.step(b.fmt("test-{s}", .{part.name}), b.fmt("Run the tests of {s}", .{part.name})).dependOn(&run.step);
         all.dependOn(&run.step);
 
         if (part.bench) {
-            const bench = b.addExecutable(.{ .name = b.fmt("bench-{s}", .{part.name}), .root_module = Make.from(b, "bench.zig", false, options, zui, part, capture, made) });
+            const bench = b.addExecutable(.{ .name = b.fmt("bench-{s}", .{part.name}), .root_module = Make.from(b, "bench.zig", false, options, zui, part, spoken, made) });
             bench.root_module.addImport(part.name, module.*);
             const measure = b.addRunArtifact(bench);
             measure.addPassthruArgs();
@@ -110,7 +112,7 @@ pub fn build(b: *std.Build) void {
         }
 
         if (!part.program) continue;
-        const exe = b.addExecutable(.{ .name = b.fmt("ryo-{s}", .{part.name}), .root_module = Make.from(b, "main.zig", false, options, zui, part, capture, made) });
+        const exe = b.addExecutable(.{ .name = b.fmt("ryo-{s}", .{part.name}), .root_module = Make.from(b, "main.zig", false, options, zui, part, spoken, made) });
         exe.root_module.addImport(part.name, module.*);
         exe.pie = true;
         b.installArtifact(exe);
@@ -118,7 +120,7 @@ pub fn build(b: *std.Build) void {
         // It compiles, too.
         run.step.dependOn(&exe.step);
         for (part.others) |word| {
-            const other = b.addExecutable(.{ .name = b.fmt("ryo-{s}.{s}", .{ part.name, word }), .root_module = Make.from(b, b.fmt("main_{s}.zig", .{word}), false, options, zui, part, capture, made) });
+            const other = b.addExecutable(.{ .name = b.fmt("ryo-{s}.{s}", .{ part.name, word }), .root_module = Make.from(b, b.fmt("main_{s}.zig", .{word}), false, options, zui, part, spoken, made) });
             other.root_module.addImport(part.name, module.*);
             other.pie = true;
             b.installArtifact(other);

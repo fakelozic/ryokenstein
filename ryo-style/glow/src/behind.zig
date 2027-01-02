@@ -6,8 +6,8 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const Bus = @import("notify_bus.zig").Bus;
-const portal = @import("notify_portal.zig");
+const Bus = @import("session.zig").Bus;
+const portal = @import("session.zig").portal;
 const App = @import("app.zig").App;
 const wire = zui.dbus.wire;
 const bus = zui.dbus.bus;
@@ -56,10 +56,10 @@ pub const Behind = struct {
     pub fn due(b: *Behind, s: *Bus) void {
         const old = b.told orelse return;
         const now = Open.sum(s.app);
-        if (now == old or !s.works) return;
+        if (now == old or !s.link.works) return;
         b.told = now;
-        var w = s.conn.signal(portal.path, its, "RunningApplicationsChanged", "");
-        _ = s.conn.send(&w);
+        var w = s.link.conn.signal(portal.path, its, "RunningApplicationsChanged", "");
+        _ = s.link.conn.send(&w);
     }
 };
 

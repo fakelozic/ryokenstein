@@ -11,6 +11,8 @@ const parts = [_]start.Part{
     .{ .name = "tray" },
     .{ .name = "music" },
     .{ .name = "lamp" },
+    // Apps write before anybody asks for what they wrote.
+    .{ .name = "notify", .when = .always },
 };
 
 pub fn main(init: std.process.Init.Minimal) u8 {

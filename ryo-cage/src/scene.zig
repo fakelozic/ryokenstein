@@ -465,7 +465,7 @@ pub const Scene = struct {
         const whole = d.kept and d.old != null and s.now -| d.old_at < 100 * ms;
         if (!whole and w.surface.picture == null) return;
         // The frozen screen fades into the one that went on behind it.
-        const frozen = w.surface.client.is_still;
+        const frozen = w.surface.client.who == .still;
         if (w.kind == .layer and !opens(w) and !frozen) return;
         const shot = if (whole) d.old.? else s.take(v, w, card, null, false, true) catch return;
         if (whole) d.old = null;
@@ -760,7 +760,7 @@ pub const Scene = struct {
     fn addLayers(s: *Scene, v: *Server, level: layer_mod.Level, list: *paint.List) Error!void {
         for (v.layers.items) |w| if (w.shown and w.layer.state.level == level) {
             // The light of the last picture isn't in the next one.
-            if (v.still.wanted and w.surface.client.is_still) continue;
+            if (v.still.wanted and w.surface.client.who == .still) continue;
             try s.addWindow(v, w, list);
             try s.addMenus(v, w, list);
         };

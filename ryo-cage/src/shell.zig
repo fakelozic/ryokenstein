@@ -119,8 +119,6 @@ pub const Shell = struct {
     desks: ?struct { count: u8, current: u8, bare: bool } = null,
     /// Something was said that no `done` has ended yet.
     said: bool = false,
-    /// What it puts on the clipboard next may only fill an empty one.
-    filling: bool = false,
     dock: Dock = .{},
     /// Where the wallpaper is bright.
     bright: ?u8 = null,
@@ -131,6 +129,7 @@ pub const Shell = struct {
         if (v.shell != null) return c.conn.fail(id, D.Error.taken, "there is a panel already", .{});
         v.shell = .{ .client = c, .id = id };
         for (v.windows.items) |w| w.told = null;
+        @import("keeper.zig").join(v);
     }
 
     pub fn onDesk(c: *Client, r: *Request) Allocator.Error!void {
@@ -199,9 +198,6 @@ pub const Shell = struct {
                     error.Failed => return c.conn.fail(r.id, D.Error.bad_value, "the picture is shorter than it says", .{}),
                 };
                 if (v.focus.choosing() != null) v.changed();
-            },
-            op(D, "filling") => if (v.shell) |*s| {
-                s.filling = true;
             },
             else => {},
         }
@@ -278,18 +274,13 @@ pub const Shell = struct {
         s.client.conn.send(D, s.id, .{ .key = .{ .press = @backingInt(which), .down = @intFromBool(down) } });
     }
 
-    fn version(s: *const Shell) u32 {
+    pub fn version(s: *const Shell) u32 {
         return if (s.client.conn.get(s.id)) |o| o.version else 0;
     }
 
     /// The computer slept, or nearly.
     pub fn woke(s: *Shell) void {
         if (s.version() >= 4) s.client.conn.send(D, s.id, .{ .woke = .{} });
-    }
-
-    /// An app wants nothing to be on the clipboard.
-    pub fn emptied(s: *Shell) void {
-        s.client.conn.send(D, s.id, .{ .emptied = .{} });
     }
 
     /// The mouse was pressed on something of this app, or on nothing.

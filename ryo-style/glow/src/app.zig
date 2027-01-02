@@ -392,6 +392,7 @@ pub const App = struct {
     end: End = .{},
     notes: Notes,
     tray: tray_mod.Tray,
+    mail: @import("mail.zig").Mail,
     clip: Clip,
     /// What another app wants from the screen.
     grabs: Grabs = .{},
@@ -435,12 +436,13 @@ pub const App = struct {
             .bare_pals = undefined,
             .notes = .{ .gpa = gpa },
             .tray = .{ .gpa = gpa },
+            .mail = .{ .gpa = gpa },
             .clip = undefined,
             .pictures = .{ .gpa = gpa, .env = env },
             .trail = .init(gpa, env),
             .now = clock.local(@intCast(sys.wallNs() / std.time.ns_per_s)),
         };
-        s.clip = .init(gpa, s.choices());
+        s.clip = .{ .gpa = gpa };
         s.wall_ms = @intCast(@divFloor(sys.wallNs(), std.time.ns_per_ms));
         s.wall = @divFloor(s.wall_ms, 1000);
         s.dress();
@@ -465,6 +467,7 @@ pub const App = struct {
         s.shares.deinit(s.gpa);
         s.notes.deinit();
         s.tray.deinit();
+        s.mail.deinit();
         s.clip.deinit();
         s.pictures.deinit();
         s.faces.deinit(s.gpa);
