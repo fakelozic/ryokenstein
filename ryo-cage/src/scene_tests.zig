@@ -752,6 +752,26 @@ test "side by side: the windows go to their places and come back, and the one th
     }
 }
 
+test "side by side: windows on the same spot keep their places, whichever came to the front since" {
+    var d: Desk = try .init(testing.allocator, 1400, 900, 120);
+    defer d.deinit();
+    const v = &d.server;
+    var all: [5]Person = undefined;
+    for (&all, 0..) |*k, i| try k.init(&d, 300, 200, 400 + 60 * @as(i32, @intCast(i)), 380, 0x00ff00);
+    defer for (&all) |*k| k.deinit();
+    var first: [5][4]f32 = undefined;
+    for (0..all.len) |round| {
+        press(&d, &.{ key.meta, 17 });
+        d.turn();
+        for (&all, &first) |*k, *at| {
+            const now = v.scene.spread.of(windowOf(k)).?.slot.?.at;
+            if (round == 0) at.* = now else try testing.expectEqual(at.*, now);
+        }
+        press(&d, &.{key.esc});
+        d.turn();
+        v.raise(windowOf(&all[(round * 2) % all.len]));
+    }
+}
 
 test "side by side: a window is closed by the button on its corner, and one that comes up ends it" {
     const card = try Shop.card();

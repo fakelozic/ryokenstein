@@ -224,6 +224,9 @@ pub const Spread = struct {
         q.stale = true;
     }
 
+    fn older(_: void, a: *const One, b: *const One) bool {
+        return a.window.number < b.window.number;
+    }
     /// Gives each its place.
     fn order(q: *Spread, v: *const Server) void {
         q.stale = false;
@@ -231,10 +234,12 @@ pub const Spread = struct {
         var which: [most]*One = undefined;
         var n: usize = 0;
         for (q.all[0..q.count]) |*one| if (one.slot != null and one.window.over == null and n < most) {
-            places[n] = one.window.place();
             which[n] = one;
             n += 1;
         };
+        // Of two on the same spot the older one comes first. Which one is in front would change their places each time.
+        std.mem.sort(*One, which[0..n], {}, older);
+        for (which[0..n], places[0..n]) |one, *at| at.* = one.window.place();
         const r = v.yard();
         // Below the last row there is an icon and a name too.
         const area: Rect = .{ .x0 = r.x0 + around, .y0 = r.y0 + around, .x1 = r.x1 - around, .y1 = r.y1 - rows_apart };
