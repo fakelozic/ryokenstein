@@ -65,10 +65,11 @@ Somebody works on it now.
 
 - **Crash log** (System). A small program of ours lists what crashed or went wrong in the last month: how often, when, and in which RyOS. It reads the log Linux keeps anyway and writes nothing itself. File names, and what you typed or copied, are left out.
 
-## Designed (9)
+## Designed (10)
 
 The look is settled, not built yet.
 
+- **An app for crashes and errors** (Apps). Shows what the crash log found, and copies it for a report. It is called Crashes, and its icon is a red warning triangle. Drawn and chosen on 2 January, and built together with the five other new apps.
 - **Reminders app** (Apps). Write down what to do and when, and a message comes at that time, also when the app is closed. Lists, repeats, done. What has a date shows in the calendar too, and what is due shows in the top bar until you dismiss it there. Drawn together with the calendar, then you choose. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
 - **Calendar app** (Apps). Its own app: months, weeks, days, and entries with reminders. Everything stays on this computer first; syncing with Google comes later. The dates also show in the clock window and as messages. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
 - **Disk utility** (Apps). Every drive and stick: how full, how healthy, erase and format, check and repair, write an image onto a stick. What erases something always names the drive and asks. The look was chosen on 2 January, icon included: an app of its own, with its icon and name in the title bar.
@@ -79,7 +80,7 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (84)
+## Wanted (83)
 
 It is wanted. Most of it has no design yet.
 
@@ -87,7 +88,6 @@ It is wanted. Most of it has no design yet.
 - **The window program tells an app when to paint** (Windows). So that less time passes between a click and the picture. First measured: how long it is today.
 - **Temporary files in memory or on the disk** (System). The installer asks where temporary files go: in memory, which is quick but fills up, or on the disk, which has more room. The same switch is in Settings, for later.
 - **A theme for the whole system** (Desktop). One choice in Settings, and the panel, the windows and all our apps wear Tokyo Night, Nord or another. The colours are ready in one place. How it looks is drawn first.
-- **An app for crashes and errors** (Apps). Shows what the crash log found, and copies it for a report. It is drawn first, like the five other new apps.
 - **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
 - **Screenshots: paint with the graphics card** (Apps). After zui 0.5.0. The processor paints it today and the picture gets copied, so pulling an area on a 1440p screen shows about 85 steps a second where the old one had 143. Measured again afterwards.
 - **Steam from the app store** (Games). Steam needs Arch’s source for 32-bit programs (“multilib”), which is off. It can be on from the start, and the right graphics driver for it can come along by itself.
@@ -107,7 +107,7 @@ It is wanted. Most of it has no design yet.
 - **Apps follow 12 or 24 hours** (Clock, Settings). Settings has the choice for the panel’s clock, but Clock goes by the language of the PC. With US English the panel can say 23:01 and Clock 11:01 PM. One choice should hold for both. Found while trying the timer.
 - **Menus joined or apart** (Settings). A choice: a menu and the one that opens beside it as one shape with curves, or as two that touch. zui has both since 1 January. The choice comes to Settings when all apps move to zui 0.5.0: before that it would change nothing in them.
 - **The menus and tips of zui in the apps** (Apps). In zui since 1 January 2027: they go past the edge of the window, open menus in menus and work with the keyboard. Files, Text Editor and the others draw their own inside the window today, and swap them when they move to the newest zui. Buzz grows its menus open in a tenth of a second, zui’s are there at once.
-- **All our apps onto zui 0.5.0** (System). When it is out. Then: Files, Search and System Monitor let zui paint their icons and no longer need two large libraries for it. Small symbols that mean the same look the same in every app. The desktop tells its apps that it draws the window edges itself (ZUI_EDGES=desktop), before they move. The apps take RyOS's colours from ryo-style/look. The lock screen and Settings can use zui's own password field. Screenshots lets the graphics card paint (on a 4K screen the edge of an area follows the mouse 85 times a second today, 143 before), and the window program reads the pictures of apps without a copy.
+- **All our apps onto zui 0.5.0** (System). It is out since 2 January. First comes 0.1.5, and that on your drive. Then one app at a time, never all at once. When an app has a fault and it is proven to come from zui, it is reported there, the move pauses, and goes on with the mended zui. Along the way: Files, Search and System Monitor let zui paint their icons and no longer need two large libraries for it. Small symbols that mean the same look the same in every app. The desktop tells its apps that it draws the window edges itself (ZUI_EDGES=desktop), before they move. The apps take RyOS's colours from ryo-style/look. The lock screen and Settings can use zui's own password field. Screenshots lets the graphics card paint (on a 4K screen the edge of an area follows the mouse 85 times a second today, 143 before), and the window program reads the pictures of apps without a copy.
 - **Hardware acceleration** (System). The window program, videos, animations, blur and the apps: where the graphics card helps, and where the processor is better. zui’s side is on zui’s own list. Measured on 1 January: a 4K window that an app paints with the processor costs the window program 8 ms of processor time for each picture, most of it for copying it to the card. A small window costs 1.
 - **Our website** (System). The place to get RyOS, a page for each update that explains it in detail, and help pages that people and AI helpers can read. Still open: its address, and where it lives.
 - **RyOS starts with Secure Boot on** (System). A PC checks at the start whether it may run a system. Today this has to be switched off for RyOS. The tool to sign RyOS is in Arch. Some games ask for Secure Boot too.
