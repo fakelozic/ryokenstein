@@ -32,6 +32,10 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | What a person can choose, and what it is without a choice | `ryo-style/glow/src/prefs.zig` |
 | Rows of Settings | `ryo-style/glow/src/settings/pages.zig` |
 | What Search finds of Settings | The same file: `zig build test-settings -Dmeant=things` writes `glow/share/ryo-settings.things` out of its rows |
+| The pointer: its shapes, its two colours, how it is painted | `ryo-cage/parts/pointer`: the screen, the cursor theme and Settings take it from there |
+| The small signs, and how they fit onto pixels | `ryo-style/glow/src/signs.zig` (`Fit`): all pieces of a sign are placed at once |
+| Where windows go side by side (Super + W) | `ryo-cage/src/spread.zig` (`lay`) |
+| Magnets between windows and at the screen's edge | `ryo-cage/src/arrange.zig` (`stick`) |
 | Short words that grow | When: `ryo-cage/src/grow.zig`. Which: `settings.zon`, written by `settings/shorts.zig` |
 | How a picture becomes a wallpaper or a face | `ryo-cage/parts/pictures/keep.zig`: Settings and `ryo-turn` both use it |
 | What Qt's, KDE's and GTK's programs look like | `ryo-style/glow/src/qt.zig`, `outside.zig`, and `looks_portal.zig`, which tells them when it changes |

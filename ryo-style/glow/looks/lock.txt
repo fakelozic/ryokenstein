@@ -11,11 +11,11 @@ desktop 269,704,406,736 ca313537 login-sessions login-sessions-light
 desktop 945,980,1082,1012 559b467c login-sessions-large
 desktops 246,720,429,824 56fef311 login-sessions login-sessions-light
 desktops 922,898,1105,1002 ba1316cd login-sessions-large
-eye 514,674,539,699 17233e1b 1.25x
-eye 776,952,816,992 5292daf4 2x
-eye 446,633,466,653 62ac89bb login-sessions login-sessions-light photo spark typed typed-light
-eye 1063,909,1083,929 553e3740 login-sessions-large small
-eye 439,626,473,660 15306e0f shown
+eye 514,674,539,699 705f4de3 1.25x
+eye 776,952,816,992 daaa1315 2x
+eye 446,633,466,653 f2e02f66 login-sessions login-sessions-light photo spark typed typed-light
+eye 1063,909,1083,929 44ce1497 login-sessions-large small
+eye 439,626,473,660 1051d3c9 shown
 field 173,658,598,715 7903bb95 1.25x
 field 230,926,910,1018 f979ce94 2x
 field 173,620,513,666 c036eb8c ask caps login-open
@@ -76,10 +76,10 @@ more-messages 1299,514,1369,547 116fa9eb previews-1.25x
 more-messages 801,722,857,749 96e0ad9d previews-large
 more-messages 573,313,629,339 dd5b9649 previews-low
 more-messages 801,436,857,463 85b9f814 previews-photo
-net 1825,1043,1850,1068 3b2cc4ad 1.25x
-net 2408,1380,2448,1420 4cd8ee6a 2x
-net 1844,1050,1864,1070 fd27fe74 ask awake caps face locked login login-list login-list-large login-list-light login-many login-open login-open-large login-sessions login-sessions-large login-sessions-light menu off photo shown small song-awake song-large song-previews-awake spark typed typed-light wrong wrong-light
-net 948,390,968,410 30b6c00f low
+net 1825,1043,1850,1068 0ab433e9 1.25x
+net 2408,1380,2448,1420 d7c0e5ad 2x
+net 1844,1050,1864,1070 83b031f5 ask awake caps face locked login login-list login-list-large login-list-light login-many login-open login-open-large login-sessions login-sessions-large login-sessions-light menu off photo shown small song-awake song-large song-previews-awake spark typed typed-light wrong wrong-light
+net 948,390,968,410 b9fb2117 low
 next-song 1721,990,1741,1010 74cc4ed9 song-awake song-previews-awake
 next-song 1868,990,1888,1010 f3dd92c4 song-large
 no 800,492,956,526 19e09e91 off
@@ -103,12 +103,12 @@ person#6 1093,858,1217,894 2a05fa10 login-many
 person#7 1249,858,1336,894 1dcbce52 login-many
 person#8 1369,858,1482,894 14071a0d login-many
 person#9 1515,858,1830,894 97537c5b login-many
-power 1868,1043,1893,1068 bfd92b4a 1.25x
-power 2476,1380,2516,1420 6de0a512 2x
-power 1878,1050,1898,1070 b0b4af12 ask awake caps face locked login login-list login-list-large login-list-light login-many login-open login-open-large login-sessions login-sessions-large login-sessions-light off photo shown small song-awake song-large song-previews-awake spark typed typed-light wrong wrong-light
-power 982,390,1002,410 97fe7c72 low
-power 1872,1044,1904,1076 4aaaf451 menu
-question 797,420,1105,475 1491555b off
+power 1868,1043,1893,1068 c03f4e27 1.25x
+power 2476,1380,2516,1420 65c0976f 2x
+power 1878,1050,1898,1070 4fdf134b ask awake caps face locked login login-list login-list-large login-list-light login-many login-open login-open-large login-sessions login-sessions-large login-sessions-light off photo shown small song-awake song-large song-previews-awake spark typed typed-light wrong wrong-light
+power 982,390,1002,410 63e9dcbe low
+power 1872,1044,1904,1076 0f712211 menu
+question 797,420,1105,475 396a29dc off
 say 168,673,298,703 d2ce41b4 caps
 say 864,949,1057,979 cb8c440c locked
 say 87,387,280,417 19a0e31f low
@@ -119,14 +119,14 @@ session#0 277,743,325,769 230b0a14 login-sessions login-sessions-light
 session#0 953,921,1001,947 c22f7cf6 login-sessions-large
 session#1 273,769,402,795 3a137bf8 login-sessions login-sessions-light
 session#1 949,947,1078,973 5b91e00e login-sessions-large
-song 1606,976,1753,1023 e92bce41 song
-song 1526,976,1673,1023 4241f6d3 song-awake
-song 1672,976,1819,1023 aed1d598 song-large
-song 1347,976,1494,1023 af9371b3 song-previews song-previews-awake
-sound 1783,1043,1808,1068 fa2d7514 1.25x
-sound 2340,1380,2380,1420 54b30705 2x
-sound 1810,1050,1830,1070 d50e1e4b ask awake caps face locked login login-list login-list-large login-list-light login-many login-open login-open-large login-sessions login-sessions-large login-sessions-light menu off photo shown small song-awake song-large song-previews-awake spark typed typed-light wrong wrong-light
-sound 914,390,934,410 a6cc2580 low
+song 1606,976,1753,1023 4c032746 song
+song 1526,976,1673,1023 1631650f song-awake
+song 1672,976,1819,1023 f7cdc991 song-large
+song 1347,976,1494,1023 44b56cbc song-previews song-previews-awake
+sound 1783,1043,1808,1068 3a07d55a 1.25x
+sound 2340,1380,2380,1420 ba8a3544 2x
+sound 1810,1050,1830,1070 455ff18f ask awake caps face locked login login-list login-list-large login-list-light login-many login-open login-open-large login-sessions login-sessions-large login-sessions-light menu off photo shown small song-awake song-large song-previews-awake spark typed typed-light wrong wrong-light
+sound 914,390,934,410 dfa097cb low
 time 103,189,643,572 095bb96e 1.25x
 time 134,253,952,762 20e948d0 2x
 time 99,189,716,573 2932cffd ask awake caps face horizon login login-list login-list-light login-open login-sessions login-sessions-light menu messages messages-light off photo photo-light previews previews-light rest rest-green rest-light rest-two shown song song-awake song-previews song-previews-awake spark typed typed-light wrong wrong-light
@@ -135,8 +135,8 @@ time 796,33,1116,232 d831e1c7 login-many messages-small previews-photo small
 time 61,67,317,227 6dbc0789 low
 time 99,189,715,572 fe278c94 previews-1.25x
 time 55,83,361,275 fb8e24f6 previews-low
-toggle-song 1687,990,1707,1010 f2251475 song-awake song-previews-awake
-toggle-song 1834,990,1854,1010 e8cfcc6a song-large
+toggle-song 1687,990,1707,1010 5b8b59d6 song-awake song-previews-awake
+toggle-song 1834,990,1854,1010 c4415797 song-large
 waits#0 1548,285,1599,317 9f96acff messages messages-light song song-awake
 waits#0 861,538,912,570 d6fd8e86 messages-large song-large
 waits#0 861,252,912,284 f140dd25 messages-small
@@ -146,9 +146,9 @@ waits#1 938,252,989,284 0475319b messages-small
 waits#2 1702,285,1753,317 f6930f02 messages messages-light song song-awake
 waits#2 1015,538,1066,570 d2c52414 messages-large song-large
 waits#2 1015,252,1066,284 36307a1e messages-small
-way#0 1784,951,1847,977 3b724854 menu
-way#1 1784,977,1856,1003 8580ce21 menu
-way#2 1784,1003,1878,1029 0cad5f78 menu
+way#0 1784,951,1847,977 e4cf3fde menu
+way#1 1784,977,1856,1003 e1bbc0c4 menu
+way#2 1784,1003,1878,1029 e5e85de3 menu
 ways 1749,928,1927,1058 552fd979 menu
 who 168,706,261,734 58638de0 login-open login-sessions login-sessions-light
 who 844,982,937,1010 f87fadc8 login-open-large login-sessions-large

@@ -108,6 +108,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `find.zig` | the pointer gets large for a moment when the mouse is shaken |
 | `shortcuts.zig`, `arrange.zig` | which keys are ours; halves, quarters, edges that hold |
 | `scene.zig` | everything on the screen in its order, and how it moves |
+| `spread.zig` | all windows side by side (Super + W): where each goes, and how it gets there and back |
 | `trim.zig` | draws title bars, shadows, the Alt+Tab panel and the cards of all windows side by side |
 | `wallpaper.zig` | the desktop behind it all: our paintings (`parts/walls`, the same as in Settings), or a person's own picture (`parts/pictures`) |
 | `style.zig` | reads the look from its file |
@@ -127,8 +128,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `share.zig` | copy and paste, and the panel's line to the clipboard |
 | `still.zig` | the screen as it was at the press of a key, for the program that takes screenshots |
 | `film.zig` | films of the screen, or of one window, for a program the panel let in |
-| `cursor.zig` | Flick, our mouse pointer, painted at the size the screen needs |
-| `cursor_shapes.zig` | its pictures: the arrow, the hand and the others, as plain shapes |
+| `parts/pointer` | Flick, our mouse pointer: its shapes, and how they are painted at the size the screen needs. Settings shows the same one |
 | `flick.zig` | writes them as a cursor theme, for apps that draw the pointer themselves |
 | `timing.zig` | how long each picture took and when it was seen |
 | `server.zig` | holds it all together; never waits, never asks for the time |
