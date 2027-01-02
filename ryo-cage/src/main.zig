@@ -553,9 +553,9 @@ const Frame = struct {
     }
 };
 
-/// A file with a mistake is refused, and the old one stays.
+/// What is wrong in one of the two files. Only that doesn't count.
 fn sayMistake(words: []const u8) void {
-    std.debug.print("ryo-cage: it stays as it was: {s}\n", .{std.mem.trimEnd(u8, words, "\n")});
+    std.debug.print("ryo-cage: this doesn't count: {s}\n", .{std.mem.trimEnd(u8, words, "\n")});
 }
 
 /// When a picture will be seen that is drawn now: at the screen's next beat. On the beat, so that
