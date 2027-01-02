@@ -71,11 +71,11 @@ The look is settled, not built yet.
 - **Login screen and Switch user** (Log in). You see only the person who was there last. The others are behind "Switch user".
 - **A changelog with every RyOS update** (System). Each update says what changed, in plain words and in colours: green for new, blue for faster, orange for fixed, purple for safer. Where something got faster, the old number stands crossed out beside the new one. Every version needs one before it goes out. People read it inside RyOS: after an update, in the window for updates and in the list in Settings. Each one has a link. It opens the browser with the detailed explanation on our website. Until the website is there, the link is left out.
 
-## Wanted (80)
+## Wanted (81)
 
 It is wanted. Most of it has no design yet.
 
-- **Ghost Kitty: themes at the top, and a fuller settings file** (Apps). A theme button in the title bar like the one in Text Editor: Config (what the settings file says) first, then Glow, Glow Light, Gruvbox, Tokyo Night, Nord, Everforest, Catppuccin Mocha and Rosé Pine Dawn. The settings file is there from the first start, and not only after Ctrl+comma. New in it: whether the wallpaper or the windows behind shine through, and the style of the font.
+- **A theme for the whole system** (Desktop). One choice in Settings, and the panel, the windows and all our apps wear Tokyo Night, Nord or another. The colours are ready in one place. How it looks is drawn first.
 - **Crash log** (System). For the alpha, right after the panel is split into small programs, so that each of them has one. Our own programs write down what went wrong and where. Kept for one month, and never what you typed or copied.
 - **The panel becomes several small programs** (System). The clipboard history and the messages become programs of their own, and the panel only shows them. If one breaks, the rest goes on. Nothing you see changes.
 - **Screenshots: paint with the graphics card** (Apps). After zui 0.5.0. The processor paints it today and the picture gets copied, so pulling an area on a 1440p screen shows about 85 steps a second where the old one had 143. Measured again afterwards.
@@ -105,6 +105,7 @@ It is wanted. Most of it has no design yet.
 - **Tried on real computers** (System). Not tried yet: sleep with an NVIDIA card, the Performance mode, a real phone on the cable, Steam, the JetBrains programs, and Windows programs through Wine.
 - **Ghost Kitty: what is missing** (Apps). Opening a link with Ctrl and a click, slanted letters, Chinese, Japanese, Arabic and Hebrew letters, a message when a long command is done, and moving a tab with the mouse.
 - **Files gets so good that nobody needs another file manager** (Files). Right before the alpha. First a study of Windows, Dolphin, Nautilus and Thunar: what they can do that Files can’t, and how they lay out the list. Known already: in a large window the size and the date stand far right, away from the name, so one has to look across an empty gap. They belong near the name. The real icons in the side list were the first step. The other open points for Files are done in the same round.
+- **Agents feel at home in RyOS** (System). Right after 0.1.5. First T3OS and Omarchy, read in their code. Then our own history: where agents failed most often. From both comes a plan, and nothing is built before it was shown.
 - **Save by itself** (Text Editor). What is typed is saved without Ctrl+S. For files that have a name; undo stays.
 - **Rename the whole name** (Text Editor). The same window as for saving, so the ending can change too, for example from .txt to .md.
 - **Spell checking** (Text Editor). A proven dictionary program inside, the look is ours.
@@ -209,10 +210,11 @@ Something has to be decided first.
 - **A safe that keeps apps logged in** (System). Slack, Discord and VS Code lock their login with a secret key and ask the system to keep that key. Your website passwords are not part of it, Firefox keeps those itself. What I found: all apps ask in the same standard way, and KWallet, GNOME Keyring and a new one called oo7 all answer it. Your login password opens the safe, so normally you never see it. KDE is leaving its old way behind for this standard. Fedora plans to move its GNOME version to oo7, but oo7 is still young: its code calls itself 0.8 alpha. My advice: GNOME Keyring inside, because it has been used for many years. Only the password window is ours, for the rare moments it is needed. The same window also fits oo7, so we can move there later, and it takes the saved logins along. Do you agree with GNOME Keyring now, and oo7 once it has proven itself?
 - **GitHub builds and gives out RyOS** (System). Each change is built and tested by GitHub, signed, and offered as an update in Settings. Costs nothing for public code. Waits for your go.
 
-## Refine later (36)
+## Refine later (37)
 
 Good enough for now. Another round comes later.
 
+- **Ghost Kitty: a settings page** (Apps). What the settings file can say, in a window with switches and lists, for those who don’t want to write it.
 - **Restart into another system** (System). The power menu offers the other systems on this computer, for example Fedora or Windows. First idea of 2 January: Restart restarts as always, and a small arrow on its row opens the other systems. Not sure yet, so it is looked at again before it is built.
 - **An app asks for a picture of the whole screen** (Look). When an app wants the whole screen without you choosing, Linux asks you first, in a window that still looks like GTK and may open behind others. It should be ours.
 - **Pre-alpha · Compare shadows, translucency and blur** (Look). Open a menu over Files with one row selected and the next under the pointer. Capture the same scene four ways. (1) Opaque, no shadows. (2) Opaque with close, carefully tuned shadows. (3) Subtle translucency with the same shadows. (4) Full blur and glass effects with the same shadows. Keep the layout, type, base colours and wallpaper fixed within each set. Repeat in light and dark over a light background, a dark one, a colourful photo and a busy pattern. Compare the four side by side. Can you read the quieter text, tell the two rows apart and see the menu edge at a glance? Record where each version fails and what, if anything, the effects improve over opaque surfaces with shadows.
