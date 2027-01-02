@@ -91,17 +91,21 @@ const dress_gtk: [*:0]const u8 =
     \\case "$(gsettings get $i gtk-theme)" in "'Adwaita'"|"'Adwaita-dark'"|"''") gsettings set $i gtk-theme "$2";; esac
     \\case "$(gsettings get $i icon-theme)" in "'Ember"*|"''") gsettings set $i icon-theme "$4";; esac
     \\gsettings set org.gnome.desktop.privacy remember-recent-files "$5"
+    \\gsettings set $i clock-format "$6"
     \\case "$(gsettings get $i cursor-theme)" in "'Adwaita'"|"'Flick"*|"''") gsettings set $i cursor-theme "$3";; esac
 ;
-/// Light or dark, the colour of the pointer, and whether files are remembered, for GTK's programs: when the session begins, and when it changes.
-pub const Dress = struct { light: bool, pointer: @FieldType(@import("prefs.zig").Prefs.Mouse, "pointer"), icons: [:0]const u8 = "Ember", recent: bool = true };
+/// Light or dark, the colour of the pointer, whether files are remembered, and how times are said, for GTK's programs: when the session begins, and when it changes.
+pub const Dress = struct { light: bool, pointer: @FieldType(@import("prefs.zig").Prefs.Mouse, "pointer"), icons: [:0]const u8 = "Ember", recent: bool = true, twelve: bool = false };
 pub fn dress(env: sys.Environ, as: Dress) ?zui.os.spawn.pid_t {
     // ryo-cage's `Body.theme` says the same names.
     const pointer: [*:0]const u8 = switch (as.pointer) {
         .white => "Flick",
         .black => "Flick-Black",
     };
-    return apps.run(env, if (as.light) &.{ "sh", "-c", dress_gtk, "sh", "prefer-light", "Adwaita", pointer, as.icons.ptr, if (as.recent) "true" else "false" } else &.{ "sh", "-c", dress_gtk, "sh", "prefer-dark", "Adwaita-dark", pointer, as.icons.ptr, if (as.recent) "true" else "false" }, "");
+    const recent = if (as.recent) "true" else "false";
+    const clock = @import("looks_portal.zig").clockFormat(as.twelve);
+    const color, const theme = if (as.light) .{ "prefer-light", "Adwaita" } else .{ "prefer-dark", "Adwaita-dark" };
+    return apps.run(env, &.{ "sh", "-c", dress_gtk, "sh", color, theme, pointer, as.icons.ptr, recent, clock.ptr }, "");
 }
 
 const testing = std.testing;
@@ -149,7 +153,7 @@ test "GTK hears of light and dark, of our pointer and whether files are remember
     const theme = try sys.Path.join(&.{ dir.slice(), "gtk-theme" });
     const pointer = try sys.Path.join(&.{ dir.slice(), "cursor-theme" });
     for ([_][]const u8{ "'Adwaita'", "'Adwaita-dark'", "'Nordic'" }, [_][]const u8{ "'Adwaita'", "'Flick'", "'Bibata'" }, [_]Dress{
-        .{ .light = false, .pointer = .white }, .{ .light = true, .pointer = .black, .recent = false }, .{ .light = false, .pointer = .black },
+        .{ .light = false, .pointer = .white }, .{ .light = true, .pointer = .black, .recent = false, .twelve = true }, .{ .light = false, .pointer = .black },
     }) |was, was_pointer, as| {
         try files.replace(theme.slice(), was);
         try files.replace(pointer.slice(), was_pointer);
@@ -157,7 +161,7 @@ test "GTK hears of light and dark, of our pointer and whether files are remember
     }
     const said = try files.readAlloc(testing.allocator, (try sys.Path.join(&.{ dir.slice(), "said" })).z(), 4000, null);
     defer testing.allocator.free(said);
-    try testing.expectEqualStrings("color-scheme=prefer-dark\ngtk-theme=Adwaita-dark\nremember-recent-files=true\ncursor-theme=Flick\ncolor-scheme=prefer-light\ngtk-theme=Adwaita\nremember-recent-files=false\ncursor-theme=Flick-Black\ncolor-scheme=prefer-dark\nremember-recent-files=true\n", said);
+    try testing.expectEqualStrings("color-scheme=prefer-dark\ngtk-theme=Adwaita-dark\nremember-recent-files=true\nclock-format=24h\ncursor-theme=Flick\ncolor-scheme=prefer-light\ngtk-theme=Adwaita\nremember-recent-files=false\nclock-format=12h\ncursor-theme=Flick-Black\ncolor-scheme=prefer-dark\nremember-recent-files=true\nclock-format=24h\n", said);
 }
 
 test "the longest names fit" {

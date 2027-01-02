@@ -511,7 +511,7 @@ const Main = struct {
             m.painted = all;
             qt.dress(m.app.env, .{ .light = m.app.pal.light, .accent = m.app.choices().accent, .text = &m.app.choices().text, .recent = remembers });
         }
-        const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer, .icons = qt.iconsOf(m.app.choices().accent), .recent = remembers };
+        const as: outside.Dress = .{ .light = m.app.pal.light, .pointer = m.app.choices().mouse.pointer, .icons = qt.iconsOf(m.app.choices().accent), .recent = remembers, .twelve = m.app.choices().panel.twelve };
         if (m.dressed) |was| if (std.meta.eql(was, as)) return;
         m.dressed = as;
         if (outside.dress(m.app.env, as)) |pid| m.app.started(pid, "gsettings");

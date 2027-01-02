@@ -15,6 +15,7 @@ const Sites = @import("sites.zig").Sites;
 const site = @import("site");
 const fault = @import("../fault.zig");
 const pages = @import("pages.zig");
+const keylist = @import("keylist.zig");
 const things = @import("things.zig");
 const search = @import("search.zig");
 const snapshots = @import("back.zig");
@@ -1250,7 +1251,7 @@ pub const Settings = struct {
             .layout => p.keyboard.layout = s.layoutsNow()[v.pick].name,
             .delay => p.keyboard.delay = rounded(u16, v),
             .repeat => p.keyboard.rate = rounded(u8, v),
-            .keys => return s.open(.{ .what = .keys, .title = titled("Shortcut for {s}", pages.shortcuts[id.n].title), .words = .of(press_them), .yes = "Save", .ready = false, .about = .of(pages.shortcuts[id.n].field) }),
+            .keys => return s.open(.{ .what = .keys, .title = titled("Shortcut for {s}", keylist.own[id.n].title), .words = .of(press_them), .yes = "Save", .ready = false, .about = .of(keylist.own[id.n].field) }),
             .reset_keys => return s.open(.{ .what = .reset_keys, .title = .of("Restore default shortcuts?"), .words = .of("This replaces your own shortcuts."), .yes = "Restore" }),
             .main => p.mouse.main = E.pick(@TypeOf(p.mouse.main), v.pick),
             .pointer => p.mouse.pointer = E.pick(@TypeOf(p.mouse.pointer), v.pick),
@@ -1668,7 +1669,7 @@ pub const Settings = struct {
             return;
         }
         const k = &s.choices().keys;
-        inline for (pages.shortcuts) |q| if (!std.mem.eql(u8, q.field, d.about.slice()) and std.mem.eql(u8, @field(k, q.field), words)) {
+        inline for (keylist.own) |q| if (!std.mem.eql(u8, q.field, d.about.slice()) and std.mem.eql(u8, @field(k, q.field), words)) {
             var b: [256]u8 = undefined;
             d.words = .of(std.fmt.bufPrint(&b, "Already used for “{s}”.", .{q.title}) catch "");
             return;

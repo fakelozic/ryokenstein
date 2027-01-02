@@ -502,8 +502,19 @@ fn controlWidth(v: *View, r: *const Row) f32 {
             for (c.names) |n| w += v.wide(faces.choice, n) + 28;
             break :blk w;
         },
+        .value => |q| if (q.len == 0) 0 else v.wide(faces.number, q),
         else => 80,
     };
+}
+/// All that stands at the right of a row: what is set there, and before it what goes on right now.
+fn rightWidth(v: *View, r: *const Row) f32 {
+    const control = controlWidth(v, r);
+    if (r.now.len == 0) return control;
+    return control + v.wide(faces.help, r.now) + nowGap(control);
+}
+/// Between the two. With nothing to set, the words stand at the edge themselves.
+fn nowGap(control: f32) f32 {
+    return if (control > 0) 14 else 0;
 }
 /// The room of the number beside a slider: the same for all, so all begin and end at the same place.
 const slider_number = 70;
@@ -536,7 +547,7 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     const in: f32 = if (r.sub) 26 else if (r.app != null or r.face != null) 34 else if (signed) 32 else 0;
     var mid = y + if (r.sub) 23 else (high + t) / 2;
     var name = mid;
-    const room = v.right - controlWidth(v, r) - 20 - v.left - in;
+    const room = v.right - rightWidth(v, r) - 20 - v.left - in;
     var n: usize = 0;
     var out: [6][]const u8 = undefined;
     if (r.help.len > 0) {
@@ -584,7 +595,8 @@ fn row(v: *View, g: *const Group, r: *const Row, y: f32, first: bool, next_sub: 
     }
     const rest = v.right - x - wide - 24;
 
-    if (r.now.len > 0) _ = v.put(faces.help, r.now, v.right - controlWidth(v, r) - 14, mid, .right, null, v.p.hot);
+    const control = controlWidth(v, r);
+    if (r.now.len > 0) _ = v.put(faces.help, r.now, v.right - control - nowGap(control), mid, .right, null, v.p.hot);
 
     switch (r.kind) {
         .toggle => |on| v.toggle(r.id, v.right, mid, on, r.off),

@@ -713,6 +713,16 @@ test "apps hear whether it is dark or light" {
     r = m.body();
     try t.expectEqualStrings("s", try r.variant());
     try t.expectEqualStrings("Inter 11", try r.string());
+    // How times are said, for the clock of every app. Nothing else is told anew with it.
+    m = try s.call(":1.50", portal.path, its, "Read", "ss", .{ @as([]const u8, gnome), @as([]const u8, "clock-format") });
+    r = m.body();
+    try t.expectEqualStrings("s", try r.variant());
+    try t.expectEqualStrings("24h", try r.string());
+    c.panel.twelve = true;
+    s.app.store.now = c;
+    s.told.clearRetainingCapacity();
+    try s.turn();
+    try s.expect(" SettingChanged org.gnome.desktop.interface clock-format\n");
     // Each lies in its own drawer.
     m = try s.call(":1.50", portal.path, its, "Read", "ss", .{ @as([]const u8, space), @as([]const u8, "font-name") });
     try t.expectEqual(.failure, m.kind);

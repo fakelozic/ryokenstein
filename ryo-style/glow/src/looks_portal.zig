@@ -30,10 +30,12 @@ pub const Look = struct {
     font: Font,
     mono: Font,
     larger: f64,
+    /// 3:05 PM, and not 15:05.
+    twelve: bool,
 
     pub fn of(app: *const @import("app.zig").App) Look {
         const t = &app.choices().text;
-        return .{ .light = app.pal.light, .hot = .{ app.pal.hot.r, app.pal.hot.g, app.pal.hot.b }, .colors = @import("look.zig").told(app.pal.light, app.choices().accent), .font = .of(t.font), .mono = .of(t.mono), .larger = t.factor() };
+        return .{ .light = app.pal.light, .hot = .{ app.pal.hot.r, app.pal.hot.g, app.pal.hot.b }, .colors = @import("look.zig").told(app.pal.light, app.choices().accent), .font = .of(t.font), .mono = .of(t.mono), .larger = t.factor(), .twelve = app.choices().panel.twelve };
     }
 
     const Font = struct {
@@ -60,6 +62,7 @@ const Key = enum {
     @"document-font-name",
     @"monospace-font-name",
     @"text-scaling-factor",
+    @"clock-format",
     ColorScheme,
     colors,
 
@@ -92,6 +95,10 @@ const Key = enum {
                 w.variant("d");
                 w.double(look.larger);
             },
+            .@"clock-format" => {
+                w.variant("s");
+                w.string(clockFormat(look.twelve));
+            },
             .ColorScheme => {
                 w.variant("s");
                 w.string(@import("qt.zig").named(look.light));
@@ -100,6 +107,11 @@ const Key = enum {
         }
     }
 };
+
+/// How GNOME writes it, and every app that asks.
+pub fn clockFormat(twelve: bool) [:0]const u8 {
+    return if (twelve) "12h" else "24h";
+}
 
 pub const interface: zui.dbus.Interface = .{
     .name = its,
@@ -156,7 +168,11 @@ fn readAll(ctx: *anyopaque, call: *bus.Call) wire.Error!void {
 }
 
 /// Says what is different now.
-pub fn changed(s: *Bus, old: Look, new: Look) void {
+pub fn changed(s: *Bus, before: Look, new: Look) void {
+    var old = before;
+    if (old.twelve != new.twelve) tell(s, .@"clock-format", new);
+    // Nothing of what follows has to do with it.
+    old.twelve = new.twelve;
     // First, so that who paints by KDE's files has them read again when the rest arrives.
     if (!std.meta.eql(old, new)) reread(s);
     if (old.light != new.light) tell(s, .@"color-scheme", new);

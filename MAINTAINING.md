@@ -45,6 +45,9 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | Short words that grow | When: `ryo-cage/src/grow.zig`. Which: `settings.zon`, written by `settings/shorts.zig` |
 | How a picture becomes a wallpaper or a face | `ryo-cage/parts/pictures/keep.zig`: Settings and `ryo-turn` both use it |
 | What Qt's, KDE's and GTK's programs look like | `ryo-style/glow/src/qt.zig`, `outside.zig`, and `looks_portal.zig`, which tells them when it changes |
+| Which keys do what | `ryo-cage/src/shortcuts.zig`. How they are said to a person: `settings/keylist.zig`, which Settings shows and `ryo-settings --shortcuts` prints for other programs such as Tips |
+| 12 or 24 hours | `twelve` in `style.zon`. Told to every other program as GNOME’s `clock-format`, in `looks_portal.zig` and `outside.zig` |
+| What a question for the password says | `ryo-style/glow/src/polkit_words.zig` |
 | Dragging in the panel, the dock and the launcher | `App.held` in `app.zig` and `hold.zig`: one hand carries apps, folders and the icons of background apps alike |
 
 ## Numbers

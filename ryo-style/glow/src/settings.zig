@@ -637,6 +637,17 @@ const Main = struct {
     }
 };
 
+/// For programs that show them (the app Tips). No window.
+fn sayShortcuts(gpa: std.mem.Allocator, env: sys.Environ) !void {
+    var store: @import("prefs.zig").Store = .init(gpa, env);
+    defer store.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try @import("settings/keylist.zig").write(&out.writer, arena.allocator(), &store.now);
+    try sys.writeAll(1, out.written());
+}
+
 pub fn main(init: std.process.Init.Minimal) !void {
     const gpa = std.heap.c_allocator;
     const env: sys.Environ = .of(init.environ);
@@ -650,10 +661,12 @@ pub fn main(init: std.process.Init.Minimal) !void {
     if (words.next()) |w| if (std.mem.eql(u8, w, "walls")) {
         walls = true;
         whom = words.next() orelse "desktop";
+    } else if (std.mem.eql(u8, w, "--shortcuts")) {
+        return sayShortcuts(gpa, env);
     } else {
         to = w;
         if (!std.mem.eql(u8, w, "password") and things.placeOf(w) == null) {
-            try sys.writeAll(2, "usage: ryo-settings [page]\npages: walls password");
+            try sys.writeAll(2, "usage: ryo-settings [page]\n       ryo-settings --shortcuts   every shortcut of the desktop, one in each line\npages: walls password");
             for (std.enums.values(pages.Page)) |q| {
                 try sys.writeAll(2, " ");
                 try sys.writeAll(2, @tagName(q));
@@ -773,6 +786,7 @@ test {
     _ = pictures;
     _ = one_mod;
     _ = @import("settings/search.zig");
+    _ = @import("settings/keylist.zig");
     _ = @import("settings/fonts.zig");
     _ = @import("settings/families.zig");
     _ = @import("settings/sites.zig");

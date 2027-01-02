@@ -260,7 +260,7 @@ pub fn pretend(s: *Settings) !void {
     s.privacy.cameras = true;
     for ([_]@import("uses").One{
         .{ .device = .camera, .app = .of("org.telegram.desktop"), .last = 1797930000 },
-        .{ .device = .camera, .app = .of("obs"), .last = 1798033920, .direct = true },
+        .{ .device = .camera, .app = .of("obs"), .last = 1798033920, .direct = true, .now = true },
         .{ .device = .microphone, .app = .of("com.discordapp.Discord"), .last = 1798102500, .now = true },
         .{ .device = .microphone, .app = .of("firefox"), .last = 1798102500 },
         .{ .device = .microphone, .app = .of("obs"), .last = 1795600000 },

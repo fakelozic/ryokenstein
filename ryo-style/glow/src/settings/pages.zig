@@ -14,6 +14,7 @@ const clock = @import("../clock.zig");
 const files = @import("files.zig");
 const shared = @import("../lock/shared.zig");
 const page_names = @import("names.zig");
+const keylist = @import("keylist.zig");
 const site = @import("site");
 const sites = @import("sites.zig");
 const screens = @import("screens.zig");
@@ -320,24 +321,6 @@ pub const Group = struct {
 
 pub const speeds = [_]u16{ 0, 220, 130, 70 };
 const speed_names = [_][]const u8{ "Off", "Slow", "Normal", "Fast" };
-
-pub const shortcuts = [_]struct { field: []const u8, title: []const u8, words: []const u8 = "", of: enum { desktop, window } = .desktop }{
-    .{ .field = "search", .title = "Open search" },
-    .{ .field = "clipboard", .title = "Clipboard history" },
-    .{ .field = "capture", .title = "Take a screenshot", .words = "capture grab screengrab" },
-    .{ .field = "colour", .title = "Copy a colour from the screen", .words = "color picker pipette eyedropper hex" },
-    .{ .field = "desktop", .title = "Show desktop" },
-    .{ .field = "lock", .title = "Lock the screen" },
-    .{ .field = "settings", .title = "Open Settings" },
-    .{ .field = "files", .title = "Open Files", .words = "folders file manager explorer" },
-    .{ .field = "browser", .title = "Open the browser", .words = "web internet" },
-    .{ .field = "terminal", .title = "Open the terminal", .words = "console command" },
-    .{ .field = "overview", .title = "Show all windows", .words = "overview expose mission control switch", .of = .window },
-    .{ .field = "close", .title = "Close window", .words = "quit exit app", .of = .window },
-    .{ .field = "fullscreen", .title = "Full screen", .words = "fullscreen window", .of = .window },
-    .{ .field = "maximize", .title = "Maximize window", .words = "large fill", .of = .window },
-    .{ .field = "minimize", .title = "Minimize window", .words = "hide", .of = .window },
-};
 
 /// "Digital Stereo (IEC958) Output + Analog Stereo Input" and what it isn't begin alike.
 const ways_wide = 400;
@@ -874,11 +857,21 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     const r = m.last();
                     r.off = !on;
                     r.words = words;
+// A camera on USB is cut off at once. Any other stays with who had it open already, and only that app can let go of it.
+                    if (d == .camera and u.now and !on) {
+                        r.off = !u.direct;
+                        r.reason = true;
+                        r.now = "Still in use";
+                        r.help = "It had the camera open already. Close the app to stop it.";
+                        if (u.direct) r.kind = .{ .value = "" };
+                        continue;
+                    }
                     if (u.now and on) r.now = "In use now" else if (u.last) |last_time| r.help = try lately(a, last_time, s.app.now, c.panel.twelve);
                     if (!u.direct) continue;
                     // A switch that can't keep its word isn't shown.
                     r.kind = .{ .value = "" };
-                    r.help = if (can) "It takes the camera without asking, so it can’t be turned off alone. Only the switch above stops it." else "It takes the camera without asking, so it can’t be turned off here.";
+const why = if (can) "It takes the camera without asking, so it can’t be turned off alone. Only the switch above stops it." else "It takes the camera without asking, so it can’t be turned off here.";
+                    r.help = if (r.help.len > 0) try a.print("{s}. {s}", .{ r.help, why }) else why;
                 }
                 if (used.len == 0 and on) try m.row(.{ .label = "", .id = .{ .what = .value, .n = @backingInt(d) }, .kind = .{ .note = "No app has used it yet." } });
             }
@@ -934,21 +927,14 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
         },
         .shortcuts => {
             try m.group("Desktop");
-            inline for (shortcuts, 0..) |q, n| {
+            inline for (keylist.own, 0..) |q, n| {
                 const now = @field(c.keys, q.field);
-                if (q.of == .window and shortcuts[n - 1].of != .window) try m.group("Windows");
+                if (q.of == .window and keylist.own[n - 1].of != .window) try m.group("Windows");
                 try m.row(.{ .label = q.title, .id = .{ .what = .keys, .n = n }, .kind = .{ .keys = now }, .words = try a.print("binding keybinding keys hotkey {s} {s}", .{ q.words, now }) });
             }
             try m.group("Workspaces");
-            const many = c.desks();
-            const numbers = if (many > 9) "1–9, 0" else try a.print("1–{d}", .{if (many > 1) many else c.spaces.count});
-            for ([_][2][]const u8{
-                .{ "Go to a workspace", try a.print("Super + {s}", .{numbers}) },
-                .{ "Next or previous workspace", "Super + Ctrl + ← or →" },
-                .{ "Send window to a workspace", try a.print("Super + Shift + {s}", .{numbers}) },
-                .{ "Switch workspace and take the window along", "Super + Ctrl + Shift + ← or →" },
-            }, 0..) |q, n| {
-                try m.row(.{ .label = q[0], .id = .{ .what = .space_keys, .n = n }, .kind = .{ .fixed = q[1] }, .words = "binding keys hotkey virtual desktop switch", .off = many < 2 });
+            for (try keylist.spaces(a, c), 0..) |q, n| {
+                try m.row(.{ .label = q.title, .id = .{ .what = .space_keys, .n = n }, .kind = .{ .fixed = q.keys }, .words = "binding keys hotkey virtual desktop switch", .off = c.desks() < 2 });
             }
             try m.group("");
             try m.button("Restore default shortcuts", .reset_keys, "Restore…", "");

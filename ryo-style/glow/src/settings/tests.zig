@@ -4,6 +4,7 @@
 const std = @import("std");
 const zui = @import("zui");
 const pages = @import("pages.zig");
+const keylist = @import("keylist.zig");
 const state = @import("state.zig");
 const hands = @import("hands.zig");
 const files = @import("files.zig");
@@ -512,7 +513,7 @@ test "a shortcut of one's own" {
     const p = try play();
     defer done(p);
     const s = &p.s;
-    const n = for (pages.shortcuts, 0..) |q, i| {
+    const n = for (keylist.own, 0..) |q, i| {
         if (std.mem.eql(u8, q.field, "settings")) break i;
     } else unreachable;
     s.go(.shortcuts);
@@ -546,7 +547,7 @@ test "a shortcut of one's own" {
     try t.expect(s.dialog == null);
     try t.expectEqualStrings("Ctrl + J", s.choices().keys.settings);
     // Closing a window with other keys.
-    try p.click(for (pages.shortcuts, 0..) |q, i| {
+    try p.click(for (keylist.own, 0..) |q, i| {
         if (std.mem.eql(u8, q.field, "close")) break .{ .what = .keys, .n = i };
     } else unreachable);
     try p.press(.f, .{ .super = true });
@@ -1993,12 +1994,23 @@ test "privacy: what an app may is said to the store, and one that can't be stopp
     try t.expect((try rowOf(p, .microphone_app, key("com.discordapp.Discord"))).now.len == 0);
     try p.click(.{ .what = .camera });
     try t.expectEqual(false, s.privacy.cameras);
+    // A camera that isn't on USB stays with who had it open. The page doesn't say that nobody films.
+    try p.draw();
+    const still = try rowOf(p, .camera_app, key("obs"));
+    try t.expect(!still.off and std.mem.eql(u8, still.now, "Still in use") and std.mem.find(u8, still.help, "Close the app") != null);
+    // No longer in use, so it says when it was, before why it can't be stopped alone.
+    _ = s.privacy.hear(.{ .one = .{ .device = .camera, .app = .of("obs"), .last = 1798033920, .direct = true } });
+    _ = s.privacy.hear(.done);
+    s.stir();
+    try p.draw();
+    const then = (try rowOf(p, .camera_app, key("obs"))).help;
+    try t.expect(std.mem.startsWith(u8, then, "Last used ") and std.mem.endsWith(u8, then, "Only the switch above stops it."));
     // A PC on which cameras can't be turned off as a whole has no switch that does nothing.
     s.privacy.cameras = null;
     s.stir();
     try p.draw();
     try t.expect((try row(p, .camera)).kind == .value);
-    try t.expectEqualStrings("It takes the camera without asking, so it can’t be turned off here.", (try rowOf(p, .camera_app, key("obs"))).help);
+    try t.expect(std.mem.endsWith(u8, (try rowOf(p, .camera_app, key("obs"))).help, "It takes the camera without asking, so it can’t be turned off here."));
 }
 
 test "privacy: who may record the screen is asked again, and files aren't remembered any more" {

@@ -33,12 +33,24 @@ const known = [_][3][]const u8{
     .{ "org.freedesktop.udisks2.eject-media", "Eject a drive?", "Eject drive" },
     .{ "org.freedesktop.udisks2.power-off-drive", "Eject a drive?", "Eject drive" },
     .{ "org.freedesktop.udisks2.encrypted-unlock", "Unlock an encrypted drive?", "Unlock drive" },
+    .{ "org.freedesktop.udisks2.open-device", "Write on a drive?", "Write on drive" },
+    .{ "org.freedesktop.udisks2.ata-smart-selftest", "Test a disk?", "Test disk" },
+    .{ "org.freedesktop.udisks2.nvme-smart-selftest", "Test a disk?", "Test disk" },
     .{ "org.freedesktop.udisks2.ata-secure-erase", "Erase a drive?", "Erase drive" },
     .{ "org.freedesktop.udisks2.nvme-sanitize", "Erase a drive?", "Erase drive" },
     .{ "org.freedesktop.udisks2.nvme-format-namespace", "Erase a drive?", "Erase drive" },
     // Formatting is one of these.
     .{ "org.freedesktop.udisks2.modify-device", "Change or erase a drive?", "Change drive" },
     .{ "org.freedesktop.accounts.", "Change a user account?", "Change account" },
+};
+
+/// Jobs of our own that systemd does as root. For all of them it asks with one and the same action, and in its words: "start
+/// 'ryo-camera@on.service'". The name of the job stands in them in every language.
+const jobs = [_][3][]const u8{
+    .{ "'ryo-camera@on.service'", "Turn cameras on?", "Turn on" },
+    .{ "'ryo-camera@off.service'", "Turn cameras off?", "Turn off" },
+    // The name of the folder stands behind the @.
+    .{ "'btrfs-scrub@", "Check a disk?", "Check disk" },
 };
 
 /// Programs from here came with the system or a package.
@@ -50,6 +62,9 @@ const long = 46;
 /// `line`: how a program was started, if polkit says so. `buf` holds what it gives back.
 pub fn say(buf: []u8, action: []const u8, message: []const u8, line: []const u8) Said {
     for (known) |k| if (starts(u8, action, k[0])) return .{ .title = k[1], .yes = k[2] };
+    if (eql(u8, action, "org.freedesktop.systemd1.manage-units")) {
+        for (jobs) |j| if (std.mem.find(u8, message, j[0]) != null) return .{ .title = j[1], .yes = j[2] };
+    }
     var w: std.Io.Writer = .fixed(buf);
     if (program(message)) |path| {
         const name = path[if (std.mem.findScalarLast(u8, path, '/')) |i| i + 1 else 0..];
@@ -107,6 +122,11 @@ test "the title says what will happen" {
     try is("Change the time zone?", "", "org.freedesktop.timedate1.set-timezone", "Ein Passwort ist nötig.", "");
     try is("Change the time?", "", "org.freedesktop.timedate1.set-time", "", "");
     try is("Start 'cups.service'?", "", "org.freedesktop.systemd1.manage-units", "Authentication is required to start 'cups.service'.", "");
+    try is("Turn cameras on?", "", "org.freedesktop.systemd1.manage-units", "Authentication is required to start 'ryo-camera@on.service'.", "");
+    try is("Turn cameras on?", "", "org.freedesktop.systemd1.manage-units", "Legitimierung ist zum Starten von 'ryo-camera@on.service' notwendig.", "");
+    try is("Check a disk?", "", "org.freedesktop.systemd1.manage-units", "Authentication is required to start 'btrfs-scrub@-.service'.", "");
+    // Only systemd's own question is about its jobs.
+    try is("Be 'ryo-camera@on.service'?", "", "org.example", "Authentication is required to be 'ryo-camera@on.service'.", "");
     // What is too long for a title is the line below it. Another language stays as it is.
     const much = "o a great many things to a great many files and drives.";
     try is("Run this task as root?", "D" ++ much, "org.example", "Authentication is required to d" ++ much, "");
