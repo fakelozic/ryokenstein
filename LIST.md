@@ -51,7 +51,7 @@ Not features. What everything we build has to live up to.
 - **An app store where nothing has to be feared** (Apps, System). People install, update and remove without the fear that something might break. The design is near-final (ryos/apps/store/design). “App manager” and “A button to roll back an app” belong to it.
 
 - **Faster than any other desktop, because all layers are ours** (System). “We should optimize as much as possible with our OS because we control the rendering engine, the UI framework, the Wayland compositor, and the style engine we have on top of it, the shell.” zui itself stays open: “If it runs Wayland, it should run.” Whoever has trouble on Hyprland or another desktop opens an issue, and it is fixed quickly.
-- **Under 800 MB of memory on the first boot** (System). On a real computer with an NVIDIA card. “500, maybe no, maybe yes”: no fixed goal, but every find shaves off some, perhaps 50 MB at a time. Note: not measured on a real computer yet. That comes first, and always counted the same way.
+- **Under 800 MB of memory on the first boot** (System). On a real computer with an NVIDIA card. “500, maybe no, maybe yes”: no fixed goal, but every find shaves off some, perhaps 50 MB at a time. Note: a very old version had about 950 MB to 1 GB, as seen when it was started. Today’s is measured first, and always counted the same way.
 
 ## To fix (2)
 
