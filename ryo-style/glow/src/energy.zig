@@ -10,7 +10,7 @@ const zui = @import("zui");
 const kit = @import("kit.zig");
 const look = @import("look.zig");
 const App = @import("app.zig").App;
-const bus = @import("settings/bus.zig");
+const bus = @import("near");
 const Ui = zui.Ui;
 const Rect = zui.draw.Rect;
 

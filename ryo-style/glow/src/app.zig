@@ -282,7 +282,7 @@ pub const Held = struct {
         h.favourites.clearRetainingCapacity();
         _ = h.words.reset(.retain_capacity);
         const a = h.words.allocator();
-        h.folders = prefs.copy([]const folders.Folder, a, c.folders) catch &.{};
+        h.folders = @import("choices").text.copy([]const folders.Folder, a, c.folders) catch &.{};
         h.keep.clearRetainingCapacity();
         for ([_]*std.ArrayList([]const u8){ &h.pins, &h.favourites, &h.keep }, [_][]const []const u8{ c.pins, c.favourites orelse c.pins[0..@min(12, c.pins.len)], c.tray.keep }) |to, from| {
             for (from) |id| to.append(gpa, a.dupe(u8, id) catch return) catch return;
@@ -428,7 +428,7 @@ pub const App = struct {
             .recents = .{ .arena = .init(gpa) },
             .gpa = gpa,
             .env = env,
-            .store = .init(gpa, env),
+            .store = .init(gpa, env, @import("choices").file_name),
             .desk = .{ .gpa = gpa },
             .apps = try .init(gpa, env),
             .signs = .{ .gpa = gpa },
@@ -565,14 +565,10 @@ pub const App = struct {
     /// The colours, after a choice.
     pub fn dress(s: *App) void {
         const c = s.choices();
-        s.pal = .of(switch (c.mode) {
-            .dark => false,
-            .light => true,
-            .auto => s.now.hour >= 7 and s.now.hour < 19,
-        }, c.accent);
+        s.pal = .of(c.mode.bright(s.now.hour), c.accent);
         s.own = s.pal;
         for (&s.bare_pals, [_]bool{ false, true }) |*p, bright| p.* = .bare(s.pal.light, c.accent, bright);
-        kit.setLarger(c.text.factor());
+        kit.setLarger(c.text.size.factor());
         if (s.icons) |i| s.wear(i);
         s.stir();
     }

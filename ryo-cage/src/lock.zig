@@ -21,7 +21,7 @@ const op = @import("wire.zig").op;
 const Plate = @import("objects.zig").Plate;
 const paint = @import("paint.zig");
 const Closing = @import("closing.zig").Closing;
-const Choices = @import("choices.zig").Choices;
+const choices = @import("choices");
 const Rect = @import("region.zig").Rect;
 
 const Manager = p.ext_session_lock_manager_v1;
@@ -68,7 +68,7 @@ pub const Lock = struct {
     /// And that end has come.
     let_in: bool = false,
     /// When it locks by itself.
-    wants: Choices.Lock = .{},
+    wants: choices.Lock = .{},
     /// Who may open it.
     holder: ?struct { client: *Client, id: u32 } = null,
     /// Our program is asked whether it is still there, whenever somebody wants in. One that hangs is started again.

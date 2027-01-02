@@ -27,11 +27,7 @@ wait
 rm -rf out/mutbase$$
 exit
 <<L
-choices.zig~.auto => hour >= 7 and hour < 19~.auto => hour >= 7 and hour < 20
-choices.zig~if (c.trial) |d| if (std.mem.eql(u8, d.name, name)) d else null~if (c.trial) |d| d
-choices.zig~std.math.clamp(d.scale, 100, 200)~std.math.clamp(d.scale, 100, 999)
-choices.zig~if (millis == 0) s.motion.on = false;~
-choices.zig~.ignore_unknown_fields = true~.ignore_unknown_fields = false
+over.zig~if (millis == 0) s.motion.on = false;~
 wishes.zig~if (at >= w.trial_until) c.trial = null;~if (at > w.trial_until + 1) c.trial = null;
 wishes.zig~!new.same(was.?) or~!new.same(was.?) or new.scale > 0 or
 wishes.zig~        w.trial_until = 0;\n        return w;~        return w;

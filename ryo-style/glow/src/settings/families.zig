@@ -2,6 +2,7 @@
 //! programs can draw too, and that have letters for English: a system font without them helps nobody.
 
 const std = @import("std");
+const choices = @import("choices");
 const zui = @import("zui");
 const Job = @import("../job.zig").Job;
 const Text = @import("../prefs.zig").Prefs.Text;
@@ -46,7 +47,7 @@ pub const Families = struct {
             const spacing = std.fmt.parseInt(u32, parts.next() orelse continue, 10) catch 0;
             const upright = std.mem.findScalar(u8, parts.next() orelse continue, '0');
             const name = short(parts.rest());
-            if (index & 0xffff != 0 or upright != 0 or name.len == 0 or name.len > Text.most or name[0] == '.') continue;
+            if (index & 0xffff != 0 or upright != 0 or name.len == 0 or name.len > choices.Text.most or name[0] == '.') continue;
             const list = if (spacing >= 90) &mono else &sans;
             if (!list.contains(name)) try list.put(a, try a.dupe(u8, name), {});
         }

@@ -62,13 +62,13 @@ gets ours too while it is in use, except Ctrl+Alt+Backspace and those of the tex
 ## The look
 
 The look is data, not code: `~/.config/ryo/style.zon`, or the file after `--style`. Without one the built-in look is used.
-A change shows as soon as the file is saved; a file with a mistake is refused, with a message, and the old look stays.
+A change shows as soon as the file is saved; a mistake costs only the entry it is in, with a message. A file that can’t be read at all changes nothing.
 [`src/style.zon`](src/style.zon) holds every setting with its built-in value.
 
 ## What a person chooses
 
 That is in `~/.config/ryo/settings.zon`, or the file after `--settings`. Settings and the panel write it, ryo-cage only reads it.
-It counts at once, without a restart, and a file with a mistake changes nothing. [`src/choices.zig`](src/choices.zig) has the names:
+It counts at once, without a restart, and a mistake, or a word of a newer RyOS, costs only the entry it is in. [`parts/choices`](parts/choices) has the names, and the shell builds the same in:
 dark or light (or by the hour: light from 7 to 19), colours, motion, wallpaper, where windows open, what gives them the keys, snapping, mouse,
 touchpad, keyboard, our own keys, and each display's size, beat and scale.
 
@@ -113,7 +113,7 @@ One thread, one loop. A turn is: read what the apps ask, do it, draw what change
 | `trim.zig` | draws title bars, shadows, the Alt+Tab panel and the cards of all windows side by side |
 | `wallpaper.zig` | the desktop behind it all: our paintings (`parts/walls`, the same as in Settings), or a person's own picture (`parts/pictures`) |
 | `style.zig` | reads the look from its file |
-| `choices.zig`, `wishes.zig`, `file.zig`, `clock.zig` | what a person chose, over the look; both files read again when they change; dark and light by the hour |
+| `over.zig`, `wishes.zig`, `clock.zig` | what a person chose, over the look; both files read again when they change; dark and light by the hour |
 | `places.zig` | where the windows of each app were, and how large |
 | `act.zig` | `--hands FILE`: pretend hands and a camera, to try real apps unseen |
 | `hold.zig` | a game holds the mouse, or keeps it inside a part of its window |

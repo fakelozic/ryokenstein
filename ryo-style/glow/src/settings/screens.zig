@@ -3,7 +3,7 @@
 const std = @import("std");
 const zui = @import("zui");
 const Name = @import("../app.zig").Name;
-const Display = @import("../prefs.zig").Prefs.Display;
+const Display = @import("choices").Display;
 const p = zui.wl.protocol;
 const Allocator = std.mem.Allocator;
 

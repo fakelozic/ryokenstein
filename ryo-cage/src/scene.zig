@@ -389,8 +389,8 @@ pub const Scene = struct {
     }
 
     /// The words on it are in this font and size from now on.
-    pub fn write(s: *Scene, v: *Server, text: *const @import("choices.zig").Choices.Text) void {
-        const larger = text.factor();
+    pub fn write(s: *Scene, v: *Server, text: *const @import("choices").Text) void {
+        const larger = text.size.factor();
         const other = s.pen.faces.wish(text.font);
         if (!other and larger == s.pen.larger) return;
         s.pen.larger = larger;

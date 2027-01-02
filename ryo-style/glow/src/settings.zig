@@ -7,7 +7,7 @@ const zui = @import("zui");
 const wire = @import("desk");
 const clock = @import("clock.zig");
 const Minute = @import("lock/minute.zig").Minute;
-const net = @import("net.zig");
+const net = @import("net");
 const state = @import("settings/state.zig");
 const things = @import("settings/things.zig");
 const pages = @import("settings/pages.zig");
@@ -639,7 +639,7 @@ const Main = struct {
 
 /// For programs that show them (the app Tips). No window.
 fn sayShortcuts(gpa: std.mem.Allocator, env: sys.Environ) !void {
-    var store: @import("prefs.zig").Store = .init(gpa, env);
+    var store: @import("prefs.zig").Store = .init(gpa, env, @import("choices").file_name);
     defer store.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -770,7 +770,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer m.minute.deinit();
     if (m.minute.fd >= 0) m.slots.minute = try loop.add(m.minute.fd, POLL.IN);
     if (one.fd >= 0) m.slots.one = try loop.add(one.fd, POLL.IN);
-    if (s.app.store.fd >= 0) m.slots.store = try loop.add(s.app.store.fd, POLL.IN);
+    if (s.app.store.watch() >= 0) m.slots.store = try loop.add(s.app.store.watch(), POLL.IN);
     if (s.app.apps.fd >= 0) m.slots.apps = try loop.add(s.app.apps.fd, POLL.IN);
     if (icons) |*i| m.slots.icons = try loop.add(i.fd(), POLL.IN);
     try loop.run(&m);
@@ -793,7 +793,6 @@ test {
     _ = @import("settings/pal.zig");
     _ = @import("settings/files.zig");
     _ = @import("settings/pc.zig");
-    _ = @import("settings/bus.zig");
     _ = @import("settings/accounts.zig");
     _ = @import("settings/rights.zig");
     _ = @import("settings/privacy.zig");

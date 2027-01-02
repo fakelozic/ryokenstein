@@ -35,12 +35,12 @@ pub const Look = struct {
 
     pub fn of(app: *const @import("app.zig").App) Look {
         const t = &app.choices().text;
-        return .{ .light = app.pal.light, .hot = .{ app.pal.hot.r, app.pal.hot.g, app.pal.hot.b }, .colors = @import("look.zig").told(app.pal.light, app.choices().accent), .font = .of(t.font), .mono = .of(t.mono), .larger = t.factor(), .twelve = app.choices().panel.twelve };
+        return .{ .light = app.pal.light, .hot = .{ app.pal.hot.r, app.pal.hot.g, app.pal.hot.b }, .colors = @import("look.zig").told(app.pal.light, app.choices().accent), .font = .of(t.font), .mono = .of(t.mono), .larger = t.size.factor(), .twelve = app.choices().panel.twelve };
     }
 
     const Font = struct {
         buf: [most]u8 = @splat(0),
-        const most = @import("prefs.zig").Prefs.Text.most;
+        const most = @import("choices").Text.most;
         fn of(name: []const u8) Font {
             var f: Font = .{};
             @memcpy(f.buf[0..name.len], name);

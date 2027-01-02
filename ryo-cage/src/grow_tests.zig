@@ -8,7 +8,7 @@ const it = @import("input_tests.zig");
 const Person = it.Person;
 const wt = @import("window_tests.zig");
 const key = wt.key;
-const Choices = @import("choices.zig").Choices;
+const Choices = @import("choices").Choices;
 const Short = @import("grow.zig").Short;
 const Keyboard = @import("keyboard.zig").Keyboard;
 

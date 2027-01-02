@@ -1,13 +1,14 @@
 //! The two files that say how all this looks and behaves, put together: the design (`style.zon`), and
-//! over it what the person chose in Settings (`settings.zon`). A file with a mistake in it changes nothing.
+//! over it what the person chose in Settings (`settings.zon`). A mistake costs only what it is in.
+//! A file that nobody can read changes nothing.
 
 const std = @import("std");
 const zui = @import("zui");
 const sys = zui.os.sys;
 const Allocator = std.mem.Allocator;
-const File = @import("file.zig").File;
 const style_mod = @import("style.zig");
-const choices_mod = @import("choices.zig");
+const choices = @import("choices");
+const Kept = @import("over.zig").Kept;
 const Server = @import("server.zig").Server;
 const Places = @import("places.zig").Places;
 const keyboard_mod = @import("keyboard.zig");
@@ -15,10 +16,10 @@ const keyboard_mod = @import("keyboard.zig");
 pub const Wishes = struct {
     gpa: Allocator,
     env: sys.Environ,
-    design: ?File,
-    chosen: ?File,
+    design: ?choices.File,
+    chosen: ?choices.File,
     style: style_mod.Style = .{},
-    kept: choices_mod.Kept,
+    kept: Kept,
     /// What the file said last, as a hash.
     seen: u64 = 0,
     /// The layout in force that a person chose, or empty: the computer's.
@@ -35,8 +36,8 @@ pub const Wishes = struct {
         var w: Wishes = .{
             .gpa = gpa,
             .env = env,
-            .design = try .find(env, style, "style.zon"),
-            .chosen = try .find(env, settings, "settings.zon"),
+            .design = try .find(env, style, style_mod.file_name),
+            .chosen = try .find(env, settings, choices.file_name),
             .kept = .init(gpa),
             .say = say,
         };
@@ -48,11 +49,11 @@ pub const Wishes = struct {
     }
 
     pub fn deinit(w: *Wishes) void {
-        for ([_]*?File{ &w.design, &w.chosen }) |at| if (at.*) |*f| f.close();
+        for ([_]*?choices.File{ &w.design, &w.chosen }) |at| if (at.*) |*f| f.close();
         w.kept.deinit();
     }
 
-    pub fn now(w: *const Wishes) *const choices_mod.Choices {
+    pub fn now(w: *const Wishes) *const choices.Choices {
         return &w.kept.now;
     }
 
@@ -73,15 +74,22 @@ pub const Wishes = struct {
     }
 
     fn readDesign(w: *Wishes) void {
-        const text = w.read(if (w.design) |*f| f else return, "style.zon") orelse return;
+        const text = w.read(if (w.design) |*f| f else return, style_mod.file_name) orelse return;
         defer if (text.len > 0) w.gpa.free(text);
         var buf: [2000]u8 = undefined;
         var why: std.Io.Writer = .fixed(&buf);
-        w.style = if (text.len == 0) .{} else style_mod.read(w.gpa, text, &why) catch return w.say(why.buffered());
+        defer w.tell(&why);
+        w.style = if (text.len == 0) .{} else style_mod.read(w.gpa, text, &why) catch return;
+    }
+
+    /// What is wrong with a file, if anything is.
+    fn tell(w: *const Wishes, why: *const std.Io.Writer) void {
+        const words = std.mem.trimEnd(u8, why.buffered(), "\n");
+        if (words.len > 0) w.say(words);
     }
 
     fn readChosen(w: *Wishes) void {
-        const text = w.read(if (w.chosen) |*f| f else return, "settings.zon") orelse return;
+        const text = w.read(if (w.chosen) |*f| f else return, choices.file_name) orelse return;
         defer if (text.len > 0) w.gpa.free(text);
         // Something else in the folder changed.
         const print = std.hash.Wyhash.hash(1, text);
@@ -94,13 +102,14 @@ pub const Wishes = struct {
         var name: [64]u8 = undefined;
         const old = if (was) |d| name[0..@min(name.len, d.name.len)] else "";
         if (was) |d| @memcpy(name[0..old.len], d.name[0..old.len]);
-        w.kept.take(if (text.len == 0) ".{}" else text, &why) catch return w.say(why.buffered());
+        defer w.tell(&why);
+        w.kept.take(if (text.len == 0) ".{}" else text, &why) catch return;
         const new = w.now().trial orelse return;
         if (was == null or !new.same(was.?) or !std.mem.eql(u8, new.name, old)) w.trial_until = sys.monoNs() + trial_lasts;
     }
 
     /// Empty: there is no such file. Null: it can't be read, and the old one counts.
-    fn read(w: *Wishes, f: *const File, name: []const u8) ?[:0]const u8 {
+    fn read(w: *Wishes, f: *const choices.File, name: []const u8) ?[:0]const u8 {
         return (f.read(w.gpa) catch {
             var buf: [100]u8 = undefined;
             w.say(std.fmt.bufPrint(&buf, "{s} can't be read", .{name}) catch name);
@@ -118,7 +127,7 @@ pub const Wishes = struct {
 
     fn typeOn(w: *Wishes, v: *Server) void {
         var name: [64]u8 = @splat(0);
-        const wanted = w.now().keyboard.layout orelse "";
+        const wanted = w.now().keyboard.layout;
         if (wanted.len >= name.len) return;
         @memcpy(name[0..wanted.len], wanted);
         if (std.mem.eql(u8, &name, &w.layout)) return;
@@ -142,7 +151,7 @@ pub const Wishes = struct {
     }
 
     /// How the person wants the screen of this name.
-    pub fn display(w: *const Wishes, name: []const u8, at: u64) ?choices_mod.Choices.Display {
+    pub fn display(w: *const Wishes, name: []const u8, at: u64) ?choices.Display {
         var c = w.now().*;
         if (at >= w.trial_until) c.trial = null;
         return c.display(name);

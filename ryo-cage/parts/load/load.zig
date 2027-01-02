@@ -4,11 +4,29 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const memory = @import("memory.zig");
-const Name = @import("app.zig").Name;
-const Gpu = @import("gpu.zig").Gpu;
+const Name = @import("line").Name;
+pub const card = @import("card.zig");
+const Gpu = card.Gpu;
 const sys = zui.os.sys;
 const linux = std.os.linux;
+
+pub const Top = struct {
+    /// The app's id, or a program's name.
+    id: Name = .{},
+    bytes: u64 = 0,
+};
+
+/// What takes longer to find out, and only while somebody looks. NaN: this PC doesn't say.
+pub const More = struct {
+    tops: [5]Top = @splat(.{}),
+    count: usize = 0,
+    processor: f32 = nan,
+    processor_heat: f32 = nan,
+    card: f32 = nan,
+    card_heat: f32 = nan,
+
+    const nan = std.math.nan(f32);
+};
 
 pub const Stats = struct {
     gpa: std.mem.Allocator,
@@ -17,7 +35,7 @@ pub const Stats = struct {
     done: zui.os.sync.Bell,
     thread: ?std.Thread = null,
     lock: zui.os.Mutex = .{},
-    new: memory.More = .{},
+    new: More = .{},
     wanted: bool = false,
     quit: bool = false,
 
@@ -46,7 +64,7 @@ pub const Stats = struct {
         s.go.ring();
     }
 
-    pub fn take(s: *Stats) memory.More {
+    pub fn take(s: *Stats) More {
         _ = s.done.take();
         s.lock.lock();
         defer s.lock.unlock();
@@ -67,7 +85,7 @@ pub const Stats = struct {
             var first = true;
             while (@atomicLoad(bool, &s.wanted, .acquire)) {
                 _ = arena.reset(.retain_capacity);
-                var out: memory.More = .{};
+                var out: More = .{};
                 tops(arena.allocator(), "/proc", &out);
                 if (first) sys.sleepNs(60 * std.time.ns_per_ms);
                 if (busy()) |now| {
@@ -143,7 +161,7 @@ fn heatPath() ?sys.Path {
 
 /// The five apps with the most memory of their own. All processes of an app count together: systemd keeps
 /// them in one group, which carries the app's name.
-fn tops(a: std.mem.Allocator, proc: []const u8, out: *memory.More) void {
+fn tops(a: std.mem.Allocator, proc: []const u8, out: *More) void {
     var sums: std.StringHashMapUnmanaged(u64) = .empty;
     const at = sys.Path.from(proc) catch return;
     const fd = sys.open(at.z(), .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true }, 0) catch return;
@@ -188,7 +206,7 @@ fn tops(a: std.mem.Allocator, proc: []const u8, out: *memory.More) void {
         while (k > 0 and out.tops[k - 1].bytes < e.value_ptr.*) k -= 1;
         if (k >= out.tops.len) continue;
         if (out.count < out.tops.len) out.count += 1;
-        std.mem.copyBackwards(memory.Top, out.tops[k + 1 .. out.count], out.tops[k .. out.count - 1]);
+        std.mem.copyBackwards(Top, out.tops[k + 1 .. out.count], out.tops[k .. out.count - 1]);
         out.tops[k] = .{ .id = .of(e.key_ptr.*), .bytes = e.value_ptr.* };
     }
 }
@@ -258,7 +276,7 @@ test "the apps with the most, each with all of its processes" {
     }
     var arena: std.heap.ArenaAllocator = .init(t.allocator);
     defer arena.deinit();
-    var out: memory.More = .{};
+    var out: More = .{};
     tops(arena.allocator(), dir.slice(), &out);
     try t.expectEqual(5, out.count);
     for (out.tops, [_][]const u8{ "firefox", "d", "RyOS", "c", "b" }, [_]u64{ 130, 80, 65, 4, 3 }) |got, id, mb| {
@@ -280,4 +298,8 @@ test "which app a group is, and what a process has for itself" {
     try t.expectEqual(0, ownIn("1 5 9"));
     try t.expectEqual(.{ 160, 1000 }, busyIn("cpu  100 0 50 800 40 5 5 0 0 0\ncpu0 1\n").?);
     try t.expectEqual(null, busyIn("intr 5\n"));
+}
+
+test {
+    _ = card;
 }

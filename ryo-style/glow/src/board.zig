@@ -553,7 +553,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
     m.slots.clipboard = try loop.add(m.clipboard.fd, POLL.IN);
     if (end) |fd| m.slots.end = try loop.add(fd, POLL.IN);
     if (m.files.fd >= 0) m.slots.files = try loop.add(m.files.fd, POLL.IN);
-    if (app.store.fd >= 0) m.slots.store = try loop.add(app.store.fd, POLL.IN);
+    if (app.store.watch() >= 0) m.slots.store = try loop.add(app.store.watch(), POLL.IN);
     try loop.run(&m);
 }
 

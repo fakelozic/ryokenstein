@@ -8,7 +8,7 @@ const zui = @import("zui");
 const sys = zui.os.sys;
 const linux = std.os.linux;
 const Seat = @import("seat.zig").Seat;
-const Choices = @import("choices.zig").Choices;
+const choices = @import("choices");
 const Scroll = @import("focus.zig").Scroll;
 
 const Library = opaque {};
@@ -137,8 +137,8 @@ pub const Input = struct {
     held: Held = .{},
     /// The lights on every keyboard, as `Keyboard.lights` has them.
     lights: u32 = 0,
-    mouse: Choices.Mouse = .{},
-    touchpad: Choices.Touchpad = .{},
+    mouse: choices.Mouse = .{},
+    touchpad: choices.Touchpad = .{},
 
     const max = 64;
     const files: Interface = .{ .open = open, .close = close };
@@ -221,7 +221,7 @@ pub const Input = struct {
     }
 
     /// How the mouse and the touchpad behave from now on.
-    pub fn choose(in: *Input, c: *const Choices) void {
+    pub fn choose(in: *Input, c: *const choices.Choices) void {
         if (std.meta.eql(in.mouse, c.mouse) and std.meta.eql(in.touchpad, c.touchpad)) return;
         in.mouse = c.mouse;
         in.touchpad = c.touchpad;

@@ -3,6 +3,7 @@
 //! settings/fonts.zig, with what is here.
 
 const std = @import("std");
+const choices = @import("choices");
 const zui = @import("zui");
 const Text = @import("prefs.zig").Prefs.Text;
 const kit = @import("kit.zig");
@@ -34,7 +35,7 @@ pub const variable = " Variable";
 
 /// Where to look, the best first: what was chosen, then what we were drawn with.
 pub const Families = struct {
-    names: [2][Text.most + variable.len]u8 = undefined,
+    names: [2][choices.Text.most + variable.len]u8 = undefined,
     sans: [2 + inter.len][]const u8 = undefined,
     mono: [2 + mono.len][]const u8 = undefined,
 
@@ -118,7 +119,7 @@ fn addItalic(fonts: *text.Fonts, env: sys.Environ, family: []const u8) void {
 fn ask(env: sys.Environ, family: []const u8) ?text.system.Mapped {
     var room: [8192]u8 = undefined;
     var fixed: std.heap.FixedBufferAllocator = .init(&room);
-    var b: [2 * Text.most + 40]u8 = undefined;
+    var b: [2 * choices.Text.most + 40]u8 = undefined;
     var w: std.Io.Writer = .fixed(&b);
     for (family) |c| {
         if (std.mem.findScalar(u8, "\\-:,", c) != null) w.writeByte('\\') catch return null;
@@ -165,7 +166,7 @@ test "what was chosen comes first, and then what we were drawn with" {
     try t.expectEqualStrings("Hack", f.mono[1]);
     try t.expectEqualStrings("JetBrains Mono", f.mono[2]);
     // The longest one that can be chosen still fits.
-    const long = &@as([Text.most]u8, @splat('x'));
+    const long = &@as([choices.Text.most]u8, @splat('x'));
     f.init(&.{ .font = long });
     try t.expectEqualStrings(long ++ variable, f.sans[0]);
     try t.expect(!std.meta.eql(Loaded.of(&.{ .font = "ab" }), Loaded.of(&.{ .font = "a" })));

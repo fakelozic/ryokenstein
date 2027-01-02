@@ -6,6 +6,7 @@
 //! isn't there now (`gone`) is still found by the search, which points to that switch.
 
 const std = @import("std");
+const choices = @import("choices");
 const kit = @import("../kit.zig");
 const prefs = @import("../prefs.zig");
 const internet = @import("../internet.zig");
@@ -744,7 +745,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                 const mode = o.mode(&d);
                 try m.group("");
                 try brightness(m, s.lamps.find(o.name.slice()));
-                try m.choice("Scale", .scale, &prefs.Prefs.Display.scale_names, d.scaleAt(), "display size dpi scaling hidpi fractional");
+                try m.choice("Scale", .scale, &choices.Display.scale_names, d.scaleAt(), "display size dpi scaling hidpi fractional");
                 const sizes = o.sizes(a);
                 const names = try a.alloc([]const u8, sizes.len);
                 var now: ?usize = null;
@@ -857,7 +858,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     const r = m.last();
                     r.off = !on;
                     r.words = words;
-// A camera on USB is cut off at once. Any other stays with who had it open already, and only that app can let go of it.
+                    // A camera on USB is cut off at once. Any other stays with who had it open already, and only that app can let go of it.
                     if (d == .camera and u.now and !on) {
                         r.off = !u.direct;
                         r.reason = true;
@@ -870,7 +871,7 @@ pub fn of(s: *Settings, a: Allocator, page: Page) ![]const Group {
                     if (!u.direct) continue;
                     // A switch that can't keep its word isn't shown.
                     r.kind = .{ .value = "" };
-const why = if (can) "It takes the camera without asking, so it can’t be turned off alone. Only the switch above stops it." else "It takes the camera without asking, so it can’t be turned off here.";
+                    const why = if (can) "It takes the camera without asking, so it can’t be turned off alone. Only the switch above stops it." else "It takes the camera without asking, so it can’t be turned off here.";
                     r.help = if (r.help.len > 0) try a.print("{s}. {s}", .{ r.help, why }) else why;
                 }
                 if (used.len == 0 and on) try m.row(.{ .label = "", .id = .{ .what = .value, .n = @backingInt(d) }, .kind = .{ .note = "No app has used it yet." } });
@@ -903,8 +904,8 @@ const why = if (can) "It takes the camera without asking, so it can’t be turne
             try m.jump("Keyboard shortcuts", .shortcuts, "", "hotkeys bindings");
             try m.jump("Text replacement", .shorts, if (k.short.len == 0) "" else try a.print("{d}", .{k.short.len}), "short words snippets abbreviation expand autotext phrase");
             try m.group("Key repeat");
-            try m.range("Delay before repeat", .delay, 150, 600, 10, @floatFromInt(k.delay), " ms", "typing hold");
-            try m.range("Repeats per second", .repeat, 10, 60, 1, @floatFromInt(k.rate), "", "typing speed");
+            try m.range("Delay before repeat", .delay, choices.Keyboard.delays[0], choices.Keyboard.delays[1], 10, @floatFromInt(k.delay), " ms", "typing hold");
+            try m.range("Repeats per second", .repeat, choices.Keyboard.rates[0], choices.Keyboard.rates[1], 1, @floatFromInt(k.rate), "", "typing speed");
             try m.row(.{ .label = "Test key repeat", .id = .{ .what = .trying }, .kind = .{ .field = .{ .words = "", .hint = "Hold a key here" } }, .words = "test" });
         },
         .shorts => {
@@ -938,7 +939,7 @@ const why = if (can) "It takes the camera without asking, so it can’t be turne
             }
             try m.group("");
             try m.button("Restore default shortcuts", .reset_keys, "Restore…", "");
-            m.last().kind.button.ready = !prefs.same(prefs.Prefs.Keys, c.keys, .{});
+            m.last().kind.button.ready = !choices.text.same(choices.Keys, c.keys, .{});
         },
         .mouse => {
             const q = &c.mouse;
@@ -946,7 +947,7 @@ const why = if (can) "It takes the camera without asking, so it can’t be turne
             try m.row(.{ .label = "Pointer colour", .id = .{ .what = .pointer }, .kind = .{ .minis = .{ .names = &.{ "White", "Black" }, .now = at(q.pointer), .of = .pointer } }, .words = "cursor arrow theme color preview" });
             try m.group("");
             try m.choice("Primary button", .main, &.{ "Left", "Right" }, at(q.main), "left handed switch");
-            try m.range("Double-click interval", .double, 200, 800, 50, @floatFromInt(q.double), " ms", "");
+            try m.range("Double-click interval", .double, choices.Mouse.doubles[0], choices.Mouse.doubles[1], 50, @floatFromInt(q.double), " ms", "");
             try m.range("Pointer speed", .speed, 0, 100, 1, @floatFromInt(q.speed), "%", "sensitivity cursor dpi");
             try m.toggle("Mouse acceleration", .accelerate, !q.constant, "", "constant pointer speed precise gaming");
             try m.range("Scroll speed", .wheel, 0, 100, 1, @floatFromInt(q.scroll), "%", "");
@@ -1082,7 +1083,7 @@ fn connection(s: *Settings, m: *Maker, link: bool) !void {
     try m.fact("Received", try bytes(m.a, n.total[0]), "traffic data usage bandwidth");
     try m.fact("Sent", try bytes(m.a, n.total[1]), "traffic data usage bandwidth");
 }
-fn device(m: *Maker, on: bool, d: *const @import("bus.zig").Device) !void {
+fn device(m: *Maker, on: bool, d: *const @import("near").Device) !void {
     const name = if (d.name.len > 0) d.name.slice() else "Unnamed device";
     const help = if (d.busy) (if (d.connected) "Disconnecting…" else if (d.paired) "Connecting…" else "Pairing…") else if (d.connected) "Connected" else if (d.paired) "Paired" else "New";
     try m.row(.{ .label = name, .id = .{ .what = .device, .n = kit.hash(d.path.slice()) }, .help = help, .off = !on, .kind = .{ .button = .{ .words = if (d.connected) "Disconnect" else if (d.paired) "Connect" else "Pair", .ready = !d.busy } } });

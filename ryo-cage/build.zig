@@ -42,7 +42,7 @@ pub fn build(b: *std.Build) void {
     const zui = b.dependency("zui", .{ .target = target, .optimize = optimize });
     module.addImport("zui", zui.module("zui"));
     const parts = b.dependency("parts", .{ .target = target, .optimize = optimize });
-    for ([_][]const u8{ "pictures", "walls", "accent", "keys", "pointer" }) |name| module.addImport(name, parts.module(name));
+    for ([_][]const u8{ "pictures", "walls", "accent", "choices", "keys", "pointer" }) |name| module.addImport(name, parts.module(name));
     var files: [more.len]std.Build.LazyPath = undefined;
     for (more, &files) |name, *file| file.* = b.path(b.fmt("protocols/{s}.xml", .{name}));
     module.addImport("more", zui_build.protocols(b, zui, &files));

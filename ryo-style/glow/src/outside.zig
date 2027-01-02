@@ -6,6 +6,7 @@
 //! As long as nobody chose anything there is no such file, and nothing was told to anyone.
 
 const std = @import("std");
+const choices = @import("choices");
 const zui = @import("zui");
 const Text = @import("prefs.zig").Prefs.Text;
 const points = @import("looks_portal.zig").points;
@@ -19,7 +20,7 @@ const name = "50-ryo-text.conf";
 /// Null: all is as built in.
 fn words(t: *const Text, buf: []u8) ?[]const u8 {
     const built_in: Text = .{};
-    if (@import("prefs.zig").same(Text, t.*, built_in)) return null;
+    if (choices.text.same(Text, t.*, built_in)) return null;
     var w: std.Io.Writer = .fixed(buf);
     write(&w, t) catch return null;
     return w.buffered();
@@ -76,11 +77,11 @@ const tell_gtk: [*:0]const u8 =
 /// Gives back the program that tells GTK's, if there is something to tell.
 pub fn tell(env: sys.Environ, t: *const Text) ?zui.os.spawn.pid_t {
     if (!keep(env, t)) return null;
-    var b: [3][Text.most + 16]u8 = undefined;
-    const none = @import("prefs.zig").same(Text, t.*, .{});
+    var b: [3][choices.Text.most + 16]u8 = undefined;
+    const none = choices.text.same(Text, t.*, .{});
     const font: [:0]const u8 = if (none) "" else std.fmt.bufPrintSentinel(&b[0], "{s} {d}", .{ t.font, points }, 0) catch return null;
     const mono = std.fmt.bufPrintSentinel(&b[1], "{s} {d}", .{ t.mono, points }, 0) catch return null;
-    const larger = std.fmt.bufPrintSentinel(&b[2], "{d:.4}", .{t.factor()}, 0) catch return null;
+    const larger = std.fmt.bufPrintSentinel(&b[2], "{d:.4}", .{t.size.factor()}, 0) catch return null;
     return apps.run(env, &.{ "sh", "-c", tell_gtk, "sh", font.ptr, mono.ptr, larger.ptr }, "");
 }
 
@@ -95,7 +96,7 @@ const dress_gtk: [*:0]const u8 =
     \\case "$(gsettings get $i cursor-theme)" in "'Adwaita'"|"'Flick"*|"''") gsettings set $i cursor-theme "$3";; esac
 ;
 /// Light or dark, the colour of the pointer, whether files are remembered, and how times are said, for GTK's programs: when the session begins, and when it changes.
-pub const Dress = struct { light: bool, pointer: @FieldType(@import("prefs.zig").Prefs.Mouse, "pointer"), icons: [:0]const u8 = "Ember", recent: bool = true, twelve: bool = false };
+pub const Dress = struct { light: bool, pointer: @FieldType(@import("choices").Mouse, "pointer"), icons: [:0]const u8 = "Ember", recent: bool = true, twelve: bool = false };
 pub fn dress(env: sys.Environ, as: Dress) ?zui.os.spawn.pid_t {
     // ryo-cage's `Body.theme` says the same names.
     const pointer: [*:0]const u8 = switch (as.pointer) {
@@ -166,6 +167,6 @@ test "GTK hears of light and dark, of our pointer and whether files are remember
 
 test "the longest names fit" {
     var buf: [2048]u8 = undefined;
-    const long = &@as([Text.most]u8, @splat('&'));
+    const long = &@as([choices.Text.most]u8, @splat('&'));
     try testing.expect(words(&.{ .font = long, .mono = long }, &buf) != null);
 }

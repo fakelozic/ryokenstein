@@ -16,7 +16,7 @@ const op = @import("wire.zig").op;
 const Plate = @import("objects.zig").Plate;
 const paint = @import("paint.zig");
 const Rect = @import("region.zig").Rect;
-const Choices = @import("choices.zig").Choices;
+const choices = @import("choices");
 
 const second = std.time.ms_per_s;
 /// The picture gets dark for so long before the monitor goes off: time enough to say "I'm here".
@@ -54,7 +54,7 @@ pub const Watch = struct {
 pub const Keeper = struct { client: *Client, id: u32, surface: ?*Surface };
 
 pub const Rest = struct {
-    wants: Choices.Rest = .{},
+    wants: choices.Rest = .{},
     /// What apps say through the panel.
     kept: Kept = .{},
     state: enum { awake, dimming, dark } = .awake,

@@ -26,7 +26,7 @@ const pictures = @import("pictures.zig");
 const faces = @import("../face.zig");
 const screens = @import("screens.zig");
 const Lamps = @import("../lamps.zig").Lamps;
-const bus = @import("bus.zig");
+const bus = @import("near");
 const Accounts = @import("accounts.zig").Accounts;
 const privacy = @import("privacy.zig");
 const Privacy = privacy.Privacy;
@@ -963,7 +963,7 @@ pub const Settings = struct {
             }
         };
         switch (id.what) {
-            .mode => p.mode = ([_]prefs.Mode{ .light, .dark, .auto })[v.pick],
+            .mode => p.mode = ([_]@import("choices").Mode{ .light, .dark, .auto })[v.pick],
             .accent => p.accent = prefs.Accent.ones[@min(v.pick, prefs.Accent.ones.len - 1)],
             .accents => p.accent = prefs.Accent.twos[@min(v.pick, prefs.Accent.twos.len - 1)],
             .sets => p.accent = prefs.Accent.sets[@min(v.pick, prefs.Accent.sets.len - 1)],
@@ -1020,7 +1020,7 @@ pub const Settings = struct {
                 return s.enterField(.{ .what = .short });
             },
             .short_remove => {
-                const all = s.app.gpa.alloc(prefs.Prefs.Short, p.keyboard.short.len) catch return;
+                const all = s.app.gpa.alloc(@import("choices").Short, p.keyboard.short.len) catch return;
                 defer s.app.gpa.free(all);
                 var n: usize = 0;
                 for (p.keyboard.short) |x| if (kit.hash(x.from) != id.n) {
@@ -1453,7 +1453,7 @@ pub const Settings = struct {
         return &s.screens.items[s.screen];
     }
     /// What is chosen for it, or tried out.
-    pub fn displayNow(s: *Settings) ?Prefs.Display {
+    pub fn displayNow(s: *Settings) ?@import("choices").Display {
         const o = s.screenNow() orelse return null;
         const c = s.choices();
         if (c.trial) |d| if (std.mem.eql(u8, d.name, o.name.slice())) return d;
@@ -1492,8 +1492,8 @@ pub const Settings = struct {
                 d.rate = rates[pick];
             },
             .scale => {
-                if (pick >= prefs.Prefs.Display.scales.len) return;
-                d.scale = prefs.Prefs.Display.scales[pick];
+                if (pick >= @import("choices").Display.scales.len) return;
+                d.scale = @import("choices").Display.scales[pick];
             },
             else => return,
         }
@@ -1505,12 +1505,12 @@ pub const Settings = struct {
         s.open(.{ .what = .display, .title = .of("Keep these settings?"), .yes = "Keep", .no = "Go back", .until = s.app.time + 15 * second });
         s.counted();
     }
-    fn keepDisplay(s: *Settings, d: Prefs.Display) void {
+    fn keepDisplay(s: *Settings, d: @import("choices").Display) void {
         var arena: std.heap.ArenaAllocator = .init(s.app.gpa);
         defer arena.deinit();
         const a = arena.allocator();
         var p = s.choices().*;
-        var out: std.ArrayList(Prefs.Display) = .empty;
+        var out: std.ArrayList(@import("choices").Display) = .empty;
         for (p.displays) |o| if (!std.mem.eql(u8, o.name, d.name)) out.append(a, o) catch return;
         out.append(a, d) catch return;
         p.displays = out.items;
@@ -1602,7 +1602,7 @@ pub const Settings = struct {
             },
             .keys => if (yes) {
                 var p = s.choices().*;
-                inline for (@typeInfo(Prefs.Keys).@"struct".field_names) |f| if (std.mem.eql(u8, f, about.slice())) {
+                inline for (@typeInfo(@import("choices").Keys).@"struct".field_names) |f| if (std.mem.eql(u8, f, about.slice())) {
                     @field(p.keys, f) = d.words.slice();
                     s.change(p);
                     break;

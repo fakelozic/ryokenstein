@@ -2,6 +2,7 @@
 //! never tried.
 
 const std = @import("std");
+const choices = @import("choices");
 const zui = @import("zui");
 const pages = @import("pages.zig");
 const keylist = @import("keylist.zig");
@@ -347,7 +348,7 @@ test "picking what the display does already asks nothing" {
     s.go(.screen);
     try p.draw();
     const now = s.displayNow().?;
-    const scale = std.mem.findScalar(u16, &prefs.Prefs.Display.scales, now.scale).?;
+    const scale = std.mem.findScalar(u16, &choices.Display.scales, now.scale).?;
     s.set(.{ .what = .scale }, .{ .pick = scale });
     try t.expect(s.dialog == null and s.choices().trial == null);
     const o = s.screenNow().?;

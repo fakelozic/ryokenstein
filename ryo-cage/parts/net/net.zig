@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const Name = @import("app.zig").Name;
+const Name = @import("line").Name;
 const sys = zui.os.sys;
 const linux = std.os.linux;
 
@@ -75,7 +75,7 @@ pub const Net = struct {
 
 fn number(name: []const u8, what: []const u8) ?u64 {
     var buf: [400]u8 = undefined;
-    return @import("stats.zig").number(std.fmt.bufPrintSentinel(&buf, "/sys/class/net/{s}/{s}", .{ name, what }, 0) catch return null);
+    return @import("load").number(std.fmt.bufPrintSentinel(&buf, "/sys/class/net/{s}/{s}", .{ name, what }, 0) catch return null);
 }
 fn there(name: []const u8, what: []const u8) bool {
     var buf: [400]u8 = undefined;

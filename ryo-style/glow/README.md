@@ -22,7 +22,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `links.zig`, `trail.zig` | files and folders kept on the panel or in the dock; following one that gets another name or goes to another folder on the same drive |
 | `power.zig` | the button at the left of the bar: lock, sleep, restart, shut down, log out |
 | `question.zig`, `end.zig` | every question, also those of Settings; restart, shut down and log out |
-| `memory.zig`, `stats.zig`, `gpu.zig` | memory, processor and graphics card |
+| `memory.zig` | memory, processor and graphics card; the numbers come from `ryo-cage/parts/load` |
 | `clock.zig` | the clock and the calendar |
 | `sound.zig` | sound and microphone; asks the part [`sound`](../../ryo-cage/parts/README.md) |
 | `energy.zig` | the power mode, and the switch that keeps the screen on; the sign for both on the panel |
@@ -32,7 +32,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `chimes.zig` | when the desktop makes a sound: a new message, the volume after a change, the start of the computer; the part [`chime`](../../ryo-cage/parts/README.md) plays it |
 | `tray.zig` | apps in the background, on the panel or behind its arrow, and their menus; asks the part [`tray`](../../ryo-cage/parts/README.md) |
 | `plugged.zig` | the message when a stick, a phone or a camera comes or goes; the kernel tells it |
-| `net.zig`, `internet.zig`, `job.zig` | the connection, its speed, DNS and Wi-Fi (through NetworkManager's `nmcli`); running other programs |
+| `internet.zig`, `job.zig` (and `ryo-cage/parts/net`) | the connection, its speed, DNS and Wi-Fi (through NetworkManager's `nmcli`); running other programs |
 | `admin.zig`, `scopes.zig` | opening an app with sudo; one group per app for systemd |
 | `clip.zig`, `clip_view.zig` | the window of the clipboard history: what it asks the part [`clipboard`](../../ryo-cage/parts/clipboard) and what it was told, only while it is open; drawing it |
 | `notify.zig`, `notify_view.zig` | messages from apps: which show at the edge of the screen and for how long, and the list behind the bell; drawing them |
@@ -44,7 +44,7 @@ places share has kinds (`look.Menu`, `look.Head`): a wish about one place change
 | `fonts.zig`, `outside.zig` | the chosen fonts for our own words; the same choice for programs that aren't ours |
 | `qt.zig` | the colours, words and icons for Qt's and KDE's programs, which are Breeze inside |
 | `looks_portal.zig` | tells all programs, through the portal, when any of that changes |
-| `desk.zig`, `prefs.zig` | talks to ryo-cage; the settings in `~/.config/ryo/settings.zon` |
+| `desk.zig`, `prefs.zig` | talks to ryo-cage; this shell’s own settings in `~/.config/ryo/settings.zon`; those the window program knows too, and the file itself: `ryo-cage/parts/choices` |
 
 Which apps are installed, how they are started, finding their icons, and writing a picture as a PNG are
 [parts of ryo-cage](../../ryo-cage/parts/README.md): `apps` and `pictures`.
@@ -66,7 +66,7 @@ Settings is `settings.zig` (its window and all it hears) and the folder `setting
 | `things.zig` | writes the list of all rows, for Search |
 | `share.zig`, `share_view.zig` | apps that want to show the screen in a call or record it: the portal's calls, what they may see, and "Stop sharing" |
 | `awake.zig` | apps that keep the screen on or the computer awake and say so over D-Bus (browsers, games, Flatpaks) |
-| `bus.zig`, `talk.zig` | Bluetooth and the power mode; the test message and choosing a picture |
+| `talk.zig` (and `ryo-cage/parts/near`) | Bluetooth and the power mode; the test message and choosing a picture |
 | `screens.zig`, `pc.zig`, `one.zig` | what the displays can do; this PC; only one Settings at a time |
 | `scenes.zig`, `tests.zig` | a pretend Settings to draw and to play with |
 

@@ -29,12 +29,12 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | The colours our apps share, and their light | `ryo-style/look`. It was in zui until 1 January 2027 |
 | Sizes of menus and of the heads of what opens | `look.zig` (`Menu`, `Head`). A place says which kind it is. A wish about one place changes its kind, never the others |
 | Corners | `look.zig` (`round`, `inner`, `exponent`), `ryo-cage/src/style.zig` for windows |
-| What a person can choose, and what it is without a choice | `ryo-style/glow/src/prefs.zig` |
+| What a person can choose, and what it is without a choice | `ryo-cage/parts/choices`; what only the shell knows: `ryo-style/glow/src/prefs.zig` |
 | Rows of Settings | `ryo-style/glow/src/settings/pages.zig` |
 | What Search finds of Settings | The same file: `zig build test-settings -Dmeant=things` writes `glow/share/ryo-settings.things` out of its rows |
 | What counts as broken, and what of it is told | `ryo-cage/parts/faults`. How long the log is kept: `os/files/etc/systemd` in RyOS |
 | What an app may see and hear | the permission store every Linux desktop has (tables `devices` and `screencast`). Settings only writes it (`ryo-style/glow/src/settings/rights.zig`), WirePlumber obeys it (`ryo-cage/parts/uses/wireplumber/microphone.lua`). All cameras at once: `os/files/usr/lib/ryo/camera` in RyOS |
-| Whether opened files are remembered | `recent` in `style.zon`. Told to GTK's programs in `outside.zig`, to KDE's and ours in `qt.zig` |
+| Whether opened files are remembered | `recent` in `settings.zon`. Told to GTK's programs in `outside.zig`, to KDE's and ours in `qt.zig` |
 | The pointer: its shapes, its two colours, how it is painted | `ryo-cage/parts/pointer`: the screen, the cursor theme and Settings take it from there |
 | The small signs, and how they fit onto pixels | `ryo-style/glow/src/signs.zig` (`Fit`): all pieces of a sign are placed at once |
 | Where windows go side by side (Super + W) | `ryo-cage/src/spread.zig` (`lay`) |
@@ -46,7 +46,7 @@ Change it there and nowhere else. If a second place turns out to need the same n
 | How a picture becomes a wallpaper or a face | `ryo-cage/parts/pictures/keep.zig`: Settings and `ryo-turn` both use it |
 | What Qt's, KDE's and GTK's programs look like | `ryo-style/glow/src/qt.zig`, `outside.zig`, and `looks_portal.zig`, which tells them when it changes |
 | Which keys do what | `ryo-cage/src/shortcuts.zig`. How they are said to a person: `settings/keylist.zig`, which Settings shows and `ryo-settings --shortcuts` prints for other programs such as Tips |
-| 12 or 24 hours | `twelve` in `style.zon`. Told to every other program as GNOME’s `clock-format`, in `looks_portal.zig` and `outside.zig` |
+| 12 or 24 hours | `twelve` in `settings.zon`. Told to every other program as GNOME’s `clock-format`, in `looks_portal.zig` and `outside.zig` |
 | What a question for the password says | `ryo-style/glow/src/polkit_words.zig` |
 | Dragging in the panel, the dock and the launcher | `App.held` in `app.zig` and `hold.zig`: one hand carries apps, folders and the icons of background apps alike |
 

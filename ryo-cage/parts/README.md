@@ -23,6 +23,10 @@ and asks the parts. Another shell can take its place and ask the same parts.
 | [`walls`](walls) | The wallpapers that are ours, painted. | none |
 | [`turn`](turn) | Takes the next picture of a folder for the wallpaper, and ends. The panel starts it when it is time. | `ryo-turn` |
 | [`recent`](recent) | Which files were used lately with an app, out of the list all desktops share (`recently-used.xbel`). | none |
+| [`choices`](choices) | What a person chose (`~/.config/ryo/settings.zon`): names, first values and limits, and how the file is read, watched and changed. The window program and any shell build it in; a shell's own struct is checked against it while it is built. | none |
+| [`load`](load) | How busy the processor and the graphics card are and how warm, and which apps use the most memory. | none |
+| [`net`](net) | The connection: which, how fast, its addresses, and whether somebody far away answers. | none |
+| [`near`](near) | Bluetooth, and the power mode. Two jobs: to be parted. | none |
 | [`accent`](accent) | The colour, or the two, that a person chooses, by day and by night. | none |
 | [`keys`](keys) | The keyboard this computer was installed with. | none |
 | [`markup`](markup) | The words apps send: read with their marks, or made plain. | none |

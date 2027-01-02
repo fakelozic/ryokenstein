@@ -128,9 +128,9 @@ fn globals(w: *Writer, l: *const Look) !void {
     try colors(w, l.light, l.accent);
     try w.print("[General]\nColorScheme={s}\nwidgetStyle=breeze\n", .{named(l.light)});
     // Our words are 14 high, which is 10.5 points; the smallest are 12.
-    const points = 10.5 * l.text.factor();
+    const points = 10.5 * l.text.size.factor();
     for ([_][]const u8{ "font", "menuFont", "toolBarFont" }) |n| try font(w, n, l.text.font, points);
-    try font(w, "smallestReadableFont", l.text.font, 9 * l.text.factor());
+    try font(w, "smallestReadableFont", l.text.font, 9 * l.text.size.factor());
     try font(w, "fixed", l.text.mono, points);
     try w.print("\n[Icons]\nTheme={s}\n", .{iconsOf(l.accent)});
     // KDE's programs look here before they write down which file was opened, and so do ours (apps/shared/recent.zig in RyOS).

@@ -469,11 +469,10 @@ const Frame = struct {
     first: Shape,
     modes: []Mode = &.{},
     /// What was asked for last. The monitor may have given something else.
-    asked: ?Choices.Display = null,
+    asked: ?@import("choices").Display = null,
 
     const Shape = @import("screen.zig").Shape;
     const Mode = @import("screen.zig").Mode;
-    const Choices = @import("choices.zig").Choices;
 
     /// Tells the screen what it could show.
     fn begin(f: *Frame, server: *Server) !void {
@@ -644,10 +643,9 @@ test {
     _ = @import("style.zig");
     _ = @import("wallpaper.zig");
     _ = @import("face.zig");
-    _ = @import("choices.zig");
+    _ = @import("over.zig");
     _ = @import("closing.zig");
     _ = @import("places.zig");
-    _ = @import("file.zig");
     _ = @import("wishes.zig");
     _ = @import("trim.zig");
     _ = @import("scene.zig");

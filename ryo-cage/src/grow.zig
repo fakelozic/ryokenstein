@@ -10,14 +10,7 @@
 
 const std = @import("std");
 
-pub const Short = struct {
-    from: []const u8,
-    to: []const u8,
-
-    /// In letters.
-    pub const longest = 32;
-    pub const longest_to = 500;
-};
+pub const Short = @import("choices").Short;
 
 pub const Grow = struct {
     short: []const Short = &.{},

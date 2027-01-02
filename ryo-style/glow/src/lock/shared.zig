@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const entries = @import("../entries.zig");
+const choices = @import("choices");
 const Prefs = @import("../prefs.zig").Prefs;
 const Pictures = @import("../settings/pictures.zig").Pictures;
 const pictures = @import("../settings/pictures.zig");
@@ -63,12 +63,12 @@ pub const Teller = struct {
         defer arena.deinit();
         const a = arena.allocator();
         const next = told(prefs);
-        const text = try entries.change(Prefs, a, ".{}\n", &.{}, &next);
+        const text = try choices.text.change(Prefs, a, ".{}\n", &.{}, &next);
         const sum = std.hash.Wyhash.hash(1, text) | 1;
         if (sum == q.seen) return;
         const at = try folder(base, linux.getuid());
         _ = sys.check(linux.mkdir(at.z(), 0o755)) catch |err| if (err != error.AlreadyExists) return err;
-        const file = try sys.Path.join(&.{ at.slice(), "settings.zon" });
+        const file = try sys.Path.join(&.{ at.slice(), choices.file_name });
         const same = if (private_file.readAlloc(a, file.z(), most_text, null)) |old| std.mem.eql(u8, old, text) else |_| false;
         if (!same) try lay(&file, text);
         q.seen = sum;
@@ -205,13 +205,13 @@ pub fn lookOf(a: Allocator, base: []const u8, uid: u32) Prefs {
     return p;
 }
 fn theirs(a: Allocator, base: []const u8, uid: u32) !Prefs {
-    const at = try sys.Path.join(&.{ (try folder(base, uid)).slice(), "settings.zon" });
+    const at = try sys.Path.join(&.{ (try folder(base, uid)).slice(), choices.file_name });
     const fd, const size = try openOf(&at, uid);
     defer sys.close(fd);
     if (size > most_text) return error.TooLarge;
-    const text = try a.alloc(u8, @intCast(size));
+    const text = try a.allocSentinel(u8, @intCast(size), 0);
     try fill(fd, text);
-    return @import("../prefs.zig").parse(a, text) orelse error.Broken;
+    return choices.text.read(Prefs, a, text, null);
 }
 fn photoOf(a: Allocator, base: []const u8, uid: u32, file: []const u8, name: []const u8) ![]const u8 {
     const at = try sys.Path.join(&.{ (try folder(base, uid)).slice(), file });
@@ -249,11 +249,11 @@ test "the login screen looks as the person chose, and takes nothing else" {
     // No such folder: nothing is made.
     teller.tell(t.allocator, env, base, &secret, .{ 8, 4 });
     try t.expectError(error.NotFound, sys.stat((try sys.Path.from(base)).z(), true));
-    try t.expect(entries.same(Prefs, told(&.{}), lookOf(a, base, uid)));
+    try t.expect(choices.text.same(Prefs, told(&.{}), lookOf(a, base, uid)));
     try sys.makePath(base, 0o755);
     teller.tell(t.allocator, env, base, &secret, .{ 8, 4 });
     const at = try folder(base, uid);
-    const file = try sys.Path.join(&.{ at.slice(), "settings.zon" });
+    const file = try sys.Path.join(&.{ at.slice(), choices.file_name });
     const text = try private_file.readAlloc(a, file.z(), 10_000, null);
     try t.expect(std.mem.find(u8, text, "private") == null and std.mem.find(u8, text, "green") != null);
     var st: linux.Statx = undefined;
@@ -264,7 +264,7 @@ test "the login screen looks as the person chose, and takes nothing else" {
     try t.expectEqualStrings("de", got.keyboard.layout);
     try t.expectEqualStrings("horizon", got.wall.name);
     // Somebody else's file says nothing.
-    try t.expect(entries.same(Prefs, told(&.{}), told(&(theirs(a, base, uid + 1) catch .{}))));
+    try t.expect(choices.text.same(Prefs, told(&.{}), told(&(theirs(a, base, uid + 1) catch .{}))));
     try t.expectError(error.NotTheirs, openOf(&file, uid + 1));
     // Nor one that only leads somewhere, more than was asked for, or a photo we didn't lay there.
     try private_file.replace(file.slice(), ".{ .pins = .{\"x\"}, .accent = .pink, .wall = .{ .name = \"shared:/etc/passwd\" } }");

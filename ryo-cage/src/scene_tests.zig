@@ -26,7 +26,7 @@ const paint = @import("paint.zig");
 const Row = @import("row.zig").Row;
 const Window = @import("window.zig").Window;
 const Style = @import("style.zig").Style;
-const Choices = @import("choices.zig").Choices;
+const Choices = @import("choices").Choices;
 const scene_mod = @import("scene.zig");
 
 const left = 0x110;
@@ -1169,7 +1169,7 @@ test "the words on a title bar have the size that was chosen" {
     const w = windowOf(&k);
     const normal = wide(w);
     try testing.expect(normal > 30);
-    for ([_]struct { Choices.Text, f32 }{ .{ .{ .size = .large }, 16.0 / 14.0 }, .{ .{ .size = .small }, 13.0 / 14.0 }, .{ .{}, 1 } }) |x| {
+    for ([_]struct { @import("choices").Text, f32 }{ .{ .{ .size = .large }, 16.0 / 14.0 }, .{ .{ .size = .small }, 13.0 / 14.0 }, .{ .{}, 1 } }) |x| {
         d.server.choose(&.{ .text = x[0] }, &.{}, 0);
         d.turn();
         try testing.expectApproxEqAbs(@as(f32, @floatFromInt(normal)) * x[1], @as(f32, @floatFromInt(wide(w))), 2);

@@ -33,7 +33,8 @@ const Still = @import("still.zig").Still;
 const Rest = @import("rest.zig").Rest;
 const Lock = @import("lock.zig").Lock;
 const Style = @import("style.zig").Style;
-const Choices = @import("choices.zig").Choices;
+const Choices = @import("choices").Choices;
+const over = @import("over.zig");
 const Places = @import("places.zig").Places;
 const walls = @import("walls");
 const wallpaper = @import("wallpaper.zig");
@@ -611,7 +612,7 @@ pub const Server = struct {
 
     /// What the person chose counts from now on: over the design, at this hour of the day.
     pub fn choose(v: *Server, c: *const Choices, design: *const Style, hour: u5) void {
-        const style = c.over(design, hour);
+        const style = over.style(c, design, hour);
         if (!std.meta.eql(style, v.scene.style)) v.wear(&style);
         v.rest.wants = c.rest;
         v.lock.wants = c.lock;
@@ -640,7 +641,7 @@ pub const Server = struct {
         f.setRepeat(v, c.keyboard.rate, c.keyboard.delay);
         f.setShort(v, c.keyboard.short);
         v.scene.write(v, &c.text);
-        const wants = c.wallpaper(style.look == .day);
+        const wants = over.wallpaper(c, style.look == .day);
         if (!std.meta.eql(wants, v.scene.wants)) {
             v.scene.wants = wants;
             v.changed();

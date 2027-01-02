@@ -325,7 +325,7 @@ pub const Play = struct {
     /// Which one has the mouse button.
     grabbed: ?*One = null,
     /// The power modes, without a service behind them.
-    power: @import("settings/bus.zig").Bus = undefined,
+    power: @import("near").Bus = undefined,
     /// The part that keeps what was copied, once a scene has to do with it.
     clips: ?*clip_tests.Stage = null,
 
@@ -863,7 +863,7 @@ fn dueNext(p: *Play) !void {
 }
 fn memorySeen(p: *Play) !void {
     try p.click(try p.where(.bar, "memory"));
-    var more: memory.More = .{ .count = 5, .processor = 23, .processor_heat = 54, .card = 61, .card_heat = 67 };
+    var more: @import("load").More = .{ .count = 5, .processor = 23, .processor_heat = 54, .card = 61, .card_heat = 67 };
     for ([_]struct { []const u8, f32 }{ .{ "firefox", 2.4 }, .{ "steam", 1.6 }, .{ "folio", 0.31 }, .{ "some-program", 0.2 }, .{ "tape", 0.12 } }, 0..) |q, i| more.tops[i] = .{ .id = .of(q[0]), .bytes = @intFromFloat(q[1] * (1 << 30)) };
     p.app.memory.more = more;
     p.app.stir();

@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const Name = @import("../app.zig").Name;
+const Name = @import("line").Name;
 const dbus = zui.dbus;
 const wire = dbus.wire;
 const sys = zui.os.sys;

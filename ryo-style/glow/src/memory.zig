@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
+const load = @import("load");
 const kit = @import("kit.zig");
 const look = @import("look.zig");
 const light = @import("light.zig");
@@ -18,29 +19,14 @@ pub fn gb(bytes: u64) f32 {
     return @floatCast(@as(f64, @floatFromInt(bytes)) / (1024 * 1024 * 1024));
 }
 
-pub const Top = struct {
-    /// The app's id, or a program's name.
-    id: Name = .{},
-    bytes: u64 = 0,
-};
+const Top = load.Top;
+const More = load.More;
 
-/// What takes longer to find out, and only while somebody looks. NaN: this PC doesn't say.
-pub const More = struct {
-    tops: [5]Top = @splat(.{}),
-    count: usize = 0,
-    processor: f32 = nan,
-    processor_heat: f32 = nan,
-    card: f32 = nan,
-    card_heat: f32 = nan,
-
-    const nan = std.math.nan(f32);
-
-    /// How many rows there are. While the apps are still being counted there is room for all: the window must not grow under
-    /// the eyes of who opened it.
-    fn rows(m: *const More) f32 {
-        return @floatFromInt(if (m.count == 0) m.tops.len else m.count);
-    }
-};
+/// How many rows there are. While the apps are still being counted there is room for all: the window must not grow under
+/// the eyes of who opened it.
+fn rowsOf(m: *const More) f32 {
+    return @floatFromInt(if (m.count == 0) m.tops.len else m.count);
+}
 
 pub const Memory = struct {
     total: u64 = 0,
@@ -196,7 +182,7 @@ const wide = 310;
 const in = 14;
 const row_high = 31;
 pub fn sizeOf(app: *const App) [2]f32 {
-    return .{ wide, 116 + 5 + 30 + 28 + app.memory.more.rows() * row_high + 6 + 60 + 5 + 30 + 2 };
+    return .{ wide, 116 + 5 + 30 + 28 + rowsOf(&app.memory.more) * row_high + 6 + 60 + 5 + 30 + 2 };
 }
 
 pub fn view(ui: *Ui, app: *App, r: Rect) void {
@@ -243,7 +229,7 @@ pub fn view(ui: *Ui, app: *App, r: Rect) void {
     kit.element(ui, "most");
     _ = put(ui, style(.medium, 12), "Apps that use the most", r.x + in, y + 17, .left, null, p.sub);
     y += 28;
-    if (m.more.count == 0) y += m.more.rows() * row_high;
+    if (m.more.count == 0) y += rowsOf(&m.more) * row_high;
     for (m.more.tops[0..m.more.count]) |*t| {
         const id = t.id.slice();
         const row: Rect = .{ .x = r.x + 5, .y = y, .w = r.w - 10, .h = 30 };

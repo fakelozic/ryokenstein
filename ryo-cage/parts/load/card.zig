@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const zui = @import("zui");
-const number = @import("stats.zig").number;
+const number = @import("load.zig").number;
 const sys = zui.os.sys;
 const spawn = zui.os.spawn;
 const linux = std.os.linux;

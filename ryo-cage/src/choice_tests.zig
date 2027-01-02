@@ -14,7 +14,7 @@ const wt = @import("window_tests.zig");
 const key = wt.key;
 const windowOf = wt.windowOf;
 const expectPlace = wt.expectPlace;
-const Choices = @import("choices.zig").Choices;
+const Choices = @import("choices").Choices;
 const Places = @import("places.zig").Places;
 const Wishes = @import("wishes.zig").Wishes;
 const private_file = zui.os.private_file;
@@ -303,7 +303,7 @@ test "a new window opens as large as the last one was, and nobody sees it grow" 
     try expectPlace(&a, 0, 0, 1000, 600);
 }
 
-test "both files count together, and one with a mistake leaves all as it was" {
+test "both files count together, and a mistake in them is told once" {
     const gpa = testing.allocator;
     const dir = try private_file.testing_dir.make("ryo-wishes");
     defer private_file.testing_dir.removeTree(dir.slice()) catch {};
@@ -339,10 +339,12 @@ test "both files count together, and one with a mistake leaves all as it was" {
     try testing.expect(!d.server.scene.wants.look.light);
 
     try testing.expectEqual(0, Heard.count);
-    try private_file.replace(chosen.slice(), ".{ .mode = .purple }");
+    // Nobody can read it: all stays as it was.
+    try private_file.replace(chosen.slice(), ".{ .mode = .light, ");
     w.stirred(1);
     w.grant(&d.server, 12);
     try testing.expectEqual(.day, d.server.scene.style.look);
+    try testing.expectEqual(.deep, d.server.scene.wants.name);
     try testing.expectEqual(1, Heard.count);
     // Another file in the folder: nobody hears of the same mistake again.
     w.stirred(1);
@@ -353,6 +355,12 @@ test "both files count together, and one with a mistake leaves all as it was" {
     w.grant(&d.server, 12);
     w.grant(&d.server, 12);
     try testing.expectEqual(2, Heard.count);
+    // A word of a newer version: after the way back from an update the rest still counts.
+    try private_file.replace(chosen.slice(), ".{ .mode = .purple, .wall = .{ .name = \"deep\" } }");
+    w.stirred(1);
+    w.grant(&d.server, 12);
+    try testing.expectEqual(.deep, d.server.scene.wants.name);
+    try testing.expectEqual(3, Heard.count);
     try testing.expectEqual(@as(u32, 'q'), d.server.focus.keyboard.plain(key.q));
 }
 

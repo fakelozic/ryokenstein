@@ -265,7 +265,7 @@ pub const Lock = struct {
         defer arena.deinit();
         var c = shared.lookOf(arena.allocator(), q.looks, p.uid);
         if (!screens) c.displays = store.now.displays;
-        if (@import("../prefs.zig").same(@TypeOf(c), c, store.now)) return;
+        if (@import("choices").text.same(@TypeOf(c), c, store.now)) return;
         store.set(c);
         l.dress();
         l.app.stir();

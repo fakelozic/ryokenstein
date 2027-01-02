@@ -9,7 +9,7 @@ const zui = @import("zui");
 const app_mod = @import("app.zig");
 const clock = @import("clock.zig");
 const look = @import("look.zig");
-const net = @import("net.zig");
+const net = @import("net");
 const state = @import("lock/state.zig");
 const view = @import("lock/view.zig");
 const fonts_mod = @import("lock/fonts.zig");
@@ -348,7 +348,7 @@ pub fn main(init: std.process.Init.Minimal) !void {
         m.links = fd;
         m.slots.net = try loop.add(fd, POLL.IN);
     } else |_| {}
-    if (l.app.store.fd >= 0) m.slots.store = try loop.add(l.app.store.fd, POLL.IN);
+    if (l.app.store.watch() >= 0) m.slots.store = try loop.add(l.app.store.watch(), POLL.IN);
     m.moved = .init("/etc");
     if (m.moved.fd >= 0) m.slots.moved = try loop.add(m.moved.fd, POLL.IN);
     m.minute = .init();

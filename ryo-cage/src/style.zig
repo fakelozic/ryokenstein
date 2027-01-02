@@ -1,10 +1,10 @@
 //! The design, as plain data: colours, sizes and motion. It is read from a file, so another look
-//! needs no other program. Whatever the file leaves out is as here. A file with a mistake in it
-//! changes nothing; the old design stays, and `read` says what is wrong and where.
+//! needs no other program. Whatever the file leaves out is as here. A mistake in it costs only what it is in; `read` says
+//! which and where. In a file that nobody can read the old design stays.
 
 const std = @import("std");
-const zui = @import("zui");
 const Accent = @import("accent").Accent;
+const text = @import("choices").text;
 const Allocator = std.mem.Allocator;
 
 pub const Style = struct {
@@ -120,51 +120,43 @@ pub const Style = struct {
         return c;
     }
 
-    /// What is out of bounds, or null.
-    fn wrong(s: *const Style) ?[]const u8 {
-        const R = struct { f32, f32, f32, []const u8 };
-        const all = [_]R{
-            .{ s.corner.radius, 0, 40, "corner.radius must be 0 to 40" },
-            .{ s.corner.exponent, 1, 20, "corner.exponent must be 1 to 20" },
-            .{ @floatFromInt(s.bar.height), 20, 80, "bar.height must be 20 to 80" },
-            .{ s.bar.text, 6, 40, "bar.text must be 6 to 40" },
-            .{ s.shadow.size, 0, 120, "shadow.size must be 0 to 120" },
-            .{ s.shadow.down, 0, 60, "shadow.down must be 0 to 60" },
-            .{ s.shadow.strength, 0, 1, "shadow.strength must be 0 to 1" },
-            .{ s.glass.blur, 1, 200, "glass.blur must be 1 to 200" },
-            .{ s.glass.saturation, 0, 4, "glass.saturation must be 0 to 4" },
-            .{ @floatFromInt(s.motion.open), 0, 2000, "motion.open must be 0 to 2000" },
-            .{ @floatFromInt(s.motion.move), 0, 2000, "motion.move must be 0 to 2000" },
-            .{ @floatFromInt(s.motion.pop), 0, 2000, "motion.pop must be 0 to 2000" },
-            .{ @floatFromInt(s.keys.after), 0, 5000, "keys.after must be 0 to 5000" },
-        };
-        // Written so that NaN is wrong too.
-        for (all) |r| if (!(r[0] >= r[1] and r[0] <= r[2])) return r[3];
-        return null;
+    /// What is out of bounds is as built in, and told.
+    fn bound(s: *Style, why: *std.Io.Writer) void {
+        inline for (.{
+            .{ "corner", "radius", 0, 40 },
+            .{ "corner", "exponent", 1, 20 },
+            .{ "bar", "height", 20, 80 },
+            .{ "bar", "text", 6, 40 },
+            .{ "shadow", "size", 0, 120 },
+            .{ "shadow", "down", 0, 60 },
+            .{ "shadow", "strength", 0, 1 },
+            .{ "glass", "blur", 1, 200 },
+            .{ "glass", "saturation", 0, 4 },
+            .{ "motion", "open", 0, 2000 },
+            .{ "motion", "move", 0, 2000 },
+            .{ "motion", "pop", 0, 2000 },
+            .{ "keys", "after", 0, 5000 },
+        }) |r| {
+            const v = &@field(@field(s, r[0]), r[1]);
+            // Written so that NaN is out of them too.
+            if (!(v.* >= r[2] and v.* <= r[3])) {
+                v.* = @field(@field(Style{}, r[0]), r[1]);
+                why.print(file_name ++ ": {s}.{s} must be {d} to {d}\n", .{ r[0], r[1], r[2], r[3] }) catch {};
+            }
+        }
     }
 };
 
-/// Reads a design. `Bad`: `why` says what is wrong with it.
-pub fn read(gpa: Allocator, text: [:0]const u8, why: *std.Io.Writer) error{ OutOfMemory, Bad }!Style {
-    @setEvalBranchQuota(4000);
-    if (!zui.os.zon.readable(text)) {
-        why.writeAll("style.zon: not a design, or one that lies too deep in itself\n") catch {};
-        return error.Bad;
-    }
+/// The name of the file, in the folder `ryo` of a person's settings.
+pub const file_name = "style.zon";
+
+/// Reads a design. What is wrong with it is told to `why`, and only that is as built in. `Broken`: nobody can read any of it.
+pub fn read(gpa: Allocator, words: [:0]const u8, why: *std.Io.Writer) error{ OutOfMemory, Broken }!Style {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var notes: std.zon.parse.Diagnostics = undefined;
-    const s = std.zon.parse.fromSliceNoAlloc(Style, .{ .gpa = gpa, .arena = arena.allocator(), .source = text, .diagnostics = &notes }) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.ParseZon => {
-            why.print("{f}", .{notes.fmt("style.zon")}) catch {};
-            return error.Bad;
-        },
-    };
-    if (s.wrong()) |what| {
-        why.print("style.zon: {s}\n", .{what}) catch {};
-        return error.Bad;
-    }
+    // It has no words in it, so nothing of it lies in there.
+    var s = try text.read(Style, arena.allocator(), words, .{ .to = why, .name = file_name });
+    s.bound(why);
     return s;
 }
 
@@ -192,12 +184,19 @@ test "a design is read, and what it leaves out stays" {
     try std.testing.expectEqualStrings("", why.buffered());
 }
 
-test "a design with a mistake is refused, with the place" {
+test "a mistake in a design is told with its place, and the rest of it counts" {
     const gpa = std.testing.allocator;
     var buf: [1000]u8 = undefined;
-    for ([_][:0]const u8{ "", ".{", ".{ .loook = .day }", ".{ .look = .dawn }", ".{\n .bar = .{ .height = 300 } }", ".{ .bar = .{ .height = 2 } }", ".{ .corner = .{ .radius = nan } }", ".{ .day = .{ .hot = 0x1000000 } }" }) |bad| {
+    for ([_][:0]const u8{ ".loook = .day", ".look = .dawn", ".bar = .{ .height = 300 }", ".bar = .{ .height = 2 }", ".corner = .{ .radius = nan }", ".day = .{ .hot = 0x1000000 }" }) |bad| {
+        var line: [200]u8 = undefined;
         var why: std.Io.Writer = .fixed(&buf);
-        try std.testing.expectError(error.Bad, read(gpa, bad, &why));
-        try std.testing.expect(std.mem.startsWith(u8, why.buffered(), "style.zon"));
+        const s = try read(gpa, try std.fmt.bufPrintSentinel(&line, ".{{ .motion = .{{ .open = 99 }}, {s} }}", .{bad}, 0), &why);
+        try std.testing.expectEqualDeep(Style{ .motion = .{ .open = 99 } }, s);
+        try std.testing.expect(std.mem.startsWith(u8, why.buffered(), file_name));
+    }
+    for ([_][:0]const u8{ "", ".{" }) |broken| {
+        var why: std.Io.Writer = .fixed(&buf);
+        try std.testing.expectError(error.Broken, read(gpa, broken, &why));
+        try std.testing.expect(std.mem.startsWith(u8, why.buffered(), file_name));
     }
 }

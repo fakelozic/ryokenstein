@@ -1,6 +1,7 @@
 //! Every page without a screen: drawn into pictures to look at, and played by the tests.
 
 const std = @import("std");
+const choices = @import("choices");
 const zui = @import("zui");
 const prefs = @import("../prefs.zig");
 const view = @import("view.zig");
@@ -781,7 +782,7 @@ pub fn shots(gpa: std.mem.Allocator, io: std.Io, env: sys.Environ, args: []const
     // The apps' own pictures; the words with the faces every PC has.
     var icons: Icons = try .init(gpa, env);
     defer icons.deinit();
-    const looks = [_]struct { []const u8, prefs.Mode, prefs.Accent, bool }{ .{ "large", .dark, .pond, true }, .{ "dark", .dark, .pond, true }, .{ "light", .light, .pond, true }, .{ "dark-green", .dark, .green, false }, .{ "light-orange", .light, .orange, false }, .{ "dark-pink", .dark, .pink, false }, .{ "light-grey", .light, .grey, false }, .{ "dark-two", .dark, .blue_orange, true }, .{ "light-two", .light, .blue_pink, true } };
+    const looks = [_]struct { []const u8, choices.Mode, prefs.Accent, bool }{ .{ "large", .dark, .pond, true }, .{ "dark", .dark, .pond, true }, .{ "light", .light, .pond, true }, .{ "dark-green", .dark, .green, false }, .{ "light-orange", .light, .orange, false }, .{ "dark-pink", .dark, .pink, false }, .{ "light-grey", .light, .grey, false }, .{ "dark-two", .dark, .blue_orange, true }, .{ "light-two", .light, .blue_pink, true } };
     const p = try gpa.create(Play);
     defer gpa.destroy(p);
     const here = try std.Io.Dir.cwd().realPathFileAlloc(io, "../share", gpa);
@@ -838,7 +839,7 @@ test "every page can be drawn, and looks as it did" {
     defer all.deinit();
     const p = try t.allocator.create(Play);
     defer t.allocator.destroy(p);
-    for ([_]struct { []const u8, prefs.Mode, prefs.Accent, bool }{ .{ "dark", .dark, .pond, true }, .{ "light", .light, .pond, false }, .{ "green", .light, .green, false }, .{ "two", .dark, .blue_orange, false } }) |l| {
+    for ([_]struct { []const u8, choices.Mode, prefs.Accent, bool }{ .{ "dark", .dark, .pond, true }, .{ "light", .light, .pond, false }, .{ "green", .light, .green, false }, .{ "two", .dark, .blue_orange, false } }) |l| {
         var names: looks.Names = undefined;
         all.listen(&names);
         defer names.deinit();

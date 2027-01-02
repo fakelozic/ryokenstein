@@ -2,11 +2,10 @@
 //! the two fields of their page, and what is wrong with it.
 
 const std = @import("std");
-const Short = @import("../prefs.zig").Prefs.Short;
+const Short = @import("choices").Short;
 
-/// As `Short` in ryo-cage's `grow.zig` has them, in letters.
-pub const longest = 32;
-pub const longest_to = 500;
+pub const longest = Short.longest;
+pub const longest_to = Short.longest_to;
 
 pub const Shorts = struct {
     from: Words(longest * 4) = .{},
